@@ -943,3 +943,12 @@ html.pw-sanct-touch .pw-wrap .pw-hot-name { top: auto; bottom: calc(100% + 4px);
   html.pw-sanct-touch .pw-wrap .pw-hotbar .pw-slot { width: 27px; height: 27px; }
   html.pw-sanct-touch .pw-wrap .pw-hotbar { gap: 2px; padding: 3px; }
 }
+
+/* segurar o dedo nos botões não abre menu, lupa nem seleção (celular) */
+html.pw-sanct-touch .pw-wrap,
+html.pw-sanct-touch .pw-wrap * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}

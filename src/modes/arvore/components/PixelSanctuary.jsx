@@ -2730,7 +2730,7 @@ export default function PixelSanctuary({ prefs }) {
     ) : null;
 
   return (
-    <div ref={wrapRef} className={`pw-wrap ${night ? "is-night" : ""} ${dragging ? "dragging" : ""} ${inTop ? "in-farm" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={wrapRef} className={`pw-wrap ${night ? "is-night" : ""} ${dragging ? "dragging" : ""} ${inTop ? "in-farm" : ""}`} onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => IS_TOUCH && e.preventDefault()}>
       <canvas ref={canvasRef} className="pw-canvas" />
 
       {where === "village" &&
@@ -3776,7 +3776,7 @@ function Joystick({ farm, onAxis, onUp, onDown, buttons }) {
     onAxis(0, 0);
   };
   return (
-    <div className="pw-joy" onPointerDown={(e) => e.stopPropagation()}>
+    <div className="pw-joy" onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
       <div
         ref={baseRef}
         className="pw-joy-base"
