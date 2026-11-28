@@ -7,7 +7,8 @@ import { GRID, toRects } from './Hero2D.js';
 
 const PARTS = ['legL', 'legR', 'armL', 'body', 'armR', 'head'];
 
-export function CellsSvg({ cells }) {
+// `extra`: desenho a mais na mão direita (item segurado no Santuário), em coordenadas da grade
+export function CellsSvg({ cells, extra = null }) {
   const rects = useMemo(() => toRects(cells), [cells]);
   const w = GRID.c1 - GRID.c0 + 1;
   const h = GRID.r1 - GRID.r0 + 1;
@@ -22,6 +23,7 @@ export function CellsSvg({ cells }) {
             ))}
         </g>
       ))}
+      {extra && <g className="h2d-armR h2d-held">{extra}</g>}
     </svg>
   );
 }

@@ -25,6 +25,7 @@ import { DEFAULT_HERO } from './atualizacao2_0/HeroModels.js';
 import { useCustomThemes, getThemeById, onAccentColor } from './atualizacao2_0/Themes.js';
 import { useProfileStoredState, collectBackupExtras, applyBackupExtras, collectFullStorage, restoreFullStorage } from './atualizacao2_0/ProfileStorage.js';
 import { sfx } from './modes/arvore/lib/sound.js';
+import HackCoins from './shared/HackCoins.jsx';
 import { createPortal } from 'react-dom';
 import { setNotesPanelOpen, toggleNotesPanel, useNotesPanelOpen } from './shared/notesPanel.js';
 import { hasUpdate, useUpdate } from './shared/updater.js';
@@ -305,7 +306,14 @@ export default function App() {
     window.addEventListener('orbe-open-hero-menu', onHero);
     window.addEventListener('orbe-open-notes', onNotes);
     window.addEventListener('orbe-open-pomodoro', onPomodoro);
+    const onHack = () => {
+      setIsCommandsModalOpen(false);
+      setIsSettingsModalOpen(false);
+      setIsHackModalOpen(true);
+    };
+    window.addEventListener('orbe-open-hack', onHack);
     return () => {
+      window.removeEventListener('orbe-open-hack', onHack);
       window.removeEventListener('orbe-open-hero-menu', onHero);
       window.removeEventListener('orbe-open-notes', onNotes);
       window.removeEventListener('orbe-open-pomodoro', onPomodoro);
@@ -818,7 +826,8 @@ const handleSaveMiniEdit = (idx, oldText) => {
       const isCtrlOrCmd = e.ctrlKey || e.metaKey;
       const keyLower = e.key ? e.key.toLowerCase() : '';
 
-      const isHackTrigger = inSkills && isCtrlOrCmd && e.shiftKey && (e.code === 'KeyH' || keyLower === 'h');
+      // Menu Hack: Ctrl+Shift+H em qualquer modo (também nos atalhos das Configurações)
+      const isHackTrigger = isCtrlOrCmd && e.shiftKey && (e.code === 'KeyH' || keyLower === 'h');
 
       if (isHackTrigger) {
         e.preventDefault();
@@ -2393,6 +2402,7 @@ if (folderSortOrder === 'a-z') {
                   </div>
                 </div>
               </div>
+              <HackCoins playSound={playSound} />
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1rem', marginTop: '1rem' }}>

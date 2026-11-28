@@ -25,6 +25,7 @@ personagens/            (PNG 50 x 57, fundo transparente)
   mago.png  arqueiro.png  guerreiro.png  elfa.png
   moradores/  velara  thalion  nilson  elina  bruno  fuba
               bartolomeu (o vendedor porco da lojinha)
+              jose (o ferreiro mineiro da ferraria)
   - 1 pixel da imagem = 1 pixel do personagem.
   - Mantenha a posição do molde (cabeça, corpo, braços e
     pernas no mesmo lugar do original): é assim que o programa
@@ -43,8 +44,14 @@ cenario/                (PNG do mesmo tamanho do original)
   vila          a vila medieval
   loja          dentro da lojinha
   loja-balcao   o balcão (fica na frente do vendedor)
+  ferraria      dentro da ferraria do José
+  ferraria-balcao  a bancada (fica na frente do José)
   copa          o topo da árvore (claraboia, banco, luneta)
+  (a mina, a madeireira e a cidade lá no fundo fazem parte
+   do campo-mundo / praia-mundo e do campo-fundo-longe)
   horta         a horta vista de cima (canteiros, poço, cerca)
+  mina          dentro da mina (vista de cima)
+  madeireira    dentro da madeireira (vista de cima)
   - "mundo" = chão, árvore-casa, lago, canteiro, cerca...
   - "fundo-perto" / "fundo-longe" = floresta, ilhas e mar
     lá atrás (andam mais devagar que o mundo).
@@ -58,20 +65,30 @@ plantas/                (PNG 32 x 32 = um quadradinho da horta)
   cenoura  batata  trigo  arroz  tomate
   cada uma em 4 fases:  -0-semente  -1-broto  -2-crescendo  -3-pronta
   ex.: plantas/tomate-3-pronta.png
+  árvores da madeireira (80 x 104), 6 tipos:
+    carvalho  pinheiro  betula  cerejeira  macieira  ipe
+  ex.: plantas/arvore-ipe-3.png  (toco, 0 muda, 1 broto,
+       2 jovem, 3 adulta)
   - A planta "nasce" de baixo do quadradinho.
 
 animais/
   peixe-1 ... peixe-6   (olhando para a DIREITA; vira sozinho)
   sapo  sapo-pulando
   vitoria-regia  vitoria-regia-flor
+  minerio-pedra  minerio-carvao  minerio-cobre  minerio-ferro
+  minerio-ouro   minerio-ametista   (32 x 32, as pedras da mina)
 
 itens/                  (inventário, lojinha e barra da horta)
   cenoura  batata  trigo  arroz  tomate     (a colheita)
   semente-cenoura ... semente-tomate        (os saquinhos)
   arma-mago  arma-arqueiro  arma-guerreiro  arma-elfa
-  regador  vara-de-pesca  anel
+  regador  vara-de-pesca  anel  picareta  machado
+  (as sementes e a muda já vêm com skin nesta pasta: edite à vontade)
+  pedra  carvao  cobre  ferro  ouro  ametista  madeira  muda
   peixe-lambari  peixe-tilapia  peixe-carpa  peixe-truta  peixe-lua
   orbe-casa (Casateleportador)  orbe-vento  orbe-brasa (ainda bloqueados)
+  maca            a maçã (inventário e as da copa, 7 x 7)
+  vara-de-macas   a cestinha na ponta da vara de colher (9 x 12)
   - Os originais das verduras/armas são os emojis do sistema
     num quadrado de 32 x 32: desenhe por cima à vontade.
 
@@ -85,6 +102,22 @@ icones/                 (SVG ou PNG, quadrado)
 O que continua sendo do código (anima a cada quadro): água e
 ondas, chuva/neve/folhas, luzes da noite, pêndulo do relógio,
 nuvens, estrelas e planetas do céu.
+
+-----------------------------------------------------------
+ NOMES (nomes.json)
+-----------------------------------------------------------
+Trocar o nome do ARQUIVO de uma imagem não muda nada no jogo
+(o programa procura o arquivo pelo nome certo). Para mudar o
+NOME que aparece no jogo, edite o "nomes.json" desta pasta:
+
+  "nilson": "Mestre Nilson"   ->   "nilson": "Arquimago Nilson"
+
+Mude só o texto da direita. Vale para moradores, vendedor,
+plantas, peixes, maçã, regador, vara de pesca, anel e orbes.
+
+Quer personagens, bichos ou itens NOVOS? Coloque as imagens
+numa pasta (ex.: personagens/novos/) e peça para o Claude
+adicionar lendo os arquivos.
 
 -----------------------------------------------------------
  GERAR OS ORIGINAIS DE NOVO

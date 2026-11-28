@@ -775,3 +775,155 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 /* brilho do orbe ao teletransportar */
 .pw-orbflash { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(circle at 50% 60%, rgba(196, 181, 253, 0.95), rgba(124, 58, 237, 0.55) 40%, transparent 75%); animation: pw-orbflash 0.9s ease-out forwards; }
 @keyframes pw-orbflash { 0% { opacity: 0; transform: scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4); } }
+
+/* ---------- barra de itens (todo o Santuário) ---------- */
+.pw-hotbar { gap: 4px; padding: 5px; bottom: 70px; }
+.pw-wrap .pw-hotbar .pw-slot { width: 48px; height: 48px; gap: 0; border-width: 2px; }
+.pw-wrap .pw-hotbar .pw-slot.first-inv { margin-left: 8px; }
+.pw-hotbar .pw-slot .pw-item-img { width: 28px; height: 28px; }
+.pw-hotbar .pw-slot .pw-can-icon { width: 26px; height: 20px; }
+.pw-hotbar .pw-slot-icon { font-size: 22px; }
+.pw-hotbar .pw-slot-count { top: auto; bottom: 2px; right: 3px; font-size: 10px; }
+.pw-hotbar .pw-slot .pw-inv-rarity { position: absolute; left: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; }
+.pw-slot-word { font: 900 10px/1 ui-monospace, Consolas, monospace; color: #5a3820; }
+.pw-hot-name {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  translate: -50% 0;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 2px solid #1f130a;
+  background: #f3dfb4;
+  color: #2a1a0c;
+  font: 800 11px/1.2 ui-monospace, Consolas, monospace;
+  pointer-events: none;
+}
+.pw-farm-hint { bottom: 150px; }
+.pw-pole-tip {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  translate: -50% 0;
+  z-index: 7;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 2px solid #1f130a;
+  background: rgba(243, 223, 180, 0.95);
+  color: #2a1a0c;
+  font: 800 12px/1.3 ui-monospace, Consolas, monospace;
+  pointer-events: none;
+}
+.pw-pole-tip kbd { padding: 0 4px; border: 1px solid #5a3820; border-radius: 3px; background: #fff7e0; }
+@media (max-width: 640px) {
+  .pw-wrap .pw-hotbar .pw-slot { width: 32px; height: 32px; }
+  .pw-hotbar { gap: 2px; padding: 3px; bottom: auto; top: 8px; }
+  .pw-hot-name { bottom: auto; top: calc(100% + 4px); }
+  .pw-wrap .pw-hotbar .pw-slot.first-inv { margin-left: 4px; }
+  .pw-hotbar .pw-slot .pw-item-img { width: 20px; height: 20px; }
+  .pw-hotbar .pw-slot-icon { font-size: 16px; }
+  .pw-hotbar .pw-slot .pw-can-icon { width: 18px; height: 14px; }
+}
+
+/* números da barra (1 a 9 e 0 de cima) */
+.pw-hotbar .pw-slot .pw-slot-num { position: absolute; top: 1px; left: 3px; font: 900 9px/1 ui-monospace, Consolas, monospace; color: #8a5a2e; background: none; border: 0; padding: 0; }
+.pw-wrap .pw-bar-btn { top: 156px; }
+/* baú */
+.pw-chest-main { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.pw-chest-list { max-height: 300px; overflow-y: auto; }
+.pw-chest-cap { display: block; margin-bottom: 6px; font-weight: 700; opacity: 0.8; }
+.pw-chest-btns { display: flex; gap: 6px; margin-top: 8px; }
+@media (max-width: 640px) { .pw-chest-main { grid-template-columns: 1fr; } }
+.pw-chest .pw-inv-box { width: min(780px, 94vw) !important; }
+.pw-chest-main { grid-template-columns: auto minmax(280px, 1fr); }
+
+/* José (ferreiro): um pouco menor que os outros */
+.pw-hero.pw-small .h2d-model { scale: 0.82; transform-origin: 50% 100%; }
+
+/* =========================================================
+   CONTROLES NO CELULAR / TABLET
+   --ps = tamanho dos controles (menor em telas mini, maior em tablet)
+   Botões de ação em arco em volta do botão grande (pular).
+========================================================= */
+.pw-wrap { --ps: 1; }
+@media (max-width: 360px), (max-height: 640px) { .pw-wrap { --ps: 0.84; } }
+@media (max-width: 330px), (max-height: 560px) { .pw-wrap { --ps: 0.74; } }
+@media (max-height: 450px) and (orientation: landscape) { .pw-wrap { --ps: 0.7; } }
+@media (min-width: 700px) and (min-height: 700px) { .pw-wrap { --ps: 1.15; } }
+
+/* no Santuário pelo toque, o bloco de notas de baixo sai do caminho dos controles */
+html.pw-sanct-touch .notes-dock { display: none !important; }
+
+/* modo botões (direcional + arco) */
+.pw-wrap .sanc-pad.arc {
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+}
+.pw-wrap .sanc-pad.arc .sanc-pad-dpad {
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(2, 46px);
+  gap: 5px;
+  transform: scale(var(--ps));
+  transform-origin: 0 100%;
+}
+.pw-wrap .sanc-pad.arc .sanc-pad-dpad .sanc-pad-btn { width: 46px; height: 46px; }
+.pw-wrap .sanc-pad.arc .sanc-pad-actions {
+  position: relative;
+  width: 196px;
+  height: 196px;
+  display: block;
+  transform: scale(var(--ps));
+  transform-origin: 100% 100%;
+  pointer-events: none;
+}
+.pw-wrap .sanc-pad.arc .sanc-pad-actions .sanc-pad-btn {
+  position: absolute;
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 19px;
+}
+.pw-wrap .sanc-pad.arc .sanc-pad-actions .sanc-pad-btn.jump { font-size: 26px; background: rgba(15, 23, 42, 0.55); }
+
+/* modo joystick */
+.pw-wrap .pw-joy {
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px));
+}
+.pw-wrap .pw-joy-base { transform: scale(var(--ps)); transform-origin: 0 100%; margin-bottom: 8px; }
+.pw-wrap .pw-joy-knob { transition: transform 0.06s linear; will-change: transform; }
+.pw-wrap .pw-joy-actions {
+  position: relative;
+  display: block;
+  width: 196px;
+  height: 196px;
+  transform: scale(var(--ps));
+  transform-origin: 100% 100%;
+}
+.pw-wrap .pw-joy-actions .pw-joy-btn { position: absolute; margin: 0 !important; display: grid; place-items: center; padding: 0; }
+.pw-wrap .pw-joy-actions .pw-joy-btn.act { opacity: 0.75; font-size: 19px !important; }
+.pw-wrap .pw-joy-actions .pw-joy-btn.act.ready { opacity: 1; }
+
+/* botões do canto (joystick, inventário, barra) em fila, menores em telas mini */
+html.pw-sanct-touch .pw-wrap .pw-joy-toggle { width: calc(42px * var(--ps)); height: calc(42px * var(--ps)); font-size: calc(20px * var(--ps)); right: 10px; }
+html.pw-sanct-touch .pw-wrap .pw-joy-toggle:not(.pw-bag-btn):not(.pw-bar-btn) { top: calc(58px); }
+html.pw-sanct-touch .pw-wrap .pw-bag-btn { top: calc(58px + 50px * var(--ps)); }
+html.pw-sanct-touch .pw-wrap .pw-bar-btn { top: calc(58px + 100px * var(--ps)); }
+/* barra de itens no toque: logo abaixo do topo, sem cobrir os botões do canto */
+@media (max-width: 640px) {
+  html.pw-sanct-touch .pw-wrap .pw-hotbar { top: 58px; left: 52px; translate: none; max-width: calc(100% - 112px); flex-wrap: wrap; }
+  html.pw-sanct-touch .pw-wrap .pw-hot-name { left: 0; translate: none; }
+}
+
+/* barra de itens dentro do inventário */
+.pw-inv-hotbar { margin-top: 10px; padding: 8px; border-radius: 8px; background: rgba(90, 56, 32, 0.18); border: 2px dashed #8a5a2e; }
+.pw-inv-hotbar > small { display: block; margin-bottom: 6px; font-weight: 800; }
+.pw-inv-hotrow { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.pw-inv-hotrow .pw-inv-slot { position: relative; aspect-ratio: 1; width: auto; height: auto; min-width: 0; }
+.pw-inv-hotrow .pw-inv-slot.inv { border-style: dashed; }
+.pw-inv-hotrow .pw-inv-slot.on { outline: 3px solid #dc2626; outline-offset: -1px; }
+.pw-inv-hotrow .pw-item-img, .pw-inv-hotrow .pw-can-icon { width: 70%; height: auto; }
+.pw-inv-hotrow .pw-slot-icon { font-size: 18px; }
+.pw-inv-hotnum { position: absolute; top: 1px; left: 3px; font: 900 9px/1 ui-monospace, Consolas, monospace; color: #8a5a2e; }
+@media (max-width: 520px) { .pw-inv-hotrow { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

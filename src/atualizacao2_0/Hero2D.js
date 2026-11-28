@@ -409,6 +409,19 @@ function drawHeadgear(cv, kind, look) {
       put(c, 4, '#16a34a');
     });
   }
+  if (kind === 'capacete-mineiro') {
+    const y = '#facc15';
+    const yD = '#ca8a04';
+    const yL = '#fef08a';
+    for (let r = -2; r <= 6; r++) {
+      const inset = r < 1 ? 2 - r : 0;
+      for (let c = 1 + inset; c <= 34 - inset; c++) put(c, r, c < 5 + inset ? yD : c > 29 - inset ? yL : y);
+    }
+    for (let c = -1; c <= 36; c++) put(c, 7, yD); // aba
+    // lanterna na frente
+    for (let r = 0; r <= 4; r++) for (let c = 15; c <= 21; c++) put(c, r, r === 0 || r === 4 || c === 15 || c === 21 ? '#4b5563' : '#fffbeb');
+    put(17, 2, '#fde047');
+  }
   if (kind === 'elmo') {
     const metal = '#b8c0cc';
     const metalD = '#7c8594';

@@ -485,7 +485,8 @@ const SHARED_GROUPS = [
       { keys: ['F'], text: 'Flashcards.' },
       { keys: ['R'], text: 'Pomodoro.' },
       { keys: ['Esc'], text: 'Fecha a janela da frente.' },
-      { keys: ['Enter'], alt: ['Esc'], text: 'Numa pergunta: Sim / Não.' }
+      { keys: ['Enter'], alt: ['Esc'], text: 'Numa pergunta: Sim / Não.' },
+      { keys: ['Ctrl', 'Shift', 'H'], text: 'Menu Hack: XP, diamantes e moedas do Santuário.', action: 'hack', button: 'Abrir' }
     ]
   }
 ];
@@ -494,20 +495,28 @@ const ARVORE_GROUPS = [
   {
     title: 'Santuário',
     items: [
-      { keys: ['A', 'D'], alt: ['←', '→'], text: 'Anda com o personagem (o cenário acompanha).' },
+      { keys: ['A', 'D'], text: 'Anda com o personagem (o cenário acompanha).' },
+      { keys: ['A', 'A'], alt: ['D', 'D'], text: 'Toque duplo na direção: corre 1,5x mais rápido (vale na horta, mina e madeireira também).' },
       { keys: ['Espaço'], alt: ['W'], text: 'Pula (e nada, dentro do lago).' },
-      { keys: ['1'], text: 'Interage: porta, baú, relógio, estante, cama, escada e horta.' },
-      { keys: ['4'], text: 'Inventário: arma, colheita e sementes (20 espaços).' },
-      { keys: ['←'], text: 'No fim do caminho à esquerda fica a vila, com a lojinha do Seu Bartolomeu.' },
-      { keys: ['Arrastar'], text: 'Com o mouse: olha em volta (duplo clique volta). Roda: zoom.' },
       { keys: ['↑'], alt: ['↓'], text: 'Entra/sai pela porta e sobe/desce a escada.' },
+      { keys: ['Num 1'], text: 'Interage: porta, baú, relógio, estante, cama, escada, horta, placa da vila e a vara de colher maçãs.' },
+      { keys: ['Num 2'], text: 'Ataca: arqueiro atira flecha, mago solta feitiço, guerreiro usa a espada, elfa joga folhas.' },
+      { keys: ['Num 3'], text: 'Usa o item da mão: lança a vara de pesca, rega, planta, come verduras e maçãs.' },
+      { keys: ['1', '…', '9'], alt: ['0'], text: 'Escolhe o item da barra (os números de cima do teclado). A roda do mouse também troca.' },
+      { keys: ['Num 8'], text: 'Mostra / esconde a barra de itens.' },
+      { keys: ['Num 4'], text: 'Inventário: arma, colheita e sementes (20 espaços).' },
+      { keys: ['Num 6'], text: 'Orbe do anel (Casateleportador: volta para casa).' },
+      { keys: ['←', '→'], text: 'Com a vara de colher na mão: inclina a vara para pegar as maçãs da copa (nasce 1 a cada 2 horas, até 20).' },
+      { keys: ['Placa'], text: 'À esquerda da horta fica a placa da vila; mais para lá, a mina e a madeireira.' },
+      { keys: ['Arrastar'], text: 'Com o mouse: olha em volta (duplo clique volta).' },
+      { keys: ['Ctrl', 'Roda'], alt: ['+', '−'], text: 'Zoom (Num 0 volta ao normal).' },
       { keys: ['L'], text: 'Cenário (Campo, Ilha voadora, Praia), estação e céu.' }
     ]
   },
   {
     title: 'Casa na árvore',
     items: [
-      { keys: ['Baú'], text: 'Abre o Personagem.' },
+      { keys: ['Baú'], text: 'Guarda até 5 mil itens (e tem o botão do Personagem).' },
       { keys: ['Relógio'], text: 'Abre o Pomodoro.' },
       { keys: ['Estante'], text: 'Abre as Notas.' },
       { keys: ['Cama'], text: 'Dorme: troca entre dia e noite.' }
@@ -517,11 +526,22 @@ const ARVORE_GROUPS = [
     title: 'Horta',
     items: [
       { keys: ['W', 'A', 'S', 'D'], text: 'Anda pela horta (vista de cima).' },
-      { keys: ['1'], text: 'Colhe o que está pronto / sai pela porteira.' },
-      { keys: ['2'], text: 'Planta a semente escolhida.' },
-      { keys: ['3'], text: 'Rega (no poço: enche o regador).' },
-      { keys: ['Q'], text: 'Troca a semente (cenoura ou batata-doce).' },
+      { keys: ['Num 1'], text: 'Colhe o que está pronto / sai pela porteira.' },
+      { keys: ['Num 3'], text: 'Com a semente na mão: planta. Com o regador: rega (no poço: enche).' },
+      { keys: ['Clique'], text: 'Num quadradinho perto: usa o item da mão ali.' },
+      { keys: ['Q'], text: 'Troca a semente.' },
       { keys: ['Esc'], text: 'Sai da horta.' }
+    ]
+  },
+  {
+    title: 'Mina e madeireira',
+    items: [
+      { keys: ['Num 3'], text: 'Mina: com a picareta na mão, de frente para um minério, até quebrar (pedra, carvão, ferro, cobre, ouro e a rara ametista). Os minérios voltam todo dia.' },
+      { keys: ['Num 3'], text: 'Madeireira: com o machado na mão, de frente para uma árvore adulta, até derrubar (dá madeira e muda).' },
+      { keys: ['Num 3'], text: 'Segure (ou segure o clique) para continuar batendo com a picareta ou o machado.' },
+      { keys: ['Num 3'], text: 'Num toco: a muda substitui o toco. Na madeireira o espaço da semente vira a muda. Vira árvore em 3 dias: muda, broto, árvore jovem e adulta.' },
+      { keys: ['José'], text: 'Ferraria na vila: compra minérios (+10%) e melhora a picareta e o machado (cobre, ferro e ouro).' },
+      { keys: ['Esc'], text: 'Sai (ou ande até a saída embaixo).' }
     ]
   }
 ];
@@ -698,7 +718,21 @@ export function CommandsModal({ isOpen, onClose, playSound }) {
                         </>
                       )}
                     </span>
-                    <span className="cm-text">{tx(item.text)}</span>
+                    <span className="cm-text">
+                      {tx(item.text)}
+                      {item.action && (
+                        <button
+                          type="button"
+                          className="cm-action"
+                          onClick={() => {
+                            if (playSound) playSound('click');
+                            window.dispatchEvent(new Event(`orbe-open-${item.action}`));
+                          }}
+                        >
+                          {tx(item.button || 'Abrir')}
+                        </button>
+                      )}
+                    </span>
                   </div>
                 ))}
               </div>

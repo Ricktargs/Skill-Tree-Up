@@ -56,7 +56,17 @@ const skinsPlugin = () => {
       if (id !== RID) return null
       const files = listSkins()
       const stamp = Date.now()
-      return `export default ${JSON.stringify(files)};\nexport const STAMP = ${stamp};`
+      // nomes.json: nomes dos moradores, plantas, peixes, itens e orbes
+      let names = {}
+      const nf = join(SKINS_DIR, 'nomes.json')
+      if (existsSync(nf)) {
+        try {
+          names = JSON.parse(readFileSync(nf, 'utf8').replace(/^\uFEFF/, ''))
+        } catch (e) {
+          console.warn('[skins] nomes.json com erro:', e.message)
+        }
+      }
+      return `export default ${JSON.stringify(files)};\nexport const STAMP = ${stamp};\nexport const NAMES = ${JSON.stringify(names)};`
     },
     // os originais ficam só no projeto (não vão para o programa instalado)
     closeBundle() {
@@ -65,7 +75,7 @@ const skinsPlugin = () => {
     },
     configureServer(server) {
       const reload = (file) => {
-        if (!file.startsWith(SKINS_DIR) || file.includes('_originais') || !SKIN_EXT.test(file)) return
+        if (!file.startsWith(SKINS_DIR) || file.includes('_originais') || !(SKIN_EXT.test(file) || file.endsWith('nomes.json'))) return
         const mod = server.moduleGraph.getModuleById(RID)
         if (mod) server.moduleGraph.invalidateModule(mod)
         server.ws.send({ type: 'full-reload' })

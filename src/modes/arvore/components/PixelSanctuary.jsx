@@ -24,9 +24,16 @@ import { tx, useLanguage } from "../../../i18n/index.jsx";
 import { sfx } from "../lib/sound";
 import { CAN_COLORS, CAN_PIXELS, EXTRA_SCENES, imageToCanvas, itemSkinPath, loadSkinImage, npcSkinPath, sceneSkinPath, skinImg, skinUrl, hasSkin } from "../../../shared/skins.js";
 import { SEASONS, seasonOf, setSanctuary } from "./Sanctuary.jsx";
-import TouchPad from "./TouchPad.jsx";
+import TouchPad, { arcLayout } from "./TouchPad.jsx";
 import PixelSceneEditor from "./PixelSceneEditor.jsx";
 import { artKey, blobToCanvas, loadDevData, solidKey, spotsKey } from "./sanctuaryDevStore.js";
+import { APPLE, CHEST_MAX, EDIBLE, appleCount, chestTotal, eatItem, fromChest, pickApple, toChest } from "../lib/garden.js";
+import { POLE_MAX_ANG, POLE_X, appleSpots, drawApples, drawPole, drawPoleRest, poleMouth } from "./appleTree.js";
+import { itemName } from "../../../shared/names.js";
+import { ORES, TOOL_LEVELS, WOODS, chopTree, mineOre, minedToday, oreHits, plantTree, sellToSmith, smithPrice, todayKey, toolLevel, treeHits, treeStage, upgradeTool, woodsTrees, oreTypeAt } from "../lib/garden.js";
+import { FORGE_X, SMITH, buildForge, buildForgeFront } from "./villageWorld.js";
+import { IN as ZIN, ORE_SPOTS, TREE_SPOTS, ZH, ZONE_EXIT_Y, ZONE_START, ZW, buildMine, buildWoods, drawOre, drawTorchFlames, drawWoodTree, isZoneGate, oreAt, treeAt, zoneSolid } from "./zonesWorld.js";
+import { heldDrawing } from "./heldItems.jsx";
 import { CAN_MAX, CROPS, CROP_IDS, FISH, FISH_IDS, INV_SIZE, ORBS, ORB_IDS, addFish, buySeed, equipRing, giveOrb, pickFish, sellItem, countItem, harvestAt, isWet, itemInfo, loadGarden, moveSlot, nextSeed, plantAt, refillCan, saveGarden, sell, stageOf, tickGarden, waterAt } from "../lib/garden.js";
 import { WEATHER_TEXT, weatherAt } from "../lib/weather.js";
 import { classFor } from "../../../atualizacao2_0/HeroModels.js";
@@ -80,6 +87,10 @@ import {
   updateFish,
   drawGardenPlants,
   drawLakeFront,
+  hasWorks,
+  MILL_X,
+  MINE_X,
+  villageSignX,
   drawNight,
   drawPendulum,
   drawRoomWindow,
@@ -156,7 +167,11 @@ export const isNightNow = (mode) => (mode === "noite" ? true : mode === "dia" ? 
 
 // onde o personagem estava ao sair do Santuário (vila e loja não contam)
 const PLACE_KEY = "pw-last-place";
-const KEEP_PLACES = ["out", "in", "farm", "canopy"];
+const KEEP_PLACES = ["out", "in", "farm", "mine", "woods", "canopy"];
+// lugares vistos de cima (anda nas 4 direções): horta, mina e madeireira
+const TOP_PLACES = ["farm", "mine", "woods"];
+const isTop = (w) => TOP_PLACES.includes(w);
+const TOP_EXIT = { farm: "garden", mine: "mine", woods: "mill" };
 function readPlace() {
   try {
     const v = JSON.parse(localStorage.getItem(PLACE_KEY));
@@ -195,20 +210,46 @@ export function spotsFor(kind, data) {
     const o = rec && rec.map && rec.map[s.id];
     return o ? { ...s, x: o.x, y: o.y } : s;
   });
-  // caminho para a vila: no fim do mapa, à esquerda
-  const left = SCENES[kind].bounds[0];
-  return [...list, { id: "toVillage", where: "out", x: left + 14, y: GROUND, w: 40, label: "Ir para a vila", act: "toVillage" }, ...VILLAGE_SPOTS, ...CANOPY_SPOTS];
+  // caminho para a vila: na placa do lado esquerdo da horta; mais para lá, a mina e a madeireira
+  const works = hasWorks(kind)
+    ? [
+        { id: "mine", where: "out", x: MINE_X, y: GROUND, w: 30, label: "Entrar na mina", act: "toMine" },
+        { id: "mill", where: "out", x: MILL_X, y: GROUND, w: 30, label: "Entrar na madeireira", act: "toWoods" }
+      ]
+    : [];
+  return [
+    ...list,
+    { id: "toVillage", where: "out", x: villageSignX(kind) - 2, y: GROUND, w: 40, label: "Ir para a vila", act: "toVillage" },
+    ...works,
+    { id: "applePole", where: "out", x: POLE_X + 6, y: GROUND, w: 36, label: "Pegar a vara de colher maçãs", act: "pole" },
+    ...VILLAGE_SPOTS,
+    ...CANOPY_SPOTS
+  ];
 }
 
 const FACE = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const FARM_REACH = 3; // o mouse alcança até 3 quadradinhos do personagem
 // distância do personagem até o meio do quadradinho (justo mesmo parado na divisa)
 const farmInReach = (c, r, p) => Math.abs((c + 0.5) * 32 - p.fx) <= (FARM_REACH + 0.6) * 32 && Math.abs((r + 0.5) * 32 - (p.fy - 4)) <= (FARM_REACH + 0.6) * 32;
-const TOOLS = [
-  { id: "hand", key: "1", icon: "", label: "Colher / usar" },
-  { id: "seed", key: "2", icon: "🌱", label: "Plantar" },
-  { id: "can", key: "3", icon: "💧", label: "Regador" }
-];
+// barra de itens (roda do mouse ou clique): 5 fixos + a 1ª fileira do inventário
+// 1 = interagir · 2 = usar o que está na mão · 3 = comer / consumir
+const HOT_FIXED = ["weapon", "pick", "axe", "can", "rod", "seed"];
+const HOT_SEED = HOT_FIXED.indexOf("seed");
+const HOT_LEN = HOT_FIXED.length + 4;
+const HOT_KEY = "pw-hotbar";
+const HOT_ON_KEY = "pw-hotbar-on";
+const HIT_EVERY = 430; // segurando: um golpe a cada 0,43 s
+const RUN = 1.5; // toque duplo na direção: corre 1,5x
+const DOUBLE_TAP = 300;
+// ataque de cada classe (Num 2)
+const ATTACK = { wizard: "spell", archer: "arrow", warrior: "sword", elf: "leaves" };
+const heldAt = (i, g, where) => {
+  // na madeireira, o espaço da semente vira a muda de árvore
+  if (where === "woods" && HOT_FIXED[i] === "seed") return { id: "item", item: { id: "wood:muda", n: countItem(g, "wood:muda") }, info: itemInfo("wood:muda") };
+  if (i < HOT_FIXED.length) return { id: HOT_FIXED[i] };
+  const s = g.inv[i - HOT_FIXED.length];
+  return s ? { id: "item", item: s, info: itemInfo(s.id) } : { id: "empty" };
+};
 
 export default function PixelSanctuary({ prefs }) {
   useLanguage();
@@ -249,7 +290,27 @@ export default function PixelSanctuary({ prefs }) {
   const [joy, setJoy] = useState(() => IS_TOUCH && readLS(JOY_KEY, "0") === "1");
   const [devData, setDevData] = useState({});
   const [layers, setLayers] = useState(null);
-  const [tool, setTool] = useState("hand");
+  const [hot, setHotState] = useState(() => clamp(parseInt(readLS(HOT_KEY, "0"), 10) || 0, 0, HOT_LEN - 1));
+  const hotRef = useRef(hot);
+  hotRef.current = hot;
+  const setHot = useCallback((i) => {
+    const n = ((i % HOT_LEN) + HOT_LEN) % HOT_LEN;
+    hotRef.current = n;
+    setHotState(n);
+    writeLS(HOT_KEY, String(n));
+  }, []);
+  // vara de colher maçãs: held = na mão · ang = inclinação (← →)
+  const pole = useRef({ held: false, ang: 0, apple: -9, msgAt: 0 });
+  const [poleHeld, setPoleHeld] = useState(false);
+  const swingAt = useRef(-9);
+  // barra de itens escondida até apertar o 8 do teclado da direita
+  const [hotOn, setHotOn] = useState(() => readLS(HOT_ON_KEY, "0") === "1");
+  const hotOnRef = useRef(hotOn);
+  hotOnRef.current = hotOn;
+  const shots = useRef([]); // flechas, feitiços e folhas voando
+  const lastAttack = useRef(-9);
+  const [chestOpen, setChestOpen] = useState(false);
+  const [forgeOpen, setForgeOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [cine, setCine] = useState(() => ({ ...CINE.santuario, id: Date.now() }));
   const cineRef = useRef(cine);
@@ -313,6 +374,16 @@ export default function PixelSanctuary({ prefs }) {
     };
   }, []);
 
+  useEffect(() => {
+    const onG = () => {
+      const g = tickGarden(loadGarden(), Date.now(), seasonRef.current);
+      gardenRef.current = g;
+      setGardenState(g);
+    };
+    window.addEventListener("orbe-garden-changed", onG);
+    return () => window.removeEventListener("orbe-garden-changed", onG);
+  }, []);
+
   const st = useRef(null);
   if (!st.current) {
     st.current = { where: "out", x: TX + 112, y: GROUND, vx: 0, vy: 0, air: false, swim: false, coyote: 0, buffer: 0, climb: null, busy: false, face: 1, pose: "idle", analog: 0, analogY: 0, fx: FARM_START.x, fy: FARM_START.y, fdir: "up", moving: false };
@@ -328,11 +399,17 @@ export default function PixelSanctuary({ prefs }) {
     return { far: buildFar(kind, season), mid: buildMid(kind, season), world: world.c, worldLights: world.lights, house: house.c, houseLights: house.lights, win: house.win };
   }, [kind, season]);
   const farmArt = useMemo(() => buildFarm(season), [season]);
+  const mineArt = useMemo(() => buildMine(), []);
+  const woodsArt = useMemo(() => buildWoods(season), [season]);
+  const zoneHits = useRef({}); // golpes da picareta / do machado ("mine:3": 2)
+  const shakeAt = useRef({ key: "", t: -9 });
+  const darkRef = useRef(null);
   // vila e lojinha (o fundo da vila é sempre a floresta)
   const villageArt = useMemo(() => {
     const v = buildVillage(season);
     const sh = buildShop(season);
-    return { far: buildFar("campo", season), mid: buildMid("campo", season), world: v.c, lights: v.lights, shop: sh.c, shopLights: sh.lights, shopFront: buildShopFront() };
+    const fg = buildForge(season);
+    return { far: buildFar("campo", season), mid: buildMid("campo", season), world: v.c, lights: v.lights, shop: sh.c, shopLights: sh.lights, shopFront: buildShopFront(), forge: fg.c, forgeLights: fg.lights, forgeFront: buildForgeFront() };
   }, [season]);
   const villageGrids = useMemo(() => ({ village: villageSolid(), shop: shopSolid(), canopy: canopySolid() }), []);
   // topo da copa
@@ -401,7 +478,7 @@ export default function PixelSanctuary({ prefs }) {
   const spots = useMemo(() => spotsFor(kind, devData), [kind, devData]);
 
   const artRef = useRef({});
-  artRef.current = { layers, kind, season, grids, spots, farmArt, lake: lakeOf(kind), villageArt, villageGrids, canopyArt };
+  artRef.current = { layers, kind, season, grids, spots, farmArt, mineArt, woodsArt, lake: lakeOf(kind), villageArt, villageGrids, canopyArt };
 
   useEffect(() => {
     const save = () => savePlace(st.current);
@@ -465,9 +542,10 @@ export default function PixelSanctuary({ prefs }) {
   // onde a câmera quer ficar (sem o arrasto do mouse)
   const camBase = (p, v) => {
     const { cw, ch } = v;
-    if (p.where === "farm") {
-      const cam = FW <= cw ? (FW - cw) / 2 : clamp(p.fx - cw / 2, 0, FW - cw);
-      const camY = FH <= ch ? (FH - ch) / 2 : clamp(p.fy - 24 - ch / 2, 0, FH - ch);
+    if (isTop(p.where)) {
+      const [MW, MH] = p.where === "farm" ? [FW, FH] : [ZW, ZH];
+      const cam = MW <= cw ? (MW - cw) / 2 : clamp(p.fx - cw / 2, 0, MW - cw);
+      const camY = MH <= ch ? (MH - ch) / 2 : clamp(p.fy - 24 - ch / 2, 0, MH - ch);
       return { cam, top: -camY };
     }
     const worldW = p.where === "out" ? OUT_W : p.where === "village" ? VILLAGE_W : p.where === "canopy" ? CANOPY_W : IN_W;
@@ -480,11 +558,12 @@ export default function PixelSanctuary({ prefs }) {
   };
   const camClamp = (p, v, cam, top) => {
     const { cw, ch } = v;
-    if (p.where === "farm") {
+    if (isTop(p.where)) {
       const camY = -top;
+      const [MW, MH] = p.where === "farm" ? [FW, FH] : [ZW, ZH];
       return {
-        cam: FW <= cw ? (FW - cw) / 2 : clamp(cam, -40, FW - cw + 40),
-        top: -(FH <= ch ? (FH - ch) / 2 : clamp(camY, -40, FH - ch + 40))
+        cam: MW <= cw ? (MW - cw) / 2 : clamp(cam, -40, MW - cw + 40),
+        top: -(MH <= ch ? (MH - ch) / 2 : clamp(camY, -40, MH - ch + 40))
       };
     }
     const worldW = p.where === "out" ? OUT_W : p.where === "village" ? VILLAGE_W : p.where === "canopy" ? CANOPY_W : IN_W;
@@ -590,8 +669,10 @@ export default function PixelSanctuary({ prefs }) {
     const p = st.current;
     if (p.busy) return;
     sfx.play("close");
+    const exitId = TOP_EXIT[p.where] || "garden";
+    zoneHits.current = {};
     transition((q, list) => {
-      const t = list.find((s) => s.id === "garden");
+      const t = list.find((s) => s.id === exitId) || list.find((s) => s.id === "garden");
       q.where = "out";
       q.x = t.x;
       q.y = t.y;
@@ -608,32 +689,32 @@ export default function PixelSanctuary({ prefs }) {
         if (idx >= 0) {
           const res = updateGarden((g) => harvestAt(g, idx));
           if (res.ok) {
-            sfx.play("save");
+            sfx.play("pop");
             say(`${CROPS[res.crop].icon} ${tx("Colheu")} ${tx(CROPS[res.crop].name).toLowerCase()}!`);
           } else if (res.msg) say(tx(res.msg));
-          else say(tx("Terra vazia: plante com o 2"));
+          else say(tx("Terra vazia: escolha a semente na barra e aperte Num3"));
           return;
         }
-        if (isWell(c, r)) return say(tx("Encha o regador com o 3"));
+        if (isWell(c, r)) return say(tx("Com o regador na mão, aperte Num3 para encher"));
         return;
       }
       if (toolId === "seed") {
         if (idx < 0) return say(tx("Plante na terra arada dos canteiros"));
         const res = updateGarden((g) => plantAt(g, idx));
-        if (res.ok) sfx.play("grow");
+        if (res.ok) sfx.play("dig");
         else if (res.msg) say(tx(res.msg));
         return;
       }
       if (toolId === "can") {
         if (isWell(c, r)) {
           updateGarden((g) => ({ g: refillCan(g), ok: true }));
-          sfx.play("drop");
+          sfx.play("splash");
           return say(`💧 ${tx("Regador cheio!")}`);
         }
         if (idx < 0) return say(tx("Regue a terra dos canteiros (ou encha no poço)"));
         const res = updateGarden((g) => waterAt(g, idx, seasonRef.current));
         if (res.ok) {
-          sfx.play("drop");
+          sfx.play("water");
           const now = performance.now() / 1000;
           for (let k = 0; k < 8; k++) splashes.current.push({ x: c * FT + 8 + Math.random() * 16, y: r * FT + 10 + Math.random() * 10, vy: -20 - Math.random() * 25, vx: -10 + Math.random() * 20, t0: now });
         } else if (res.msg) say(tx(res.msg));
@@ -641,6 +722,74 @@ export default function PixelSanctuary({ prefs }) {
     },
     [leaveFarm, say, updateGarden]
   );
+  // picareta na mina, machado e muda na madeireira
+  const zoneUse = (h, c, r) => {
+    const p = st.current;
+    const zone = p.where;
+    const G = gardenRef.current;
+    const now = Date.now();
+    const chips = (col) => {
+      const t0 = performance.now() / 1000;
+      for (let k = 0; k < 7; k++) splashes.current.push({ x: c * FT + 8 + Math.random() * 16, y: r * FT + 8 + Math.random() * 12, vy: -30 - Math.random() * 30, vx: -18 + Math.random() * 36, t0, col });
+    };
+    if (isZoneGate(c, r)) return leaveFarm();
+    if (zone === "mine") {
+      const i = oreAt(c, r);
+      if (i < 0 || minedToday(G, now).includes(i)) return say(tx(h.tool === "pick" ? "Bata a picareta num minério" : "Aqui só se usa a picareta (escolha na barra)"));
+      if (h.tool !== "pick") return say(tx("Escolha a picareta na barra para quebrar o minério"));
+      const type = oreTypeAt(todayKey(now), i);
+      const key = `mine:${i}`;
+      const n = (zoneHits.current[key] || 0) + 1;
+      shakeAt.current = { key, t: performance.now() / 1000 };
+      chips(ORES[type].color === "#111827" ? "#4b5563" : ORES[type].color);
+      if (n < oreHits(G, type)) {
+        zoneHits.current[key] = n;
+        return sfx.play("clink");
+      }
+      delete zoneHits.current[key];
+      const res = updateGarden((g) => mineOre(g, i, now));
+      if (res.ok) {
+        sfx.play("crack");
+        say(`+1 ${tx(ORES[res.type].name)}`);
+      } else if (res.msg) say(tx(res.msg));
+      return;
+    }
+    // madeireira
+    const i = treeAt(c, r);
+    if (i < 0) return say(tx("Use o machado nas árvores (e plante mudas nos tocos)"));
+    const trees = woodsTrees(G, TREE_SPOTS.length);
+    const stage = treeStage(trees[i], now);
+    // no toco: planta uma muda do inventário (não precisa estar na mão)
+    if (stage < 0 || (h.id === "item" && h.item.id === "wood:muda")) {
+      if (stage >= 0) return say(tx("Já tem árvore aqui"));
+      // acabou de derrubar: não planta sem querer com o Num3 segurado
+      const holdingMuda = h.id === "item" && h.item.id === "wood:muda";
+      if (!holdingMuda && performance.now() - (zoneHits.current.felledAt || 0) < 1500) return;
+      const res = updateGarden((g) => plantTree(g, i, TREE_SPOTS.length, now));
+      if (res.ok) {
+        sfx.play("dig");
+        say(tx("Muda plantada! Em 3 dias vira árvore"));
+      } else if (res.msg) say(tx(res.msg));
+      return;
+    }
+    if (h.tool !== "axe") return say(tx("Escolha o machado na barra para cortar"));
+    if (stage < 3) return say(`${tx("Ainda crescendo")}: ${tx(["Muda", "Broto", "Árvore jovem"][stage])}`);
+    const key = `woods:${i}`;
+    const n = (zoneHits.current[key] || 0) + 1;
+    shakeAt.current = { key, t: performance.now() / 1000 };
+    chips("#c48a52");
+    if (n < treeHits(G)) {
+      zoneHits.current[key] = n;
+      return sfx.play("chop");
+    }
+    delete zoneHits.current[key];
+    const res = updateGarden((g) => chopTree(g, i, TREE_SPOTS.length));
+    zoneHits.current.felledAt = performance.now();
+    if (res.ok) {
+      sfx.play("fall");
+      say(`+${res.wood} ${tx("madeira")}${res.muda ? ` · +${res.muda} ${tx(res.muda > 1 ? "mudas" : "muda")}` : ""}`);
+    } else if (res.msg) say(tx(res.msg));
+  };
   const farmTarget = () => {
     const p = st.current;
     const c = Math.floor(p.fx / FT);
@@ -649,7 +798,6 @@ export default function PixelSanctuary({ prefs }) {
     return { c: c + dx, r: r + dy };
   };
   const farmKey = (toolId) => {
-    setTool(toolId);
     const tgt = farmTarget();
     farmUse(toolId, tgt.c, tgt.r);
   };
@@ -661,11 +809,25 @@ export default function PixelSanctuary({ prefs }) {
     const wrap = wrapRef.current;
     if (!wrap) return undefined;
     const ui = (e) => e.target.closest && e.target.closest(".pw-panel, .pw-joy, .sanc-pad, .pw-hotbar, .pw-joy-toggle, .pw-fishgame, .pw-inv, .pw-shop, button");
+    let wheelAcc = 0;
+    let wheelT = 0;
     const onWheel = (e) => {
-      if (ui(e)) return;
+      if (e.target.closest && e.target.closest(".pw-panel, .pw-inv, .pw-shop, .pw-fishgame, .sanc-pad, .pw-joy")) return;
       e.preventDefault();
-      const r = wrap.getBoundingClientRect();
-      setZoom(zoomRef.current * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX - r.left, e.clientY - r.top);
+      if (e.ctrlKey || e.metaKey) {
+        // Ctrl + roda (ou pinça no touchpad): zoom
+        const r = wrap.getBoundingClientRect();
+        setZoom(zoomRef.current * Math.exp(-e.deltaY * (Math.abs(e.deltaY) < 30 ? 0.01 : 0.0018)), e.clientX - r.left, e.clientY - r.top);
+        return;
+      }
+      const now = performance.now();
+      if (now - wheelT > 350) wheelAcc = 0;
+      wheelT = now;
+      wheelAcc += e.deltaY || e.deltaX;
+      if (Math.abs(wheelAcc) >= 40) {
+        hotStepRef.current(Math.sign(wheelAcc));
+        wheelAcc = 0;
+      }
     };
     const touches = new Map();
     let pinch = null;
@@ -682,6 +844,24 @@ export default function PixelSanctuary({ prefs }) {
         return;
       }
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+      // segurando o clique na mina/madeireira: continua batendo no mesmo lugar
+      if (isTop(st.current.where) && st.current.where !== "farm") {
+        const d0 = drag;
+        const fire = () => {
+          if (d0.moved || drag !== d0) return;
+          const v = view.current;
+          const r = wrap.getBoundingClientRect();
+          const c = Math.floor((v.cam + (d0.sx - r.left) / v.s) / FT);
+          const row = Math.floor(((d0.sy - r.top) / v.s - v.top) / FT);
+          if (farmInReach(c, row, st.current)) farmToolRef.current(c, row);
+        };
+        d0.holdT = setTimeout(() => {
+          if (d0.moved || drag !== d0) return;
+          d0.held = true;
+          fire();
+          d0.rep = setInterval(fire, HIT_EVERY);
+        }, 380);
+      }
     };
     const onMove = (e) => {
       if (!touches.has(e.pointerId)) return;
@@ -709,8 +889,10 @@ export default function PixelSanctuary({ prefs }) {
       touches.delete(e.pointerId);
       if (touches.size < 2) pinch = null;
       if (drag && drag.id === e.pointerId) {
+        clearTimeout(drag.holdT);
+        clearInterval(drag.rep);
         // clique sem arrastar na horta: usa a ferramenta no quadradinho
-        if (!drag.moved && st.current.where === "farm") {
+        if (!drag.moved && !drag.held && isTop(st.current.where)) {
           const v = view.current;
           const r = wrap.getBoundingClientRect();
           const wx = v.cam + (e.clientX - r.left) / v.s;
@@ -732,7 +914,7 @@ export default function PixelSanctuary({ prefs }) {
       }
     };
     const onHover = (e) => {
-      if (st.current.where !== "farm") return;
+      if (!isTop(st.current.where)) return;
       const v = view.current;
       const r = wrap.getBoundingClientRect();
       hoverTile.current = { c: Math.floor((v.cam + (e.clientX - r.left) / v.s) / FT), r: Math.floor(((e.clientY - r.top) / v.s - v.top) / FT) };
@@ -763,13 +945,39 @@ export default function PixelSanctuary({ prefs }) {
     };
   }, [setZoom, say]);
   const farmToolRef = useRef(() => {});
-  farmToolRef.current = (c, r) => farmUse(tool, c, r);
+  // clique num quadradinho da horta: usa o item da mão (regador, semente) ou colhe
+  farmToolRef.current = (c, r) => {
+    const h = toolOfHeld();
+    if (st.current.where !== "farm") return h.tool === "weapon" ? swing() : zoneUse(h, c, r);
+    if (h.tool === "weapon") return swing();
+    if (h.seed && h.seed !== gardenRef.current.seed) updateGarden((g) => ({ g: { ...g, seed: h.seed }, ok: true }));
+    farmUse(h.tool === "seed" || h.tool === "can" ? h.tool : "hand", c, r);
+  };
+  const hotStepRef = useRef(() => {});
+  hotStepRef.current = (d) => hotPickRef.current(hotRef.current + d);
+  // escolheu um espaço (1 a 9 e 0 de cima, roda ou clique); com a barra escondida, mostra o nome
+  const hotPickRef = useRef(() => {});
+  hotPickRef.current = (i) => {
+    setHot(i);
+    sfx.play("tick");
+    if (!hotOnRef.current) say(hotLabelRef.current(heldAt(((i % HOT_LEN) + HOT_LEN) % HOT_LEN, gardenRef.current, st.current.where)));
+  };
+  const toggleHotRef = useRef(() => {});
+  toggleHotRef.current = () => {
+    const v = !hotOnRef.current;
+    hotOnRef.current = v;
+    setHotOn(v);
+    writeLS(HOT_ON_KEY, v ? "1" : "0");
+    sfx.play(v ? "open" : "close");
+  };
+  const hotLabelRef = useRef(() => "");
 
   // joystick: limpa os botões de baixo
   useEffect(() => {
     const html = document.documentElement;
     html.classList.toggle("pw-joy-on", joy);
-    return () => html.classList.remove("pw-joy-on");
+    html.classList.toggle("pw-sanct-touch", IS_TOUCH);
+    return () => html.classList.remove("pw-joy-on", "pw-sanct-touch");
   }, [joy]);
 
   /* ---------- ações (fora e dentro de casa) ---------- */
@@ -780,7 +988,7 @@ export default function PixelSanctuary({ prefs }) {
       const find = (list, id) => list.find((q) => q.id === id);
       switch (s.act) {
         case "enter":
-          sfx.play("open");
+          sfx.play("door");
           transition((q, list) => {
             const t = find(list, "exit");
             q.where = "in";
@@ -790,7 +998,7 @@ export default function PixelSanctuary({ prefs }) {
           });
           break;
         case "exit":
-          sfx.play("close");
+          sfx.play("door");
           transition((q, list) => {
             const t = find(list, "door");
             q.where = "out";
@@ -800,7 +1008,7 @@ export default function PixelSanctuary({ prefs }) {
           });
           break;
         case "deckOut":
-          sfx.play("open");
+          sfx.play("door");
           transition((q, list) => {
             const t = find(list, "deckdoor");
             q.where = "out";
@@ -810,7 +1018,7 @@ export default function PixelSanctuary({ prefs }) {
           });
           break;
         case "deckIn":
-          sfx.play("close");
+          sfx.play("door");
           transition((q, list) => {
             const t = find(list, "deck");
             q.where = "in";
@@ -872,13 +1080,13 @@ export default function PixelSanctuary({ prefs }) {
           sfx.play("rustle");
           transition((q) => {
             q.where = "out";
-            q.x = SCENES[artRef.current.kind].bounds[0] + 40;
+            q.x = villageSignX(artRef.current.kind) + 24;
             q.y = GROUND;
             q.face = 1;
           });
           break;
         case "toShop":
-          sfx.play("open");
+          sfx.play("door");
           transition((q) => {
             q.where = "shop";
             q.x = 82;
@@ -887,13 +1095,37 @@ export default function PixelSanctuary({ prefs }) {
           });
           break;
         case "fromShop":
-          sfx.play("close");
+          sfx.play("door");
           transition((q) => {
             q.where = "village";
             q.x = SHOP_TREE_X;
             q.y = GROUND;
             q.face = 1;
           });
+          break;
+        case "toForge":
+          sfx.play("door");
+          transition((q) => {
+            q.where = "forge";
+            q.x = 82;
+            q.y = 212;
+            q.face = 1;
+          });
+          break;
+        case "fromForge":
+          sfx.play("door");
+          transition((q) => {
+            q.where = "village";
+            q.x = FORGE_X + 14;
+            q.y = GROUND;
+            q.face = 1;
+          });
+          break;
+        case "smith":
+          sfx.play("open");
+          keys.current.clear();
+          setBubble({ npc: SMITH.id, text: SMITH.lines[Math.floor(Math.random() * SMITH.lines.length)], until: Date.now() + 3200 });
+          setForgeOpen(true);
           break;
         case "trade":
           sfx.play("open");
@@ -908,7 +1140,7 @@ export default function PixelSanctuary({ prefs }) {
             const g = gardenRef.current;
             if (!g.orbs || !g.orbs.casa) {
               updateGarden((g2) => giveOrb(g2, "casa"));
-              sfx.play("grow");
+              sfx.play("magic");
               setBubble({ npc: n.id, text: "Tome, jovem: o Orbe Casateleportador! Já coloquei no seu anel. Aperte 6 para voltar para casa.", until: Date.now() + 5200 });
               say(`🔮 ${tx("Você ganhou o Orbe Casateleportador!")}`);
               break;
@@ -921,6 +1153,36 @@ export default function PixelSanctuary({ prefs }) {
           setBubble({ npc: n.id, text: n.lines[Math.floor(Math.random() * n.lines.length)], until: Date.now() + 3500 });
           break;
         }
+        case "pole": {
+          const P = pole.current;
+          sfx.play("branch");
+          if (P.held) {
+            P.held = false;
+            setPoleHeld(false);
+            say(tx("Vara guardada"));
+          } else {
+            P.held = true;
+            P.ang = 0;
+            keys.current.clear();
+            setPoleHeld(true);
+            say(tx("← → inclinar a vara · A D andar · 1 guardar"));
+          }
+          break;
+        }
+        case "toMine":
+        case "toWoods":
+          sfx.play(s.act === "toMine" ? "door" : "rustle");
+          keys.current.clear();
+          pole.current.held = false;
+          setPoleHeld(false);
+          zoneHits.current = {};
+          transition((q) => {
+            q.where = s.act === "toMine" ? "mine" : "woods";
+            q.fx = ZONE_START.x;
+            q.fy = ZONE_START.y;
+            q.fdir = "up";
+          });
+          break;
         case "farm":
           sfx.play("rustle");
           keys.current.clear();
@@ -941,6 +1203,15 @@ export default function PixelSanctuary({ prefs }) {
           p.climb = { y0: p.y, y1: other.y, t: 0 };
           break;
         }
+        case "soon":
+          sfx.play("tick");
+          say(`${tx(s.what || "Isso")} ${tx("ainda está fechada. Em breve!")}`);
+          break;
+        case "chest":
+          sfx.play("open");
+          keys.current.clear();
+          setChestOpen(true);
+          break;
         case "hero":
           sfx.play("open");
           window.dispatchEvent(new Event("orbe-open-hero-menu"));
@@ -991,7 +1262,7 @@ export default function PixelSanctuary({ prefs }) {
     const F = fishing.current;
     const now = performance.now() / 1000;
     if (F.phase === "idle") {
-      if (!canFish()) return say(tx("Vá até a beira do lago para pescar (5)"));
+      if (!canFish()) return say(tx("Vá até a beira do lago para pescar"));
       keys.current.clear();
       fishing.current = { phase: "charge", t0: now };
       return;
@@ -1018,11 +1289,99 @@ export default function PixelSanctuary({ prefs }) {
       fishing.current = { phase: "idle" };
       return say(tx(power < 0.5 ? "Fraco demais: o anzol caiu na terra" : "Longe demais!"));
     }
-    sfx.play("rustle");
+    sfx.play("cast");
     fishing.current = { phase: "cast", t0: now, bx, power };
   };
   const fishApi = useRef({});
   fishApi.current = { press: fishPress, release: fishRelease };
+
+  /* ---------- barra de itens: 2 usa o que está na mão, 3 come ---------- */
+  const toolOfHeld = () => {
+    const h = heldAt(hotRef.current, gardenRef.current, st.current.where);
+    if (h.id === "item" && h.info.kind === "seed") return { ...h, tool: "seed", seed: h.info.crop.id };
+    if (h.id === "empty") return { ...h, tool: "hand" };
+    return { ...h, tool: h.id };
+  };
+  const swing = () => {
+    swingAt.current = performance.now() / 1000;
+    sfx.play("swing");
+  };
+  const heroClsRef = useRef(hero.cls);
+  heroClsRef.current = hero.cls;
+  // Num 2: ataca com a arma da classe (arqueiro: flecha · mago: feitiço · guerreiro: espada · elfa: folhas)
+  const attack = () => {
+    const now = performance.now() / 1000;
+    if (now - lastAttack.current < 0.32) return;
+    lastAttack.current = now;
+    const h = toolOfHeld();
+    const p = st.current;
+    if (h.tool !== "weapon") return swing(); // sem a arma: bate com o que tem na mão
+    const kind = ATTACK[heroClsRef.current] || "sword";
+    if (kind === "sword") return swing();
+    const farm = isTop(p.where);
+    const [dx, dy] = farm ? FACE[p.fdir] || FACE.down : [p.face || 1, 0];
+    const x = farm ? p.fx : p.x;
+    const y = farm ? p.fy - 14 : p.y - 24;
+    const speed = kind === "arrow" ? 280 : kind === "spell" ? 170 : 150;
+    shots.current.push({ kind, x: x + dx * 8, y, vx: dx * speed, vy: dy * speed + (kind === "arrow" && !farm ? -45 : 0), t0: now, where: p.where, grav: kind === "arrow" && !farm });
+    sfx.play(kind === "arrow" ? "bow" : kind === "spell" ? "spell" : "leaves");
+  };
+  // Num 3: usa o item da mão (joga a vara, rega, planta, come verduras e maçãs...)
+  const useItem = (phase = "down") => {
+    const h = toolOfHeld();
+    const p = st.current;
+    const farm = isTop(p.where);
+    if (farm && p.where !== "farm" && phase === "down" && h.tool !== "weapon" && !(h.id === "item" && EDIBLE[h.item.id])) {
+      const tgt = farmTarget();
+      return zoneUse(h, tgt.c, tgt.r);
+    }
+    if (h.tool === "rod") {
+      if (farm) return phase === "down" && say(tx("Pesque na beira do lago"));
+      return phase === "down" ? fishPress() : fishRelease();
+    }
+    if (phase !== "down") return;
+    if (h.tool === "weapon") return attack();
+    if (h.id === "item" && EDIBLE[h.item.id]) {
+      const r = updateGarden((g) => eatItem(g, h.item.id));
+      if (r.ok) {
+        sfx.play("eat");
+        say(`${tx("Nham! Comeu")}: ${tx(h.info.name).toLowerCase()}`);
+      }
+      return;
+    }
+    if (h.seed && h.seed !== gardenRef.current.seed) updateGarden((g) => ({ g: { ...g, seed: h.seed }, ok: true }));
+    if (farm) {
+      const tgt = farmTarget();
+      if (h.tool === "seed" || h.tool === "can" || h.tool === "hand") return farmUse(h.tool, tgt.c, tgt.r);
+    } else if (h.tool === "can") {
+      if (canFish()) {
+        updateGarden((g) => ({ g: refillCan(g), ok: true }));
+        sfx.play("splash");
+        return say(tx("Regador cheio!"));
+      }
+      return say(tx("Regue as plantas na horta (ou encha o regador na beira do lago)"));
+    } else if (h.tool === "seed") return say(tx("Plante na horta: entre pelo portão da horta"));
+    else if (h.tool === "pick") return say(tx("A picareta quebra os minérios da mina"));
+    else if (h.tool === "axe") return say(tx("O machado corta as árvores da madeireira"));
+    else if (h.tool === "hand") return say(tx("Mão vazia: escolha um item (1 a 9, roda do mouse ou a barra)"));
+    if (h.id === "item") return say(tx("Isso não dá para usar aqui: venda na lojinha da vila"));
+    if (h.id === "empty") say(tx("Espaço vazio na barra"));
+  };
+  const heldApi = useRef({});
+  // segurar Num3 (ou o mouse) com picareta/machado na mina/madeireira: continua batendo
+  const canRepeat = () => {
+    const w0 = st.current.where;
+    const t0 = toolOfHeld().tool;
+    return (w0 === "mine" && t0 === "pick") || (w0 === "woods" && t0 === "axe");
+  };
+  heldApi.current = { attack, use: useItem, canRepeat };
+  const holdHit = useRef(0);
+  const returnPole = () => {
+    pole.current.held = false;
+    setPoleHeld(false);
+    sfx.play("branch");
+    say(tx("Vara guardada"));
+  };
 
   /* ---------- orbe Casateleportador (tecla 6) ---------- */
   const useOrb = () => {
@@ -1038,7 +1397,9 @@ export default function PixelSanctuary({ prefs }) {
     setGazing(false);
     st.current.sitting = false;
     setSitting(false);
-    sfx.play("grow");
+    pole.current.held = false;
+    setPoleHeld(false);
+    sfx.play("magic");
     setOrbFlash(now);
     transition((q, list) => {
       const door = list.find((x) => x.id === "door");
@@ -1051,7 +1412,7 @@ export default function PixelSanctuary({ prefs }) {
   };
   const useOrbRef = useRef(useOrb);
   useOrbRef.current = useOrb;
-  const UPISH = ["up", "enter", "exit", "deckIn", "deckOut", "farm", "toCanopy"];
+  const UPISH = ["up", "enter", "exit", "deckIn", "deckOut", "farm", "toCanopy", "toMine", "toWoods"];
   const jump = () => {
     st.current.buffer = BUFFER;
   };
@@ -1065,59 +1426,106 @@ export default function PixelSanctuary({ prefs }) {
     if (s && s.act === "down") actRef.current(s);
   };
   const press1 = () => {
-    if (st.current.where === "farm") farmKeyRef.current("hand");
-    else if (spotRef.current) actRef.current(spotRef.current);
+    const s = spotRef.current;
+    const w0 = st.current.where;
+    if (w0 === "farm") farmKeyRef.current("hand");
+    else if (isTop(w0)) {
+      const tgt = farmTarget();
+      if (isZoneGate(tgt.c, tgt.r) || tgt.r > ZIN.r1) leaveFarm();
+      else say(tx(w0 === "mine" ? "Picareta na mão + Num3 quebra o minério · saída embaixo" : "Machado na mão + Num3 corta a árvore · saída embaixo"));
+    }
+    else if (pole.current.held && (!s || s.act === "pole")) returnPole();
+    else if (s) actRef.current(s);
   };
+  const press1Ref = useRef(press1);
+  press1Ref.current = press1;
 
   /* ---------- teclado ---------- */
   useEffect(() => {
     const blocked = (e) => e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target) || isTyping(document.activeElement) || modalOpen();
     const MOVE = { a: "a", d: "d", arrowleft: "a", arrowright: "d", w: "w", s: "s", arrowup: "w", arrowdown: "s" };
+    // teclado da direita (Num): ações · 1 a 9 e 0 de cima: escolhem o item da barra
+    // toque duplo na mesma direção: corre
+    let lastTap = { k: "", t: 0 };
+    const tapRun = (k) => {
+      const now = performance.now();
+      if (lastTap.k === k && now - lastTap.t < DOUBLE_TAP) st.current.run = true;
+      lastTap = { k, t: now };
+    };
+    const numOf = (e) => {
+      const m = /^Numpad(\d)$/.exec(e.code || "");
+      return m ? m[1] : null;
+    };
     const onDown = (e) => {
       if (blocked(e)) return;
       const raw = (e.key || "").toLowerCase();
-      const farm = st.current.where === "farm";
+      const code = e.code || "";
+      const num = numOf(e);
+      const dg = /^Digit(\d)$/.exec(code);
+      const farm = isTop(st.current.where);
       const stop = () => {
         e.preventDefault();
         e.stopImmediatePropagation();
       };
-      if (raw === "+" || raw === "=" || raw === "-" || raw === "0") {
+      const space = e.key === " " || code === "Space";
+      if (raw === "+" || raw === "=" || raw === "-" || code === "NumpadAdd" || code === "NumpadSubtract" || num === "0") {
         stop();
-        setZoom(raw === "0" ? 1 : zoomRef.current * (raw === "-" ? 1 / 1.25 : 1.25));
+        setZoom(num === "0" ? 1 : zoomRef.current * (raw === "-" || code === "NumpadSubtract" ? 1 / 1.25 : 1.25));
         return;
       }
-      // 6: orbe do anel (em qualquer lugar do Santuário)
-      if (raw === "6" || e.code === "Digit6" || e.code === "Numpad6") {
+      if (dg) {
+        stop();
+        if (!e.repeat) hotPickRef.current(dg[1] === "0" ? 9 : +dg[1] - 1);
+        return;
+      }
+      // Num 8: mostra / esconde a barra de itens
+      if (num === "8") {
+        stop();
+        if (!e.repeat) toggleHotRef.current();
+        return;
+      }
+      // Num 6: orbe do anel (em qualquer lugar do Santuário)
+      if (num === "6") {
         stop();
         if (!e.repeat) useOrbRef.current();
         return;
       }
-      // pesca: 5 mede a força e lança; no "!" aperta para fisgar; no minigame segura
       const fishPhase = fishing.current.phase;
-      if (raw === "5" || e.code === "Digit5" || e.code === "Numpad5") {
+      // Num 2: ataca
+      if (num === "2") {
         stop();
-        if (!e.repeat) fishApi.current.press();
+        if (!e.repeat) heldApi.current.attack();
         return;
       }
-      if (fishPhase === "game" && (e.key === " " || e.code === "Space" || raw === "1")) {
+      // Num 3: usa o item da mão (com a vara: lança, fisga e segura no minigame)
+      if (num === "3") {
+        stop();
+        if (!e.repeat) {
+          heldApi.current.use("down");
+          clearInterval(holdHit.current);
+          holdHit.current = setInterval(() => heldApi.current.canRepeat() && heldApi.current.use("down"), HIT_EVERY);
+        }
+        return;
+      }
+      if (fishPhase === "game" && (space || num === "1")) {
         stop();
         reelHold.current = true;
         return;
       }
-      if (fishPhase === "bite" && (e.key === " " || e.code === "Space" || raw === "1")) {
+      if (fishPhase === "bite" && (space || num === "1")) {
         stop();
         fishApi.current.press();
         return;
       }
       if (gaze.current.target === 1) {
-        if (["1", "escape", " ", "a", "d", "w", "s", "arrowleft", "arrowright", "arrowup", "arrowdown"].includes(raw) || e.code === "Digit1") {
+        if (num === "1" || ["escape", " ", "a", "d", "w", "s", "arrowleft", "arrowright", "arrowup", "arrowdown"].includes(raw)) {
           stop();
           gaze.current.target = 0;
           setGazing(false);
         }
         return;
       }
-      if (raw === "4" || e.code === "Digit4" || e.code === "Numpad4") {
+      if (num === "4") {
         stop();
         if (!e.repeat) {
           keys.current.clear();
@@ -1126,18 +1534,19 @@ export default function PixelSanctuary({ prefs }) {
         }
         return;
       }
+      if (num === "1") {
+        stop();
+        if (!e.repeat) press1Ref.current();
+        return;
+      }
+      if (num) return;
       if (farm) {
-        if (["1", "2", "3"].includes(raw) || ["Digit1", "Digit2", "Digit3", "Numpad1", "Numpad2", "Numpad3"].includes(e.code)) {
-          stop();
-          if (!e.repeat) farmKeyRef.current(TOOLS[(+raw || +e.code.slice(-1)) - 1].id);
-          return;
-        }
-        if (raw === "q" || raw === "tab") {
+        if ((raw === "q" || raw === "tab") && st.current.where === "farm") {
           stop();
           if (!e.repeat) {
             const res = updateGarden((g) => ({ g: nextSeed(g), ok: true }));
             sfx.play("tick");
-            setTool("seed");
+            setHot(HOT_SEED);
             say(`${CROPS[res.g.seed].icon} ${tx("Semente")}: ${tx(CROPS[res.g.seed].name)}`);
           }
           return;
@@ -1149,18 +1558,12 @@ export default function PixelSanctuary({ prefs }) {
         }
         if (MOVE[raw]) {
           stop();
+          if (!e.repeat) tapRun(MOVE[raw]);
           keys.current.add(MOVE[raw]);
         }
         return;
       }
       const s = spotRef.current;
-      if (raw === "1" || e.code === "Digit1" || e.code === "Numpad1") {
-        // perto de algo: interage
-        if (!s) return;
-        stop();
-        if (!e.repeat) actRef.current(s);
-        return;
-      }
       if (raw === "w" || raw === "arrowup") {
         stop();
         if (!e.repeat) upAction();
@@ -1173,9 +1576,16 @@ export default function PixelSanctuary({ prefs }) {
         }
         return;
       }
+      // com a vara na mão, ← e → inclinam (A e D continuam andando)
+      if (pole.current.held && (raw === "arrowleft" || raw === "arrowright")) {
+        stop();
+        keys.current.add(raw === "arrowleft" ? "tl" : "tr");
+        return;
+      }
       const k = { a: "a", d: "d", arrowleft: "a", arrowright: "d" }[raw];
       if (k) {
         stop();
+        if (!e.repeat) tapRun(k);
         keys.current.add(k);
         return;
       }
@@ -1187,12 +1597,25 @@ export default function PixelSanctuary({ prefs }) {
     const onUp = (e) => {
       const raw = (e.key || "").toLowerCase();
       const k = MOVE[raw];
-      if (k) keys.current.delete(k);
-      if (raw === "5" || e.code === "Digit5" || e.code === "Numpad5") fishApi.current.release();
-      if (e.key === " " || e.code === "Space" || raw === "1") reelHold.current = false;
-      if (st.current.where !== "farm" && (e.key === " " || e.code === "Space" || raw === "w" || raw === "arrowup") && st.current.vy < 0 && !st.current.swim) st.current.vy *= CUT_JUMP;
+      if (k) {
+        keys.current.delete(k);
+        if (!["a", "d", "w", "s"].some((x) => keys.current.has(x))) st.current.run = false;
+      }
+      if (raw === "arrowleft") keys.current.delete("tl");
+      if (raw === "arrowright") keys.current.delete("tr");
+      const num = numOf(e);
+      if (num === "3") {
+        clearInterval(holdHit.current);
+        heldApi.current.use("up");
+      }
+      if (e.key === " " || e.code === "Space" || num === "1") reelHold.current = false;
+      if (!isTop(st.current.where) && (e.key === " " || e.code === "Space" || raw === "w" || raw === "arrowup") && st.current.vy < 0 && !st.current.swim) st.current.vy *= CUT_JUMP;
     };
-    const clear = () => keys.current.clear();
+    const clear = () => {
+      keys.current.clear();
+      clearInterval(holdHit.current);
+      st.current.run = false;
+    };
     window.addEventListener("keydown", onDown, true);
     window.addEventListener("keyup", onUp, true);
     window.addEventListener("blur", clear);
@@ -1202,7 +1625,7 @@ export default function PixelSanctuary({ prefs }) {
       window.removeEventListener("blur", clear);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setZoom, leaveFarm, say, updateGarden]);
+  }, [setZoom, leaveFarm, say, updateGarden, setHot]);
 
   // janela de cenário (L ou o botão de layout)
   useEffect(() => {
@@ -1235,7 +1658,7 @@ export default function PixelSanctuary({ prefs }) {
         ? [artRef.current.grids.out, GRID_OUT]
         : p.where === "village"
           ? [artRef.current.villageGrids.village, GRID_VILLAGE]
-          : p.where === "shop"
+          : p.where === "shop" || p.where === "forge"
             ? [artRef.current.villageGrids.shop, GRID_SHOP]
             : p.where === "canopy"
               ? [artRef.current.villageGrids.canopy, GRID_CANOPY]
@@ -1256,7 +1679,7 @@ export default function PixelSanctuary({ prefs }) {
       }
       return false;
     };
-    const boundsOf = (p) => (p.where === "out" ? SCENES[artRef.current.kind].bounds : p.where === "village" ? VILLAGE_BOUNDS : p.where === "shop" ? SHOP_BOUNDS : p.where === "canopy" ? CANOPY_BOUNDS : IN_BOUNDS);
+    const boundsOf = (p) => (p.where === "out" ? SCENES[artRef.current.kind].bounds : p.where === "village" ? VILLAGE_BOUNDS : p.where === "shop" || p.where === "forge" ? SHOP_BOUNDS : p.where === "canopy" ? CANOPY_BOUNDS : IN_BOUNDS);
 
     // horta (vista de cima): anda nas 4 direções e bate na cerca, no poço...
     const farmHits = (x, y) => {
@@ -1266,7 +1689,11 @@ export default function PixelSanctuary({ prefs }) {
         [x - FOOT, y - 1],
         [x + FOOT, y - 1]
       ];
-      return pts.some(([px0, py0]) => farmSolid(Math.floor(px0 / FT), Math.floor(py0 / FT)));
+      const w0 = st.current.where;
+      if (w0 === "farm") return pts.some(([px0, py0]) => farmSolid(Math.floor(px0 / FT), Math.floor(py0 / FT)));
+      const G = gardenRef.current;
+      const ctx = { mined: minedToday(G), trees: woodsTrees(G, TREE_SPOTS.length), now: Date.now() };
+      return pts.some(([px0, py0]) => zoneSolid(w0, Math.floor(px0 / FT), Math.floor(py0 / FT), ctx));
     };
     const updateFarm = (dt) => {
       const p = st.current;
@@ -1279,7 +1706,7 @@ export default function PixelSanctuary({ prefs }) {
       const len = Math.hypot(dx, dy);
       p.moving = len > 0.05;
       if (!p.moving) return;
-      const k = (FARM_SPEED * dt * Math.min(1, len)) / len;
+      const k = (FARM_SPEED * (p.run ? RUN : 1) * dt * Math.min(1, len)) / len;
       const mx = dx * k;
       const my = dy * k;
       if (Math.abs(dx) >= Math.abs(dy)) {
@@ -1289,7 +1716,7 @@ export default function PixelSanctuary({ prefs }) {
       if (!farmHits(p.fx + mx, p.fy)) p.fx += mx;
       if (!farmHits(p.fx, p.fy + my)) p.fy += my;
       // saiu pela porteira
-      if (p.fy > 14 * FT - 6) leaveFarmRef.current();
+      if (p.fy > (p.where === "farm" ? 14 * FT - 6 : ZONE_EXIT_Y)) leaveFarmRef.current();
     };
 
     const update = (dt) => {
@@ -1297,7 +1724,12 @@ export default function PixelSanctuary({ prefs }) {
       if (modalOpen()) keys.current.clear();
       updateNpcs(dt);
       updateFishing(dt);
-      if (p.where === "farm") return updateFarm(dt);
+      // saiu do campo (casa, horta, vila...): a vara volta para o lugar
+      if (pole.current.held && p.where !== "out") {
+        pole.current.held = false;
+        setPoleHeld(false);
+      }
+      if (isTop(p.where)) return updateFarm(dt);
       if (p.climb) {
         p.climb.t += dt / CLIMB_TIME;
         const k = Math.min(1, p.climb.t);
@@ -1327,9 +1759,11 @@ export default function PixelSanctuary({ prefs }) {
         p.vy = 0;
       }
       const L = p.where === "out" ? artRef.current.lake : null;
+      const wasSwim = p.swim;
       p.swim = Boolean(L && p.x > L.x0 && p.x < L.x1 && p.y > LAKE_SURF + 3);
+      if (p.swim && !wasSwim) sfx.play("splash");
       let dir = p.busy ? 0 : (keys.current.has("d") ? 1 : 0) - (keys.current.has("a") ? 1 : 0);
-      let speed = MAX_SPEED * (p.swim ? SWIM_SPEED : 1);
+      let speed = MAX_SPEED * (p.swim ? SWIM_SPEED : p.run ? RUN : 1);
       if (!dir && !p.busy && p.analog) {
         dir = Math.sign(p.analog);
         speed *= Math.min(1, Math.abs(p.analog));
@@ -1380,12 +1814,14 @@ export default function PixelSanctuary({ prefs }) {
         if (!p.busy && p.buffer > 0) {
           p.vy = -SWIM_STROKE;
           p.buffer = 0;
+          sfx.play("water");
         }
         p.vy = Math.min(SWIM_SINK, p.vy + GRAVITY * 0.22 * dt);
       } else if (!p.busy && p.buffer > 0 && p.coyote > 0) {
         p.vy = -JUMP_SPEED;
         p.coyote = 0;
         p.buffer = 0;
+        sfx.play("jump");
       }
       if (!grounded || p.vy < 0) {
         if (!p.swim) p.vy += GRAVITY * (p.vy > 0 ? FALL_MULT : 1) * dt;
@@ -1395,6 +1831,7 @@ export default function PixelSanctuary({ prefs }) {
           const ty = p.y + dy / ny;
           if (boxHits(p, p.x, ty)) {
             if (dy > 0) p.y = Math.floor((ty + G.oy) / TILE) * TILE - G.oy;
+            if (dy > 0 && p.vy > 200) sfx.play("land");
             p.vy = 0;
             break;
           }
@@ -1404,10 +1841,43 @@ export default function PixelSanctuary({ prefs }) {
       p.air = !boxHits(p, p.x, p.y + 0.5);
       // caiu do mundo: volta para a porta
       if (p.y > VB + 60) {
-        const door = artRef.current.spots.find((s) => s.id === ({ out: "door", village: "home", shop: "shopexit" }[p.where] || "exit"));
+        const door = artRef.current.spots.find((s) => s.id === ({ out: "door", village: "home", shop: "shopexit", forge: "forgeexit" }[p.where] || "exit"));
         p.x = door.x + 30;
         p.y = door.y;
         p.vy = 0;
+      }
+      updatePole(p, dt);
+    };
+
+    // vara de colher maçãs: ← → inclinam; a cestinha pega a maçã que encostar
+    const updatePole = (p, dt) => {
+      const P = pole.current;
+      if (!P.held) return;
+      if (p.where !== "out" || p.swim) {
+        P.held = false;
+        setPoleHeld(false);
+        return;
+      }
+      const tilt = (keys.current.has("tr") ? 1 : 0) - (keys.current.has("tl") ? 1 : 0);
+      if (tilt) P.ang = clamp(P.ang + tilt * 1.3 * dt, -POLE_MAX_ANG, POLE_MAX_ANG);
+      if (Math.abs(P.ang) > 0.08) p.face = P.ang > 0 ? 1 : -1;
+      const { mx, my } = poleMouth(p.x, p.y - 16, P.ang);
+      const g = gardenRef.current;
+      if (!g.apples) return;
+      const list = appleSpots();
+      for (let i = 0; i < list.length; i++) {
+        if (!g.apples[i] || Math.hypot(list[i].x - mx, list[i].y - my) > 11) continue;
+        const r = updateGarden((g2) => pickApple(g2, i));
+        const now = performance.now();
+        if (r.ok) {
+          sfx.play("pick");
+          P.apple = now / 1000;
+          say(`${tx("Pegou uma maçã!")} (${appleCount(r.g)} ${tx("na árvore")})`);
+        } else if (now - P.msgAt > 2500) {
+          P.msgAt = now;
+          say(tx(r.msg || "Inventário cheio"));
+        }
+        break;
       }
     };
 
@@ -1418,8 +1888,8 @@ export default function PixelSanctuary({ prefs }) {
       const p = st.current;
       const W = weatherRef.current;
       const isNight = nightRef.current;
-      const outdoor = p.where === "out" || p.where === "village" || p.where === "farm";
-      const farm = p.where === "farm";
+      const outdoor = p.where === "out" || p.where === "village" || p.where === "farm" || p.where === "woods";
+      const farm = isTop(p.where);
       const { ch } = view.current;
       const max = W.rain ? 420 : 90;
       if (outdoor && list.length < max) {
@@ -1439,7 +1909,7 @@ export default function PixelSanctuary({ prefs }) {
           list.push({ type: "fly", x: cam + Math.random() * cw, y: 120 + Math.random() * 70, vx: 0, vy: 0, ph: Math.random() * 6, life: 8 + Math.random() * 6 });
         }
       }
-      const indoor = p.where === "in" || p.where === "shop";
+      const indoor = p.where === "in" || p.where === "shop" || p.where === "forge";
       if (indoor && list.length < 14 && Math.random() < dt * 1.2) {
         list.push({ type: "dust", x: 40 + Math.random() * (IN_W - 80), y: 40 + Math.random() * 160, vx: 2 - Math.random() * 4, vy: -1 - Math.random() * 2, ph: Math.random() * 6, life: 5 + Math.random() * 4 });
       }
@@ -1545,13 +2015,17 @@ export default function PixelSanctuary({ prefs }) {
         F.phase = "bite";
         F.biteUntil = now + 0.95;
         F.fish = pickFish();
-        sfx.play("tick");
+        sfx.play("bite");
       } else if (F.phase === "bite" && now > F.biteUntil) {
-        end(tx("O peixe escapou..."));
+        end(tx("O peixe escapou..."), "fail");
       } else if (F.phase === "game") {
         const d = F.fish.difficulty;
         const size = 0.32 - d * 0.14;
         F.barV = clamp(F.barV + (reelHold.current ? 2.8 : -2.4) * dt, -1.6, 1.6);
+        if (reelHold.current && now > (F.reelSnd || 0)) {
+          F.reelSnd = now + 0.14;
+          sfx.play("reel");
+        }
         F.barY += F.barV * dt;
         if (F.barY < 0) {
           F.barY = 0;
@@ -1580,8 +2054,8 @@ export default function PixelSanctuary({ prefs }) {
         if (F.progress >= 1) {
           const fish = F.fish;
           const r = updateGarden((g) => addFish(g, fish.id));
-          end(r.ok ? `${fish.icon} ${tx("Pescou")}: ${tx(fish.name)} (${tx(fish.rarity)})!` : tx(r.msg), r.ok ? "save" : null);
-        } else if (F.progress <= 0) end(tx("O peixe fugiu!"), "close");
+          end(r.ok ? `${fish.icon} ${tx("Pescou")}: ${tx(fish.name)} (${tx(fish.rarity)})!` : tx(r.msg), r.ok ? "catch" : null);
+        } else if (F.progress <= 0) end(tx("O peixe fugiu!"), "fail");
       }
     };
 
@@ -1657,7 +2131,7 @@ export default function PixelSanctuary({ prefs }) {
       const { cw, ch } = v;
       const p = st.current;
       const where0 = p.where;
-      const moving = where0 === "farm" ? p.moving : Math.abs(p.vx) > 5 || Math.abs(p.vy) > 5;
+      const moving = isTop(where0) ? p.moving : Math.abs(p.vx) > 5 || Math.abs(p.vy) > 5;
       // andou: a vista volta devagar para o herói
       if (cineRef.current && v.cinePan !== cineRef.current.id) {
         // começa olhando um pouco para o lado e para o céu
@@ -1696,8 +2170,9 @@ export default function PixelSanctuary({ prefs }) {
       const L = artRef.current.layers;
       gf.clearRect(0, 0, cw, ch);
 
-      if (where0 === "farm") {
-        renderFarm(g, gf, cam, top, t, isNight);
+      if (isTop(where0)) {
+        if (where0 === "farm") renderFarm(g, gf, cam, top, t, isNight);
+        else renderZone(g, gf, cam, top, t, isNight, where0);
         const list = particles(1 / 60, t, cam, cw);
         rainTint(g, cw, ch);
         drawParts(gf, list, ox, t, false, top);
@@ -1718,6 +2193,9 @@ export default function PixelSanctuary({ prefs }) {
           if (L.far) g.drawImage(L.far, Math.round(-900 - cam * FAR), -PAD);
           if (L.mid) g.drawImage(L.mid, Math.round(-900 - cam * MID), -PAD);
           g.drawImage(L.world, ox, -PAD);
+          // maçãs na copa e a vara guardada ao lado da árvore
+          drawApples(g, ox, gardenRef.current.apples);
+          if (!pole.current.held) drawPoleRest(g, ox);
           // peixes no lago (a água da frente passa por cima deles)
           const lk = artRef.current.lake;
           if (lk) {
@@ -1750,6 +2228,10 @@ export default function PixelSanctuary({ prefs }) {
           drawParts(g, list, ox, t, false);
           rainTint(g, cw, ch);
           if (isNight) drawNight(g, cw, C.lights, ox, false, top);
+        } else if (where0 === "forge") {
+          g.drawImage(skinImg(EXTRA_SCENES.ferraria) || V.forge, ox, 0);
+          drawParts(g, list, ox, t, false);
+          if (isNight) drawNight(g, cw, V.forgeLights, ox, true, top);
         } else if (where0 === "shop") {
           g.drawImage(skinImg(EXTRA_SCENES.loja) || V.shop, ox, 0);
           drawParts(g, list, ox, t, false);
@@ -1814,8 +2296,83 @@ export default function PixelSanctuary({ prefs }) {
           }
           gf.restore();
         }
+        // a vara na mão (na frente do herói)
+        if (out && pole.current.held) {
+          gf.save();
+          gf.translate(0, top);
+          drawPole(gf, ox, Math.round(p.x), Math.round(p.y) - 16, pole.current.ang, t - pole.current.apple < 0.7);
+          gf.restore();
+        }
         // balcão da loja na frente do vendedor
         if (where0 === "shop") gf.drawImage(skinImg(EXTRA_SCENES.balcao) || V.shopFront, ox, top);
+        if (where0 === "forge") gf.drawImage(skinImg(EXTRA_SCENES.ferrariaBalcao) || V.forgeFront, ox, top);
+      }
+
+      // golpe da arma (2): um risco branco em arco na frente do herói
+      const sw = t - swingAt.current;
+      if (sw >= 0 && sw < 0.24) {
+        const hx0 = isTop(where0) ? p.fx : p.x;
+        const hy0 = isTop(where0) ? p.fy : p.y;
+        const f = p.face || 1;
+        const k = sw / 0.24;
+        for (let a = 0; a < 18; a++) {
+          const u = a / 17;
+          if (u > k * 1.6) break;
+          const an = -1.5 + u * 2.4;
+          const col = `rgba(255, 255, 255, ${(0.9 * (1 - k)).toFixed(2)})`;
+          const x = Math.round(hx0 + ox + f * (5 + Math.cos(an) * 15));
+          const y = Math.round(hy0 + top - 24 + Math.sin(an) * 15);
+          px(gf, x, y, col);
+          px(gf, x + f, y, col);
+        }
+      }
+
+      // flechas, feitiços e folhas (Num 2)
+      const SH = shots.current;
+      for (let i = SH.length - 1; i >= 0; i--) {
+        const q = SH[i];
+        const age = t - q.t0;
+        if (q.where !== where0 || age > 1.6 || (q.kind !== "arrow" && age > 0.9)) {
+          SH.splice(i, 1);
+          continue;
+        }
+        if (q.stuck === undefined) {
+          if (q.grav) q.vy += 320 / 60;
+          q.x += q.vx / 60;
+          q.y += q.vy / 60;
+          q.ang = Math.atan2(q.vy, q.vx);
+          if (!isTop(where0) && q.y > GROUND - 1) {
+            if (q.kind !== "arrow") {
+              SH.splice(i, 1);
+              continue;
+            }
+            q.y = GROUND - 1;
+            q.stuck = age;
+          }
+        } else if (age - q.stuck > 0.8) {
+          SH.splice(i, 1);
+          continue;
+        }
+        const sx = q.x + ox;
+        const sy = q.y + top;
+        if (q.kind === "arrow") {
+          const c = Math.cos(q.ang);
+          const si = Math.sin(q.ang);
+          for (let k = -5; k <= 4; k++) px(gf, Math.round(sx + c * k), Math.round(sy + si * k), k >= 3 ? "#e2e8f0" : k <= -4 ? "#ef4444" : "#8b5a2b");
+        } else if (q.kind === "spell") {
+          for (let k = 1; k <= 5; k++) px(gf, Math.round(sx - (q.vx / 170) * k * 3 + Math.sin(t * 30 + k) * 1.5), Math.round(sy - (q.vy / 170) * k * 3 + Math.cos(t * 25 + k)), `rgba(192, 132, 252, ${(1 - k / 6).toFixed(2)})`);
+          rect(gf, Math.round(sx) - 2, Math.round(sy) - 2, 5, 5, "rgba(168, 85, 247, 0.55)");
+          rect(gf, Math.round(sx) - 1, Math.round(sy) - 1, 3, 3, "#e9d5ff");
+          px(gf, Math.round(sx), Math.round(sy), "#ffffff");
+        } else {
+          for (let k = 0; k < 3; k++) {
+            const a = t * 14 + (k * Math.PI * 2) / 3;
+            const lx = Math.round(sx + Math.cos(a) * 4);
+            const ly = Math.round(sy + Math.sin(a) * 4);
+            px(gf, lx, ly, "#4ade80");
+            px(gf, lx + 1, ly, "#16a34a");
+          }
+        }
       }
 
       // céu estrelado por cima de tudo
@@ -1831,7 +2388,9 @@ export default function PixelSanctuary({ prefs }) {
               ? L.houseLights
               : where0 === "village"
                 ? artRef.current.villageArt.lights
-                : where0 === "shop"
+                : where0 === "forge"
+                  ? artRef.current.villageArt.forgeLights
+                  : where0 === "shop"
                   ? artRef.current.villageArt.shopLights
                   : where0 === "canopy"
                     ? artRef.current.canopyArt.lights
@@ -1859,34 +2418,36 @@ export default function PixelSanctuary({ prefs }) {
         el.style.transform = `translate(${((Math.round(ns.x) + ox) * v.s).toFixed(1)}px, ${((GROUND + top) * v.s).toFixed(1)}px)`;
         el.style.setProperty("--pw-lit", litAt(ns.x, GROUND - 20).toFixed(2));
       });
-      const vEl = npcRefs.current[VENDOR.id];
+      const SELLER = where0 === "forge" ? SMITH : VENDOR;
+      const vEl = npcRefs.current[SELLER.id];
       if (vEl) {
-        vEl.style.transform = `translate(${((VENDOR.x + ox) * v.s).toFixed(1)}px, ${((FLOOR1_SHOP + top) * v.s).toFixed(1)}px)`;
-        vEl.style.setProperty("--pw-lit", litAt(VENDOR.x, FLOOR1_SHOP - 20).toFixed(2));
+        vEl.style.transform = `translate(${((SELLER.x + ox) * v.s).toFixed(1)}px, ${((FLOOR1_SHOP + top) * v.s).toFixed(1)}px)`;
+        vEl.style.setProperty("--pw-lit", litAt(SELLER.x, FLOOR1_SHOP - 20).toFixed(2));
       }
       const bub = bubbleRef.current;
       const bEl = document.querySelector(".pw-wrap .pw-bubble");
       if (bub && bEl) {
-        const bx = bub.npc === VENDOR.id ? VENDOR.x : npcState.current[bub.npc] ? npcState.current[bub.npc].x : 0;
-        const byy = bub.npc === VENDOR.id ? FLOOR1_SHOP : GROUND;
+        const shopNpc = bub.npc === VENDOR.id ? VENDOR : bub.npc === SMITH.id ? SMITH : null;
+        const bx = shopNpc ? shopNpc.x : npcState.current[bub.npc] ? npcState.current[bub.npc].x : 0;
+        const byy = shopNpc ? FLOOR1_SHOP : GROUND;
         bEl.style.transform = `translate(${((bx + ox) * v.s).toFixed(1)}px, ${((byy - 62 + top) * v.s).toFixed(1)}px)`;
       }
 
       // herói (HTML por cima)
       const heroEl = heroRef.current;
-      const hx = where0 === "farm" ? p.fx : p.x;
-      const hy = where0 === "farm" ? p.fy : p.y;
+      const hx = isTop(where0) ? p.fx : p.x;
+      const hy = isTop(where0) ? p.fy : p.y;
       if (heroEl) {
         heroEl.style.transform = `translate(${((Math.round(hx) + ox) * v.s).toFixed(1)}px, ${((Math.round(hy) + top) * v.s).toFixed(1)}px)`;
-        const sp = where0 === "farm" ? (p.moving ? 1 : 0) : Math.min(1, Math.abs(p.vx) / MAX_SPEED);
+        const sp = isTop(where0) ? (p.moving ? (p.run ? 1.4 : 1) : 0) : Math.min(1.4, Math.abs(p.vx) / MAX_SPEED);
         heroEl.style.setProperty("--walk-dur", `${(0.5 - sp * 0.16).toFixed(3)}s`);
         heroEl.classList.toggle("swimming", Boolean(p.swim));
         heroEl.classList.toggle("sitting", Boolean(p.sitting));
-        heroEl.style.setProperty("--pw-lit", where0 === "farm" ? "0" : litAt(hx, hy - 20).toFixed(2));
+        heroEl.style.setProperty("--pw-lit", isTop(where0) ? "0" : litAt(hx, hy - 20).toFixed(2));
         heroEl.style.opacity = String(Math.max(0, 1 - ease * 1.4));
       }
       const nextPose =
-        where0 === "farm" ? (p.moving ? "walk" : "idle") : p.climb ? "climb" : p.swim ? "walk" : p.air ? "jump" : Math.abs(p.vx) > 6 ? "walk" : "idle";
+        isTop(where0) ? (p.moving ? "walk" : "idle") : p.climb ? "climb" : p.swim ? "walk" : p.air ? "jump" : Math.abs(p.vx) > 6 ? "walk" : "idle";
       if (nextPose !== p.pose) {
         p.pose = nextPose;
         setPose(nextPose);
@@ -1895,7 +2456,7 @@ export default function PixelSanctuary({ prefs }) {
 
       // o que dá para usar aqui
       const s =
-        where0 === "farm" || p.busy || p.climb || p.air || gz.k > 0.02
+        isTop(where0) || p.busy || p.climb || p.air || gz.k > 0.02
           ? null
           : artRef.current.spots.find((q) => q.where === p.where && Math.abs(p.x - q.x) < q.w / 2 + 6 && Math.abs(p.y - q.y) < 6) || npcSpotNear(p);
       if (s !== spotRef.current) {
@@ -1977,9 +2538,115 @@ export default function PixelSanctuary({ prefs }) {
       splashes.current = splashes.current.filter((d) => tNow - d.t0 < 0.5);
       splashes.current.forEach((d) => {
         const k = tNow - d.t0;
-        px(gf, d.x + d.vx * k + ox, d.y + d.vy * k + 60 * k * k + top, "#93c5fd");
+        px(gf, d.x + d.vx * k + ox, d.y + d.vy * k + 60 * k * k + top, d.col || "#93c5fd");
       });
       if (isNight) {
+        g.save();
+        g.globalCompositeOperation = "multiply";
+        g.fillStyle = "#5866a8";
+        g.fillRect(0, 0, cw, ch);
+        g.restore();
+        gf.save();
+        gf.globalCompositeOperation = "source-atop";
+        gf.fillStyle = "rgba(30, 40, 90, 0.45)";
+        gf.fillRect(0, 0, cw, ch);
+        gf.restore();
+      }
+    };
+
+    // mina e madeireira (vista de cima)
+    const renderZone = (g, gf, cam, top, t, isNight, zone) => {
+      const { cw, ch } = view.current;
+      const p = st.current;
+      const ox = -cam;
+      const A = artRef.current;
+      const G = gardenRef.current;
+      const now = Date.now();
+      const heroRow = Math.floor((p.fy - 4) / FT);
+      const tNow = performance.now() / 1000;
+      const sh = shakeAt.current;
+      const shakeOf = (key) => (sh.key === key && tNow - sh.t < 0.25 ? Math.round(Math.sin((tNow - sh.t) * 60) * 2) : 0);
+      rect(g, 0, 0, cw, ch, zone === "mine" ? "#1c1714" : "#3f7a33");
+      if (zone === "mine") {
+        g.drawImage(skinImg(EXTRA_SCENES.mina) || A.mineArt.c, ox, top);
+        const mined = minedToday(G, now);
+        const day = todayKey(now);
+        ORE_SPOTS.forEach((s0, i) => {
+          if (mined.includes(i)) return;
+          drawOre(s0.r > heroRow ? gf : g, s0.c * FT + ox, s0.r * FT + top, oreTypeAt(day, i), zoneHits.current[`mine:${i}`] || 0, shakeOf(`mine:${i}`));
+        });
+      } else {
+        g.drawImage(skinImg(EXTRA_SCENES.madeireira) || A.woodsArt.c, ox, top);
+        const trees = woodsTrees(G, TREE_SPOTS.length);
+        TREE_SPOTS.forEach((s0, i) => {
+          const stg = treeStage(trees[i], now);
+          drawWoodTree(s0.r >= heroRow && stg >= 2 ? gf : g, s0.c * FT + ox, s0.r * FT + top, stg, A.season, t, shakeOf(`woods:${i}`), s0.type);
+        });
+      }
+      // quadradinho alvo
+      const c = Math.floor(p.fx / FT);
+      const r = Math.floor((p.fy - 4) / FT);
+      const [dx, dy] = FACE[p.fdir] || FACE.down;
+      const tc = c + dx;
+      const tr = r + dy;
+      const x = tc * FT + ox;
+      const y = tr * FT + top;
+      const ok = zone === "mine" ? oreAt(tc, tr) >= 0 && !minedToday(G, now).includes(oreAt(tc, tr)) : treeAt(tc, tr) >= 0;
+      const col = ok ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.3)";
+      [[x, y, 6, 2], [x, y, 2, 6], [x + FT - 6, y, 6, 2], [x + FT - 2, y, 2, 6], [x, y + FT - 2, 6, 2], [x, y + FT - 6, 2, 6], [x + FT - 6, y + FT - 2, 6, 2], [x + FT - 2, y + FT - 6, 2, 6]].forEach(([a, b, w, h]) => rect(gf, a, b, w, h, col));
+      // lascas de pedra / madeira
+      splashes.current = splashes.current.filter((d) => tNow - d.t0 < 0.5);
+      splashes.current.forEach((d) => {
+        const k = tNow - d.t0;
+        rect(gf, d.x + d.vx * k + ox, d.y + d.vy * k + 90 * k * k + top, 2, 2, d.col || "#93c5fd");
+      });
+      if (zone === "mine") {
+        drawTorchFlames(g, ox, top, t);
+        // luz: a caverna onde se anda fica clara; as paredes em volta, escuras
+        let m = darkRef.current;
+        if (!m || m.width !== cw || m.height !== ch) {
+          m = document.createElement("canvas");
+          m.width = cw;
+          m.height = ch;
+          darkRef.current = m;
+        }
+        const mg = m.getContext("2d");
+        mg.globalCompositeOperation = "source-over";
+        mg.clearRect(0, 0, cw, ch);
+        mg.fillStyle = "rgba(6, 4, 12, 0.9)";
+        mg.fillRect(0, 0, cw, ch);
+        mg.globalCompositeOperation = "destination-out";
+        const ax = ZIN.c0 * FT + ox;
+        const ay = ZIN.r0 * FT + top;
+        const aw = (ZIN.c1 - ZIN.c0 + 1) * FT;
+        const ah = (ZIN.r1 - ZIN.r0 + 1) * FT;
+        // borda suave (vai clareando para dentro)
+        [[18, 0.25], [12, 0.45], [6, 0.7], [0, 1]].forEach(([d, a]) => {
+          mg.fillStyle = `rgba(0,0,0,${a})`;
+          mg.fillRect(ax + d - 8, ay + d - 8, aw - d * 2 + 16, ah - d * 2 + 16);
+        });
+        mg.fillRect(14 * FT + ox, ay + ah, FT * 2, ch);
+        const holes = A.mineArt.torches.map((tc0, i) => [tc0.x + ox, tc0.y + top - 4, 46 + Math.sin(t * 9 + i) * 3]);
+        holes.forEach(([hx, hy, rr]) => {
+          const gr = mg.createRadialGradient(hx, hy, 0, hx, hy, rr);
+          gr.addColorStop(0, "rgba(0,0,0,0.9)");
+          gr.addColorStop(1, "rgba(0,0,0,0)");
+          mg.fillStyle = gr;
+          mg.fillRect(hx - rr, hy - rr, rr * 2, rr * 2);
+        });
+        gf.drawImage(m, 0, 0);
+        // brilho quente das tochas
+        gf.save();
+        gf.globalCompositeOperation = "lighter";
+        holes.forEach(([hx, hy]) => {
+          const gr = gf.createRadialGradient(hx, hy, 0, hx, hy, 40);
+          gr.addColorStop(0, "rgba(255, 170, 60, 0.18)");
+          gr.addColorStop(1, "rgba(255, 170, 60, 0)");
+          gf.fillStyle = gr;
+          gf.fillRect(hx - 40, hy - 40, 80, 80);
+        });
+        gf.restore();
+      } else if (isNight) {
         g.save();
         g.globalCompositeOperation = "multiply";
         g.fillStyle = "#5866a8";
@@ -2009,19 +2676,61 @@ export default function PixelSanctuary({ prefs }) {
   leaveFarmRef.current = leaveFarm;
 
   const inFarm = where === "farm";
+  const inTop = isTop(where);
+  const inZone = where === "mine" || where === "woods";
   const HINTS = {
-    out: "Vá até a porta da árvore para entrar em casa (a vila fica no fim do caminho, à esquerda)",
+    out: "Vá até a porta da árvore para entrar em casa. À esquerda da horta: a placa da vila, a mina (picareta) e a madeireira (machado). A vara encostada na árvore colhe maçãs da copa",
     in: "Explore a casa: baú, relógio, estante, cama e varanda",
-    village: "Converse com os moradores (1) e visite a lojinha na árvore",
+    village: "Converse com os moradores, visite a lojinha na árvore e a ferraria do José",
     shop: "Fale com o Seu Bartolomeu no balcão para vender e comprar",
+    forge: "Fale com o José: ele compra minérios e melhora a picareta e o machado",
     canopy: "No topo da copa: sente no banco ou deite na toalha para olhar as estrelas"
   };
-  const hint = spot || inFarm ? null : tx(HINTS[where] || HINTS.out);
-  const keyFor = (s) => (UPISH.includes(s.act) ? "1 / ↑" : s.act === "down" ? "1 / ↓" : "1");
+  const hint = spot || inTop ? null : tx(HINTS[where] || HINTS.out);
+  const keyFor = (s) => (UPISH.includes(s.act) ? "Num1 / ↑" : s.act === "down" ? "Num1 / ↓" : "Num1");
   const seedCrop = CROPS[garden.seed] || CROPS.cenoura;
+  const heroClass = classFor(hero, hero.cls);
+  const heldNow = heldAt(hot, garden, where);
+  const hotLabel = (h) =>
+    h.id === "hand"
+      ? tx("Mão")
+      : h.id === "pick"
+        ? tx(itemName("picareta", "Picareta"))
+        : h.id === "axe"
+          ? tx(itemName("machado", "Machado"))
+          : h.id === "weapon"
+        ? tx(heroClass.itemName || "Arma")
+        : h.id === "can"
+          ? `${tx(itemName("regador", "Regador"))} ${garden.can}/${CAN_MAX}`
+          : h.id === "rod"
+            ? tx(itemName("vara-de-pesca", "Vara de pesca"))
+            : h.id === "seed"
+              ? `${tx("Semente")}: ${tx(seedCrop.name)}`
+              : h.id === "item"
+                ? tx(h.info.name)
+                : tx("Vazio");
+  hotLabelRef.current = hotLabel;
+  const hotIcon = (h) =>
+    h.id === "hand" ? (
+      <small className="pw-slot-word">{tx("Mão")}</small>
+    ) : h.id === "pick" ? (
+      <ItemIcon id="pick" fallback={<span className="pw-slot-icon">⛏️</span>} />
+    ) : h.id === "axe" ? (
+      <ItemIcon id="axe" fallback={<span className="pw-slot-icon">🪓</span>} />
+    ) : h.id === "weapon" ? (
+      <ItemIcon id="weapon" cls={hero.cls} fallback={<span className="pw-slot-icon">{WEAPON_ICON[hero.cls] || "🗡️"}</span>} />
+    ) : h.id === "can" ? (
+      <ItemIcon id="can" fallback={<CanIcon />} />
+    ) : h.id === "rod" ? (
+      <ItemIcon id="rod" fallback={<span className="pw-slot-icon">🎣</span>} />
+    ) : h.id === "seed" ? (
+      <ItemIcon id={`seed:${seedCrop.id}`} fallback={<span className="pw-slot-icon">{seedCrop.icon}</span>} />
+    ) : h.id === "item" ? (
+      <ItemIcon id={h.item.id} cls={hero.cls} fallback={<span className="pw-slot-icon">{h.info.icon}</span>} />
+    ) : null;
 
   return (
-    <div ref={wrapRef} className={`pw-wrap ${night ? "is-night" : ""} ${dragging ? "dragging" : ""} ${inFarm ? "in-farm" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={wrapRef} className={`pw-wrap ${night ? "is-night" : ""} ${dragging ? "dragging" : ""} ${inTop ? "in-farm" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
       <canvas ref={canvasRef} className="pw-canvas" />
 
       {where === "village" &&
@@ -2038,8 +2747,20 @@ export default function PixelSanctuary({ prefs }) {
         </div>
       )}
 
-      <div ref={heroRef} className={`pw-hero ${night ? "night" : ""} ${where === "in" || where === "shop" ? "inside" : ""}`}>
-        <HeroModel hero={hero} pose={pose === "climb" ? "walk" : pose === "idle" ? null : pose} flip={facing < 0} />
+      {where === "forge" && (
+        <div ref={(el) => (npcRefs.current[SMITH.id] = el)} className={`pw-hero pw-npc pw-small ${night ? "night inside" : ""}`}>
+          <HeroModel hero={SMITH.hero} cls={SMITH.hero.cls} skinPath={npcSkinPath(SMITH.id)} flip />
+          <span className="pw-npc-name">{SMITH.name}</span>
+        </div>
+      )}
+      <div ref={heroRef} className={`pw-hero ${night && where !== "mine" ? "night" : ""} ${where === "in" || where === "shop" || where === "forge" ? "inside" : ""}`}>
+        <HeroModel
+          hero={hero}
+          pose={pose === "climb" ? "walk" : pose === "idle" ? null : pose}
+          flip={facing < 0}
+          noItem={heldNow.id !== "weapon"}
+          held={heldDrawing(heldNow, { id: `seed:${seedCrop.id}`, icon: seedCrop.icon })}
+        />
       </div>
 
       <canvas ref={frontRef} className="pw-canvas pw-front" />
@@ -2047,7 +2768,7 @@ export default function PixelSanctuary({ prefs }) {
       {spot && !(bubble && spot.npc && spot.npc.id === bubble.npc) && (
         <button ref={promptRef} type="button" className="pw-prompt" onClick={() => act(spot)}>
           <kbd>{keyFor(spot)}</kbd>
-          {spot.act === "sit" && sitting ? tx("Levantar") : tx(spot.label)}
+          {spot.act === "sit" && sitting ? tx("Levantar") : spot.act === "pole" && poleHeld ? tx("Guardar a vara") : tx(spot.label)}
         </button>
       )}
 
@@ -2056,12 +2777,46 @@ export default function PixelSanctuary({ prefs }) {
           <span>{hint}</span>
           <span className="pw-keys">
             <kbd>A</kbd>
-            <kbd>D</kbd> {tx("andar")} · <kbd>{tx("Espaço")}</kbd> {tx("pular/nadar")} · <kbd>1</kbd> {tx("interagir")} · <kbd>4</kbd> {tx("inventário")} · <kbd>5</kbd> {tx("pescar")} · <kbd>6</kbd> {tx("orbe")} · {tx("arraste com o mouse")} · <kbd>+</kbd>
-            <kbd>−</kbd> {tx("zoom")} · <kbd>L</kbd> {tx("cenário")}
+            <kbd>D</kbd> {tx("andar")} · <kbd>{tx("Espaço")}</kbd> {tx("pular/nadar")} · <kbd>Num1</kbd> {tx("interagir")} · <kbd>Num2</kbd> {tx("atacar")} · <kbd>Num3</kbd> {tx("usar item")} · <kbd>1</kbd>–<kbd>9</kbd> {tx("escolher item")} · <kbd>Num8</kbd> {tx("barra")} · <kbd>Num4</kbd> {tx("inventário")} · <kbd>Num6</kbd> {tx("orbe")} · <kbd>Ctrl</kbd>+{tx("roda")} {tx("zoom")} · <kbd>L</kbd> {tx("cenário")}
           </span>
         </div>
       )}
 
+      {inZone && (
+        <>
+          <div className="pw-farm-top">
+            <b>{where === "mine" ? tx("Mina") : tx("Madeireira")}</b>
+            <span>🪙 {garden.coins}</span>
+            {(where === "mine" ? Object.keys(ORES).map((id) => `ore:${id}`) : ["wood:madeira", "wood:muda"])
+              .filter((id) => countItem(garden, id) > 0)
+              .map((id) => (
+                <span key={id}>
+                  {itemInfo(id).icon} {countItem(garden, id)}
+                </span>
+              ))}
+          </div>
+          {!IS_TOUCH && hintOn && (
+            <div className="pw-hint pw-farm-hint">
+              <span className="pw-keys">
+                <kbd>W</kbd>
+                <kbd>A</kbd>
+                <kbd>S</kbd>
+                <kbd>D</kbd> {tx("andar")} ·{" "}
+                {where === "mine" ? (
+                  <>
+                    {tx("picareta na mão")} + <kbd>Num3</kbd> {tx("quebra o minério (voltam todo dia)")}
+                  </>
+                ) : (
+                  <>
+                    {tx("machado na mão")} + <kbd>Num3</kbd> {tx("corta a árvore")} · <kbd>Num3</kbd> {tx("no toco planta uma muda")}
+                  </>
+                )}{" "}
+                · <kbd>Esc</kbd> {tx("sair")}
+              </span>
+            </div>
+          )}
+        </>
+      )}
       {inFarm && (
         <>
           <div className="pw-farm-top">
@@ -2079,46 +2834,51 @@ export default function PixelSanctuary({ prefs }) {
                 <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
-                <kbd>D</kbd> {tx("andar")} · <kbd>1</kbd> {tx("colher")} · <kbd>2</kbd> {tx("plantar")} · <kbd>3</kbd> {tx("regar / encher no poço")} · <kbd>Q</kbd> {tx("trocar semente")} · <kbd>4</kbd> {tx("inventário")} · <kbd>Esc</kbd> {tx("sair")}
+                <kbd>D</kbd> {tx("andar")} · <kbd>Num1</kbd> {tx("colher")} · <kbd>Num3</kbd> {tx("usar item (semente planta, regador rega / enche no poço)")} · <kbd>Q</kbd> {tx("trocar semente")} · <kbd>Num4</kbd> {tx("inventário")} · <kbd>Esc</kbd> {tx("sair")}
               </span>
             </div>
           )}
-          <div className="pw-hotbar" onPointerDown={(e) => e.stopPropagation()}>
-            {TOOLS.map((tl) => (
+        </>
+      )}
+
+      {!gazing && hotOn && (
+        <div className="pw-hotbar" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="pw-hot-name">{hotLabel(heldAt(hot, garden, where))}</div>
+          {Array.from({ length: HOT_LEN }, (_, i) => {
+            const h = heldAt(i, garden, where);
+            return (
               <button
-                key={tl.id}
+                key={i}
                 type="button"
-                className={`pw-slot ${tool === tl.id ? "on" : ""}`}
+                className={`pw-slot ${hot === i ? "on" : ""} ${i === HOT_FIXED.length ? "first-inv" : ""}`}
                 onClick={() => {
-                  if (tl.id === "seed" && tool === "seed") {
-                    updateGarden((g) => ({ g: nextSeed(g), ok: true }));
-                    sfx.play("tick");
-                  }
-                  setTool(tl.id);
+                  if (i === HOT_SEED && hot === HOT_SEED) updateGarden((g) => ({ g: nextSeed(g), ok: true }));
+                  setHot(i);
+                  sfx.play("tick");
                 }}
-                title={tl.id === "seed" ? tx("Clique de novo para trocar a semente") : tx(tl.label)}
+                title={i === HOT_SEED ? `${hotLabel(h)} · ${tx("clique de novo para trocar a semente")}` : hotLabel(h)}
               >
-                <kbd>{tl.key}</kbd>
-                {tl.id === "seed" ? (
-                  <ItemIcon id={`seed:${seedCrop.id}`} fallback={<span className="pw-slot-icon">{seedCrop.icon}</span>} />
-                ) : tl.id === "can" ? (
-                  <ItemIcon id="can" fallback={<CanIcon />} />
-                ) : null}
-                <small>{tl.id === "seed" ? tx(seedCrop.name) : tx(tl.label)}</small>
-                {tl.id === "seed" && <span className="pw-slot-count">{countItem(garden, `seed:${garden.seed}`)}</span>}
-                {tl.id === "can" && (
+                <kbd className="pw-slot-num">{i === 9 ? 0 : i + 1}</kbd>
+                {hotIcon(h)}
+                {h.id === "seed" && <span className="pw-slot-count">{countItem(garden, `seed:${garden.seed}`)}</span>}
+                {h.id === "item" && h.item.n > 1 && <span className="pw-slot-count">{h.item.n}</span>}
+                {h.id === "item" && h.info.kind === "fish" && <span className="pw-inv-rarity" style={{ background: h.info.fish.color }} />}
+                {h.id === "can" && (
                   <span className="pw-can">
                     <span style={{ width: `${(garden.can / CAN_MAX) * 100}%` }} />
                   </span>
                 )}
               </button>
-            ))}
-            <button type="button" className="pw-slot" onClick={() => setInvOpen(true)} title={tx("Inventário (4)")}>
-              <kbd>4</kbd>
-              <small>{tx("Inventário")}</small>
-            </button>
-          </div>
-        </>
+            );
+          })}
+        </div>
+      )}
+      {poleHeld && !IS_TOUCH && (
+        <div className="pw-pole-tip">
+          <kbd>←</kbd>
+          <kbd>→</kbd> {tx("inclinar a vara")} · <kbd>A</kbd>
+          <kbd>D</kbd> {tx("andar")} · <kbd>Num1</kbd> {tx("guardar")}
+        </div>
       )}
 
       {bubble && <div className="pw-bubble">{tx(bubble.text)}</div>}
@@ -2144,7 +2904,7 @@ export default function PixelSanctuary({ prefs }) {
             </div>
           </div>
           <b style={{ color: fishGame.fish.color }}>{tx(fishGame.fish.rarity)}</b>
-          <small>{tx("Segure 5, Espaço ou o mouse")}</small>
+          <small>{tx("Segure Num3, Espaço ou o mouse")}</small>
         </div>
       )}
       {orbFlash > 0 && <div key={orbFlash} className="pw-orbflash" />}
@@ -2172,7 +2932,24 @@ export default function PixelSanctuary({ prefs }) {
         </button>
       )}
       {toast && <div className="pw-toast">{toast}</div>}
-      {invOpen && <InventoryPanel garden={garden} hero={hero} update={updateGarden} onClose={() => setInvOpen(false)} />}
+      {invOpen && (
+        <InventoryPanel
+          garden={garden}
+          hero={hero}
+          update={updateGarden}
+          onClose={() => setInvOpen(false)}
+          hot={hot}
+          where={where}
+          hotIcon={hotIcon}
+          hotLabel={hotLabel}
+          onPickHot={(i) => {
+            setHot(i);
+            sfx.play("tick");
+          }}
+        />
+      )}
+      {forgeOpen && <ForgePanel garden={garden} update={updateGarden} onClose={() => setForgeOpen(false)} />}
+      {chestOpen && <ChestPanel garden={garden} update={updateGarden} onClose={() => setChestOpen(false)} />}
       {shopOpen && <ShopPanel garden={garden} update={updateGarden} onClose={() => setShopOpen(false)} />}
       {zoomBadge !== null && <div className="pw-zoom-badge">{zoomBadge}%</div>}
 
@@ -2275,44 +3052,58 @@ export default function PixelSanctuary({ prefs }) {
           4
         </button>
       )}
+      {IS_TOUCH && (
+        <button type="button" className="pw-joy-toggle pw-bar-btn" title={tx("Barra de itens")} onClick={() => toggleHotRef.current()}>
+          ▤
+        </button>
+      )}
       {IS_TOUCH && !joy && (
         <TouchPad
           full
+          arc
           buttons={
-            inFarm
+            inTop
               ? [
-                  { k: "1", code: "Digit1", label: "1" },
-                  { k: "2", code: "Digit2", label: "2" },
-                  { k: "3", code: "Digit3", label: "3" }
+                  { k: "1", code: "Numpad1", label: "1" },
+                  { k: "2", code: "Numpad2", label: "2" },
+                  { k: "3", code: "Numpad3", label: "3" }
                 ]
-              : [
-                  { k: "1", code: "Digit1", label: "1" },
-                  { k: "5", code: "Digit5", label: "5" },
-                  { k: "6", code: "Digit6", label: "6" },
-                  { k: " ", label: "⤒", big: true }
-                ]
+              : poleHeld
+                ? [
+                    { k: "1", code: "Numpad1", label: "1" },
+                    { k: "ArrowLeft", code: "ArrowLeft", label: "↶" },
+                    { k: "ArrowRight", code: "ArrowRight", label: "↷" }
+                  ]
+                : [
+                    { k: "1", code: "Numpad1", label: "1" },
+                    { k: "2", code: "Numpad2", label: "2" },
+                    { k: "3", code: "Numpad3", label: "3" },
+                    { k: "6", code: "Numpad6", label: "6" },
+                    { k: " ", label: "⤒", big: true }
+                  ]
           }
         />
       )}
       {IS_TOUCH && joy && (
         <Joystick
-          farm={inFarm}
+          farm={inTop}
           onAxis={(x, y) => {
             st.current.analog = x;
-            st.current.analogY = inFarm ? y : 0;
+            st.current.analogY = inTop ? y : 0;
           }}
-          onUp={() => !inFarm && upAction()}
-          onDown={() => !inFarm && downAction()}
+          onUp={() => !inTop && upAction()}
+          onDown={() => !inTop && downAction()}
           buttons={
-            inFarm
+            inTop
               ? [
-                  { label: "1", ready: true, press: () => farmKeyRef.current("hand") },
-                  { label: "2", ready: true, press: () => farmKeyRef.current("seed") },
-                  { label: "3", ready: true, press: () => farmKeyRef.current("can") }
+                  { label: "1", ready: true, press: () => press1Ref.current() },
+                  { label: "2", ready: true, press: () => heldApi.current.attack() },
+                  { label: "3", ready: true, press: () => heldApi.current.use("down") }
                 ]
               : [
-                  { label: "1", ready: Boolean(spot), press: press1 },
-                  { label: "5", ready: true, press: () => (fishing.current.phase === "game" ? (reelHold.current = true) : fishApi.current.press()), release: () => fishApi.current.release() },
+                  { label: "1", ready: Boolean(spot) || poleHeld, press: press1 },
+                  { label: "2", ready: true, press: () => heldApi.current.attack() },
+                  { label: "3", ready: true, press: () => heldApi.current.use("down"), release: () => heldApi.current.use("up") },
                   { label: "6", ready: Boolean(garden.ring), press: () => useOrbRef.current() },
                   { label: "⤒", big: true, ready: true, press: () => (fishing.current.phase === "game" ? (reelHold.current = true) : jump()), release: () => (reelHold.current = false) }
                 ]
@@ -2376,7 +3167,7 @@ function usePanelKeys(keysToClose, onClose) {
   }, []);
 }
 
-function InventoryPanel({ garden, hero, update, onClose }) {
+function InventoryPanel({ garden, hero, update, onClose, hot, where, hotIcon, hotLabel, onPickHot }) {
   useLanguage();
   usePanelKeys(["4", "i"], onClose);
   const [sel, setSel] = useState("tool:weapon");
@@ -2388,6 +3179,8 @@ function InventoryPanel({ garden, hero, update, onClose }) {
     { id: "weapon", name: heroClass.itemName || "Arma", icon: <ItemIcon id="weapon" cls={hero.cls} fallback={<span className="pw-inv-icon">{WEAPON_ICON[hero.cls] || "🗡️"}</span>} /> },
     { id: "can", name: "Regador", icon: <ItemIcon id="can" fallback={<CanIcon />} />, n: `${garden.can}/${CAN_MAX}` },
     { id: "rod", name: "Vara de pesca", icon: <ItemIcon id="rod" fallback={<span className="pw-inv-icon">🎣</span>} /> },
+    { id: "pick", name: "Picareta", icon: <ItemIcon id="pick" fallback={<span className="pw-inv-icon">⛏️</span>} /> },
+    { id: "axe", name: "Machado", icon: <ItemIcon id="axe" fallback={<span className="pw-inv-icon">🪓</span>} /> },
     {
       id: "ring",
       name: "Anel",
@@ -2419,8 +3212,6 @@ function InventoryPanel({ garden, hero, update, onClose }) {
               {TOOLS_FIXED.map((t) => (
                 <button key={t.id} type="button" className={`pw-inv-slot tool ${sel === `tool:${t.id}` ? "on" : ""}`} title={tx(t.name)} onClick={() => setSel(`tool:${t.id}`)}>
                   {t.icon}
-                  {t.id === "ring" && ringOrb && <span className="pw-inv-key">6</span>}
-                  {t.id === "rod" && <span className="pw-inv-key">5</span>}
                 </button>
               ))}
             </div>
@@ -2465,6 +3256,39 @@ function InventoryPanel({ garden, hero, update, onClose }) {
             })}
           </div>
         </div>
+        {/* barra de itens: clique para escolher; arraste itens do inventário para os 4 espaços da direita */}
+        <div className="pw-inv-hotbar">
+          <small>{tx("Barra de itens")}</small>
+          <div className="pw-inv-hotrow">
+            {Array.from({ length: HOT_LEN }, (_, i) => {
+              const h = heldAt(i, garden, where);
+              const invIdx = i >= HOT_FIXED.length ? i - HOT_FIXED.length : -1;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={`pw-inv-slot ${hot === i ? "on" : ""} ${invIdx >= 0 ? "inv" : ""}`}
+                  title={hotLabel(h)}
+                  draggable={invIdx >= 0 && Boolean(garden.inv[invIdx])}
+                  onDragStart={() => (dragFrom.current = invIdx)}
+                  onDragOver={(e) => invIdx >= 0 && e.preventDefault()}
+                  onDrop={() => {
+                    const from = dragFrom.current;
+                    dragFrom.current = null;
+                    if (invIdx < 0 || from === null || from === invIdx) return;
+                    update((g) => ({ g: moveSlot(g, from, invIdx), ok: true }));
+                    sfx.play("drop");
+                  }}
+                  onClick={() => onPickHot(i)}
+                >
+                  <span className="pw-inv-hotnum">{i === 9 ? 0 : i + 1}</span>
+                  {hotIcon(h)}
+                  {h.id === "item" && h.item.n > 1 && <span className="pw-inv-n">{h.item.n}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="pw-inv-info">
           {isTool && toolId === "weapon" && (
             <>
@@ -2476,14 +3300,26 @@ function InventoryPanel({ garden, hero, update, onClose }) {
             <>
               <b>{tx("Regador")}</b>
               <small>
-                {tx("Água")}: {garden.can}/{CAN_MAX}. {tx("Na horta: 3 rega; no poço: 3 enche.")}
+                {tx("Água")}: {garden.can}/{CAN_MAX}. {tx("Escolha o regador na barra e aperte Num3: na horta rega; no poço ou na beira do lago enche.")}
               </small>
             </>
           )}
           {isTool && toolId === "rod" && (
             <>
               <b>{tx("Vara de pesca")}</b>
-              <small>{tx("Na beira do lago: segure 5 para medir a força e solte para lançar. Quando aparecer o \"!\", aperte 5 e segure para manter o peixe dentro da barra verde.")}</small>
+              <small>{tx("Escolha a vara na barra e vá até a beira do lago: segure Num3 para medir a força e solte para lançar. Quando aparecer o \"!\", aperte Num3 e segure para manter o peixe dentro da barra verde.")}</small>
+            </>
+          )}
+          {isTool && toolId === "pick" && (
+            <>
+              <b>{tx("Picareta")}</b>
+              <small>{tx("Na mina: com ela na mão, aperte Num3 de frente para um minério até quebrar. Os minérios voltam todo dia.")}</small>
+            </>
+          )}
+          {isTool && toolId === "axe" && (
+            <>
+              <b>{tx("Machado")}</b>
+              <small>{tx("Na madeireira: com ele na mão, aperte Num3 de frente para uma árvore adulta até derrubar. Dá madeira e muda.")}</small>
             </>
           )}
           {isTool && toolId === "ring" && (
@@ -2531,7 +3367,19 @@ function InventoryPanel({ garden, hero, update, onClose }) {
                 </b>
                 {info.kind === "crop" && (
                   <small>
+                    {tx("Dá para comer: coloque na barra e aperte Num3")}.{" "}
                     {tx("Venda na lojinha da vila (Seu Bartolomeu)")}: 🪙 {info.crop.sell} {tx("cada")}
+                  </small>
+                )}
+                {(info.kind === "ore" || info.kind === "wood" || info.kind === "sapling") && (
+                  <small>
+                    {info.kind === "sapling" ? `${tx("Plante num toco da madeireira (muda na mão + Num3): vira árvore em 3 dias, em 4 fases")}. ` : ""}
+                    {tx("Vale")} 🪙 {info.kind === "ore" ? info.ore.sell : WOODS[info.kind === "sapling" ? "muda" : "madeira"].sell} {tx("na lojinha da vila")}
+                  </small>
+                )}
+                {info.kind === "food" && (
+                  <small>
+                    {tx("Colhida na copa com a vara ao lado da árvore. Coloque na barra e aperte Num3 para comer")} · {tx("vale")} 🪙 {APPLE.sell} {tx("na lojinha")}
                   </small>
                 )}
                 {info.kind === "fish" && (
@@ -2555,7 +3403,7 @@ function InventoryPanel({ garden, hero, update, onClose }) {
                         sfx.play("tick");
                       }}
                     >
-                      {garden.seed === info.crop.id ? `✔ ${tx("Semente escolhida para plantar")}` : `🌱 ${tx("Escolher para plantar (2)")}`}
+                      {garden.seed === info.crop.id ? `✔ ${tx("Semente escolhida para plantar")}` : `🌱 ${tx("Escolher para plantar (Num3)")}`}
                     </button>
                   </>
                 )}
@@ -2563,6 +3411,207 @@ function InventoryPanel({ garden, hero, update, onClose }) {
             ) : (
               <small>{tx("Espaço vazio. Arraste os itens para organizar.")}</small>
             ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- baú da casa: guarda até 5 mil itens ---------- */
+function ChestPanel({ garden, update, onClose }) {
+  useLanguage();
+  usePanelKeys([], onClose);
+  const total = chestTotal(garden);
+  const ids = Object.keys(garden.chest || {}).sort((a, b) => itemInfo(a).name.localeCompare(itemInfo(b).name));
+  const store = (i) => {
+    const r = update((g) => toChest(g, i));
+    sfx.play(r.ok ? "drop" : "tick");
+  };
+  const take = (id, n) => {
+    const r = update((g) => fromChest(g, id, n));
+    sfx.play(r.ok ? "pop" : "tick");
+  };
+  return (
+    <div className="pw-inv pw-chest" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="pw-inv-box">
+        <div className="pw-panel-head">
+          <strong>{tx("Baú")}</strong>
+          <span className="pw-coins">
+            {total} / {CHEST_MAX}
+          </span>
+          <button type="button" onClick={onClose} title={tx("Fechar (Esc)")}>
+            ✕
+          </button>
+        </div>
+        <div className="pw-chest-main">
+          <div>
+            <small className="pw-chest-cap">{tx("Inventário: clique para guardar no baú")}</small>
+            <div className="pw-inv-grid">
+              {garden.inv.slice(0, INV_SIZE).map((s, i) => {
+                const it = s ? itemInfo(s.id) : null;
+                return (
+                  <button key={i} type="button" className="pw-inv-slot" disabled={!it} onClick={() => store(i)} title={it ? tx(it.name) : ""}>
+                    {it && <ItemIcon id={s.id} fallback={<span className="pw-inv-icon">{it.icon}</span>} />}
+                    {s && s.n > 1 && <span className="pw-inv-n">{s.n}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="pw-chest-btns">
+              <button
+                type="button"
+                className="pw-btn-wood"
+                onClick={() => {
+                  update((g) => {
+                    let cur = g;
+                    cur.inv.forEach((s, i) => {
+                      if (s) cur = toChest(cur, i).g;
+                    });
+                    return { g: cur, ok: true };
+                  });
+                  sfx.play("drop");
+                }}
+              >
+                {tx("Guardar tudo")}
+              </button>
+              <button
+                type="button"
+                className="pw-btn-wood"
+                onClick={() => {
+                  onClose();
+                  window.dispatchEvent(new Event("orbe-open-hero-menu"));
+                }}
+              >
+                {tx("Personagem")}
+              </button>
+            </div>
+          </div>
+          <div className="pw-shop-list pw-chest-list">
+            {!ids.length && <small className="pw-chest-cap">{tx("O baú está vazio.")}</small>}
+            {ids.map((id) => {
+              const it = itemInfo(id);
+              const n = garden.chest[id];
+              return (
+                <div key={id} className="pw-shop-row">
+                  <span className="pw-shop-icon">
+                    <ItemIcon id={id} fallback={it.icon} />
+                  </span>
+                  <span className="pw-shop-name">
+                    <b>{tx(it.name)}</b>
+                    <small>× {n}</small>
+                  </span>
+                  <button type="button" onClick={() => take(id, 1)}>
+                    {tx("Pegar 1")}
+                  </button>
+                  <button type="button" onClick={() => take(id, n)}>
+                    {tx("Tudo")}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- ferraria do José ---------- */
+function ForgePanel({ garden, update, onClose }) {
+  useLanguage();
+  usePanelKeys(["1"], onClose);
+  const [tab, setTab] = useState("melhorar");
+  const [msg, setMsg] = useState(null);
+  const run = (fn, okText, sound = "coin") => {
+    const r = update(fn);
+    if (r.ok) {
+      sfx.play(sound);
+      setMsg(okText);
+    } else setMsg(tx(r.msg || "Não deu"));
+  };
+  const TOOLS_UP = [
+    { id: "pick", name: "Picareta", icon: "⛏️", what: "1 golpe a menos em cada minério" },
+    { id: "axe", name: "Machado", icon: "🪓", what: "1 golpe a menos em cada árvore" }
+  ];
+  return (
+    <div className="pw-shop" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="pw-shop-box">
+        <div className="pw-panel-head">
+          <strong>⚒️ {tx("Ferraria do José")}</strong>
+          <span className="pw-coins">🪙 {garden.coins}</span>
+          <button type="button" onClick={onClose} title={tx("Fechar (Esc)")}>
+            ✕
+          </button>
+        </div>
+        <div className="pw-shop-who">
+          <div className="pw-shop-portrait">
+            <HeroModel hero={SMITH.hero} cls={SMITH.hero.cls} skinPath={npcSkinPath(SMITH.id)} size={0.55} />
+          </div>
+          <p>{msg || tx("Ô trem bão! Traz minério que eu pago bem, e deixo suas ferramentas tinindo, uai.")}</p>
+        </div>
+        <div className="pw-chips pw-shop-tabs">
+          <button type="button" className={tab === "melhorar" ? "on" : ""} onClick={() => setTab("melhorar")}>
+            ⚒️ {tx("Melhorar ferramentas")}
+          </button>
+          <button type="button" className={tab === "vender" ? "on" : ""} onClick={() => setTab("vender")}>
+            🪨 {tx("Vender minérios (+10%)")}
+          </button>
+        </div>
+        <div className="pw-shop-list">
+          {tab === "melhorar" &&
+            TOOLS_UP.map((t) => {
+              const lv = toolLevel(garden, t.id);
+              const next = TOOL_LEVELS[lv + 1];
+              const have = next ? countItem(garden, `ore:${next.ore}`) : 0;
+              const can = next && garden.coins >= next.coins && have >= next.n;
+              return (
+                <div key={t.id} className={`pw-shop-row ${next && !can ? "dim" : ""}`}>
+                  <span className="pw-shop-icon">
+                    <ItemIcon id={t.id} fallback={t.icon} />
+                  </span>
+                  <span className="pw-shop-name">
+                    <b>
+                      {tx(t.name)} {tx(TOOL_LEVELS[lv].name).toLowerCase()}
+                    </b>
+                    <small>
+                      {next
+                        ? `${tx("Próximo")}: ${tx(next.name).toLowerCase()} · 🪙 ${next.coins} + ${next.n} ${tx(ORES[next.ore].name).toLowerCase()} (${tx("você tem")} ${have}) · ${tx(t.what)}`
+                        : tx("No melhor nível!")}
+                    </small>
+                  </span>
+                  {next && (
+                    <button type="button" disabled={!can} onClick={() => run((g) => upgradeTool(g, t.id), `${tx("Pronto! Sua")} ${tx(t.name).toLowerCase()} ${tx("ficou")} ${tx(next.name).toLowerCase()}. ${tx("Trem bão!")}`, "crack")}>
+                      {tx("Melhorar")}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          {tab === "vender" &&
+            Object.keys(ORES).map((id) => {
+              const o = ORES[id];
+              const have = countItem(garden, `ore:${id}`);
+              const price = smithPrice(id);
+              return (
+                <div key={id} className={`pw-shop-row ${have ? "" : "dim"}`}>
+                  <span className="pw-shop-icon">
+                    <ItemIcon id={`ore:${id}`} fallback={o.icon} />
+                  </span>
+                  <span className="pw-shop-name">
+                    <b>{tx(o.name)}</b>
+                    <small>
+                      {tx("Você tem")} {have} · 🪙 {price} {tx("cada")}
+                    </small>
+                  </span>
+                  <button type="button" disabled={!have} onClick={() => run((g) => sellToSmith(g, id, 1), `+🪙 ${price}! ${tx("Uai, que beleza!")}`)}>
+                    {tx("Vender 1")}
+                  </button>
+                  <button type="button" disabled={have < 2} onClick={() => run((g) => sellToSmith(g, id, have), `+🪙 ${price * have}! ${tx("Ô trem bão!")}`)}>
+                    {tx("Tudo")}
+                  </button>
+                </div>
+              );
+            })}
         </div>
       </div>
     </div>
@@ -2577,7 +3626,7 @@ function ShopPanel({ garden, update, onClose }) {
   const run = (fn, okText) => {
     const r = update(fn);
     if (r.ok) {
-      sfx.play("save");
+      sfx.play("coin");
       setMsg(okText);
     } else setMsg(tx(r.msg || "Não deu"));
   };
@@ -2606,6 +3655,59 @@ function ShopPanel({ garden, update, onClose }) {
           </button>
         </div>
         <div className="pw-shop-list">
+          {tab === "vender" &&
+            [...Object.keys(ORES).map((id) => `ore:${id}`), "wood:madeira", "wood:muda"]
+              .filter((id) => countItem(garden, id) > 0)
+              .map((id) => {
+                const it = itemInfo(id);
+                const have = countItem(garden, id);
+                const price = it.kind === "ore" ? it.ore.sell : WOODS[id.split(":")[1]].sell;
+                return (
+                  <div key={id} className="pw-shop-row">
+                    <span className="pw-shop-icon">
+                      <ItemIcon id={id} fallback={it.icon} />
+                    </span>
+                    <span className="pw-shop-name">
+                      <b>{tx(it.name)}</b>
+                      <small>
+                        {tx("Você tem")} {have} · 🪙 {price} {tx("cada")}
+                      </small>
+                    </span>
+                    <button type="button" onClick={() => run((g) => sellItem(g, id, 1), `+🪙 ${price}! ${tx("Oinc!")}`)}>
+                      {tx("Vender 1")}
+                    </button>
+                    <button type="button" disabled={have < 2} onClick={() => run((g) => sellItem(g, id, have), `+🪙 ${price * have}! ${tx("Oinc oinc!")}`)}>
+                      {tx("Tudo")}
+                    </button>
+                  </div>
+                );
+              })}
+          {tab === "vender" && countItem(garden, "food:maca") > 0 && (
+            <div className="pw-shop-row">
+              <span className="pw-shop-icon">
+                <ItemIcon id="food:maca" fallback={APPLE.icon} />
+              </span>
+              <span className="pw-shop-name">
+                <b>{tx(APPLE.name)}</b>
+                <small>
+                  {tx("Você tem")} {countItem(garden, "food:maca")} · 🪙 {APPLE.sell} {tx("cada")}
+                </small>
+              </span>
+              <button type="button" onClick={() => run((g) => sellItem(g, "food:maca", 1), `+🪙 ${APPLE.sell}! ${tx("Maçã fresquinha, oinc!")}`)}>
+                {tx("Vender 1")}
+              </button>
+              <button
+                type="button"
+                disabled={countItem(garden, "food:maca") < 2}
+                onClick={() => {
+                  const n = countItem(garden, "food:maca");
+                  run((g) => sellItem(g, "food:maca", n), `+🪙 ${APPLE.sell * n}! ${tx("Oinc oinc!")}`);
+                }}
+              >
+                {tx("Tudo")}
+              </button>
+            </div>
+          )}
           {tab === "vender" &&
             FISH_IDS.filter((id) => countItem(garden, `fish:${id}`) > 0).map((id) => {
               const f = FISH[id];
@@ -2688,9 +3790,13 @@ function ShopPanel({ garden, update, onClose }) {
 /* ---------- joystick (celular/tablet) ---------- */
 function Joystick({ farm, onAxis, onUp, onDown, buttons }) {
   const baseRef = useRef(null);
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const knobRef = useRef(null);
   const drag = useRef(null);
-  const R = 52;
+  const pos = arcLayout(buttons);
+  // o pino anda direto no estilo (sem redesenhar a tela a cada movimento)
+  const setKnob = ({ x, y }) => {
+    if (knobRef.current) knobRef.current.style.transform = `translate(${x}px, ${y}px)`;
+  };
   const release = () => {
     drag.current = null;
     setKnob({ x: 0, y: 0 });
@@ -2709,44 +3815,47 @@ function Joystick({ farm, onAxis, onUp, onDown, buttons }) {
             /* sem captura */
           }
           const r = baseRef.current.getBoundingClientRect();
-          drag.current = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, up: false, down: false };
+          drag.current = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, up: false, down: false, R: (r.width / 2) * 0.78 };
+          drag.current.move = (ev) => {
+            const d = drag.current;
+            if (!d) return;
+            let x = ev.clientX - d.cx;
+            let y = ev.clientY - d.cy;
+            const len = Math.hypot(x, y);
+            if (len > d.R) {
+              x = (x / len) * d.R;
+              y = (y / len) * d.R;
+            }
+            setKnob({ x, y });
+            const ax = x / d.R;
+            const ay = y / d.R;
+            onAxis(Math.abs(ax) < 0.15 ? 0 : ax, Math.abs(ay) < 0.15 ? 0 : ay);
+            if (farm) return;
+            // empurrar para cima/baixo: porta e escada (para cima sem nada perto: pula)
+            if (ay < -0.7 && !d.up) {
+              d.up = true;
+              onUp();
+            } else if (ay > -0.4) d.up = false;
+            if (ay > 0.7 && !d.down) {
+              d.down = true;
+              onDown();
+            } else if (ay < 0.4) d.down = false;
+          };
+          drag.current.move(e);
         }}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d) return;
-          let x = e.clientX - d.cx;
-          let y = e.clientY - d.cy;
-          const len = Math.hypot(x, y);
-          if (len > R) {
-            x = (x / len) * R;
-            y = (y / len) * R;
-          }
-          setKnob({ x, y });
-          const ax = x / R;
-          const ay = y / R;
-          onAxis(Math.abs(ax) < 0.18 ? 0 : ax, Math.abs(ay) < 0.18 ? 0 : ay);
-          if (farm) return;
-          // empurrar para cima/baixo: porta e escada (para cima sem nada perto: pula)
-          if (ay < -0.7 && !d.up) {
-            d.up = true;
-            onUp();
-          } else if (ay > -0.4) d.up = false;
-          if (ay > 0.7 && !d.down) {
-            d.down = true;
-            onDown();
-          } else if (ay < 0.4) d.down = false;
-        }}
+        onPointerMove={(e) => drag.current && drag.current.move(e)}
         onPointerUp={release}
         onPointerCancel={release}
         onLostPointerCapture={release}
       >
-        <span className="pw-joy-knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
+        <span ref={knobRef} className="pw-joy-knob" />
       </div>
       <div className="pw-joy-actions">
-        {buttons.map((b) => (
+        {buttons.map((b, i) => (
           <button
             key={b.label}
             type="button"
+            style={{ left: pos[i].left, top: pos[i].top, width: pos[i].size, height: pos[i].size }}
             className={`pw-joy-btn ${b.big ? "jump" : "act"} ${b.ready ? "ready" : ""}`}
             onPointerDown={(e) => {
               e.preventDefault();

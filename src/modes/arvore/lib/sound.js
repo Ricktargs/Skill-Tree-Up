@@ -184,6 +184,100 @@ const SOUNDS = {
     noise(c, { type: "bandpass", freq: 1200, q: 1.2, attack: 0.01, decay: 0.08, gain: 0.1 });
     tone(c, { freq: 330, type: "sine", start: 0.02, decay: 0.12, gain: 0.1 });
   },
+
+  /* ---------- Santuário ---------- */
+  jump(c) {
+    tone(c, { freq: 260, to: 520, type: "square", decay: 0.12, gain: 0.04 });
+  },
+  land(c) {
+    noise(c, { type: "lowpass", freq: 500, decay: 0.07, gain: 0.08 });
+  },
+  splash(c) {
+    noise(c, { type: "bandpass", freq: 900, to: 2600, q: 0.8, attack: 0.01, decay: 0.3, gain: 0.16 });
+    noise(c, { type: "highpass", freq: 3000, start: 0.06, decay: 0.25, gain: 0.05 });
+    tone(c, { freq: 420, to: 180, type: "sine", decay: 0.18, gain: 0.06 });
+  },
+  dig(c) {
+    noise(c, { type: "lowpass", freq: 700, to: 250, decay: 0.14, gain: 0.18 });
+    noise(c, { type: "bandpass", freq: 1500, start: 0.07, decay: 0.08, gain: 0.06 });
+  },
+  water(c) {
+    for (let i = 0; i < 5; i++) noise(c, { start: i * 0.05, type: "bandpass", freq: 2400 + Math.random() * 1600, q: 2, decay: 0.09, gain: 0.05 });
+    tone(c, { freq: 880, to: 660, type: "sine", start: 0.05, decay: 0.15, gain: 0.03 });
+  },
+  pop(c) {
+    tone(c, { freq: 500, to: 900, type: "triangle", decay: 0.09, gain: 0.12 });
+    noise(c, { type: "bandpass", freq: 2200, q: 2, decay: 0.05, gain: 0.05 });
+  },
+  coin(c) {
+    tone(c, { freq: 987.77, type: "square", decay: 0.08, gain: 0.04 });
+    tone(c, { freq: 1318.5, type: "square", start: 0.07, decay: 0.25, gain: 0.04 });
+  },
+  door(c) {
+    tone(c, { freq: 180, to: 120, type: "sawtooth", decay: 0.2, gain: 0.03 });
+    noise(c, { type: "lowpass", freq: 600, start: 0.15, decay: 0.12, gain: 0.14 });
+  },
+  cast(c) {
+    noise(c, { type: "highpass", freq: 1500, to: 5000, attack: 0.04, decay: 0.25, gain: 0.06 });
+    tone(c, { freq: 1400, to: 600, type: "sine", decay: 0.3, gain: 0.03 });
+  },
+  bite(c) {
+    tone(c, { freq: 1046.5, type: "triangle", decay: 0.08, gain: 0.1 });
+    tone(c, { freq: 1567.98, type: "triangle", start: 0.08, decay: 0.12, gain: 0.1 });
+  },
+  reel(c) {
+    for (let i = 0; i < 4; i++) tone(c, { freq: 1800, type: "square", start: i * 0.03, decay: 0.015, gain: 0.015 });
+  },
+  catch(c) {
+    [0, 2, 4, 5].forEach((n, i) => tone(c, { freq: PENTA[n], type: "triangle", start: i * 0.08, decay: 0.4, gain: 0.08 }));
+  },
+  fail(c) {
+    tone(c, { freq: 330, to: 196, type: "triangle", decay: 0.35, gain: 0.08 });
+  },
+  eat(c) {
+    for (let i = 0; i < 3; i++) noise(c, { start: i * 0.11, type: "bandpass", freq: 1300 + i * 200, q: 1.5, decay: 0.06, gain: 0.12 });
+  },
+  swing(c) {
+    noise(c, { type: "bandpass", freq: 600, to: 3200, q: 1.2, attack: 0.03, decay: 0.12, gain: 0.12 });
+  },
+  clink(c) {
+    tone(c, { freq: 1900, to: 1500, type: "square", decay: 0.06, gain: 0.04 });
+    noise(c, { type: "highpass", freq: 3000, decay: 0.08, gain: 0.08 });
+  },
+  crack(c) {
+    noise(c, { type: "lowpass", freq: 1800, to: 300, decay: 0.3, gain: 0.25 });
+    tone(c, { freq: 160, to: 70, type: "triangle", decay: 0.25, gain: 0.12 });
+  },
+  chop(c) {
+    tone(c, { freq: 240, to: 150, type: "triangle", decay: 0.1, gain: 0.16 });
+    noise(c, { type: "bandpass", freq: 900, q: 1.5, decay: 0.08, gain: 0.14 });
+  },
+  fall(c) {
+    noise(c, { type: "lowpass", freq: 1200, to: 200, attack: 0.15, decay: 0.5, gain: 0.2 });
+    tone(c, { freq: 110, to: 50, type: "sine", start: 0.45, decay: 0.35, gain: 0.3 });
+    SOUNDS.rustle(c);
+  },
+  bow(c) {
+    tone(c, { freq: 180, to: 90, type: "triangle", decay: 0.18, gain: 0.12 });
+    noise(c, { type: "highpass", freq: 2500, to: 6000, start: 0.02, decay: 0.15, gain: 0.05 });
+  },
+  spell(c) {
+    tone(c, { freq: 880, to: 1760, type: "sine", decay: 0.3, gain: 0.06 });
+    tone(c, { freq: 1320, to: 660, type: "triangle", start: 0.05, decay: 0.3, gain: 0.04 });
+    noise(c, { type: "highpass", freq: 4000, decay: 0.3, gain: 0.03 });
+  },
+  leaves(c) {
+    SOUNDS.rustle(c);
+    tone(c, { freq: 660, to: 990, type: "sine", decay: 0.2, gain: 0.04 });
+  },
+  magic(c) {
+    [0, 1, 2, 3, 4, 5].forEach((n, i) => tone(c, { freq: PENTA[n] * 1.5, type: "sine", start: i * 0.05, decay: 0.5, gain: 0.05, pan: (i % 2 ? 0.4 : -0.4) }));
+    noise(c, { type: "highpass", freq: 5000, decay: 0.6, gain: 0.03 });
+  },
+  pick(c) {
+    noise(c, { type: "bandpass", freq: 3000, q: 1, decay: 0.08, gain: 0.08 });
+    tone(c, { freq: 660, to: 990, type: "triangle", start: 0.04, decay: 0.12, gain: 0.08 });
+  },
 };
 
 function chirp(c) {

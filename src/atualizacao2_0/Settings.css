@@ -443,3 +443,17 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* botão dentro de um atalho (ex.: abrir o Menu Hack) */
+.cm-action {
+  margin-left: 0.6rem;
+  padding: 0.2rem 0.7rem;
+  border-radius: 6px;
+  border: 1px solid #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+  font-weight: 700;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.cm-action:hover { background: rgba(239, 68, 68, 0.25); }

@@ -132,7 +132,7 @@ export const ICON_SKIN = {
 // moradores da vila e vendedor (cada um com sua imagem; não usa a do personagem principal)
 export const npcSkinPath = (id) => `personagens/moradores/${id}.png`;
 // mais cenários
-export const EXTRA_SCENES = {
+export const EXTRA_SCENES = { ferraria: 'cenario/ferraria.png', ferrariaBalcao: 'cenario/ferraria-balcao.png', mina: 'cenario/mina.png', madeireira: 'cenario/madeireira.png',
   vila: 'cenario/vila.png',
   loja: 'cenario/loja.png',
   balcao: 'cenario/loja-balcao.png',
@@ -157,6 +157,8 @@ export function itemSkinPath(id, cls) {
   if (id === 'can') return 'itens/regador.png';
   if (id === 'rod') return 'itens/vara-de-pesca.png';
   if (id === 'ring') return 'itens/anel.png';
+  if (id === 'pick') return 'itens/picareta.png';
+  if (id === 'axe') return 'itens/machado.png';
   const [kind, crop] = String(id).split(':');
   if (kind === 'orb') return `itens/orbe-${crop}.png`;
   if (kind === 'fish') return `itens/peixe-${crop}.png`;

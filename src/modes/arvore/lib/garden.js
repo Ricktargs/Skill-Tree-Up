@@ -23,22 +23,22 @@ export const WET_MS = 15 * MIN; // quanto tempo a terra fica molhada depois de r
 
 // seed = preço da semente · sell = quanto a loja paga pela colheita
 export const CROPS = {
-  cenoura: { id: "cenoura", name: "Cenoura", icon: "🥕", grow: 10 * MIN, seed: 5, sell: 12 },
-  batata: { id: "batata", name: "Batata-doce", icon: "🍠", grow: 20 * MIN, seed: 8, sell: 20 },
-  trigo: { id: "trigo", name: "Trigo", icon: "🌾", grow: 15 * MIN, seed: 6, sell: 15 },
-  arroz: { id: "arroz", name: "Arroz", icon: "🍚", grow: 25 * MIN, seed: 10, sell: 26 },
-  tomate: { id: "tomate", name: "Tomate", icon: "🍅", grow: 30 * MIN, seed: 12, sell: 32 }
+  cenoura: { id: "cenoura", name: "Cenoura", icon: "🥕", grow: 10 * MIN, seed: 8, sell: 10 },
+  batata: { id: "batata", name: "Batata-doce", icon: "🍠", grow: 20 * MIN, seed: 12, sell: 16 },
+  trigo: { id: "trigo", name: "Trigo", icon: "🌾", grow: 15 * MIN, seed: 10, sell: 13 },
+  arroz: { id: "arroz", name: "Arroz", icon: "🍚", grow: 25 * MIN, seed: 15, sell: 20 },
+  tomate: { id: "tomate", name: "Tomate", icon: "🍅", grow: 30 * MIN, seed: 18, sell: 24 }
 };
 export const CROP_IDS = Object.keys(CROPS);
 
 // peixes do lago: quanto mais raro, mais difícil (difficulty 0..1) e mais vale
 // weight = chance relativa de morder a isca
 export const FISH = {
-  lambari: { id: "lambari", name: "Lambari", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 8, weight: 44, difficulty: 0.3 },
-  tilapia: { id: "tilapia", name: "Tilápia", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 13, weight: 30, difficulty: 0.42 },
-  carpa: { id: "carpa", name: "Carpa-dourada", icon: "🐠", rarity: "Incomum", color: "#22c55e", sell: 28, weight: 16, difficulty: 0.58 },
-  truta: { id: "truta", name: "Truta-arco-íris", icon: "🐠", rarity: "Rara", color: "#3b82f6", sell: 55, weight: 8, difficulty: 0.74 },
-  lua: { id: "lua", name: "Peixe-lua", icon: "🐡", rarity: "Lendário", color: "#f59e0b", sell: 150, weight: 2, difficulty: 0.9 }
+  lambari: { id: "lambari", name: "Lambari", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 4, weight: 44, difficulty: 0.3 },
+  tilapia: { id: "tilapia", name: "Tilápia", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 7, weight: 30, difficulty: 0.42 },
+  carpa: { id: "carpa", name: "Carpa-dourada", icon: "🐠", rarity: "Incomum", color: "#22c55e", sell: 14, weight: 16, difficulty: 0.58 },
+  truta: { id: "truta", name: "Truta-arco-íris", icon: "🐠", rarity: "Rara", color: "#3b82f6", sell: 28, weight: 8, difficulty: 0.74 },
+  lua: { id: "lua", name: "Peixe-lua", icon: "🐡", rarity: "Lendário", color: "#f59e0b", sell: 75, weight: 2, difficulty: 0.9 }
 };
 export const FISH_IDS = Object.keys(FISH);
 export function pickFish(rand = Math.random) {
@@ -58,6 +58,76 @@ export const ORBS = {
   brasa: { id: "brasa", name: "Orbe ???", icon: "🔒", desc: "Ainda adormecido. O Mestre Nilson vai contar mais no futuro.", ready: false }
 };
 export const ORB_IDS = Object.keys(ORBS);
+// maçãs da copa: nasce 1 a cada 2 horas (no máximo 20 na árvore)
+export const APPLE_MAX = 20;
+export const APPLE_MS = 2 * 60 * MIN;
+export const APPLE = { id: "maca", name: "Maçã", icon: "🍎", sell: 3 };
+// o que dá para comer com o 3
+export const EDIBLE = { "food:maca": "Maçã", "crop:cenoura": "Cenoura", "crop:tomate": "Tomate", "crop:batata": "Batata-doce", "crop:trigo": "Trigo", "crop:arroz": "Arroz" };
+// baú da casa: guarda até 5 mil itens
+export const CHEST_MAX = 5000;
+const APPLES_START = 8;
+const seedApples = (rand = Math.random) => {
+  const a = Array(APPLE_MAX).fill(false);
+  let n = 0;
+  while (n < APPLES_START) {
+    const i = Math.floor(rand() * APPLE_MAX);
+    if (!a[i]) {
+      a[i] = true;
+      n += 1;
+    }
+  }
+  return a;
+};
+
+// mina: minérios (quebram com a picareta; voltam 1 vez por dia, como as missões)
+// hits = golpes para quebrar · w = chance relativa de aparecer
+// pedra é a mais comum (mais que todos os minérios juntos); carvão > ferro > cobre > ouro;
+// a ametista é muito rara
+export const ORES = {
+  pedra: { id: "pedra", name: "Pedra", icon: "🪨", sell: 1, hits: 2, w: 56, color: "#9ca3af" },
+  carvao: { id: "carvao", name: "Carvão", icon: "⚫", sell: 3, hits: 3, w: 20, color: "#111827" },
+  ferro: { id: "ferro", name: "Ferro", icon: "⚪", sell: 9, hits: 4, w: 12, color: "#e2e8f0" },
+  cobre: { id: "cobre", name: "Cobre", icon: "🟠", sell: 6, hits: 3, w: 8, color: "#ea580c" },
+  ouro: { id: "ouro", name: "Ouro", icon: "🟡", sell: 22, hits: 5, w: 3.2, color: "#facc15" },
+  ametista: { id: "ametista", name: "Ametista", icon: "🟣", sell: 70, hits: 6, w: 0.8, color: "#a855f7" }
+};
+export const ORE_IDS = Object.keys(ORES);
+// madeireira: madeira e muda (a muda vira árvore em 3 dias, em 4 fases)
+export const WOODS = {
+  madeira: { id: "madeira", name: "Madeira", icon: "🪵", sell: 2 },
+  muda: { id: "muda", name: "Muda de árvore", icon: "🌱", sell: 5 }
+};
+export const TREE_HITS = 5;
+// ferramentas melhoradas pelo José (ferreiro): cada nível tira 1 golpe
+export const TOOL_LEVELS = [
+  { name: "Básica" },
+  { name: "de Cobre", coins: 400, ore: "cobre", n: 10 },
+  { name: "de Ferro", coins: 1200, ore: "ferro", n: 12 },
+  { name: "de Ouro", coins: 3000, ore: "ouro", n: 8 }
+];
+export const toolLevel = (g, tool) => Math.max(0, Math.min(TOOL_LEVELS.length - 1, (g.tools && g.tools[tool]) || 0));
+export const oreHits = (g, type) => Math.max(1, (ORES[type] || ORES.pedra).hits - toolLevel(g, "pick"));
+export const treeHits = (g) => Math.max(2, TREE_HITS - toolLevel(g, "axe"));
+export function upgradeTool(g, tool) {
+  const lv = toolLevel(g, tool);
+  const next = TOOL_LEVELS[lv + 1];
+  if (!next) return { g, ok: false, msg: "Já está no melhor nível" };
+  if (g.coins < next.coins) return { g, ok: false, msg: "Moedas insuficientes" };
+  if (countItem(g, `ore:${next.ore}`) < next.n) return { g, ok: false, msg: `Faltam minérios: ${next.n} de ${ORES[next.ore].name.toLowerCase()}` };
+  const r = removeItem(g, `ore:${next.ore}`, next.n);
+  return { g: { ...r.g, coins: g.coins - next.coins, tools: { ...(g.tools || {}), [tool]: lv + 1 } }, ok: true };
+}
+// o José paga 10% a mais pelos minérios
+export const smithPrice = (oreId) => Math.max(1, Math.round((ORES[oreId] ? ORES[oreId].sell : 0) * 1.1));
+export function sellToSmith(g, oreId, n = 1) {
+  const r = removeItem(g, `ore:${oreId}`, n);
+  if (!r.ok) return { g, ok: false, msg: "Você não tem isso" };
+  return { g: { ...r.g, coins: g.coins + smithPrice(oreId) * n }, ok: true };
+}
+export const DAY_MS = 24 * 60 * MIN;
+export const TREE_STAGES = ["Muda", "Broto", "Árvore jovem", "Árvore adulta"];
+
 export const STAGES = ["Semente", "Broto", "Crescendo", "Pronta para colher"];
 
 /* ---------------- itens ---------------- */
@@ -66,6 +136,9 @@ export function itemInfo(id) {
   if (id === "weapon") return { name: "Arma", icon: "⚔️", kind: "weapon" };
   const [kind, cid] = String(id).split(":");
   if (kind === "fish" && FISH[cid]) return { name: FISH[cid].name, icon: FISH[cid].icon, fish: FISH[cid], kind: "fish" };
+  if (id === "food:maca") return { name: APPLE.name, icon: APPLE.icon, kind: "food" };
+  if (kind === "ore" && ORES[cid]) return { name: ORES[cid].name, icon: ORES[cid].icon, ore: ORES[cid], kind: "ore" };
+  if (kind === "wood" && WOODS[cid]) return { name: WOODS[cid].name, icon: WOODS[cid].icon, kind: cid === "muda" ? "sapling" : "wood" };
   const c = CROPS[cid];
   if (!c) return { name: id, icon: "❔", kind: "other" };
   if (kind === "seed") return { name: `Semente de ${c.name.toLowerCase()}`, icon: "🌱", crop: c, kind: "seed" };
@@ -75,7 +148,7 @@ export const countItem = (g, id) => g.inv.reduce((a, s) => a + (s && s.id === id
 
 const validItem = (id) => {
   const [kind, cid] = String(id).split(":");
-  return (kind === "fish" && FISH[cid]) || ((kind === "crop" || kind === "seed") && CROPS[cid]);
+  return id === "food:maca" || (kind === "ore" && ORES[cid]) || (kind === "wood" && WOODS[cid]) || (kind === "fish" && FISH[cid]) || ((kind === "crop" || kind === "seed") && CROPS[cid]);
 };
 export function addItem(g, id, n = 1) {
   const inv = g.inv.slice();
@@ -128,7 +201,7 @@ const starterInv = () => {
   inv[1] = { id: "seed:trigo", n: 4 };
   return inv;
 };
-const empty = () => ({ tiles: Array.from({ length: TILES }, () => null), inv: starterInv(), coins: 30, can: CAN_MAX, seed: "cenoura", orbs: {}, ring: null });
+const empty = () => ({ tiles: Array.from({ length: TILES }, () => null), inv: starterInv(), coins: 30, can: CAN_MAX, seed: "cenoura", orbs: {}, ring: null, apples: seedApples(), applesSeeded: true, appleAt: Date.now(), chest: {}, mine: { day: "", mined: [] }, woods: { trees: null }, tools: { pick: 0, axe: 0 } });
 
 export function loadGarden() {
   const v = loadJSON(KEY, null);
@@ -152,6 +225,23 @@ export function loadGarden() {
   }
   out.orbs = v.orbs && typeof v.orbs === "object" ? Object.fromEntries(ORB_IDS.filter((id) => v.orbs[id]).map((id) => [id, true])) : {};
   out.ring = v.ring && out.orbs[v.ring] ? v.ring : null;
+  out.apples = Array.from({ length: APPLE_MAX }, (_, i) => Boolean(Array.isArray(v.apples) && v.apples[i]));
+  out.appleAt = Number.isFinite(+v.appleAt) && +v.appleAt > 0 ? +v.appleAt : Date.now();
+  // primeira vez com maçãs: a árvore já começa com algumas
+  if (!v.applesSeeded) {
+    const start = seedApples();
+    out.apples = out.apples.map((x, i) => x || start[i]);
+  }
+  out.applesSeeded = true;
+  out.mine = v.mine && typeof v.mine === "object" ? { day: String(v.mine.day || ""), mined: Array.isArray(v.mine.mined) ? v.mine.mined.filter(Number.isInteger) : [] } : { day: "", mined: [] };
+  out.tools = { pick: Math.max(0, Math.min(3, Math.floor(+(v.tools && v.tools.pick) || 0))), axe: Math.max(0, Math.min(3, Math.floor(+(v.tools && v.tools.axe) || 0))) };
+  out.woods = { trees: v.woods && Array.isArray(v.woods.trees) ? v.woods.trees.map((t) => (t && Number.isFinite(+t.at) ? { at: +t.at } : null)) : null };
+  out.chest = {};
+  if (v.chest && typeof v.chest === "object") {
+    Object.entries(v.chest).forEach(([id, n]) => {
+      if (validItem(id) && n > 0) out.chest[id] = Math.floor(n);
+    });
+  }
   out.fishLog = v.fishLog && typeof v.fishLog === "object" ? v.fishLog : {};
   return out;
 }
@@ -195,7 +285,142 @@ export function tickGarden(g, now = Date.now(), season = "verao") {
     changed = true;
     return { ...b, grown, last: now };
   });
-  return changed ? { ...g, tiles } : g;
+  return tickApples(changed ? { ...g, tiles } : g, now);
+}
+
+/* ---------------- maçãs ---------------- */
+// passa o tempo: a cada 2 horas nasce uma maçã num lugar vazio da copa
+export function tickApples(g, now = Date.now(), rand = Math.random) {
+  const apples = g.apples || Array(APPLE_MAX).fill(false);
+  const at = g.appleAt || now;
+  let n = Math.floor((now - at) / APPLE_MS);
+  if (n <= 0) return g;
+  const next = apples.slice();
+  let grew = 0;
+  while (n > 0) {
+    const free = next.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+    if (!free.length) break;
+    next[free[Math.floor(rand() * free.length)]] = true;
+    n -= 1;
+    grew += 1;
+  }
+  // cheia: o relógio recomeça quando colherem
+  const appleAt = next.every(Boolean) ? now : at + grew * APPLE_MS;
+  return { ...g, apples: next, appleAt };
+}
+export const appleCount = (g) => (g.apples || []).filter(Boolean).length;
+export function pickApple(g, i) {
+  if (!g.apples || !g.apples[i]) return { g, ok: false };
+  const r = addItem(g, "food:maca", 1);
+  if (!r.ok) return r;
+  const apples = g.apples.slice();
+  const wasFull = apples.every(Boolean);
+  apples[i] = false;
+  return { g: { ...r.g, apples, appleAt: wasFull ? Date.now() : g.appleAt }, ok: true };
+}
+export function eatItem(g, id) {
+  if (!EDIBLE[id]) return { g, ok: false, msg: "Isso não dá para comer" };
+  const r = removeItem(g, id, 1);
+  if (!r.ok) return { g, ok: false, msg: "Acabou" };
+  return { g: r.g, ok: true };
+}
+/* ---------------- baú da casa ---------------- */
+export const chestTotal = (g) => Object.values(g.chest || {}).reduce((a, n) => a + n, 0);
+/** Guarda o monte do espaço `slot` do inventário (ou `n` dele) no baú. */
+export function toChest(g, slot, n) {
+  const s = g.inv[slot];
+  if (!s) return { g, ok: false };
+  const room = CHEST_MAX - chestTotal(g);
+  if (room <= 0) return { g, ok: false, msg: "O baú está cheio (5000 itens)" };
+  const take = Math.min(n || s.n, s.n, room);
+  const inv = g.inv.slice();
+  inv[slot] = s.n - take > 0 ? { ...s, n: s.n - take } : null;
+  const chest = { ...(g.chest || {}) };
+  chest[s.id] = (chest[s.id] || 0) + take;
+  return { g: { ...g, inv, chest }, ok: true, n: take };
+}
+/** Tira `n` de um item do baú para o inventário. */
+export function fromChest(g, id, n = 1) {
+  const have = (g.chest || {})[id] || 0;
+  if (have <= 0) return { g, ok: false };
+  const take = Math.min(n, have);
+  const r = addItem(g, id, take);
+  if (!r.ok) return r;
+  const chest = { ...g.chest };
+  if (have - take > 0) chest[id] = have - take;
+  else delete chest[id];
+  return { g: { ...r.g, chest }, ok: true, n: take };
+}
+
+/* ---------------- mina ---------------- */
+/** Dia de hoje (como as missões: vira à meia-noite). */
+export const todayKey = (now = Date.now()) => {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
+const hash = (str) => {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  // mistura final (senão lugares vizinhos sorteiam quase o mesmo número)
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+};
+/** Qual minério nasce no lugar i hoje. */
+export function oreTypeAt(day, i) {
+  const total = ORE_IDS.reduce((a, id) => a + ORES[id].w, 0);
+  let r = hash(`${day}#${i}`) * total;
+  for (const id of ORE_IDS) {
+    r -= ORES[id].w;
+    if (r <= 0) return id;
+  }
+  return "pedra";
+}
+/** Minérios de hoje: lista de tipos (null = já quebrado hoje). */
+export function minedToday(g, now = Date.now()) {
+  const day = todayKey(now);
+  return g.mine && g.mine.day === day ? g.mine.mined : [];
+}
+export function mineOre(g, i, now = Date.now()) {
+  const day = todayKey(now);
+  const mined = minedToday(g, now);
+  if (mined.includes(i)) return { g, ok: false };
+  const type = oreTypeAt(day, i);
+  const r = addItem(g, `ore:${type}`, 1);
+  if (!r.ok) return r;
+  return { g: { ...r.g, mine: { day, mined: [...mined, i] } }, ok: true, type };
+}
+
+/* ---------------- madeireira ---------------- */
+/** Fase da árvore (0 muda · 1 broto · 2 jovem · 3 adulta) ou -1 sem árvore. */
+export const treeStage = (t, now = Date.now()) => (!t ? -1 : t.at === 0 ? 3 : Math.max(0, Math.min(3, Math.floor((now - t.at) / DAY_MS))));
+export const woodsTrees = (g, n) => (g.woods && Array.isArray(g.woods.trees) && g.woods.trees.length === n ? g.woods.trees : Array.from({ length: n }, () => ({ at: 0 })));
+export function chopTree(g, i, n, rand = Math.random) {
+  const trees = woodsTrees(g, n).slice();
+  if (treeStage(trees[i]) < 3) return { g, ok: false, msg: "Ainda está crescendo" };
+  const wood = 3 + Math.floor(rand() * 3);
+  const muda = rand() < 0.35 ? 2 : 1;
+  let r = addItem(g, "wood:madeira", wood);
+  if (!r.ok) return r;
+  const r2 = addItem(r.g, "wood:muda", muda);
+  if (r2.ok) r = r2;
+  trees[i] = null;
+  return { g: { ...r.g, woods: { trees } }, ok: true, wood, muda: r2.ok ? muda : 0 };
+}
+export function plantTree(g, i, n, now = Date.now()) {
+  const trees = woodsTrees(g, n).slice();
+  if (trees[i]) return { g, ok: false, msg: "Já tem árvore aqui" };
+  const r = removeItem(g, "wood:muda", 1);
+  if (!r.ok) return { g, ok: false, msg: "Sem mudas: corte uma árvore adulta com o machado" };
+  trees[i] = { at: now };
+  return { g: { ...r.g, woods: { trees } }, ok: true };
+}
+
+export function setCoins(g, n) {
+  return { ...g, coins: Math.max(0, Math.floor(+n || 0)) };
 }
 
 export const progressOf = (b) => (b ? Math.min(1, b.grown / CROPS[b.crop].grow) : 0);
@@ -225,7 +450,7 @@ export function waterAt(g, i, season) {
   const b = g.tiles[i];
   if (!b) return { g, ok: false, msg: "Plante algo aqui antes de regar" };
   if (stageOf(b) === 3) return { g, ok: false, msg: "Já está pronta: colha com o 1" };
-  if (g.can <= 0) return { g, ok: false, msg: "Regador vazio: encha no poço (3 no poço)" };
+  if (g.can <= 0) return { g, ok: false, msg: "Regador vazio: encha no poço (Num3 com o regador)" };
   const now = Date.now();
   const t = tickGarden(g, now, season);
   const next = setTile(t, i, { ...t.tiles[i], wetUntil: now + WET_MS, last: now });
@@ -240,7 +465,7 @@ export function harvestAt(g, i) {
   let next = setTile(added.g, i, null);
   // às vezes a planta dá uma semente de volta
   let bonus = false;
-  if (Math.random() < 0.3) {
+  if (Math.random() < 0.15) {
     const s = addItem(next, `seed:${b.crop}`, 1);
     if (s.ok) {
       next = s.g;
@@ -264,6 +489,9 @@ export function sell(g, cropId, n = 1) {
 }
 export const priceOf = (itemId) => {
   const [kind, cid] = String(itemId).split(":");
+  if (itemId === "food:maca") return APPLE.sell;
+  if (kind === "ore") return ORES[cid] ? ORES[cid].sell : 0;
+  if (kind === "wood") return WOODS[cid] ? WOODS[cid].sell : 0;
   return kind === "fish" ? (FISH[cid] ? FISH[cid].sell : 0) : CROPS[cid] ? CROPS[cid].sell : 0;
 };
 export function sellItem(g, itemId, n = 1) {
