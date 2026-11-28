@@ -24,7 +24,7 @@ import { tx, useLanguage } from "../../../i18n/index.jsx";
 import { sfx } from "../lib/sound";
 import { CAN_COLORS, CAN_PIXELS, EXTRA_SCENES, imageToCanvas, itemSkinPath, loadSkinImage, npcSkinPath, sceneSkinPath, skinImg, skinUrl, hasSkin } from "../../../shared/skins.js";
 import { SEASONS, seasonOf, setSanctuary } from "./Sanctuary.jsx";
-import TouchPad, { arcLayout } from "./TouchPad.jsx";
+import { arcLayout } from "./TouchPad.jsx";
 import PixelSceneEditor from "./PixelSceneEditor.jsx";
 import { artKey, blobToCanvas, loadDevData, solidKey, spotsKey } from "./sanctuaryDevStore.js";
 import { APPLE, CHEST_MAX, EDIBLE, appleCount, chestTotal, eatItem, fromChest, pickApple, toChest } from "../lib/garden.js";
@@ -130,7 +130,7 @@ const VB = VH + BOT;
 const ZOOM_MIN = 0.6;
 const ZOOM_MAX = 6;
 const ZOOM_KEY = "pw-zoom";
-const JOY_KEY = "pw-joystick";
+const JOY_KEY = "pw-joystick-v2"; // no toque: só joystick (o botão mostra/esconde)
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
@@ -287,7 +287,7 @@ export default function PixelSanctuary({ prefs }) {
   const [panel, setPanel] = useState(false);
   const [editor, setEditor] = useState(false);
   const [zoomBadge, setZoomBadge] = useState(null);
-  const [joy, setJoy] = useState(() => IS_TOUCH && readLS(JOY_KEY, "0") === "1");
+  const [joy, setJoy] = useState(() => IS_TOUCH && readLS(JOY_KEY, "1") === "1");
   const [devData, setDevData] = useState({});
   const [layers, setLayers] = useState(null);
   const [hot, setHotState] = useState(() => clamp(parseInt(readLS(HOT_KEY, "0"), 10) || 0, 0, HOT_LEN - 1));
@@ -3035,7 +3035,7 @@ export default function PixelSanctuary({ prefs }) {
         <button
           type="button"
           className={`pw-joy-toggle ${joy ? "on" : ""}`}
-          title={joy ? tx("Voltar aos botões") : tx("Usar joystick")}
+          title={joy ? tx("Esconder o joystick") : tx("Mostrar o joystick")}
           onClick={() => {
             const next = !joy;
             setJoy(next);
@@ -3056,33 +3056,6 @@ export default function PixelSanctuary({ prefs }) {
         <button type="button" className="pw-joy-toggle pw-bar-btn" title={tx("Barra de itens")} onClick={() => toggleHotRef.current()}>
           ▤
         </button>
-      )}
-      {IS_TOUCH && !joy && (
-        <TouchPad
-          full
-          arc
-          buttons={
-            inTop
-              ? [
-                  { k: "1", code: "Numpad1", label: "1" },
-                  { k: "2", code: "Numpad2", label: "2" },
-                  { k: "3", code: "Numpad3", label: "3" }
-                ]
-              : poleHeld
-                ? [
-                    { k: "1", code: "Numpad1", label: "1" },
-                    { k: "ArrowLeft", code: "ArrowLeft", label: "↶" },
-                    { k: "ArrowRight", code: "ArrowRight", label: "↷" }
-                  ]
-                : [
-                    { k: "1", code: "Numpad1", label: "1" },
-                    { k: "2", code: "Numpad2", label: "2" },
-                    { k: "3", code: "Numpad3", label: "3" },
-                    { k: "6", code: "Numpad6", label: "6" },
-                    { k: " ", label: "⤒", big: true }
-                  ]
-          }
-        />
       )}
       {IS_TOUCH && joy && (
         <Joystick
