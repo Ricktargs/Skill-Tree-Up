@@ -151,6 +151,21 @@ jobs:
             echo "::error::Keystore NÃO foi criado"
             exit 1
           fi
+      - name: Debug estrutura do plugin
+        working-directory: android
+        run: |
+          echo "=== settings.gradle ==="
+          cat settings.gradle
+          echo ""
+          echo "=== Plugin module ==="
+          ls -la orbeg-in-app-update/ 2>/dev/null || echo "Plugin module NÃO existe"
+          if [ -d orbeg-in-app-update ]; then
+            find orbeg-in-app-update -type f -name "*.gradle" -o -name "*.java" | head -20
+            echo "--- build.gradle do plugin ---"
+            cat orbeg-in-app-update/build.gradle 2>/dev/null || echo "Sem build.gradle"
+          fi
+          echo "=== capacitor.build.gradle ==="
+          cat app/capacitor.build.gradle
       - name: Gerar APK
         working-directory: android
         run: |
@@ -160,6 +175,8 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ]; then
+            echo "=== ERRO GRADLE (últimas 100 linhas) ==="
+            tail -100 gradle.log
             # mostra o motivo nas anotações do GitHub
             grep -A12 "What went wrong" gradle.log | head -14 | while IFS= read -r l; do echo "::error::$l"; done
             exit "$status"
