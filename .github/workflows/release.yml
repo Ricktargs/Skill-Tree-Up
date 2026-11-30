@@ -113,13 +113,13 @@ jobs:
           npm version "$V" --no-git-tag-version --allow-same-version
           echo "name=$V" >> "$GITHUB_OUTPUT"
       - run: npx vite build
-      # Copia plugin nativo InAppUpdate pro módulo Android ANTES do cap sync
+      - run: npx cap sync android
+      # Copia plugin nativo InAppUpdate (instalado via npm) pro módulo Android DEPOIS do cap sync
       - name: Copiar plugin InAppUpdate nativo
         run: |
           mkdir -p android/app/src/main/java/com/orbeg/plugin
-          cp src/capacitor/plugins/in-app-update/src/main/java/com/orbeg/plugin/InAppUpdatePlugin.java \
+          cp node_modules/@orbeg/in-app-update/android/src/main/java/com/orbeg/plugin/InAppUpdatePlugin.java \
              android/app/src/main/java/com/orbeg/plugin/InAppUpdatePlugin.java
-      - run: npx cap sync android
       - name: Gerar APK
         working-directory: android
         run: |

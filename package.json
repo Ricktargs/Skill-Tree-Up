@@ -15,6 +15,7 @@
     "android:sync": "vite build && cap sync android"
   },
   "dependencies": {
+    "@orbeg/in-app-update": "file:src/capacitor/plugins/in-app-update",
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {

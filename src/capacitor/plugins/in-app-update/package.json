@@ -25,7 +25,7 @@
   "license": "MIT",
   "capacitor": {
     "android": {
-      "src": "src/main/java",
+      "src": "android",
       "package": "com.orbeg.plugin"
     }
   },
