@@ -71,7 +71,10 @@
       "createStartMenuShortcut": true,
       "shortcutName": "ORBE-G",
       "installerIcon": "public/favicon.ico",
-      "uninstallerIcon": "public/favicon.ico"
+      "uninstallerIcon": "public/favicon.ico",
+      "installerLanguages": [
+        "pt_BR"
+      ]
     },
     "publish": [
       {

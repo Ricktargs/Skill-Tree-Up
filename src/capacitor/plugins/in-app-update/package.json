@@ -1,0 +1,39 @@
+{
+  "name": "@orbeg/in-app-update",
+  "version": "1.0.0",
+  "description": "Capacitor plugin for in-app updates on Android (downloads APK + opens install intent)",
+  "main": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/esm/index.js",
+      "types": "./dist/esm/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "capacitor",
+    "plugin",
+    "android",
+    "update",
+    "in-app-update"
+  ],
+  "author": "ORBE-G",
+  "license": "MIT",
+  "capacitor": {
+    "android": {
+      "src": "src/main/java",
+      "package": "com.orbeg.plugin"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/core": "^8.0.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -4,8 +4,9 @@
 //   'android'                   → app de celular (Capacitor)
 //   'web'                       → navegador (site no Vercel ou index.html)
 // Cada um se atualiza do seu jeito:
-//   Windows: baixa e reinstala sozinho (electron-updater)
-//   Mac / Android: baixa o instalador novo do GitHub
+//   Windows: baixa em background + instala SILENCIOSAMENTE (electron-updater + NSIS /S)
+//   Mac: abre página de download (app não assinado pela Apple)
+//   Android: plugin nativo - baixa APK em background + abre "Instalar/Cancelar"
 //   Site: recarrega a página com a versão nova publicada
 // =========================================================
 import { useSyncExternalStore } from 'react';
@@ -35,6 +36,12 @@ export const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
 
 const capacitor = typeof window !== 'undefined' ? window.Capacitor : null;
 const isAndroidApp = Boolean(capacitor && capacitor.isNativePlatform && capacitor.isNativePlatform() && capacitor.getPlatform() === 'android');
+
+// Plugin nativo de update in-app (Android)
+let InAppUpdatePlugin = null;
+if (isAndroidApp && capacitor.Plugins) {
+  InAppUpdatePlugin = capacitor.Plugins.InAppUpdate;
+}
 
 export const PLATFORM = isDesktopApp
   ? { win32: 'windows', darwin: 'mac' }[desktop.platform] || 'linux'
@@ -157,6 +164,16 @@ export async function checkForUpdate() {
       else if (s.status !== 'checking') set({ ...s, checkedAt: Date.now() });
       return state;
     }
+    // Android nativo: usa plugin para verificar release
+    if (PLATFORM === 'android' && InAppUpdatePlugin) {
+      const result = await InAppUpdatePlugin.checkUpdate();
+      set({
+        status: result.status === 'available' ? 'available' : 'none',
+        version: result.latestVersion,
+        checkedAt: Date.now()
+      });
+      return state;
+    }
     const v = PLATFORM === 'web' ? await checkWeb() : await checkGithub();
     set({ status: v ? 'available' : 'none', version: v, checkedAt: Date.now() });
   } catch (e) {
@@ -166,7 +183,7 @@ export async function checkForUpdate() {
 }
 
 // Clicou em "Atualizar"
-export function installUpdate() {
+export async function installUpdate() {
   if (PLATFORM === 'web') {
     window.location.reload();
     return;
@@ -176,11 +193,28 @@ export function installUpdate() {
     desktop.installUpdate();
     return;
   }
+  if (PLATFORM === 'android' && InAppUpdatePlugin) {
+    // Android nativo: baixa em background + abre intent "Instalar/Cancelar"
+    set({ status: 'downloading', progress: 0 });
+    try {
+      const result = await InAppUpdatePlugin.downloadAndInstall();
+      if (result.status === 'downloading') {
+        set({ status: 'downloading', progress: 50 });
+        // O download roda em background via DownloadManager
+        // Quando completa, o BroadcastReceiver abre o intent de instalação
+      } else {
+        set({ status: 'error', error: result.message || 'Erro no download' });
+      }
+    } catch (e) {
+      set({ status: 'error', error: String(e) });
+    }
+    return;
+  }
   const d = DOWNLOADS[PLATFORM];
   if (!d) return openLink(RELEASES_PAGE);
   if (PLATFORM === 'mac') return downloadFor('mac');
   if (PLATFORM === 'android') {
-    // abre no navegador do celular, que baixa o APK novo e oferece instalar por cima
+    // Fallback: abre no navegador
     window.location.href = d.url;
   } else openLink(d.url);
 }

@@ -199,9 +199,9 @@ ipcMain.handle('orbe:open-external', (_e, url) => {
 });
 
 // ---------- Atualização automática (Windows) ----------
-// Procura a versão nova nos Releases do GitHub; ao clicar em "Atualizar"
-// baixa, fecha e reinstala sozinho. No Mac (app sem assinatura da Apple)
-// a página baixa o instalador novo pelo navegador.
+// Windows: baixa em background e instala SILENCIOSAMENTE (sem wizard, sem perguntas)
+// Mac: abre página de download (app não assinado pela Apple)
+// Android: usa plugin Capacitor nativo (baixa APK + abre intent "Instalar/Cancelar")
 let updater = null;
 let updateState = { status: 'idle' };
 const sendUpdate = (patch) => {
@@ -217,7 +217,9 @@ function setupUpdater() {
     updater = null;
     return;
   }
-  updater.autoDownload = false;
+  // AUTO-DOWNLOAD: baixa assim que detecta versão nova (sem precisar clicar)
+  updater.autoDownload = true;
+  // AUTO-INSTALL SILENCIOSO: ao fechar o app, instala sem wizard (flag /S do NSIS)
   updater.autoInstallOnAppQuit = true;
   updater.on('checking-for-update', () => sendUpdate({ status: 'checking' }));
   updater.on('update-available', (info) => sendUpdate({ status: 'available', version: info.version }));
@@ -228,7 +230,8 @@ function setupUpdater() {
     if (updateState.installNow) {
       setTimeout(() => {
         quitting = true;
-        updater.quitAndInstall(false, true);
+        // true = silent install (usa /S do NSIS), true = force restart
+        updater.quitAndInstall(true, true);
       }, 600);
     }
   });
@@ -251,7 +254,8 @@ ipcMain.handle('orbe:update-install', async () => {
   if (!updater) return { status: 'unsupported' };
   if (updateState.status === 'ready') {
     quitting = true;
-    updater.quitAndInstall(false, true);
+    // true = silent install (usa /S do NSIS)
+    updater.quitAndInstall(true, true);
     return updateState;
   }
   sendUpdate({ status: 'downloading', progress: 0, installNow: true });
