@@ -126,47 +126,47 @@ jobs:
         run: |
           if [ ! -f orbeg-in-app-update/build.gradle ]; then
             echo "Criando build.gradle para orbeg-in-app-update..."
-            cat > orbeg-in-app-update/build.gradle << 'EOF'
-            plugins {
-                id 'com.android.library'
-                id 'kotlin-android'
-            }
+            cat > orbeg-in-app-update/build.gradle << 'BUILD_GRADLE_EOF'
+plugins {
+    id 'com.android.library'
+    id 'kotlin-android'
+}
 
-            android {
-                namespace = 'com.orbeg.plugin'
-                compileSdk = rootProject.ext.compileSdkVersion
-                defaultConfig {
-                    minSdkVersion rootProject.ext.minSdkVersion
-                    targetSdkVersion rootProject.ext.targetSdkVersion
-                    versionCode 1
-                    versionName "1.0"
-                    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-                    consumerProguardFiles 'consumer-rules.pro'
-                }
-                buildTypes {
-                    release {
-                        minifyEnabled false
-                        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-                    }
-                }
-                compileOptions {
-                    sourceCompatibility JavaVersion.VERSION_21
-                    targetCompatibility JavaVersion.VERSION_21
-                }
-                kotlinOptions {
-                    jvmTarget = '21'
-                }
-            }
+android {
+    namespace = 'com.orbeg.plugin'
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    kotlinOptions {
+        jvmTarget = '21'
+    }
+}
 
-            dependencies {
-                implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
-                implementation "androidx.core:core:$androidxCoreVersion"
-                implementation project(':capacitor-android')
-                testImplementation "junit:junit:$junitVersion"
-                androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-                androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-            }
-            EOF
+dependencies {
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.core:core:$androidxCoreVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+BUILD_GRADLE_EOF
             echo "build.gradle criado"
           else
             echo "build.gradle já existe"
