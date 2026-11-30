@@ -114,12 +114,12 @@ jobs:
           echo "name=$V" >> "$GITHUB_OUTPUT"
       - run: npx vite build
       - run: npx cap sync android
-      # Copia plugin nativo InAppUpdate (instalado via npm) pro módulo Android DEPOIS do cap sync
+      # Copia plugin nativo InAppUpdate pro módulo Gradle do plugin (criado pelo cap sync)
       - name: Copiar plugin InAppUpdate nativo
         run: |
-          mkdir -p android/app/src/main/java/com/orbeg/plugin
+          mkdir -p android/orbeg-in-app-update/src/main/java/com/orbeg/plugin
           cp node_modules/@orbeg/in-app-update/android/src/main/java/com/orbeg/plugin/InAppUpdatePlugin.java \
-             android/app/src/main/java/com/orbeg/plugin/InAppUpdatePlugin.java
+             android/orbeg-in-app-update/src/main/java/com/orbeg/plugin/InAppUpdatePlugin.java
       # Gera keystore debug se não existir (necessário para assinar o APK no CI)
       - name: Gerar keystore debug
         run: |
