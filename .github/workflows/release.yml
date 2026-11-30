@@ -124,10 +124,32 @@ jobs:
       - name: Gerar keystore debug
         run: |
           if [ ! -f android/app/orbe-g.keystore ]; then
-            keytool -genkeypair -v -keystore android/app/orbe-g.keystore \
+            # Encontra keytool no Java instalado pelo actions/setup-java
+            KEYTOOL_PATH=$(find /opt -name keytool 2>/dev/null | head -1)
+            if [ -z "$KEYTOOL_PATH" ]; then
+              KEYTOOL_PATH=$(which keytool)
+            fi
+            if [ -z "$KEYTOOL_PATH" ]; then
+              echo "::error::keytool não encontrado no PATH"
+              exit 1
+            fi
+            echo "Usando keytool: $KEYTOOL_PATH"
+            "$KEYTOOL_PATH" -genkeypair -v -keystore android/app/orbe-g.keystore \
               -alias orbe-g -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass orbe-g-app -keypass orbe-g-app \
-              -dname "CN=ORBE-G, OU=Debug, O=ORBE-G, L=Local, S=State, C=BR"
+              -dname "CN=ORBE-G, OU=Debug, O=ORBE-G, L=Local, S=State, C=BR" \
+              -noprompt
+          else
+            echo "Keystore já existe"
+          fi
+      - name: Verificar keystore
+        run: |
+          if [ -f android/app/orbe-g.keystore ]; then
+            echo "✅ Keystore criado com sucesso"
+            ls -la android/app/orbe-g.keystore
+          else
+            echo "::error::Keystore NÃO foi criado"
+            exit 1
           fi
       - name: Gerar APK
         working-directory: android
