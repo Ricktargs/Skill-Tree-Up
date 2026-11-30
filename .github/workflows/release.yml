@@ -261,3 +261,4 @@ BUILD_GRADLE_EOF
             - 🍎 Mac: `ORBE-G-Mac.dmg` (na primeira vez: botão direito no app → Abrir) — se não estiver aqui, pegue na versão anterior
             - 🤖 Android: `ORBE-G-Android.apk` (permita "instalar apps desconhecidos")
           files: arquivos/*
+# Trigger tag workflow
