@@ -26,6 +26,7 @@ import { useCustomThemes, getThemeById, onAccentColor } from './atualizacao2_0/T
 import { useProfileStoredState, collectBackupExtras, applyBackupExtras, collectFullStorage, restoreFullStorage } from './atualizacao2_0/ProfileStorage.js';
 import { sfx } from './modes/arvore/lib/sound.js';
 import HackCoins from './shared/HackCoins.jsx';
+import { HackMenu } from './atualizacao2_0/HackMenu.jsx';
 import { createPortal } from 'react-dom';
 import { setNotesPanelOpen, toggleNotesPanel, useNotesPanelOpen } from './shared/notesPanel.js';
 import { hasUpdate, useUpdate } from './shared/updater.js';
@@ -2249,275 +2250,32 @@ if (folderSortOrder === 'a-z') {
         </div>
       )}
 
-      {/* MENU HACK EXPANDIDO DO SISTEMA (CTRL + SHIFT + H) */}
-      {isHackModalOpen && (
-        <div className="modal-backdrop high-z-backdrop" onClick={() => setIsHackModalOpen(false)}>
-          <div
-            className="modal-window high-z-window"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '720px', width: '92vw', border: '2px solid #ef4444' }}
-          >
-            <div className="modal-header-row">
-              <h3 style={{ color: '#ef4444', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.2rem' }}>
-                {tx("⚡ Menu Hack do Sistema")}
-              </h3>
-              <button className="close-popup-btn" onClick={() => setIsHackModalOpen(false)}>✕</button>
-            </div>
-
-            <p style={{ fontSize: '0.85rem', color: '#94a3b8', margin: '0.2rem 0 1rem 0' }}>
-              {tx("Painel avançado de desenvolvedor para alteração direta de atributos do perfil ativo (")}<strong>{nickname}</strong>).
-            </p>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1rem' }}>
-              <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--theme-border, #334155)', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.9rem', color: 'var(--theme-accent, #38bdf8)', fontWeight: 'bold' }}>{tx("⚡ XP Acumulado")}</span>
-                  <span style={{ background: 'rgba(255, 255, 255, 0.08)', color: 'var(--theme-accent, #38bdf8)', border: '1px solid var(--theme-border, rgba(56, 189, 248, 0.3))', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 'bold' }}>
-                    {totalXp}{' '}{tx("XP")}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{tx("Ajuste Rápido:")}</span>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <button
-                      type="button"
-                      className="cancel-button"
-                      style={{ flex: 1, padding: '0.4rem', fontSize: '0.82rem', fontWeight: 'bold' }}
-                      onClick={() => { playSound('click'); setExtraXp((prev) => Math.max(0, prev - 10)); }}
-                    >
-                      {tx("-10 XP")}
-                    </button>
-                    <button
-                      type="button"
-                      className="confirm-button"
-                      style={{ flex: 1, padding: '0.4rem', fontSize: '0.82rem', fontWeight: 'bold' }}
-                      onClick={() => { playSound('train'); setExtraXp((prev) => prev + 10); }}
-                    >
-                      {tx("+10 XP")}
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.2rem' }}>
-                  <input
-                    type="number"
-                    placeholder={tx("Quantidade de XP")}
-                    value={hackXpInput}
-                    onChange={(e) => setHackXpInput(e.target.value)}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', background: 'rgba(0, 0, 0, 0.3)', border: '1px solid var(--theme-border, #334155)', borderRadius: '6px', color: '#fff', fontSize: '0.85rem' }}
-                  />
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <button
-                      type="button"
-                      className="confirm-button"
-                      style={{ flex: 1, padding: '0.4rem', fontSize: '0.8rem' }}
-                      onClick={() => {
-                        playSound('train');
-                        setExtraXp((prev) => Math.max(0, prev + Number(hackXpInput || 0)));
-                        setHackXpInput('');
-                      }}
-                    >
-                      {tx("+ Somar XP")}
-                    </button>
-                    <button
-                      type="button"
-                      className="cancel-button"
-                      style={{ flex: 1, padding: '0.4rem', fontSize: '0.8rem' }}
-                      onClick={() => {
-                        playSound('click');
-                        setExtraXp(Math.max(0, Number(hackXpInput || 0)));
-                        setHackXpInput('');
-                      }}
-                    >
-                      {tx("Definir Exato")}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--theme-border, #334155)', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.9rem', color: '#facc15', fontWeight: 'bold' }}>{tx("💎 Diamantes Totais")}</span>
-                  <span style={{ background: 'rgba(250, 204, 21, 0.15)', color: '#facc15', border: '1px solid rgba(250, 204, 21, 0.3)', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 'bold' }}>
-                    {diamonds || 0} 💎
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{tx("Ajuste Rápido:")}</span>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <button
-                      type="button"
-                      className="cancel-button"
-                      style={{ flex: 1, padding: '0.4rem', fontSize: '0.82rem', fontWeight: 'bold' }}
-                      onClick={() => { playSound('click'); adjustDiamonds(-1); }}
-                    >
-                      -1 💎
-                    </button>
-                    <button
-                      type="button"
-                      className="confirm-button"
-                      style={{ flex: 1, padding: '0.4rem', fontSize: '0.82rem', fontWeight: 'bold', background: '#eab308', color: '#000' }}
-                      onClick={() => { playSound('train'); adjustDiamonds(1); }}
-                    >
-                      +1 💎
-                    </button>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.2rem' }}>
-                  <input
-                    type="number"
-                    placeholder={tx("Quantidade Diamantes")}
-                    value={hackDiamondsInput}
-                    onChange={(e) => setHackDiamondsInput(e.target.value)}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', background: 'rgba(0, 0, 0, 0.3)', border: '1px solid var(--theme-border, #334155)', borderRadius: '6px', color: '#fff', fontSize: '0.85rem' }}
-                  />
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <button
-                      type="button"
-                      className="confirm-button"
-                      style={{ flex: 1, padding: '0.4rem', fontSize: '0.8rem', background: '#eab308', color: '#000' }}
-                      onClick={() => {
-                        playSound('train');
-                        adjustDiamonds(Number(hackDiamondsInput || 0));
-                        setHackDiamondsInput('');
-                      }}
-                    >
-                      {tx("+ Somar 💎")}
-                    </button>
-                    <button
-                      type="button"
-                      className="cancel-button"
-                      style={{ flex: 1, padding: '0.4rem', fontSize: '0.8rem' }}
-                      onClick={() => {
-                        playSound('click');
-                        setDiamondsTo(Number(hackDiamondsInput || 0));
-                        setHackDiamondsInput('');
-                      }}
-                    >
-                      {tx("Definir Exato")}
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <HackCoins playSound={playSound} />
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1rem', marginTop: '1rem' }}>
-              <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--theme-border, #334155)', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.9rem', color: 'var(--theme-accent, #38bdf8)', fontWeight: 'bold' }}>{tx("📜 Missões de Hoje")}</span>
-                  <span style={{ background: 'rgba(255, 255, 255, 0.08)', color: 'var(--theme-accent, #38bdf8)', border: '1px solid var(--theme-border, rgba(56, 189, 248, 0.3))', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.85rem', fontWeight: 'bold' }}>
-                    {dailyMissions ? dailyMissions.filter(m => !m.completed).length : 0}{' '}{tx("Disponíveis")}
-                  </span>
-                </div>
-
-                <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: 0 }}>
-                  {tx("Gera 5 novas missões não concluídas a partir das habilidades e reseta o status de conclusão diária.")}
-                </p>
-
-                <button
-                  type="button"
-                  className="confirm-button"
-                  style={{ padding: '0.5rem', fontSize: '0.85rem', fontWeight: 'bold' }}
-                  onClick={() => {
-                    playSound('train');
-                    resetDailyMissionsHack();
-                  }}
-                >
-                  {tx("🔄 Zerar / Resetar 5 Missões de Hoje")}
-                </button>
-              </div>
-
-              <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--theme-border, #334155)', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.9rem', color: '#facc15', fontWeight: 'bold' }}>{tx("🎲 Sorteios de Missão")}</span>
-                  <span style={{ background: 'rgba(250, 204, 21, 0.15)', color: '#facc15', border: '1px solid rgba(250, 204, 21, 0.3)', padding: '0.2rem 0.6rem', borderRadius: '6px', fontSize: '0.85rem', fontWeight: 'bold' }}>
-                    {dailyRefreshesLeft}{' '}{tx("Restantes Hoje")}
-                  </span>
-                </div>
-
-                <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: 0 }}>
-                  {tx("Aumente a quantidade de sorteios para o dia ou resete o contador para 2/2.")}
-                </p>
-
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  <button
-                    type="button"
-                    className="confirm-button"
-                    style={{ flex: 1, padding: '0.45rem', fontSize: '0.8rem', background: '#eab308', color: '#000', fontWeight: 'bold' }}
-                    onClick={() => {
-                      playSound('train');
-                      addExtraRefreshesHack(1);
-                    }}
-                  >
-                    {tx("+1 Sorteio Extra")}
-                  </button>
-                  <button
-                    type="button"
-                    className="cancel-button"
-                    style={{ flex: 1, padding: '0.45rem', fontSize: '0.8rem' }}
-                    onClick={() => {
-                      playSound('click');
-                      resetRefreshesCountHack();
-                    }}
-                  >
-                    {tx("Resetar (2/2)")}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1rem', marginTop: '1rem' }}>
-              <div style={{ background: 'rgba(0, 0, 0, 0.3)', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid var(--theme-border, #334155)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <strong style={{ fontSize: '0.85rem', color: '#f8fafc' }}>{tx("Apagar Histórico XP")}</strong>
-                  <p style={{ fontSize: '0.75rem', color: '#94a3b8', margin: 0 }}>{tx("Limpa os logs de evolução.")}</p>
-                </div>
-                <button
-                  type="button"
-                  className="delete-btn"
-                  style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
-                  onClick={async () => {
-                    if (!(await ask({ title: tx("Apagar o histórico de XP?"), message: tx("Limpa os logs de evolução."), yes: tx("Apagar"), danger: true }))) return;
-                    playSound('delete');
-                    setXpHistory([]);
-                  }}
-                >
-                  {tx("Limpar")}
-                </button>
-              </div>
-
-              <div style={{ background: '#2d0808', padding: '0.8rem 1rem', borderRadius: '10px', border: '1px solid #7f1d1d', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <strong style={{ fontSize: '0.85rem', color: '#f87171' }}>{tx("Zerar Habilidades")}</strong>
-                  <p style={{ fontSize: '0.75rem', color: '#fca5a5', margin: 0 }}>{tx("Exclui todas as skills.")}</p>
-                </div>
-                <button
-                  type="button"
-                  className="delete-btn"
-                  style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', background: '#dc2626' }}
-                  onClick={async () => {
-                    if (!(await ask({ title: tx("Zerar todas as habilidades?"), message: tx("Exclui todas as skills."), yes: tx("Excluir tudo"), danger: true }))) return;
-                    playSound('delete');
-                    setSkills([]);
-                  }}
-                >
-                  {tx("Zerar TUDO")}
-                </button>
-              </div>
-            </div>
-
-            <div className="modal-actions-bar" style={{ marginTop: '1.2rem' }}>
-              <button className="confirm-button" onClick={() => setIsHackModalOpen(false)}>
-                {tx("Fechar Menu Hack")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* MENU HACK REDISENHADO (CTRL + SHIFT + H) */}
+      <HackMenu
+        isOpen={isHackModalOpen}
+        onClose={() => setIsHackModalOpen(false)}
+        playSound={playSound}
+        nickname={nickname}
+        totalXp={totalXp}
+        setExtraXp={setExtraXp}
+        diamonds={diamonds}
+        adjustDiamonds={adjustDiamonds}
+        setDiamondsTo={setDiamondsTo}
+        dailyMissions={dailyMissions}
+        dailyRefreshesLeft={dailyRefreshesLeft}
+        resetDailyMissionsHack={resetDailyMissionsHack}
+        addExtraRefreshesHack={addExtraRefreshesHack}
+        resetRefreshesCountHack={resetRefreshesCountHack}
+        xpHistory={xpHistory}
+        setXpHistory={setXpHistory}
+        skills={skills}
+        setSkills={setSkills}
+        ask={ask}
+        hackXpInput={hackXpInput}
+        setHackXpInput={setHackXpInput}
+        hackDiamondsInput={hackDiamondsInput}
+        setHackDiamondsInput={setHackDiamondsInput}
+      />
 
       {/* JANELA DE MISSÕES DE HOJE COM TEMA DINÂMICO */}
       {isMissionsModalOpen && (
