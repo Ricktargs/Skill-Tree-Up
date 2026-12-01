@@ -19,18 +19,49 @@ const EMOJIS = [
   '❤️', '💜', '💙', '💚', '💛', '🧡', '🙂', '😎', '🤔', '🚀'
 ];
 
+// Ícones enviados do PC ficam salvos aqui para usar de novo (dá para tirar no ×)
+const SAVED_KEY = 'orbe-saved-icons-v1';
+const readSaved = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+const writeSaved = (list) => {
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(list));
+  } catch {
+    /* sem espaço: só não salva */
+  }
+};
+
 export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onPick, onReset, onClose, resetLabel = 'Padrão', extra = null, onIcon = null, hostEl = null }) {
   const ref = useRef(null);
   const fileRef = useRef(null);
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [saved, setSaved] = useState(() => (onIcon ? readSaved() : []));
+  const saveIcon = (url) => {
+    const next = [url, ...readSaved().filter((x) => x !== url)].slice(0, 48);
+    writeSaved(next);
+    setSaved(next);
+  };
+  const removeSaved = (url) => {
+    const next = readSaved().filter((x) => x !== url);
+    writeSaved(next);
+    setSaved(next);
+  };
   const sendFile = async (file) => {
     if (!file) return;
     setErr('');
     setBusy(true);
     try {
-      onIcon(await fileToIcon(file));
+      const url = await fileToIcon(file);
+      saveIcon(url);
+      onIcon(url);
     } catch (e) {
       setErr((e && e.message) || 'Não deu para usar essa imagem.');
     } finally {
@@ -59,7 +90,7 @@ export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onP
   }, [onClose]);
 
   const W = all ? 340 : 300;
-  const H = all ? 470 : (extra ? 330 : 280) + (onIcon ? 40 : 0);
+  const H = all ? 470 : (extra ? 330 : 280) + (onIcon ? 40 : 0) + (onIcon && saved.length ? 34 + Math.ceil(saved.length / 9) * 32 : 0);
   const left = Math.max(8, Math.min(x, window.innerWidth - W));
   const top = Math.max(8, Math.min(y, window.innerHeight - H));
   const host = hostEl || document.querySelector('.np-panel') || document.querySelector('.nr-root') || document.body;
@@ -96,6 +127,23 @@ export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onP
           <button type="button" className="np-emoji-plus" onClick={() => setAll(true)} title="Qualquer emoji (todos, com busca)" aria-label="Mais emojis">
             ＋
           </button>
+        </div>
+      )}
+      {onIcon && !all && saved.length > 0 && (
+        <div className="np-emoji-saved">
+          <small>Ícones salvos</small>
+          <div className="np-emoji-saved-grid">
+            {saved.map((url) => (
+              <span key={url} className="np-emoji-saved-item">
+                <button type="button" className={value === url ? 'on' : ''} onClick={() => onIcon(url)} title="Usar este ícone">
+                  <img src={url} alt="" draggable={false} />
+                </button>
+                <button type="button" className="np-emoji-saved-x" onClick={() => removeSaved(url)} title="Tirar dos salvos" aria-label="Tirar dos salvos">
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
         </div>
       )}
       {onIcon && !all && (

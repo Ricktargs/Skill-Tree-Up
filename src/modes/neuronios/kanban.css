@@ -835,3 +835,54 @@ body:has(.kb-mode-full) .notes-dock { visibility: hidden; }
 .kb-card.has-avatar:has(.kb-avatar.on-cover) .kb-card-body { padding-top: 20px; }
 .kb-avatar.inline { flex-shrink: 0; width: 26px; height: 26px; margin-top: -2px; }
 .kb-avatar.big { width: 64px; height: 64px; border: 3px solid var(--line); }
+
+/* 📌 página fixada no topo */
+.kb-pin {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.85;
+  transform: rotate(18deg);
+}
+.kb-card.is-pinned {
+  box-shadow: inset 0 2px 0 var(--kb, #8b8b8b);
+}
+
+/* ％ Porcentagem do cartão */
+.kb-cover-wrap { position: relative; }
+.kb-pct {
+  position: absolute;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #fff;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--kb, #4a8) 85%, #000) var(--pct), rgba(20, 20, 24, 0.78) var(--pct));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.kb-pct.done { background: #2e9b57; }
+.kb-pct.on-cover { right: 8px; bottom: 8px; }
+.kb-pct.on-title { top: 7px; right: 8px; transition: right 0.12s; }
+.kb-card.has-pct .kb-card-body { padding-right: 60px; }
+.kb-card:hover .kb-pct.on-title { right: 34px; }
+.kb-card.has-pct:hover .kb-card-body { padding-right: 86px; }
+@media (hover: none) {
+  .kb-pct.on-title { right: 34px; }
+  .kb-card.has-pct .kb-card-body { padding-right: 86px; }
+}
+
+.kb-pct-edit { padding: 6px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+.kb-pct-edit-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.kb-pct-edit-head strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.kb-pop .kb-pct-edit .kb-pct-x { width: 22px; height: 22px; padding: 0; justify-content: center; border-radius: 6px; font-size: 11px; opacity: 0.7; }
+.kb-pct-edit input[type='range'] { width: 100%; accent-color: var(--accent, #6a8cff); cursor: pointer; }
+.kb-pct-quick { display: flex; gap: 4px; }
+.kb-pop .kb-pct-quick button { flex: 1; justify-content: center; padding: 2px 0; font-size: 11px; border-radius: 6px; opacity: 0.75; }
+.kb-pop .kb-pct-quick button.on { opacity: 1; font-weight: 700; outline: 1px solid currentColor; }

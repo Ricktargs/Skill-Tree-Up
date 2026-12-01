@@ -1,0 +1,61 @@
+// Primeiro de tudo: descobre se é a primeira vez (antes de qualquer coisa salvar)
+import './shared/firstRun.js'
+import { installGlobalUndo } from './atualizacao2_0/GlobalUndo.js'
+installGlobalUndo()
+import { installDialogKeys } from './shared/Dialog.jsx'
+installDialogKeys()
+// 📑 copiar bloco de código / citação nos editores
+import { installBlockCopy } from './shared/blockCopy.js'
+installBlockCopy()
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import ModeRoot from './modes/ModeRoot.jsx'
+// Camada responsiva: carregada depois de todo o CSS do app
+import './Responsive.css'
+// Visual Nanquim (padrão): cores traduzidas + papel, tipografia e formas
+import './shared/nanquim.generated.css'
+import './shared/nanquim.css'
+// Modo claro dos temas Gameficados (cores traduzidas, sem a cara do Nanquim)
+import './shared/light.generated.css'
+// Árvore e Neurônios seguindo o tema (Nanquim ou Gameficado)
+import './shared/modeThemes.css'
+// Tema em tudo (janelas soltas, listas suspensas) + nome de emojis/cores
+import './shared/themeFixes.css'
+// Lobby das Habilidades + quadro de nível do editor
+import './shared/lobbyPolish.css'
+// Estilo Padrão (limpo): sem os brilhos coloridos do visual de jogo
+import './shared/padrao.generated.css'
+import './shared/padrao.css'
+// Celular: janelas compactas (retrato e paisagem) — sempre por último
+import './mobile.css'
+import { installNanquimInline } from './shared/nanquimInline.js'
+installNanquimInline()
+import { LanguageProvider } from './atualizacao2_0/UpIdioma.jsx'
+import Splash from './shared/Splash.jsx'
+import Onboarding from './shared/Onboarding.jsx'
+import { startUpdateWatch } from './shared/updater.js'
+import { installTouch } from './shared/touch.js'
+installTouch()
+import { installSwatchHints } from './shared/swatchHints.js'
+installSwatchHints()
+import { installGlobalContextMenu } from './shared/globalContextMenu.js'
+installGlobalContextMenu()
+// Todas as janelas: arrastar, mudar o tamanho e vir para frente ao clicar
+import { installWindowManager } from './shared/windowManager.js'
+installWindowManager()
+import UpdatePopup from './shared/UpdatePopup.jsx'
+// skins: no npm run dev, __orbeExportSkins() gera public/skins/_originais
+if (import.meta.env.DEV) import('./shared/skinsExport.jsx').then((m) => { window.__orbeExportSkins = m.exportOriginalSkins })
+startUpdateWatch()
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <LanguageProvider>
+      <ModeRoot />
+      <Splash />
+      <Onboarding />
+      <UpdatePopup />
+    </LanguageProvider>
+  </StrictMode>,
+)

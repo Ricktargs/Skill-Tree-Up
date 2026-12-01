@@ -104,7 +104,95 @@ export function linkifyVideos(root, { force = false } = {}) {
     sel.removeAllRanges();
     sel.addRange(r);
   }
+  decorateYouTube(root);
   return made;
+}
+
+// ---------- YouTube: cartãozinho com miniatura e título ----------
+/** id do vídeo do YouTube (ou null) */
+export function youTubeId(raw) {
+  let u;
+  try {
+    u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.replace(/^www\.|^m\.|^music\./i, '');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.split('/')[1];
+  else if (/^(youtube\.com|youtube-nocookie\.com)$/i.test(host)) {
+    id = u.searchParams.get('v');
+    if (!id) {
+      const m = /^\/(shorts|embed|live|v)\/([^/?#]+)/i.exec(u.pathname);
+      if (m) id = m[2];
+    }
+  }
+  return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
+}
+
+const TITLES_KEY = 'orbe-yt-titles-v1';
+const titleCache = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(TITLES_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+})();
+const asking = new Map(); // id -> Promise<string|null>
+const fetchTitle = (id) => {
+  if (titleCache[id]) return Promise.resolve(titleCache[id]);
+  if (!asking.has(id)) {
+    asking.set(
+      id,
+      fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          const t = j && typeof j.title === 'string' ? j.title.trim() : '';
+          if (!t) return null;
+          titleCache[id] = t;
+          try {
+            const keys = Object.keys(titleCache);
+            if (keys.length > 400) delete titleCache[keys[0]];
+            localStorage.setItem(TITLES_KEY, JSON.stringify(titleCache));
+          } catch {
+            /* só não lembra */
+          }
+          return t;
+        })
+        .catch(() => null)
+    );
+  }
+  return asking.get(id);
+};
+
+/** Links do YouTube viram um cartão pequeno: miniatura + título (o link continua o mesmo). */
+export function decorateYouTube(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll('a.nr-video-link').forEach((a) => {
+    const id = youTubeId(a.getAttribute('href') || '');
+    if (!id) return;
+    a.setAttribute('contenteditable', 'false');
+    let title = a.querySelector('.nr-yt-title');
+    if (!a.classList.contains('nr-yt') || !title || !a.querySelector('.nr-yt-thumb')) {
+      const url = (a.textContent || '').trim();
+      a.classList.add('nr-yt');
+      a.dataset.ytId = id;
+      a.textContent = '';
+      const thumb = document.createElement('span');
+      thumb.className = 'nr-yt-thumb';
+      thumb.style.backgroundImage = `url("https://i.ytimg.com/vi/${id}/mqdefault.jpg")`;
+      title = document.createElement('span');
+      title.className = 'nr-yt-title';
+      title.textContent = titleCache[id] || url || 'Vídeo do YouTube';
+      a.append(thumb, title);
+    }
+    if (!titleCache[id] || title.textContent !== titleCache[id]) {
+      const span = title;
+      fetchTitle(id).then((t) => {
+        if (t && span.isConnected && span.textContent !== t) span.textContent = t;
+      });
+    }
+  });
 }
 
 /** Pergunta e abre o vídeo no navegador. */

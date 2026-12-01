@@ -24,6 +24,7 @@ import { HeroStage, HeroMenu } from './atualizacao2_0/Hero.jsx';
 import { DEFAULT_HERO } from './atualizacao2_0/HeroModels.js';
 import { useCustomThemes, getThemeById, onAccentColor, makePadraoTheme } from './atualizacao2_0/Themes.js';
 import { useProfileStoredState, applyBackupExtras, restoreFullStorage, lastRestoreError } from './atualizacao2_0/ProfileStorage.js';
+import { flushImageStore } from './shared/imageStore.js';
 import { sfx } from './modes/arvore/lib/sound.js';
 import HackCoins from './shared/HackCoins.jsx';
 import { HackMenu } from './atualizacao2_0/HackMenu.jsx';
@@ -852,6 +853,8 @@ const handleSaveMiniEdit = (idx, oldText) => {
       }
 
       if (e.key === 'Escape') {
+        // Janelinha aberta (emoji, menu do Kanban, foto…): o Esc é só dela
+        if (document.querySelector('.nr-color-pop, .kb-pop, .iv-backdrop, .iv-menu, .kbt-backdrop, .nr-balloon-pop')) return;
         // Menus do botão direito fecham primeiro
         if (document.querySelector('.app-screen .custom-context-menu')) {
           e.preventDefault();
@@ -869,6 +872,8 @@ const handleSaveMiniEdit = (idx, oldText) => {
         }
         // Na Árvore e nos Neurônios o Esc fica para as janelas deles
         if (!inSkills) return;
+        // Kanban aberto (ou o Esc já foi usado por outra janela): não abre as Configurações
+        if (e.defaultPrevented || document.querySelector('.kb-root')) return;
         e.preventDefault();
         playSound('click');
         setIsSettingsModalOpen(true);
@@ -1460,6 +1465,7 @@ const handleSaveEdit = (e) => {
       put('eu-sou-arvore-records', Array.isArray(legacy.records) ? legacy.records : []);
       put('eu-sou-arvore-offsets', legacy.offsets || {});
       put('eu-sou-arvore-folders-all-v1', legacy.foldersMap || {});
+      await flushImageStore();
       window.location.reload();
       return;
     }
@@ -1481,6 +1487,7 @@ const handleSaveEdit = (e) => {
       if (restoreFullStorage(parsed.fullStorage)) {
         await restoreIndexedDb(parsed.indexedDb);
         await restoreDesktopSettings(parsed.desktopSettings);
+        await flushImageStore(); // fotos terminam de gravar antes de recarregar
         playSound('train');
         setIsSettingsModalOpen(false);
         window.location.reload();
@@ -1509,6 +1516,7 @@ const handleSaveEdit = (e) => {
     // Backups antigos (sem dados por perfil) vão para o perfil ativo do backup.
     applyBackupExtras(legacy, legacy.activeProfileId);
     if (success) {
+      await flushImageStore();
       playSound('train');
       setIsSettingsModalOpen(false);
       window.location.reload();

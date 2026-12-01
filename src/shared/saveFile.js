@@ -101,6 +101,56 @@ const blobToBase64 = (blob) =>
 /** Salva um arquivo qualquer (Blob). Mesmo jeito do saveTextFile: baixa no PC/site,
  *  no celular pergunta se vai para Documentos/ORBE-G ou para o Drive/outro app. */
 export async function saveBlobFile(fileName, blob, { title = tx('Exportar notas'), question = tx('Onde salvar o arquivo?') } = {}) {
+  // iPhone/iPad no navegador: o "baixar" de arquivo pronto depois de uma espera
+  // costuma ser bloqueado ou abrir uma página. A janela de compartilhar do
+  // iPhone salva em Arquivos, iCloud ou Google Drive — e precisa de um toque,
+  // então o toque é o botão desta pergunta.
+  if (!isNativeApp() && isIOS()) {
+    const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
+    const canShare = typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare({ files: [file] }));
+    const clickDownload = () => {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    };
+    let shareErr = null;
+    let shared = null;
+    const where = await choose({
+      title: question,
+      message: fileName,
+      options: [
+        ...(canShare
+          ? [
+              {
+                value: 'share',
+                label: `📁 ${tx('Salvar em Arquivos, iCloud ou Drive')}`,
+                hint: tx('Na próxima tela, toque em "Salvar em Arquivos" (ou escolha o Drive)'),
+                run: () => {
+                  shared = navigator.share({ files: [file], title }).catch((e) => {
+                    shareErr = e;
+                  });
+                }
+              }
+            ]
+          : []),
+        { value: 'download', label: `⬇️ ${tx('Baixar')}`, hint: tx('Vai para a pasta Downloads do app Arquivos'), run: () => clickDownload() }
+      ]
+    });
+    if (!where) return false;
+    if (where === 'share') {
+      await shared;
+      if (!shareErr) return true;
+      if (shareErr.name === 'AbortError') return false;
+    }
+    if (where === 'download') return true;
+    clickDownload(); // compartilhar falhou: tenta baixar
+    return true;
+  }
   if (!isNativeApp()) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

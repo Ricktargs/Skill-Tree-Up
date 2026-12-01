@@ -301,7 +301,63 @@ function ListRow({ note, group, onOpen, onMenu, locked }) {
 }
 
 // ---------- Cartão ----------
-function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, dragProps, gallery, groupName, adjusting, onAdjust, onAdjustEnd, onSaveCover, locked, onIcon }) {
+// ％ Porcentagem no menu do cartão: liga, arrasta de 0 a 100% e tira
+function PctMenu({ note, onChange }) {
+  const has = typeof note.progress === 'number';
+  const [open, setOpen] = useState(has);
+  const val = has ? Math.round(note.progress) : 0;
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          if (!has) onChange(0);
+        }}
+      >
+        ％ Adicionar porcentagem
+      </button>
+    );
+  return (
+    <div className="kb-pct-edit" onClick={(e) => e.stopPropagation()}>
+      <div className="kb-pct-edit-head">
+        <span>％ Porcentagem</span>
+        <strong>{val}%</strong>
+        <button
+          type="button"
+          className="kb-pct-x"
+          title="Tirar a porcentagem"
+          aria-label="Tirar a porcentagem"
+          onClick={() => {
+            onChange(null);
+            setOpen(false);
+          }}
+        >
+          ✕
+        </button>
+      </div>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        value={val}
+        style={{ '--pct': `${val}%` }}
+        onChange={(e) => onChange(Number(e.target.value))}
+        aria-label="Porcentagem"
+      />
+      <div className="kb-pct-quick">
+        {[0, 25, 50, 75, 100].map((n) => (
+          <button key={n} type="button" className={val === n ? 'on' : ''} onClick={() => onChange(n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, dragProps, gallery, groupName, adjusting, onAdjust, onAdjustEnd, onSaveCover, locked, onIcon, pinned }) {
   // nota com cadeado (dela ou da pasta): sem título nem capa até abrir com a senha
   if (locked) note = { ...note, title: 'Nota bloqueada', emoji: '🔒', icon: null, cover: null, avatar: null };
   // clicar direto no ícone troca o emoji (ou manda um ícone do PC)
@@ -323,9 +379,17 @@ function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, d
   );
   const cover = useMediaUrl(note.cover || null);
   const avatar = useMediaUrl(note.avatar || null); // imagem ícone (bolinha)
+  // % de progresso: na capa (canto de baixo) ou, sem capa, no canto de cima do título
+  const pct = !locked && typeof note.progress === 'number' ? Math.max(0, Math.min(100, Math.round(note.progress))) : null;
+  const pctBadge = (where) =>
+    pct === null ? null : (
+      <span className={`kb-pct ${where} ${pct === 100 ? 'done' : ''}`} style={{ '--pct': `${pct}%` }} title={`${pct}% feito`}>
+        {pct}%
+      </span>
+    );
   return (
     <div
-      className={`kb-card ${dragging ? 'dragging' : ''} ${avatar ? 'has-avatar' : ''} ${dropClass} ${gallery ? 'kb-card-gallery' : ''} ${adjusting ? 'is-adjusting' : ''}`}
+      className={`kb-card ${dragging ? 'dragging' : ''} ${pinned ? 'is-pinned' : ''} ${pct !== null && !cover && !gallery ? 'has-pct' : ''} ${avatar ? 'has-avatar' : ''} ${dropClass} ${gallery ? 'kb-card-gallery' : ''} ${adjusting ? 'is-adjusting' : ''}`}
       style={{ '--kb': color }}
       onClick={adjusting ? undefined : onOpen}
       onContextMenu={(e) => {
@@ -354,15 +418,28 @@ function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, d
             onAdjust();
           }}
           title="Duplo clique: ajustar a capa"
+          className="kb-cover-wrap"
         >
           <CardCover url={cover} note={note} gallery={gallery} adjusting={adjusting} onAdjustEnd={onAdjustEnd} onSave={onSaveCover} />
           {avatar && !adjusting && <img className="kb-avatar on-cover" src={avatar} alt="" draggable={false} />}
+          {!adjusting && pctBadge('on-cover')}
         </div>
-      ) : gallery ? <div className="kb-cover kb-cover-empty">{avatar ? <img className="kb-avatar big" src={avatar} alt="" draggable={false} /> : iconBtn('kb-cover-ico')}</div> : null}
+      ) : gallery ? (
+        <div className="kb-cover kb-cover-empty kb-cover-wrap">
+          {avatar ? <img className="kb-avatar big" src={avatar} alt="" draggable={false} /> : iconBtn('kb-cover-ico')}
+          {pctBadge('on-cover')}
+        </div>
+      ) : null}
       <div className="kb-card-body">
         {!cover && avatar && !gallery && <img className="kb-avatar inline" src={avatar} alt="" draggable={false} />}
         {!(gallery && !cover) && iconBtn('kb-card-ico')}
         <span className="kb-card-title">{note.title || 'Sem título'}</span>
+        {!cover && !gallery && pctBadge('on-title')}
+        {pinned && (
+          <span className="kb-pin" title="Fixada no topo">
+            📌
+          </span>
+        )}
       </div>
       {gallery && groupName && (
         <span className="kb-pill kb-pill-sm" style={{ '--kb': color }}>
@@ -405,7 +482,10 @@ const sortCardsBy = (mode, cards, byId) => {
     old: (a, b) => String(t(a).createdAt || '').localeCompare(String(t(b).createdAt || '')),
     edited: (a, b) => String(t(b).updatedAt || '').localeCompare(String(t(a).updatedAt || ''))
   }[mode];
-  return cmp ? [...cards].sort(cmp) : cards;
+  if (!cmp) return cards;
+  // 📌 fixadas: ficam em cima, na ordem em que estão (a ordem escolhida não mexe nelas)
+  const pinned = cards.filter((c) => c.pinned);
+  return [...pinned, ...cards.filter((c) => !c.pinned).sort(cmp)];
 };
 const shortDate = (iso) => {
   try {
@@ -511,8 +591,9 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
     // veio de outro quadro: sai de lá
     if (fromBoardId !== board.id) store.setBoards((bs) => bs.map((b) => (b.id === fromBoardId ? { ...b, cards: (b.cards || []).filter((c) => c.noteId !== noteId) } : b)));
     update((b) => {
+      const old = (b.cards || []).find((c) => c.noteId === noteId);
       const rest = (b.cards || []).filter((c) => c.noteId !== noteId);
-      const card = { noteId, groupId };
+      const card = old && old.pinned ? { noteId, groupId, pinned: true } : { noteId, groupId };
       let i = beforeId ? rest.findIndex((c) => c.noteId === beforeId) : -1;
       if (i < 0) {
         // no fim do grupo: logo depois do último cartão dele
@@ -749,6 +830,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
         sfx.play('tick');
         openNoteInPanel(c.noteId);
       },
+      pinned: Boolean(c.pinned),
       onMenu: (x, y) => setMenu({ kind: 'card', id: c.noteId, x, y }),
       onIcon: (x, y) => setMenu({ kind: 'icon', id: c.noteId, x, y }),
       onCoverFile: (file) => setCover(c.noteId, file),
@@ -1088,6 +1170,23 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
                 <button type="button" onClick={() => (openNoteInPanel(note.id), close())}>
                   ✏️ Abrir nota
                 </button>
+                {(() => {
+                  const isPinned = Boolean((board.cards || []).find((x) => x.noteId === note.id)?.pinned);
+                  return (
+                    <button
+                      type="button"
+                      title="A página fica em cima em qualquer ordem (menos “Do meu jeito”)"
+                      onClick={() => {
+                        update((b) => ({ ...b, cards: (b.cards || []).map((x) => (x.noteId === note.id ? { ...x, pinned: !isPinned } : x)) }));
+                        sfx.play('tick');
+                        close();
+                      }}
+                    >
+                      📌 {isPinned ? 'Desafixar' : 'Fixar no topo'}
+                    </button>
+                  );
+                })()}
+                <PctMenu note={note} onChange={(v) => store.updateNote(note.id, { progress: v })} />
                 <button type="button" onClick={() => (pickCover(note.id), close())}>
                   🖼 {note.cover ? 'Trocar capa' : 'Adicionar capa'}
                 </button>
@@ -1487,23 +1586,34 @@ export default function Kanban() {
   const [dropFolder, setDropFolder] = useState(null); // aba sob o quadro arrastado
   // Filtros (botão F embaixo de "Todos"): mostra só os quadros dos filtros marcados
   const boardFilters = store.boardFilters || [];
-  const [pickedFilters, setPickedFiltersState] = useState(() => {
+  // Cada pasta tem o seu filtro: filtrar uma pasta não mexe nas outras
+  const [filtersByFolder, setFiltersByFolder] = useState(() => {
     try {
-      const v = JSON.parse(localStorage.getItem('kb-filters') || '[]');
-      return Array.isArray(v) ? v : [];
+      const v = JSON.parse(localStorage.getItem('kb-filters-v2') || '{}');
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
     } catch {
-      return [];
+      return {};
     }
   });
-  const setPickedFilters = (fn) =>
-    setPickedFiltersState((cur) => {
-      const next = typeof fn === 'function' ? fn(cur) : fn;
+  const saveFiltersMap = (fn) =>
+    setFiltersByFolder((cur) => {
+      const next = fn(cur);
       try {
-        localStorage.setItem('kb-filters', JSON.stringify(next));
+        localStorage.setItem('kb-filters-v2', JSON.stringify(next));
       } catch {
         /* só não lembra */
       }
       return next;
+    });
+  const pickedFilters = Array.isArray(filtersByFolder[activeFolder]) ? filtersByFolder[activeFolder] : [];
+  const setPickedFilters = (fn, folderKey = activeFolder) =>
+    saveFiltersMap((map) => {
+      const cur = Array.isArray(map[folderKey]) ? map[folderKey] : [];
+      const next = typeof fn === 'function' ? fn(cur) : fn;
+      const out = { ...map };
+      if (next.length) out[folderKey] = next;
+      else delete out[folderKey];
+      return out;
     });
   const activeFilters = pickedFilters.filter((id) => boardFilters.some((f) => f.id === id));
   const [filterMenu, setFilterMenu] = useState(null); // { x, y }
@@ -1520,7 +1630,8 @@ export default function Kanban() {
     sfx.play('delete');
     store.setBoards((bs) => bs.map((b) => ((b.filterIds || []).includes(f.id) ? { ...b, filterIds: b.filterIds.filter((x) => x !== f.id) } : b)));
     store.setBoardFilters((fs) => fs.filter((x) => x.id !== f.id));
-    setPickedFilters((cur) => cur.filter((x) => x !== f.id));
+    // sai do filtro de todas as pastas
+    saveFiltersMap((map) => Object.fromEntries(Object.entries(map).map(([k, ids]) => [k, (ids || []).filter((x) => x !== f.id)])));
   };
   const inFolder = folderClosed
     ? []
@@ -1577,8 +1688,9 @@ export default function Kanban() {
   useEffect(() => {
     const on = (e) => {
       // abre a pasta do quadro (ou "Todos") e tira os filtros F, para ele aparecer
-      setFolder((e.detail && e.detail.folderId) || 'all');
-      setPickedFilters([]);
+      const target = (e.detail && e.detail.folderId) || 'all';
+      setFolder(target);
+      setPickedFilters([], target);
       const id = e.detail && e.detail.id;
       if (!id) return;
       setTimeout(() => {
