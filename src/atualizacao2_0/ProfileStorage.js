@@ -211,16 +211,28 @@ export const collectFullStorage = () => {
 };
 
 // Volta tudo exatamente como estava no backup (o que não estava nele é removido).
+// Se não couber (falta de espaço no meio), devolve TUDO como estava antes —
+// antes apagava os dados e parava no meio.
+export let lastRestoreError = null;
 export const restoreFullStorage = (all) => {
+  lastRestoreError = null;
   if (!all || typeof all !== 'object') return false;
   const entries = Object.entries(all).filter(([, v]) => typeof v === 'string');
   if (!entries.length) return false;
+  const before = collectFullStorage();
   try {
     localStorage.clear();
     entries.forEach(([key, value]) => localStorage.setItem(key, value));
     return true;
   } catch (e) {
     console.error('Erro ao restaurar o backup completo:', e);
+    lastRestoreError = e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message))) ? 'quota' : 'write';
+    try {
+      localStorage.clear();
+      Object.entries(before).forEach(([key, value]) => localStorage.setItem(key, value));
+    } catch {
+      /* fica o que deu */
+    }
     return false;
   }
 };

@@ -32,9 +32,15 @@ export default function ModeRoot() {
     if (m) document.title = `${m.title} · ORBE-G`;
   }, [mode]);
 
-  // Deixa o Kanban já carregado (abre na hora, sem piscar)
+  // Deixa os modos e as janelas já carregados (trocar de modo ou abrir o
+  // Kanban/notas não passa pela tela de "carregando", que piscava)
   useEffect(() => {
-    const t = setTimeout(() => import('./neuronios/Kanban.jsx').catch(() => {}), 2500);
+    const t = setTimeout(() => {
+      [() => import('./neuronios/Kanban.jsx'), () => import('./neuronios/NotesPanel.jsx'), () => import('./neuronios/Neuronios.jsx'), () => import('./arvore/App.jsx')].reduce(
+        (p, load) => p.then(() => load().catch(() => {})),
+        Promise.resolve()
+      );
+    }, 1500);
     return () => clearTimeout(t);
   }, []);
 

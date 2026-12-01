@@ -1,9 +1,14 @@
-import React, { useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+
+import { fileToIcon } from './NoteIcon.jsx';
 
 // =========================================================
 // ESCOLHER EMOJI (ícone das notas no editor de notas)
+// ＋ abre TODOS os emojis (com busca). onIcon: deixa enviar uma
+// imagem do PC, que vira um ícone pequeno do tamanho de um emoji.
 // =========================================================
+const AllEmojis = lazy(() => import('../../shared/EmojiPickerPT.jsx'));
 const EMOJIS = [
   '📝', '📄', '📒', '📓', '📔', '📕', '📗', '📘', '📙', '📚',
   '🧠', '💡', '⭐', '🌟', '🔥', '✨', '🎯', '📌', '📍', '🔖',
@@ -14,8 +19,24 @@ const EMOJIS = [
   '❤️', '💜', '💙', '💚', '💛', '🧡', '🙂', '😎', '🤔', '🚀'
 ];
 
-export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onPick, onReset, onClose, resetLabel = 'Padrão', extra = null }) {
+export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onPick, onReset, onClose, resetLabel = 'Padrão', extra = null, onIcon = null, hostEl = null }) {
   const ref = useRef(null);
+  const fileRef = useRef(null);
+  const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const sendFile = async (file) => {
+    if (!file) return;
+    setErr('');
+    setBusy(true);
+    try {
+      onIcon(await fileToIcon(file));
+    } catch (e) {
+      setErr((e && e.message) || 'Não deu para usar essa imagem.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     const down = (e) => {
@@ -37,20 +58,65 @@ export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onP
     };
   }, [onClose]);
 
-  const left = Math.max(8, Math.min(x, window.innerWidth - 300));
-  const top = Math.max(8, Math.min(y, window.innerHeight - (extra ? 330 : 280)));
-  const host = document.querySelector('.np-panel') || document.querySelector('.nr-root') || document.body;
+  const W = all ? 340 : 300;
+  const H = all ? 470 : (extra ? 330 : 280) + (onIcon ? 40 : 0);
+  const left = Math.max(8, Math.min(x, window.innerWidth - W));
+  const top = Math.max(8, Math.min(y, window.innerHeight - H));
+  const host = hostEl || document.querySelector('.np-panel') || document.querySelector('.nr-root') || document.body;
 
   return createPortal(
-    <div ref={ref} className="nr-color-pop np-emoji-pop" style={{ left, top }} role="dialog" aria-label={title}>
-      <div className="nr-color-title">{title}</div>
-      <div className="np-emoji-grid">
-        {EMOJIS.map((em) => (
-          <button key={em} type="button" className={value === em ? 'on' : ''} onClick={() => onPick(em)}>
-            {em}
+    <div ref={ref} className={`nr-color-pop np-emoji-pop ${all ? 'np-emoji-all' : ''}`} style={{ left, top }} role="dialog" aria-label={title}>
+      <div className="nr-color-title">
+        {all && (
+          <button type="button" className="np-emoji-back" onClick={() => setAll(false)} title="Voltar">
+            ←
           </button>
-        ))}
+        )}
+        {all ? 'Todos os emojis' : title}
       </div>
+      {all ? (
+        <Suspense fallback={<div className="np-emoji-loading">Carregando emojis…</div>}>
+          <AllEmojis
+            onEmojiClick={(d) => onPick(d.emoji)}
+            theme={document.querySelector('.dark-mode, [data-ui-dark="true"]') ? 'dark' : 'light'}
+            width="100%"
+            height={400}
+            lazyLoadEmojis
+            previewConfig={{ showPreview: false }}
+            autoFocusSearch
+          />
+        </Suspense>
+      ) : (
+        <div className="np-emoji-grid">
+          {EMOJIS.map((em) => (
+            <button key={em} type="button" className={value === em ? 'on' : ''} onClick={() => onPick(em)}>
+              {em}
+            </button>
+          ))}
+          <button type="button" className="np-emoji-plus" onClick={() => setAll(true)} title="Qualquer emoji (todos, com busca)" aria-label="Mais emojis">
+            ＋
+          </button>
+        </div>
+      )}
+      {onIcon && !all && (
+        <div className="np-emoji-upload">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const f = e.target.files && e.target.files[0];
+              e.target.value = '';
+              sendFile(f);
+            }}
+          />
+          <button type="button" className="btn small" disabled={busy} onClick={() => fileRef.current && fileRef.current.click()} title="Qualquer foto vira um ícone do tamanho de um emoji">
+            {busy ? '⏳ Compactando…' : '🖼 Enviar ícone do PC'}
+          </button>
+          {err && <small className="np-emoji-err">{err}</small>}
+        </div>
+      )}
       {extra && <div className="np-emoji-extra">{extra}</div>}
       {onReset && (
         <div className="nr-color-foot">

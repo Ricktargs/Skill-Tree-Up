@@ -74,7 +74,8 @@ export function SettingsModal({
   onOpenFolders,
   onOpenCommands,
   onExport,
-  onImport
+  onImport,
+  backupBusy = false
 }) {
   const { lang, setLanguage } = useLanguage();
   const mode = useMode();
@@ -642,8 +643,8 @@ export function SettingsModal({
             <small>{tx('Um backup só para tudo: Neurônios, notas, Kanban, Santuário e Habilidades de todos os perfis, com tarefas, flashcards (com fotos e áudios), Pomodoro e aparência.')}</small>
           </div>
           <div className="st-backup-btns">
-            <button type="button" className="st-btn primary" onClick={onExport}>
-              ⬇️ {tx('Fazer backup')}
+            <button type="button" className="st-btn primary" onClick={onExport} disabled={backupBusy}>
+              {backupBusy ? `⏳ ${tx('Gerando…')}` : `⬇️ ${tx('Fazer backup')}`}
             </button>
             <button type="button" className="st-btn" onClick={open(onImport)}>
               ⬆️ {tx('Importar backup')}

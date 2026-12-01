@@ -669,3 +669,169 @@ body:has(.kb-mode-full) .notes-dock { visibility: hidden; }
 .kb-lock-open:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .kb-folder-lock { font-size: 0.78em; margin-right: 2px; }
 .kb-locked-folder .kb-empty-logo { background: color-mix(in srgb, var(--text) 8%, transparent); font-size: 28px; }
+
+/* ---------- Filtros de quadros (botão F) ---------- */
+.kb-f-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid currentColor;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1;
+  font-family: system-ui, sans-serif;
+}
+.kb-board-filter,
+.kb-filter-btn,
+.kb-filter-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 260px;
+}
+.kb-board-filter:hover,
+.kb-filter-btn:hover,
+.kb-filter-chip:hover { color: var(--text); border-color: var(--accent); }
+.kb-board-filter.on,
+.kb-filter-btn.on { color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.kb-board-filter-names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-filter-row {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.kb-filter-chip { color: var(--text); background: var(--wash); }
+.kb-filter-chip span { font-size: 10px; opacity: 0.6; }
+.kb-filter-list { display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; }
+.kb-filter-item { display: flex; align-items: center; border-radius: 8px; }
+.kb-filter-item:hover { background: var(--wash-strong); }
+.kb-filter-item > button:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.kb-filter-item.on > button:first-child { font-weight: 700; }
+.kb-filter-check {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid var(--muted);
+  font-size: 11px;
+}
+.kb-filter-item.on .kb-filter-check { background: var(--accent); border-color: var(--accent); color: var(--theme-on-accent, #fff); }
+.kb-filter-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-filter-item small { color: var(--muted); font-size: 11px; }
+.kb-filter-del { border: none; background: none; color: var(--muted); cursor: pointer; padding: 4px 8px; border-radius: 6px; opacity: 0.6; }
+.kb-filter-del:hover { opacity: 1; color: #e06c6c; }
+.kb-filter-new { display: flex; gap: 4px; padding: 6px 4px 2px; }
+.kb-filter-new input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.kb-filter-new input:focus { border-color: var(--accent); }
+.kb-filter-new button { width: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--wash); color: var(--text); cursor: pointer; font-size: 15px; }
+.kb-filter-new button:disabled { opacity: 0.4; cursor: default; }
+
+/* Ícone do cartão: clicar troca o emoji */
+.kb-icon-pick { cursor: pointer; border-radius: 6px; transition: background 0.12s, transform 0.12s; }
+.kb-icon-pick:hover { background: var(--wash-strong); transform: scale(1.12); }
+.kb-cover-ico { display: inline-block; padding: 2px 6px; }
+
+/* ---------- Pressets: ⚙ quadro novo e P página nova ---------- */
+.kb-bp-btn { font-size: 15px; }
+.kb-bp-btn.on, .kb-p-btn.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.kb-new-row { display: flex; gap: 4px; align-items: stretch; }
+.kb-new-row .kb-new-card { flex: 1; min-width: 0; }
+.kb-p-btn {
+  flex-shrink: 0;
+  width: 30px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.kb-p-btn:hover { color: var(--text); border-color: var(--accent); border-style: solid; }
+.kb-p-btn.on { border-style: solid; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.kb-radio { border-radius: 50%; font-size: 9px; }
+.kb-filter-item.on .kb-radio { background: none; color: var(--accent); border-color: var(--accent); }
+.kb-filter-name b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.kb-bp-groups { display: block; color: var(--muted); font-size: 11px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-bp-form { display: flex; flex-direction: column; gap: 8px; padding: 2px 4px 4px; }
+.kb-bp-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
+.kb-bp-form input, .kb-bp-form textarea {
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  resize: vertical;
+}
+.kb-bp-form input:focus, .kb-bp-form textarea:focus { border-color: var(--accent); }
+.kb-bp-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.kb-bp-actions button { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.kb-bp-actions button.primary { background: var(--accent); border-color: var(--accent); color: var(--theme-on-accent, #fff); font-weight: 700; }
+.kb-bp-actions button:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------- Imagem ícone da nota (bolinha redonda) ---------- */
+.kb-card > div:has(> .kb-avatar.on-cover) { position: relative; }
+.kb-avatar { display: block; border-radius: 50%; object-fit: cover; background: var(--surface); }
+.kb-avatar.on-cover {
+  position: absolute;
+  left: 10px;
+  bottom: -16px;
+  width: 46px;
+  height: 46px;
+  border: 3px solid var(--surface-2, var(--surface));
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.35);
+  z-index: 2;
+  pointer-events: none;
+}
+.kb-card.has-avatar:has(.kb-avatar.on-cover) .kb-card-body { padding-top: 20px; }
+.kb-avatar.inline { flex-shrink: 0; width: 26px; height: 26px; margin-top: -2px; }
+.kb-avatar.big { width: 64px; height: 64px; border: 3px solid var(--line); }

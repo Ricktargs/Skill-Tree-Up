@@ -143,18 +143,28 @@ jobs:
     runs-on: ubuntu-latest
     if: always() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success' && needs.android.result == 'success'
     steps:
+      # notas da versão: notas-de-versao/<tag>.md (principais mudanças e correções)
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: notas-de-versao
       - uses: actions/download-artifact@v4
         with:
           path: arquivos
           merge-multiple: true
+      - name: Montar o texto da versão
+        run: |
+          f="notas-de-versao/${GITHUB_REF_NAME}.md"
+          {
+            if [ -f "$f" ]; then cat "$f"; echo; echo; echo '---'; echo; fi
+            echo '**Baixar:**'
+            echo '- 🪟 Windows: `ORBE-G-Instalador.exe`'
+            echo '- 🍎 Mac: `ORBE-G-Mac.dmg` (na primeira vez: botão direito no app → Abrir) — se não estiver aqui, pegue na versão anterior'
+            echo '- 🤖 Android: `ORBE-G-Android.apk` (permita "instalar apps desconhecidos")'
+          } > corpo-da-versao.md
       - uses: softprops/action-gh-release@v2
         with:
           name: ORBE-G ${{ github.ref_name }}
           make_latest: true
-          body: |
-            **Baixar:**
-            - 🪟 Windows: `ORBE-G-Instalador.exe`
-            - 🍎 Mac: `ORBE-G-Mac.dmg` (na primeira vez: botão direito no app → Abrir) — se não estiver aqui, pegue na versão anterior
-            - 🤖 Android: `ORBE-G-Android.apk` (permita "instalar apps desconhecidos")
+          body_path: corpo-da-versao.md
           files: arquivos/*
 # Trigger tag workflow

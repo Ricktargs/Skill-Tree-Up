@@ -17,16 +17,35 @@ import { setNotesPanelOpen } from '../../shared/notesPanel.js';
 import { ask } from '../../shared/Dialog.jsx';
 import { sfx } from '../arvore/lib/sound.js';
 import { putMedia, shrinkImage, useMediaUrl } from '../../shared/mediaStore.js';
-import { describeNote, folderToKanban, noteToKanban } from './toKanban.js';
+import { addNoteToBoard, describeNote, folderToKanban, noteToKanban } from './toKanban.js';
+import KanbanTarget from './KanbanTarget.jsx';
+import NoteIcon from './NoteIcon.jsx';
 import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLocker, relockId, relockScope, useLocks } from '../../shared/locks.js';
 
+// Imagem ícone da nota (a bolinha redonda, também no cartão do Kanban)
+function NoteAvatar({ id, onChange, onRemove, onCover }) {
+  const url = useMediaUrl(id);
+  if (!url) return null;
+  return (
+    <div className={`np-avatar ${onCover ? 'on-cover' : ''}`}>
+      <button type="button" className="np-avatar-img" onClick={onChange} title="Trocar a imagem ícone">
+        <img src={url} alt="" draggable={false} />
+      </button>
+      <button type="button" className="np-avatar-x" onClick={onRemove} title="Remover a imagem ícone" aria-label="Remover a imagem ícone">
+        ✕
+      </button>
+    </div>
+  );
+}
+
 // Foto de capa da nota (a mesma que aparece no cartão do Kanban)
-function NoteCover({ id, pos, onChange, onRemove }) {
+function NoteCover({ id, pos, onChange, onRemove, children }) {
   const url = useMediaUrl(id);
   if (!url) return null;
   return (
     <div className="np-cover">
       <img src={url} alt="" draggable={false} style={pos ? { objectPosition: `${pos.x}% ${pos.y}%` } : undefined} />
+      {children}
       <div className="np-cover-actions">
         <button type="button" onClick={onChange}>
           🖼 Trocar capa
@@ -266,7 +285,7 @@ export default function NotesPanel() {
       if (e.key !== 'Escape') return;
       const el = document.activeElement;
       const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
-      if (typing || document.querySelector('.ui-dialog-backdrop, .modal-backdrop, .nr-color-pop, .np-preset-backdrop')) return;
+      if (typing || document.querySelector('.ui-dialog-backdrop, .modal-backdrop, .nr-color-pop, .np-preset-backdrop, .iv-backdrop, .iv-menu, .kbt-backdrop, .nr-balloon-pop')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (k.view === 'full' && !k.isMobile) k.changeView(k.lastWin.current);
@@ -342,21 +361,27 @@ export default function NotesPanel() {
     sfx.play('grow');
     folderToKanban(store, f.id);
   };
-  const kanbanFromNote = async (n) => {
+  // Nota → Kanban: pergunta para onde vai (pasta e quadro, com busca)
+  const [kbTarget, setKbTarget] = useState(null); // nota escolhendo o destino
+  const kanbanFromNote = (n) => {
+    sfx.play('open');
+    setKbTarget(n);
+  };
+  const kbNewHint = (n) => {
     const d = describeNote(n, store);
     const parts = [];
-    if (d.headings) parts.push(`${d.headings} título(s) → grupos`);
-    if (d.items) parts.push(`${d.items} item(ns) de lista → cartões (numa pasta “${n.title || 'Nota'} (Kanban)”)`);
-    if (d.links) parts.push(`${d.links} ligação(ões) [[ ]] → cartões das notas ligadas`);
-    const ok = await ask({
-      icon: '▦',
-      title: `Transformar “${n.title || 'Sem título'}” em Kanban?`,
-      message: parts.length ? `${parts.join('\n')}\n\nA nota continua como está.` : 'Ela não tem listas nem ligações: vira um quadro com ela mesma como primeiro cartão.',
-      yes: 'Criar quadro'
-    });
-    if (!ok) return;
+    if (d.headings) parts.push(`${d.headings} título(s) viram grupos`);
+    if (d.items) parts.push(`${d.items} item(ns) viram cartões`);
+    if (d.links) parts.push(`${d.links} ligação(ões) viram cartões`);
+    return parts.length ? `${parts.join(' · ')}. A nota continua como está.` : 'A nota vira o primeiro cartão de um quadro novo.';
+  };
+  const onKbTarget = (pick) => {
+    const n = kbTarget;
+    setKbTarget(null);
+    if (!n || !pick) return;
     sfx.play('grow');
-    noteToKanban(store, n.id);
+    if (pick.type === 'new') noteToKanban(store, n.id, { folderId: pick.folderId });
+    else addNoteToBoard(store, pick.boardId, n.id);
   };
 
   const newNote = () => {
@@ -559,8 +584,10 @@ export default function NotesPanel() {
       {...dragProps('note', n.id)}
       {...rowDropProps('note', n.id)}
     >
-      {n.emoji ? (
-        <span className="np-ico">{n.emoji}</span>
+      {n.emoji || n.icon ? (
+        <span className="np-ico">
+          <NoteIcon note={n} />
+        </span>
       ) : isNeuron(n) ? (
         <i className="np-dot" style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />
       ) : (
@@ -721,12 +748,21 @@ export default function NotesPanel() {
     sfx.play('drop');
   };
   const coverInput = useRef(null);
-  const pickCover = () => coverInput.current?.click();
+  const coverField = useRef('cover'); // 'cover' (capa) ou 'avatar' (imagem ícone)
+  const pickCover = () => {
+    coverField.current = 'cover';
+    coverInput.current?.click();
+  };
+  const pickAvatar = () => {
+    coverField.current = 'avatar';
+    coverInput.current?.click();
+  };
   const setCoverFile = async (file) => {
     if (!note || !file || !/^image\//.test(file.type)) return;
+    const field = coverField.current;
     try {
-      const id = await putMedia(await shrinkImage(file, 1100));
-      store.updateNote(note.id, { cover: id });
+      const id = await putMedia(await shrinkImage(file, field === 'avatar' ? 320 : 1100));
+      store.updateNote(note.id, { [field]: id });
       sfx.play('grow');
     } catch {
       /* sem armazenamento de imagens */
@@ -803,6 +839,11 @@ export default function NotesPanel() {
         {note && !noteBlocked && !note.cover && (
           <button type="button" className="np-icon-btn np-cover-btn" onClick={pickCover} title="Adicionar foto de capa (aparece também no Kanban)" aria-label="Adicionar capa">
             🖼
+          </button>
+        )}
+        {note && !noteBlocked && !note.avatar && (
+          <button type="button" className="np-icon-btn np-avatar-btn" onClick={pickAvatar} title="Imagem ícone da nota (a bolinha redonda na capa e no Kanban)" aria-label="Imagem ícone da nota">
+            ◉
           </button>
         )}
         {note && !noteBlocked && (
@@ -998,6 +1039,28 @@ export default function NotesPanel() {
                 sfx.play('tick');
                 store.updateNote(note.id, { cover: null });
               }}
+            >
+              {note.avatar && (
+                <NoteAvatar
+                  id={note.avatar}
+                  onCover
+                  onChange={pickAvatar}
+                  onRemove={() => {
+                    sfx.play('tick');
+                    store.updateNote(note.id, { avatar: null });
+                  }}
+                />
+              )}
+            </NoteCover>
+          )}
+          {note && !noteBlocked && !note.cover && note.avatar && (
+            <NoteAvatar
+              id={note.avatar}
+              onChange={pickAvatar}
+              onRemove={() => {
+                sfx.play('tick');
+                store.updateNote(note.id, { avatar: null });
+              }}
             />
           )}
           {note && noteBlocked ? null : note ? (
@@ -1117,6 +1180,7 @@ export default function NotesPanel() {
           })()}
         />
       )}
+      {kbTarget && <KanbanTarget store={store} note={kbTarget} newHint={kbNewHint(kbTarget)} onPick={onKbTarget} onClose={() => setKbTarget(null)} />}
       {menu && menu.kind === 'note' && (
         <EmojiPicker
           x={menu.x}
@@ -1125,12 +1189,17 @@ export default function NotesPanel() {
           value={(store.byId.get(menu.id) || {}).emoji}
           onPick={(em) => {
             sfx.play('tick');
-            store.updateNote(menu.id, { emoji: em });
+            store.updateNote(menu.id, { emoji: em, icon: null });
+            setMenu(null);
+          }}
+          onIcon={(icon) => {
+            sfx.play('tick');
+            store.updateNote(menu.id, { icon, emoji: null });
             setMenu(null);
           }}
           onReset={() => {
             sfx.play('tick');
-            store.updateNote(menu.id, { emoji: null });
+            store.updateNote(menu.id, { emoji: null, icon: null });
             setMenu(null);
           }}
           resetLabel="Sem emoji"

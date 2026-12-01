@@ -59,12 +59,15 @@ export default function SkillLink({ value, onChange, className = '' }) {
     if (mini)
       return (
         <span className={`skill-link-mini ${className}`}>
-          <button type="button" className="skill-link-mini-open" onClick={() => skills.open(linked.id)} title={`Abrir “${linked.title}”`}>
-            {mini}
-          </button>
-          <button type="button" className="skill-link-mini-remove" onClick={() => onChange(null)} aria-label="Desfazer ligação com a habilidade" title="Desfazer ligação">
-            ×
-          </button>
+          {/* caixa do tamanho do cartão: o × fica no canto DELE (antes ia para o fim da linha) */}
+          <span className="skill-link-mini-box">
+            <button type="button" className="skill-link-mini-open" onClick={() => skills.open(linked.id)} title={`Abrir “${linked.title}”`}>
+              {mini}
+            </button>
+            <button type="button" className="skill-link-mini-remove" onClick={() => onChange(null)} aria-label="Desfazer ligação com a habilidade" title="Desfazer ligação">
+              ×
+            </button>
+          </span>
         </span>
       );
     // Ligada a uma habilidade que não existe mais: mostra para poder desfazer

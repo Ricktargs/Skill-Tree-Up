@@ -22,15 +22,8 @@ const ord = (a, b) =>
 
 function show(store, board) {
   store.setBoards((bs) => [board, ...bs]); // o novo aparece primeiro
-  try {
-    localStorage.setItem('kb-folder', 'all');
-  } catch {
-    /* só não lembra */
-  }
-  // o ✏️ sai da frente para o quadro novo aparecer
-  setNotesPanelOpen(false);
-  setKanbanOpen(true);
-  window.dispatchEvent(new CustomEvent('kb-focus-board', { detail: { id: board.id } }));
+  // o ✏️ sai da frente para o quadro aparecer
+  reveal(board);
 }
 
 /** Pasta de notas → quadro. Devolve o quadro criado. */
@@ -76,8 +69,36 @@ export function describeNote(note, store) {
   };
 }
 
-/** Nota → quadro. Devolve o quadro criado. */
-export function noteToKanban(store, noteId) {
+/** Coloca a nota num quadro que já existe (1º grupo) e mostra o quadro. */
+export function addNoteToBoard(store, boardId, noteId) {
+  const board = (store.boards || []).find((b) => b.id === boardId);
+  if (!board) return null;
+  if (!(board.cards || []).some((c) => c.noteId === noteId)) {
+    store.setBoards((bs) =>
+      bs.map((b) => {
+        if (b.id !== boardId) return b;
+        const groups = b.groups && b.groups.length ? b.groups : [group('Ideias', 0)];
+        return { ...b, groups, cards: [...(b.cards || []), { noteId, groupId: groups[0].id }] };
+      })
+    );
+  }
+  reveal(board);
+  return board;
+}
+
+function reveal(board) {
+  try {
+    localStorage.setItem('kb-folder', board.folderId || 'all');
+  } catch {
+    /* só não lembra */
+  }
+  setNotesPanelOpen(false);
+  setKanbanOpen(true);
+  window.dispatchEvent(new CustomEvent('kb-focus-board', { detail: { id: board.id, folderId: board.folderId || null } }));
+}
+
+/** Nota → quadro. Devolve o quadro criado. opts.folderId: pasta do Kanban. */
+export function noteToKanban(store, noteId, opts = {}) {
   const note = store.byId.get(noteId);
   if (!note) return null;
   const doc = new DOMParser().parseFromString(`<div id="r">${note.content || ''}</div>`, 'text/html');
@@ -159,7 +180,7 @@ export function noteToKanban(store, noteId) {
     cards.push({ noteId: note.id, groupId: groups[0].id });
   }
   // grupos vazios (título sem itens) continuam: viram colunas para preencher
-  const board = { id: kid('kb'), title: note.title || 'Quadro', layout: 'board', groups, cards, sourceNoteId: note.id };
+  const board = { id: kid('kb'), title: note.title || 'Quadro', layout: 'board', groups, cards, sourceNoteId: note.id, folderId: opts.folderId || null };
   show(store, board);
   return board;
 }

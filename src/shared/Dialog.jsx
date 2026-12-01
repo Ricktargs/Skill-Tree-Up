@@ -106,7 +106,7 @@ export function DialogHost() {
     if (current.kind === 'text') {
       inputRef.current?.focus();
       inputRef.current?.select();
-    } else yesRef.current?.focus();
+    } else if (current.kind !== 'password') yesRef.current?.focus(); // senha: o cursor fica na caixinha
   }, [current]);
 
   if (!current) return null;
@@ -151,7 +151,12 @@ export function DialogHost() {
                 ref={i === 0 ? yesRef : undefined}
                 type="button"
                 className="ui-dialog-choice"
-                onClick={() => settle(o.value)}
+                onClick={() => {
+                  // run: roda no próprio clique (ex.: abrir o seletor de arquivos,
+                  // que o celular só deixa abrir direto de um toque)
+                  if (o.run) o.run();
+                  settle(o.value);
+                }}
               >
                 <b>{o.label}</b>
                 {o.hint && <small>{o.hint}</small>}
@@ -215,8 +220,11 @@ function PasswordFields({ dialog, yesRef }) {
       if (pwSubmit === submit) pwSubmit = null;
     };
   });
+  // já com o cursor na caixinha: é só digitar a senha (sem clicar nela)
   useEffect(() => {
     a.current?.focus();
+    const t = setTimeout(() => a.current && document.activeElement !== a.current && a.current.focus(), 60);
+    return () => clearTimeout(t);
   }, []);
   return (
     <>

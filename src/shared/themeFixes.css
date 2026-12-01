@@ -423,7 +423,8 @@ body.fw-dragging, body.fw-dragging * { user-select: none !important; }
      (as janelinhas de dentro dela continuam por cima dela)
    - arrastável pelo topo, cantos para o tamanho, e tela cheia
    ========================================================= */
-body:has(.full-screen-edit) #root .app-screen { z-index: 9600 !important; }
+/* (a camada fixa 9600 saiu: ficava ABAIXO das notas/Kanban, que já passam de 10000;
+   quem põe na frente agora é o gerenciador de janelas — windowManager.js) */
 .modal-window.full-screen-edit { position: relative; }
 .modal-window.full-screen-edit > .skill-win-bar { cursor: move; user-select: none; }
 .modal-window.full-screen-edit > .skill-win-bar :is(button, input, select, textarea) { cursor: pointer; }

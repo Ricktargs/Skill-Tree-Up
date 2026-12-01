@@ -10,7 +10,7 @@ import { Share } from '@capacitor/share';
 import { choose, inform } from './Dialog.jsx';
 import { tx } from '../i18n/index.jsx';
 
-const isNativeApp = () => {
+export const isNativeApp = () => {
   const cap = typeof window !== 'undefined' ? window.Capacitor : null;
   return Boolean(cap && cap.isNativePlatform && cap.isNativePlatform());
 };
@@ -153,3 +153,36 @@ export async function saveBlobFile(fileName, blob, { title = tx('Exportar notas'
     return false;
   }
 }
+
+// ---------- Achar e ler backups guardados no celular (Documentos/ORBE-G) ----------
+/** Backups (.zip/.json) da pasta Documentos/ORBE-G, mais novos primeiro. */
+export async function listPhoneBackups() {
+  if (!isNativeApp()) return [];
+  try {
+    const { files } = await Filesystem.readdir({ path: 'ORBE-G', directory: Directory.Documents });
+    return (files || [])
+      .filter((f) => f.type !== 'directory' && /backup/i.test(f.name) && /\.(zip|json)$/i.test(f.name))
+      .sort((a, b) => (Number(b.mtime) || 0) - (Number(a.mtime) || 0));
+  } catch {
+    return [];
+  }
+}
+
+/** Lê um backup da pasta Documentos/ORBE-G como bytes. */
+export async function readPhoneBackup(name) {
+  const { data } = await Filesystem.readFile({ path: `ORBE-G/${name}`, directory: Directory.Documents });
+  if (typeof data !== 'string') return new Uint8Array(await data.arrayBuffer());
+  const bin = atob(data);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** Celular ou tablet (app ou navegador)? Lá o importar pergunta Drive ou arquivos. */
+export const isPhoneLike = () => {
+  if (isNativeApp()) return true;
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+};
+export const isIOS = () => typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));

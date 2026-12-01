@@ -732,8 +732,9 @@
 
 /* Janela da página, por cima do texto do neurônio (e páginas dentro de páginas) */
 .nr-page-window {
+  /* página = janela do mesmo tamanho da nota, por cima dela */
   position: absolute;
-  inset: 26px 10px 10px 26px;
+  inset: 0;
   z-index: calc(70 + var(--depth, 1));
   display: flex;
   flex-direction: column;
@@ -744,7 +745,7 @@
   overflow: hidden;
   animation: arv-fadeIn 0.18s ease;
 }
-.nr-page-window > .nr-editor { padding: 10px 14px 10px; }
+.nr-page-window > .nr-editor { padding: 14px 18px 12px; }
 
 .nr-page-bar {
   display: flex;
@@ -1132,3 +1133,37 @@
   pointer-events: none;
 }
 .nr-editor [contenteditable] figcaption:empty::before { content: 'Escreva uma legenda'; opacity: 0.5; }
+/* Link de vídeo: clicável, pergunta se abre no navegador */
+.nr-root .nr-text a.nr-video-link { cursor: pointer; }
+.nr-root .nr-text a.nr-video-link::before { content: '▶'; display: inline-block; margin-right: 4px; font-size: 0.72em; vertical-align: 0.12em; text-decoration: none; }
+/* +Pag: "criar nova página" em primeiro */
+.nr-suggest .nr-suggest-create { font-weight: 700; color: var(--accent); }
+.nr-suggest-sep { padding: 6px 10px 2px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); border-top: 1px solid var(--line); margin-top: 3px; }
+
+/* Rodapé compacto: uma linha; a lista abre embaixo só quando clica */
+.nr-footer.nr-footer-compact { gap: 4px; max-height: none; overflow: visible; }
+.nr-foot-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 24px; }
+.nr-foot-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--ink-soft, var(--muted));
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.nr-foot-tab b { font-weight: 700; color: var(--accent); }
+.nr-foot-tab:hover, .nr-foot-tab.on { border-color: var(--accent); color: var(--text, inherit); }
+.nr-foot-tab.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.nr-foot-bar .nr-meta { margin-left: auto; font-size: 11px; white-space: nowrap; }
+.nr-foot-list { max-height: 66px; overflow-y: auto; padding: 2px 0; }
+/* emoji / ícone da nota bem no centro do quadradinho (o botão tinha um recuo
+   padrão do navegador que empurrava o emoji para baixo e para a direita) */
+.nr-emoji-btn { padding: 0; overflow: hidden; font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; }
+.nr-emoji-btn > * { display: block; }
+.nr-emoji-btn .note-icon-img { width: 24px; height: 24px; vertical-align: 0; }

@@ -75,7 +75,8 @@
   display: grid;
   place-items: center;
   font-size: 3rem;
-  background: #ece4d1;
+  /* sem cor própria: mostra o fundo do tema (antes era bege-claro e piscava branco) */
+  background: transparent;
 }
 
 @media (max-width: 480px) {

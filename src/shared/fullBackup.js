@@ -34,6 +34,8 @@ async function pack(v) {
   return v;
 }
 async function unpack(v) {
+  // já é arquivo (backup .zip): fica como está
+  if (typeof Blob !== 'undefined' && v instanceof Blob) return v;
   if (v && typeof v === 'object' && typeof v.__orbeBlob === 'string') {
     const b = await dataUrlToBlob(v.__orbeBlob);
     return v.type && b.type !== v.type ? new Blob([b], { type: v.type }) : b;
@@ -95,7 +97,8 @@ const openExisting = (name) =>
     req.onerror = () => resolve(null);
   });
 
-export async function collectIndexedDb() {
+// raw: devolve os arquivos como Blob (o .zip guarda eles como arquivos)
+export async function collectIndexedDb({ raw = false } = {}) {
   const out = {};
   for (const name of await listDbs()) {
     const db = await openExisting(name);
@@ -107,7 +110,7 @@ export async function collectIndexedDb() {
         const st = t.objectStore(storeName);
         const [keys, values] = await Promise.all([req2p(st.getAllKeys()), req2p(st.getAll())]);
         const records = [];
-        for (let i = 0; i < keys.length; i += 1) records.push([keys[i], await pack(values[i])]);
+        for (let i = 0; i < keys.length; i += 1) records.push([keys[i], raw ? values[i] : await pack(values[i])]);
         stores[storeName] = { keyPath: st.keyPath, autoIncrement: st.autoIncrement, records };
       }
       out[name] = { version: db.version, stores };

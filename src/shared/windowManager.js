@@ -89,6 +89,12 @@ function bringToFront(win) {
   topZ += 1;
   // com prioridade: algumas janelas têm camada "sempre por cima" no CSS
   const setZ = (el, z) => el.style.setProperty('z-index', String(z), 'important');
+  // Tela principal (modo Habilidades): o z-index que sobrou de quando ela era a
+  // "casca" das ferramentas prendia as janelas dela (habilidade, tema,
+  // configurações) numa camada ABAIXO das notas/Kanban — abriam atrás e só o
+  // fundo borrado aparecia. Sem z-index, a janela compete com as outras direto.
+  const screen = !shell && win.closest('#root .app-screen');
+  if (screen && screen.style.zIndex) screen.style.removeProperty('z-index');
   if (shell) {
     // a camada das ferramentas (Pomodoro, Tarefas…) passa na frente das notas/Kanban
     setZ(shell, topZ);
@@ -223,6 +229,13 @@ function onDoubleClick(e) {
   // volta ao lugar e ao tamanho normais
   resetBox(win);
   save(keyOf(win), null);
+}
+
+/** Traz para frente a janela que casa com o seletor (ex.: a nota aberta pelo Kanban). */
+export function raiseWindow(selector) {
+  if (typeof document === 'undefined') return;
+  const go = () => bringToFront(document.querySelector(selector));
+  requestAnimationFrame(() => requestAnimationFrame(go));
 }
 
 let installed = false;

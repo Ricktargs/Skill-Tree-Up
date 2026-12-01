@@ -23,7 +23,7 @@ import { ThemeModal } from './atualizacao2_0/Themes.jsx';
 import { HeroStage, HeroMenu } from './atualizacao2_0/Hero.jsx';
 import { DEFAULT_HERO } from './atualizacao2_0/HeroModels.js';
 import { useCustomThemes, getThemeById, onAccentColor, makePadraoTheme } from './atualizacao2_0/Themes.js';
-import { useProfileStoredState, collectBackupExtras, applyBackupExtras, collectFullStorage, restoreFullStorage } from './atualizacao2_0/ProfileStorage.js';
+import { useProfileStoredState, applyBackupExtras, restoreFullStorage, lastRestoreError } from './atualizacao2_0/ProfileStorage.js';
 import { sfx } from './modes/arvore/lib/sound.js';
 import HackCoins from './shared/HackCoins.jsx';
 import { HackMenu } from './atualizacao2_0/HackMenu.jsx';
@@ -31,18 +31,19 @@ import { createPortal } from 'react-dom';
 import { setNotesPanelOpen, toggleNotesPanel, useNotesPanelOpen } from './shared/notesPanel.js';
 import { toggleKanban } from './shared/kanbanPanel.js';
 import { useFloatingWindow, useIsMobile } from './shared/useFloatingWindow.js';
-import { collectIndexedDb, restoreIndexedDb, collectDesktopSettings, restoreDesktopSettings } from './shared/fullBackup.js';
-import { hasUpdate, useUpdate } from './shared/updater.js';
+import { restoreIndexedDb, restoreDesktopSettings } from './shared/fullBackup.js';
+import { buildBackupZip, readBackupFile, fileToBytes, backupFileName, prettySize } from './shared/backupFile.js';
+import { hasUpdate, useUpdate, APP_VERSION } from './shared/updater.js';
 import { globalUndo, globalRedo } from './atualizacao2_0/GlobalUndo.js';
 import UndoToast from './atualizacao2_0/UndoToast.jsx';
 import ColorDeckModal from './atualizacao2_0/ColorDeck.jsx';
-import { ask, inform } from './shared/Dialog.jsx';
+import { ask, inform, choose } from './shared/Dialog.jsx';
 import { useFlashcards } from './atualizacao2_0/Flashcards.js';
 import { FlashcardsModal } from './atualizacao2_0/Flashcards.jsx';
 import { TaskModal, TaskAlert, TaskBadge } from './atualizacao2_0/TaskUpdate.jsx';
 import { DiamondHistoryModal, MissionHistoryModal } from './atualizacao2_0/DiamondHistory.jsx';
 import MissionInfo from './shared/MissionInfo.jsx';
-import { saveTextFile } from './shared/saveFile.js';
+import { saveTextFile, saveBlobFile, isNativeApp, isPhoneLike, isIOS, listPhoneBackups, readPhoneBackup } from './shared/saveFile.js';
 import { AlarmClockHost } from './atualizacao2_0/AlarmClock.jsx';
 import { DictionaryHost } from './shared/spell/DictionaryWindow.jsx';
 import { startLongPressReorder } from './shared/longPressReorder.js';
@@ -885,6 +886,10 @@ const handleSaveMiniEdit = (idx, oldText) => {
       // No editor de notas/neurônios também: o desfazer do navegador não enxerga
       // colar, ligações, mover imagem, pastas... o global pega tudo.
       const inNotesEditor = Boolean(activeElem && activeElem.closest && activeElem.closest('.nr-text'));
+      // Editor de imagem (e outros com desfazer próprio) aberto: o Ctrl+Z é DELE.
+      // Antes o desfazer geral também rodava e tirava a imagem da nota.
+      const ownUndo = document.querySelector('.is-backdrop, .px-head');
+      if (isCtrlOrCmd && ownUndo && !e.altKey && (keyLower === 'z' || keyLower === 'y')) return;
       if (isCtrlOrCmd && (!isEditingText || inNotesEditor) && !e.altKey && (keyLower === 'z' || keyLower === 'y')) {
         e.preventDefault();
         e.stopPropagation();
@@ -1402,104 +1407,177 @@ const handleSaveEdit = (e) => {
     setIsCustomColorModalOpen(false);
   };
 
+  // Backup completo (formato 5): um .zip compacto com TUDO (perfis, habilidades,
+  // tarefas, flashcards com fotos/áudios, Neurônios, notas, Kanban, Santuário,
+  // Pomodoro, temas…). Ver src/shared/backupFile.js
+  const [backupBusy, setBackupBusy] = useState(false);
   const handleExportData = async () => {
+    if (backupBusy) return;
     playSound('click');
-    const baseExport = exportAllData();
-
-    // Backup completo: dados de TODOS os perfis (habilidades, missões, diamantes,
-    // checklists, pastas, favoritos...) + configurações gerais (Pomodoro, temas
-    // criados, idioma)
-    const extras = collectBackupExtras((baseExport.profiles || []).map((p) => p.id));
-    const exportObject = {
-      app: 'ORBE-G',
-      ...baseExport,
-      backupFormat: 4,
-      ...extras,
-      // cópia completa de tudo o que o programa guarda (é o que vale ao importar)
-      fullStorage: collectFullStorage(),
-      // e o que fica fora do localStorage: fotos/áudios (flashcards, capas e
-      // imagens das notas), desenhos do Santuário, pontos de restauração da Árvore
-      indexedDb: await collectIndexedDb(),
-      desktopSettings: await collectDesktopSettings()
-    };
-
-    const now = new Date();
-    const fileName = `orbe-g-backup-${now.getDate()}-${now.getMonth() + 1}-${now.getFullYear()}.json`;
-
-    // PC/site: baixa; celular: pergunta se vai para os arquivos ou para o Drive
-    saveTextFile(fileName, JSON.stringify(exportObject, null, 2));
+    setBackupBusy(true);
+    try {
+      const { blob } = await buildBackupZip({ appVersion: APP_VERSION, platform: isNativeApp() ? 'android' : navigator.userAgent.includes('Electron') ? 'desktop' : 'web' });
+      // PC/site: baixa; celular: pergunta se vai para os arquivos ou para o Drive
+      await saveBlobFile(backupFileName(), blob, { title: tx('Backup do ORBE-G'), question: tx('Onde salvar o backup?') });
+    } catch (err) {
+      playSound('error');
+      inform({ title: tx('Não deu para fazer o backup'), message: String((err && err.message) || err || '') });
+    } finally {
+      setBackupBusy(false);
+    }
   };
 
-  const handleFileChange = (e) => {
-    const fileReader = new FileReader();
-    const file = e.target.files[0];
+  // ---------- Importar ----------
+  const importBackupBytes = async (bytes, fileLabel = '') => {
+    let parsed;
+    try {
+      parsed = await readBackupFile(bytes);
+    } catch (err) {
+      playSound('error');
+      const why = err && err.message;
+      inform({
+        title: tx('Não foi possível ler o backup'),
+        message:
+          why === 'notbackup'
+            ? tx('Este arquivo não é um backup do ORBE-G.')
+            : tx('O arquivo parece incompleto ou corrompido. Se veio do Drive ou de um download, espere terminar de baixar e tente de novo.') + (fileLabel ? `\n\n${fileLabel}` : '')
+      });
+      return;
+    }
+    const legacy = parsed.legacy;
 
-    if (file) {
-      fileReader.readAsText(file, 'UTF-8');
-      fileReader.onload = async (event) => {
-        try {
-          const parsedData = JSON.parse(event.target.result);
+    // Backup antigo do "Eu Sou Árvore" (formato próprio): vai para a Árvore do perfil ativo
+    if (legacy && legacy.app === 'Eu Sou Árvore' && legacy.tree) {
+      const ok = await ask({
+        title: tx('Importar a Árvore?'),
+        message: tx('Este é um backup antigo da Árvore. Ele vai substituir a Árvore do perfil atual.'),
+        yes: tx('Importar')
+      });
+      if (!ok) return;
+      const pid = activeProfileId;
+      const put = (base, value) => localStorage.setItem(`${base}__${pid}`, JSON.stringify(value));
+      put('eu-sou-arvore-tree', legacy.tree);
+      put('eu-sou-arvore-records', Array.isArray(legacy.records) ? legacy.records : []);
+      put('eu-sou-arvore-offsets', legacy.offsets || {});
+      put('eu-sou-arvore-folders-all-v1', legacy.foldersMap || {});
+      window.location.reload();
+      return;
+    }
 
-          // Backup antigo do "Eu Sou Árvore" (formato próprio): vai para a Árvore do perfil ativo
-          if (parsedData && parsedData.app === 'Eu Sou Árvore' && parsedData.tree) {
-            const ok = await ask({
-              title: tx('Importar a Árvore?'),
-              message: tx('Este é um backup antigo da Árvore. Ele vai substituir a Árvore do perfil atual.'),
-              yes: tx('Importar')
-            });
-            if (!ok) return;
-            const pid = activeProfileId;
-            const put = (base, value) => localStorage.setItem(`${base}__${pid}`, JSON.stringify(value));
-            put('eu-sou-arvore-tree', parsedData.tree);
-            put('eu-sou-arvore-records', Array.isArray(parsedData.records) ? parsedData.records : []);
-            put('eu-sou-arvore-offsets', parsedData.offsets || {});
-            put('eu-sou-arvore-folders-all-v1', parsedData.foldersMap || {});
-            window.location.reload();
-            return;
-          }
+    // Backup completo (formatos 4 e 5): volta tudo exatamente como estava
+    if (parsed.fullStorage && typeof parsed.fullStorage === 'object') {
+      const m = parsed.manifest;
+      const when = m && m.createdAt ? new Date(m.createdAt).toLocaleString() : '';
+      const ok = await ask({
+        icon: '💾',
+        title: tx('Restaurar o backup?'),
+        message:
+          tx('Tudo o que está no programa agora será trocado pelo que está no arquivo: perfis, habilidades, tarefas, flashcards, Neurônios, Santuário e configurações.') +
+          (when ? `\n\n${tx('Backup de')} ${when}${m.appVersion ? ` · v${m.appVersion}` : ''}` : ''),
+        yes: tx('Restaurar'),
+        no: tx('Cancelar')
+      });
+      if (!ok) return;
+      if (restoreFullStorage(parsed.fullStorage)) {
+        await restoreIndexedDb(parsed.indexedDb);
+        await restoreDesktopSettings(parsed.desktopSettings);
+        playSound('train');
+        setIsSettingsModalOpen(false);
+        window.location.reload();
+      } else {
+        playSound('error');
+        inform({
+          title: tx('Não deu para restaurar'),
+          message:
+            lastRestoreError === 'quota'
+              ? tx('Este aparelho não tem espaço para guardar esse backup. Nada foi alterado: seus dados continuam como estavam.')
+              : lastRestoreError
+                ? tx('Algo deu errado ao gravar. Nada foi alterado: seus dados continuam como estavam.')
+                : tx('Este arquivo não parece ser um backup do programa.')
+        });
+      }
+      return;
+    }
 
-          // Backup completo (formato 4): volta tudo exatamente como estava
-          if (parsedData && parsedData.fullStorage && typeof parsedData.fullStorage === 'object') {
-            const ok = await ask({
-              icon: '💾',
-              title: tx('Restaurar o backup?'),
-              message: tx('Tudo o que está no programa agora será trocado pelo que está no arquivo: perfis, habilidades, tarefas, flashcards, Neurônios, Santuário e configurações.'),
-              yes: tx('Restaurar'),
-              no: tx('Cancelar')
-            });
-            if (!ok) return;
-            if (restoreFullStorage(parsedData.fullStorage)) {
-              await restoreIndexedDb(parsedData.indexedDb);
-              await restoreDesktopSettings(parsedData.desktopSettings);
-              playSound('train');
-              setIsSettingsModalOpen(false);
-              window.location.reload();
-            } else {
-              playSound('error');
-              inform({ title: tx('Backup inválido'), message: tx('Este arquivo não parece ser um backup do programa.') });
-            }
-            return;
-          }
+    if (!legacy) {
+      playSound('error');
+      inform({ title: tx('Backup inválido'), message: tx('Este arquivo não parece ser um backup do programa.') });
+      return;
+    }
+    const success = importData(legacy);
+    // Checklists, pastas, favoritos de cada perfil + Pomodoro, temas e idioma.
+    // Backups antigos (sem dados por perfil) vão para o perfil ativo do backup.
+    applyBackupExtras(legacy, legacy.activeProfileId);
+    if (success) {
+      playSound('train');
+      setIsSettingsModalOpen(false);
+      window.location.reload();
+    } else {
+      playSound('error');
+      inform({ title: tx('Backup inválido'), message: tx('Este arquivo não parece ser um backup do programa.') });
+    }
+  };
 
-          const success = importData(parsedData);
-
-          // Checklists, pastas, favoritos de cada perfil + Pomodoro, temas e idioma.
-          // Backups antigos (sem dados por perfil) vão para o perfil ativo do backup.
-          applyBackupExtras(parsedData, parsedData.activeProfileId);
-
-          if (success) {
-            playSound('train');
-            setIsSettingsModalOpen(false);
-            window.location.reload();
-          } else {
-            playSound('error');
-            inform({ title: tx('Backup inválido'), message: tx('Este arquivo não parece ser um backup do programa.') });
-          }
-        } catch (error) {
-          playSound('error');
-          inform({ title: tx('Erro'), message: tx('Não foi possível ler o arquivo de backup.') });
+  // Celular: pergunta se procura no Google Drive ou nos arquivos do celular
+  const openBackupPicker = () => fileInputRef.current && fileInputRef.current.click();
+  const handleImportClick = async () => {
+    if (!isPhoneLike()) {
+      openBackupPicker();
+      return;
+    }
+    const ios = isIOS();
+    const where = await choose({
+      icon: '💾',
+      title: tx('Importar backup de onde?'),
+      options: [
+        {
+          value: 'phone',
+          label: `📁 ${tx('Arquivos do celular')}`,
+          hint: isNativeApp() ? tx('Os backups salvos em Documentos/ORBE-G (ou outra pasta)') : ios ? tx('Na próxima tela: Procurar → No iPhone') : tx('Na próxima tela, escolha a pasta (ex.: Downloads)'),
+          run: isNativeApp() ? undefined : openBackupPicker
+        },
+        {
+          value: 'drive',
+          label: `☁️ ${tx('Google Drive')}`,
+          hint: ios ? tx('Na próxima tela: Procurar → Google Drive (ou iCloud Drive)') : tx('Na próxima tela, toque em ☰ e escolha Drive'),
+          run: openBackupPicker
         }
-      };
+      ]
+    });
+    if (where !== 'phone' || !isNativeApp()) return;
+    // App de Android: mostra os backups da pasta Documentos/ORBE-G
+    const found = await listPhoneBackups();
+    const pick = await choose({
+      icon: '📁',
+      title: found.length ? tx('Escolha o backup') : tx('Nenhum backup em Documentos/ORBE-G'),
+      message: found.length ? tx('Backups salvos em Documentos/ORBE-G') : tx('Procure o arquivo em outra pasta do celular.'),
+      options: [
+        ...found.slice(0, 8).map((f) => ({
+          value: f.name,
+          label: f.name,
+          hint: [f.size ? prettySize(Number(f.size)) : '', f.mtime ? new Date(Number(f.mtime)).toLocaleString() : ''].filter(Boolean).join(' · ')
+        })),
+        { value: '__other', label: `🔎 ${tx('Procurar em outra pasta')}`, run: openBackupPicker }
+      ]
+    });
+    if (!pick || pick === '__other') return;
+    try {
+      await importBackupBytes(await readPhoneBackup(pick), pick);
+    } catch (err) {
+      playSound('error');
+      inform({ title: tx('Não foi possível abrir o arquivo'), message: String((err && err.message) || err || '') });
+    }
+  };
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = ''; // deixa escolher o mesmo arquivo de novo
+    if (!file) return;
+    try {
+      await importBackupBytes(await fileToBytes(file), file.name);
+    } catch {
+      playSound('error');
+      inform({ title: tx('Erro'), message: tx('Não foi possível ler o arquivo de backup.') });
     }
   };
 
@@ -2220,7 +2298,8 @@ if (folderSortOrder === 'a-z') {
         onOpenFolders={() => setIsCategoryFilterModalOpen(true)}
         onOpenCommands={() => setIsCommandsModalOpen(true)}
         onExport={handleExportData}
-        onImport={() => fileInputRef.current && fileInputRef.current.click()}
+        onImport={handleImportClick}
+        backupBusy={backupBusy}
       />
 
       <UndoToast />
@@ -2235,7 +2314,8 @@ if (folderSortOrder === 'a-z') {
       />
 
       {/* Sempre montado: antes ficava dentro das Configurações */}
-      <input type="file" ref={fileInputRef} style={{ display: 'none' }} accept=".json" onChange={handleFileChange} />
+      {/* No celular sem filtro de tipo: o Android apagava o .json (não reconhecia o tipo) e não deixava escolher */}
+      <input type="file" ref={fileInputRef} style={{ display: 'none' }} accept={isPhoneLike() ? undefined : '.zip,.json,application/zip,application/json'} onChange={handleFileChange} />
 
       {/* Escondida (não fechada) enquanto uma habilidade aberta pela busca é editada */}
       {isSearchOpen && !editingSkill && (

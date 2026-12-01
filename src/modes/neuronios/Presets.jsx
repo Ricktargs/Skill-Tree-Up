@@ -1,4 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeHtml } from '../arvore/lib/html.js';
+import { putMedia, shrinkImage, useMediaUrl } from '../../shared/mediaStore.js';
+import { askText } from '../../shared/Dialog.jsx';
+import EmojiPicker from './EmojiPicker.jsx';
 
 // =========================================================
 // PRESSETS — modelos de nota do editor de notas
@@ -116,7 +120,10 @@ export function createFromPreset(store, preset) {
     isNeuron: Boolean(preset.asNeuron),
     folderId,
     title: fillTokens(preset.title, preset, ctx).trim() || preset.name,
-    content: templateToHtml(fillTokens(preset.content, preset, ctx)),
+    content: typeof preset.contentHtml === 'string' ? sanitizeHtml(fillTokens(preset.contentHtml, preset, ctx)) : templateToHtml(fillTokens(preset.content, preset, ctx)),
+    cover: preset.cover || null,
+    avatar: preset.avatar || null,
+    color: preset.color || null,
     tags: (preset.tags || []).map((t) => fillTokens(t, preset, ctx).trim().toLowerCase()).filter(Boolean),
     emoji: preset.emoji || null,
     presetId: preset.id,
@@ -143,9 +150,211 @@ export const folderPaths = (folders) => {
 
 const EMOJI_CHOICES = ['📋', '📝', '📅', '🗓️', '☀️', '🌙', '📚', '🧠', '💡', '🎯', '✅', '💼', '🏋️', '🍎', '💰', '🎵', '✈️', '❤️', '🔥', '⭐'];
 
+// ---------- Texto do presset com a barra de formatação completa ----------
+const BLOCK_OPTS = [
+  ['p', 'Parágrafo'],
+  ['h1', 'Título 1'],
+  ['h2', 'Título 2'],
+  ['h3', 'Título 3'],
+  ['blockquote', 'Citação'],
+  ['pre', 'Código']
+];
+const INK = ['#e5484d', '#f76b15', '#e2a336', '#30a46c', '#0090ff', '#8e4ec6', '#d6409f', '#8b8d98'];
+const MARK = ['#fde68a', '#bbf7d0', '#bfdbfe', '#fbcfe8', '#fed7aa', '#e9d5ff'];
+
+function RichPresetText({ html, onChange }) {
+  const ref = useRef(null);
+  const [pal, setPal] = useState(null); // 'ink' | 'mark'
+  useEffect(() => {
+    if (ref.current) ref.current.innerHTML = html || '';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const changed = () => ref.current && onChange(sanitizeHtml(ref.current.innerHTML));
+  const cmd = (name, value = null) => {
+    ref.current?.focus();
+    document.execCommand(name, false, value);
+    changed();
+  };
+  const insertHtml = (h) => cmd('insertHTML', h);
+  const checklist = () => insertHtml('<ul class="checklist"><li data-checked="false">Tarefa</li></ul><p><br></p>');
+  const link = async () => {
+    const sel = window.getSelection();
+    const range = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    const url = await askText({ title: 'Link', message: 'Endereço do link', value: 'https://' });
+    if (!url || /^javascript:/i.test(url)) return;
+    ref.current?.focus();
+    if (range) {
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    if (sel && !sel.isCollapsed) cmd('createLink', url);
+    else insertHtml(`<a href="${url.replace(/"/g, '&quot;')}" target="_blank" rel="noopener">${url.replace(/</g, '&lt;')}</a>&nbsp;`);
+  };
+  const B = ({ title, onClick, children, cls = '' }) => (
+    <button type="button" className={`np-rt-btn ${cls}`} title={title} aria-label={title} onClick={onClick}>
+      {children}
+    </button>
+  );
+  return (
+    <div className="np-rt">
+      <div className="np-rt-bar" onMouseDown={(e) => e.target.closest('button') && e.preventDefault()}>
+        <select className="np-rt-select" defaultValue="" onChange={(e) => (cmd('formatBlock', e.target.value), (e.target.value = ''))} title="Estilo do bloco">
+          <option value="" disabled>
+            Estilo…
+          </option>
+          {BLOCK_OPTS.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <B title="Negrito (Ctrl+B)" onClick={() => cmd('bold')} cls="b">
+          B
+        </B>
+        <B title="Itálico (Ctrl+I)" onClick={() => cmd('italic')} cls="i">
+          I
+        </B>
+        <B title="Sublinhado (Ctrl+U)" onClick={() => cmd('underline')} cls="u">
+          U
+        </B>
+        <B title="Riscado" onClick={() => cmd('strikeThrough')} cls="s">
+          S
+        </B>
+        <span className="np-rt-sep" />
+        <B title="Cor do texto" onClick={() => setPal(pal === 'ink' ? null : 'ink')} cls={pal === 'ink' ? 'on' : ''}>
+          <span style={{ borderBottom: '3px solid #e5484d' }}>A</span>
+        </B>
+        <B title="Marca-texto" onClick={() => setPal(pal === 'mark' ? null : 'mark')} cls={pal === 'mark' ? 'on' : ''}>
+          🖍
+        </B>
+        <span className="np-rt-sep" />
+        <B title="Lista" onClick={() => cmd('insertUnorderedList')}>
+          •
+        </B>
+        <B title="Lista numerada" onClick={() => cmd('insertOrderedList')}>
+          1.
+        </B>
+        <B title="Lista de tarefas" onClick={checklist}>
+          ☐
+        </B>
+        <span className="np-rt-sep" />
+        <B title="Alinhar à esquerda" onClick={() => cmd('justifyLeft')}>
+          ⇤
+        </B>
+        <B title="Centralizar" onClick={() => cmd('justifyCenter')}>
+          ↔
+        </B>
+        <B title="Alinhar à direita" onClick={() => cmd('justifyRight')}>
+          ⇥
+        </B>
+        <span className="np-rt-sep" />
+        <B title="Link" onClick={link}>
+          🔗
+        </B>
+        <B title="Linha" onClick={() => insertHtml('<hr><p><br></p>')}>
+          ―
+        </B>
+        <B title="Limpar formatação" onClick={() => (cmd('removeFormat'), cmd('formatBlock', 'p'))}>
+          ⌫
+        </B>
+      </div>
+      {pal && (
+        <div className="np-rt-pal">
+          {(pal === 'ink' ? INK : MARK).map((c) => (
+            <button
+              key={c}
+              type="button"
+              style={{ background: c }}
+              title={c}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                cmd(pal === 'ink' ? 'foreColor' : 'hiliteColor', c);
+                setPal(null);
+              }}
+            />
+          ))}
+          <button
+            type="button"
+            className="np-rt-none"
+            title="Sem cor"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              cmd(pal === 'ink' ? 'foreColor' : 'hiliteColor', pal === 'ink' ? 'inherit' : 'transparent');
+              setPal(null);
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+      <div
+        ref={ref}
+        className="np-rt-area"
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck
+        data-placeholder="Escreva aqui como a nota vai nascer… use a barra acima para formatar"
+        onInput={changed}
+        onBlur={changed}
+        onClick={(e) => {
+          // caixinha da tarefa: clique à esquerda marca/desmarca
+          const li = e.target.closest && e.target.closest('ul.checklist > li');
+          if (li && e.clientX - li.getBoundingClientRect().left < 24) {
+            li.setAttribute('data-checked', li.getAttribute('data-checked') === 'true' ? 'false' : 'true');
+            changed();
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+// Foto do presset (capa ou imagem ícone)
+function PresetImage({ id, round, label, onPick, onRemove }) {
+  const url = useMediaUrl(id || null);
+  return (
+    <div className={`np-pf-img ${round ? 'round' : ''}`}>
+      <button type="button" className="np-pf-img-box" onClick={onPick} title={`Escolher ${label.toLowerCase()}`}>
+        {url ? <img src={url} alt="" /> : <span>＋</span>}
+      </button>
+      <span className="np-pf-img-label">
+        {label}
+        {id && (
+          <button type="button" onClick={onRemove}>
+            remover
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
+const NOTE_COLORS = ['#e5484d', '#f76b15', '#e2a336', '#30a46c', '#12a594', '#0090ff', '#3e63dd', '#8e4ec6', '#d6409f', '#8b8d98'];
+
 // ---------- Janela para criar / editar um presset ----------
 export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
-  const [p, setP] = useState(() => ({ ...emptyPreset(), ...preset }));
+  const [p, setP] = useState(() => {
+    const base = { ...emptyPreset(), ...preset };
+    // presset antigo (texto simples): vira texto com formatação
+    if (typeof base.contentHtml !== 'string') base.contentHtml = templateToHtml(base.content || '');
+    return base;
+  });
+  const fileRef = useRef(null);
+  const imgField = useRef('cover');
+  const [emojiAt, setEmojiAt] = useState(null);
+  const pickImg = (field) => {
+    imgField.current = field;
+    fileRef.current?.click();
+  };
+  const onImg = async (file) => {
+    if (!file || !/^image\//.test(file.type)) return;
+    const field = imgField.current;
+    try {
+      const id = await putMedia(await shrinkImage(file, field === 'avatar' ? 320 : 1100));
+      setP((cur) => ({ ...cur, [field]: id }));
+    } catch {
+      /* sem armazenamento de imagens */
+    }
+  };
   const [tagsText, setTagsText] = useState(() => (preset.tags || []).join(', '));
   const set = (fields) => setP((cur) => ({ ...cur, ...fields }));
   const paths = useMemo(() => folderPaths(folders), [folders]);
@@ -213,7 +422,66 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
                   {em}
                 </button>
               ))}
+              {p.emoji && !EMOJI_CHOICES.includes(p.emoji) && (
+                <button type="button" className="on">
+                  {p.emoji}
+                </button>
+              )}
+              <button
+                type="button"
+                className="np-pf-emoji-plus"
+                title="Qualquer emoji"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setEmojiAt({ x: r.left - 120, y: r.bottom + 6 });
+                }}
+              >
+                ＋
+              </button>
             </div>
+          </div>
+          {emojiAt && (
+            <EmojiPicker
+              x={emojiAt.x}
+              y={emojiAt.y}
+              title="Emoji do presset"
+              value={p.emoji}
+              hostEl={document.querySelector('.np-preset-window')}
+              onPick={(em) => {
+                set({ emoji: em });
+                setEmojiAt(null);
+              }}
+              onClose={() => setEmojiAt(null)}
+            />
+          )}
+
+          <div className="np-pf">
+            <span>Visual da nota</span>
+            <div className="np-pf-visual">
+              <PresetImage id={p.cover} label="Capa" onPick={() => pickImg('cover')} onRemove={() => set({ cover: null })} />
+              <PresetImage id={p.avatar} round label="Imagem ícone" onPick={() => pickImg('avatar')} onRemove={() => set({ avatar: null })} />
+              <div className="np-pf-colors">
+                <small>Cor (no mapa)</small>
+                <div>
+                  <button type="button" className={`np-pf-color none ${!p.color ? 'on' : ''}`} onClick={() => set({ color: null })} title="Cor automática">
+                    ✕
+                  </button>
+                  {NOTE_COLORS.map((c) => (
+                    <button key={c} type="button" className={`np-pf-color ${p.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => set({ color: c })} title={c} />
+                  ))}
+                </div>
+              </div>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                onImg(e.target.files && e.target.files[0]);
+                e.target.value = '';
+              }}
+            />
           </div>
 
           <label className="np-pf">
@@ -249,25 +517,38 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
             </label>
           </div>
 
-          <label className="np-pf">
-            <span>Texto inicial</span>
-            <textarea
-              className="search-input np-pf-text"
-              value={p.content}
-              onChange={(e) => set({ content: e.target.value })}
-              placeholder={'# Como foi o dia\n- [ ] Tarefa\n- Item\n> Citação\nTexto normal — {semana}, {hora}'}
-              rows={7}
-            />
-          </label>
+          <div className="np-pf">
+            <span>Texto inicial (do jeito que a nota vai nascer)</span>
+            <RichPresetText html={p.contentHtml} onChange={(contentHtml) => set({ contentHtml })} />
+          </div>
           <div className="np-pf-tokens">
             {TOKENS.map(([tk, label]) => (
-              <button key={tk} type="button" title={label} onClick={() => set({ content: `${p.content}${tk}` })}>
+              <button
+                key={tk}
+                type="button"
+                title={label}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  // entra onde está o cursor do texto
+                  const area = document.querySelector('.np-preset-window .np-rt-area');
+                  const sel = window.getSelection();
+                  if (area && sel && sel.rangeCount && area.contains(sel.anchorNode)) document.execCommand('insertText', false, tk);
+                  else if (area) {
+                    area.focus();
+                    const r = document.createRange();
+                    r.selectNodeContents(area);
+                    r.collapse(false);
+                    sel.removeAllRanges();
+                    sel.addRange(r);
+                    document.execCommand('insertText', false, tk);
+                  }
+                  if (area) set({ contentHtml: sanitizeHtml(area.innerHTML) });
+                }}
+              >
                 {tk}
               </button>
             ))}
-            <small>
-              Clique para colocar no texto · <code># </code>título · <code>- [ ] </code>tarefa · <code>- </code>item · <code>&gt; </code>citação
-            </small>
+            <small>Clique para colocar no texto, onde está o cursor. Na hora de criar a nota, vira a data, a hora…</small>
           </div>
 
           <label className="np-pf">

@@ -54,13 +54,57 @@ export async function exportPdf(plan, opts) {
   const outline = []; // marcadores: { title, level, page }
   const page = () => doc.internal.getCurrentPageInfo().pageNumber;
   let bodyOnPage = false; // a página atual já tem texto de nota (não só títulos de pasta)?
+  // ---------- Notas de rodapé (🎈 balões das notas) ----------
+  // A mensagem do balão vai para o pé da página onde ele aparece, com um
+  // número pequeno no texto. Mensagem muito longa: começa no pé da página e
+  // continua inteira em "Notas", no fim do documento.
+  const FN_SIZE = base * 0.8;
+  const FN_LH = FN_SIZE * 1.32;
+  const FN_SEP = base * 1.1; // espaço da linha separadora
+  let fnCount = 0;
+  let fnReserve = 0; // altura reservada no pé desta página
+  let pageNotes = []; // [{ num, lines }]
+  const endNotes = []; // [{ num, msg }]
+  const bottom = () => BOTTOM - fnReserve;
+  const fnLines = (num, msg) => {
+    doc.setFont(FONT, 'normal');
+    doc.setFontSize(FN_SIZE);
+    let lines = doc.splitTextToSize(pdfSafe(`${num}. ${msg}`), W);
+    const max = Math.max(3, Math.floor(((BOTTOM - M) * 0.35) / FN_LH));
+    if (lines.length > max) {
+      lines = [...lines.slice(0, max - 1), `(continua em "Notas", no fim do documento)`];
+      endNotes.push({ num, msg });
+    }
+    return lines;
+  };
+  const flushNotes = () => {
+    if (!pageNotes.length) return;
+    let fy = BOTTOM - fnReserve + FN_SEP * 0.55;
+    doc.setDrawColor(156, 163, 175);
+    doc.setLineWidth(0.6);
+    doc.line(M, fy, M + Math.min(W, 140), fy);
+    fy += FN_SEP * 0.45;
+    doc.setFont(FONT, 'normal');
+    doc.setFontSize(FN_SIZE);
+    doc.setTextColor(...hexRgb('#374151'));
+    pageNotes.forEach((n) => {
+      n.lines.forEach((l) => {
+        doc.text(l, M, fy + FN_SIZE);
+        fy += FN_LH;
+      });
+    });
+    doc.setTextColor(...hexRgb(TEXT));
+    pageNotes = [];
+    fnReserve = 0;
+  };
   const newPage = () => {
+    flushNotes();
     doc.addPage();
     y = M;
     bodyOnPage = false;
   };
   const ensure = (h) => {
-    if (y + h > BOTTOM) newPage();
+    if (y + h > bottom()) newPage();
   };
 
   // ---------- Fonte de cada trecho ----------
@@ -87,6 +131,16 @@ export async function exportPdf(plan, opts) {
     };
     (runs || []).forEach((r) => {
       if (r.br) return newLine();
+      if (r.fn) {
+        fnCount += 1;
+        const label = String(fnCount);
+        doc.setFont(FONT, 'bold');
+        doc.setFontSize(size * 0.62);
+        const w = doc.getTextWidth(label) + 1;
+        if (lw + w > maxW && lw > 0) newLine();
+        push({ text: label, r, w, fn: { num: fnCount, msg: r.fn } });
+        return undefined;
+      }
       setRunFont(r, size);
       const tokens = pdfSafe(r.text).split(/(\s+)/).filter(Boolean);
       tokens.forEach((tok) => {
@@ -123,7 +177,18 @@ export async function exportPdf(plan, opts) {
     const lines = layoutRuns(runs, size, width);
     const lh = size * LH;
     lines.forEach((segs, li) => {
-      ensure(lh);
+      const fns = segs.filter((sg) => sg.fn);
+      if (fns.length) {
+        // a linha e as notas dela têm que caber juntas nesta página
+        const notes = fns.map((sg) => ({ num: sg.fn.num, lines: fnLines(sg.fn.num, sg.fn.msg) }));
+        const need = notes.reduce((n, x) => n + x.lines.length * FN_LH, 0) + (pageNotes.length ? 0 : FN_SEP);
+        ensure(lh + need);
+        if (!pageNotes.length) fnReserve += FN_SEP;
+        notes.forEach((x) => {
+          pageNotes.push(x);
+          fnReserve += x.lines.length * FN_LH;
+        });
+      } else ensure(lh);
       if (li === 0 && firstLineHook) firstLineHook(y, lh);
       const total = segs.reduce((n, s) => n + s.w, 0);
       let cx = align === 'center' ? x + (width - total) / 2 : align === 'right' ? x + width - total : x;
@@ -135,6 +200,15 @@ export async function exportPdf(plan, opts) {
       }
       segs.forEach((s) => {
         const r = s.r;
+        if (s.fn) {
+          // número da nota de rodapé, pequeno e para cima
+          doc.setFont(FONT, 'bold');
+          doc.setFontSize(size * 0.62);
+          doc.setTextColor(...hexRgb(LINK));
+          doc.text(s.text, cx + 0.5, baseline - size * 0.38);
+          cx += s.w;
+          return;
+        }
         setRunFont(r, size);
         if (r.bg || r.code) {
           doc.setFillColor(...hexRgb(r.bg ? onWhite(r.bg) : '#eef0f3'));
@@ -169,7 +243,7 @@ export async function exportPdf(plan, opts) {
     const size = base * HS[Math.min(5, level - 1)];
     const space = before ?? (level <= 2 ? base * 1.1 : base * 0.7);
     // título nunca fica sozinho no pé da página
-    if (y + space + size * LH * 2.4 > BOTTOM) newPage();
+    if (y + space + size * LH * 2.4 > bottom()) newPage();
     else if (y > M + 1) y += space;
     if (anchor) notePos.set(anchor, { page: page(), y: Math.max(0, y - 6) });
     if (outlineTitle) outline.push({ title: outlineTitle, level, page: page() });
@@ -207,7 +281,7 @@ export async function exportPdf(plan, opts) {
     if (!img) return;
     let w = width0 * (b.width / 100);
     let h = (w * img.h) / img.w;
-    const maxH = BOTTOM - M - (b.caption ? base * 2 : 0);
+    const maxH = bottom() - M - (b.caption ? base * 2 : 0);
     if (h > maxH) {
       w = (w * maxH) / h;
       h = maxH;
@@ -362,6 +436,20 @@ export async function exportPdf(plan, opts) {
       await blocks(s.blocks, { offset: lvl });
     }
   }
+
+  // ---------- Notas longas: inteiras no fim ----------
+  if (endNotes.length) {
+    heading([{ text: 'Notas' }], 1, { anchor: '__notas', outlineTitle: 'Notas' });
+    endNotes.forEach((n) => {
+      const runs = [{ text: `${n.num}. `, b: true }];
+      n.msg.split('\n').forEach((line, i) => {
+        if (i) runs.push({ br: true });
+        runs.push({ text: line });
+      });
+      drawRuns(runs, { size: base * 0.92, after: base * 0.7 });
+    });
+  }
+  flushNotes(); // notas da última página
 
   // ---------- Sumário (agora que as páginas são conhecidas) ----------
   if (tocPages) {

@@ -3942,9 +3942,6 @@
     background: rgb(46, 111, 142);
     color: var(--nq-ink)
 }
-:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .mode-loading {
-    background: rgb(236, 228, 209)
-}
 :is(html[data-ui-light='true'], html[data-ui-style='padrao'])[data-ui-theme='nanquim'] #root .app-screen.shell-only .top-icon-button {
     background: var(--nq-paper-2);
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.047);
@@ -4358,6 +4355,12 @@
 :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .nr-fig-drop {
     background: var(--accent)
 }
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .nr-foot-tab:hover, :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .nr-foot-tab.on {
+    border-color: var(--accent)
+}
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .nr-foot-tab.on {
+    background: color-mix(in srgb, var(--accent) 14%, transparent)
+}
 
 /* ===== src/modes/neuronios/notesPanel.css ===== */
 :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .np-kind:hover {
@@ -4480,6 +4483,22 @@
 }
 :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .np-io-btn:hover {
     border-color: var(--accent)
+}
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .np-emoji-err {
+    color: color-mix(in srgb, rgb(224, 108, 108) var(--nq-mix-bright, 38%), var(--nq-ink))
+}
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .np-avatar-img {
+    border: 3px solid var(--surface, var(--nq-line-strong))
+}
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .np-rt-area blockquote {
+    border-left: 3px solid var(--accent)
+}
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .np-rt-area ul.checklist > li[data-checked='true']::before {
+    background: var(--accent);
+    border-color: var(--accent)
+}
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .np-pf-img-label button {
+    color: color-mix(in srgb, rgb(224, 108, 108) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 
 /* ===== src/modes/neuronios/BalloonLayer.css ===== */

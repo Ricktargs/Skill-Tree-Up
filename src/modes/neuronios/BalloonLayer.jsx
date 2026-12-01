@@ -31,7 +31,13 @@ export default function BalloonLayer({ editorRef, onChange }) {
   const rangeRef = useRef(null);
   const popRef = useRef(null);
   const hideTimer = useRef(0);
+  const showTimer = useRef(0);
   const nextColor = useRef(0);
+
+  useEffect(() => () => {
+    clearTimeout(hideTimer.current);
+    clearTimeout(showTimer.current);
+  }, []);
 
   const spanOf = useCallback(
     (id) => (editorRef.current ? editorRef.current.querySelector(`span.nr-balloon[data-bid="${id}"]`) : null),
@@ -86,6 +92,25 @@ export default function BalloonLayer({ editorRef, onChange }) {
     const el = editorRef.current;
     const r = rangeRef.current;
     if (!el || !r || !el.contains(r.commonAncestorContainer)) return;
+    // seleção pegando mais de uma linha/parágrafo: o balão fica só na primeira
+    // (antes o balão "engolia" os parágrafos e o texto quebrava)
+    const BLOCK = 'p, div, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, th, figure';
+    const blockOf = (n) => {
+      const e = n.nodeType === 1 ? n : n.parentElement;
+      const b = e && e.closest(BLOCK);
+      return b && el.contains(b) && b !== el ? b : null;
+    };
+    const sb = blockOf(r.startContainer);
+    if (sb !== blockOf(r.endContainer) || (sb === null && r.cloneContents().querySelector && r.cloneContents().querySelector(BLOCK))) {
+      if (sb) r.setEnd(sb, sb.childNodes.length);
+      else {
+        // texto solto antes de um parágrafo: vai até o fim dele
+        let end = r.startContainer;
+        while (end.parentNode && end.parentNode !== el) end = end.parentNode;
+        r.setEndAfter(end);
+      }
+    }
+    if (!r.toString().trim()) return;
     const span = document.createElement('span');
     span.className = 'nr-balloon';
     const id = newId();
@@ -178,19 +203,33 @@ export default function BalloonLayer({ editorRef, onChange }) {
       const span = e.target.closest && e.target.closest('span.nr-balloon');
       if (!span || !el.contains(span)) return;
       if (open && open.pinned && open.id !== span.getAttribute('data-bid')) return;
-      if (!open || open.id !== span.getAttribute('data-bid')) show(span);
-      else clearTimeout(hideTimer.current);
+      if (!open || open.id !== span.getAttribute('data-bid')) {
+        // espera um instante: só passar o mouse por cima não abre
+        clearTimeout(showTimer.current);
+        showTimer.current = setTimeout(() => span.isConnected && show(span), 220);
+      } else clearTimeout(hideTimer.current);
     };
     const out = (e) => {
       const span = e.target.closest && e.target.closest('span.nr-balloon');
       if (!span) return;
+      if (e.relatedTarget && span.contains(e.relatedTarget)) return; // ainda dentro do balão
+      clearTimeout(showTimer.current);
       if (open && !open.pinned) hideTimer.current = setTimeout(() => setOpen(null), 350);
+    };
+    // toque (celular) ou clique: abre a mensagem
+    const click = (e) => {
+      const span = e.target.closest && e.target.closest('span.nr-balloon');
+      if (!span || !el.contains(span)) return;
+      clearTimeout(showTimer.current);
+      if (!open || open.id !== span.getAttribute('data-bid')) show(span);
     };
     el.addEventListener('mouseover', over);
     el.addEventListener('mouseout', out);
+    el.addEventListener('click', click);
     return () => {
       el.removeEventListener('mouseover', over);
       el.removeEventListener('mouseout', out);
+      el.removeEventListener('click', click);
     };
   });
 

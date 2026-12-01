@@ -197,3 +197,8 @@ html.is-touch .skill-link-mini-remove { opacity: 1; }
   text-transform: none;
   color: var(--opt-fg, #f1f5f9);
 }
+.skill-link-mini-box { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+.skill-link-mini-box .skill-link-mini-open { display: inline-block; max-width: 100%; }
+/* o × fica POR CIMA do cartão (o cartão com brilho/zoom ficava na frente dele) */
+.skill-link-mini-box .skill-link-mini-open { position: relative; z-index: 0; }
+.skill-link-mini-box .skill-link-mini-remove { z-index: 5; top: -8px; right: -8px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.45); }

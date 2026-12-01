@@ -1,0 +1,9 @@
+.note-icon-img {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  object-fit: cover;
+  border-radius: 22%;
+  vertical-align: -0.2em;
+}
+.kb-cover-empty .note-icon-img { width: 1em; height: 1em; }

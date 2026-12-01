@@ -11,6 +11,9 @@ import { NBSP, insertHtmlAt, pasteHtmlFrom } from '../../shared/pasteText.js';
 import ColorPicker from './ColorPicker.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import BalloonLayer from './BalloonLayer.jsx';
+import NoteIcon from './NoteIcon.jsx';
+import { ImageMenu, ImageViewer } from './ImageViewer.jsx';
+import { askOpenVideo, isVideoUrl, linkifyVideos } from '../../shared/videoLinks.js';
 import { askUnlock, noteLocker, useLocks } from '../../shared/locks.js';
 
 // Cores do marca-texto (a escolhida fica lembrada)
@@ -317,12 +320,29 @@ function useToolbarHidden() {
   return [hidden, set];
 }
 
-export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClosePage, depth = 0 }) {
+export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClosePage, depth = 0, freshTitle = false }) {
   // Numa página (+Pag), o texto editado é o da página; o "dono" continua sendo o neurônio
   const doc = page || note;
   const pages = note.pages || {};
   const update = (fields) => (page ? store.updatePage(note.id, page.id, fields) : store.updateNote(note.id, fields));
   const [openPage, setOpenPage] = useState(null);
+  // rodapé compacto: qual lista está aberta (páginas / mencionado / liga para)
+  const [footTab, setFootTab] = useState(null);
+  const toggleFoot = (t) => {
+    sfx.play('tick');
+    setFootTab((cur) => (cur === t ? null : t));
+  };
+  const [freshPage, setFreshPage] = useState(null); // página recém-criada: título vazio até escrever
+  // Esta página acabou de ser criada: título vazio e com o cursor nele.
+  // Saiu sem escrever: volta o nome que estava ("Nova página").
+  const [fresh, setFresh] = useState(Boolean(page && freshTitle));
+  const titleRef = useRef(null);
+  useEffect(() => {
+    if (!fresh) return undefined;
+    const t = setTimeout(() => titleRef.current && titleRef.current.focus(), 30);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [toolbarHidden, setToolbarHidden] = useToolbarHidden();
   const editorRef = useRef(null);
   const saveTimer = useRef(null);
@@ -343,6 +363,8 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
   const [colorPick, setColorPick] = useState(null); // { kind: 'note' | 'tag', tag?, x, y }
   const [emojiPick, setEmojiPick] = useState(null); // { x, y } — emoji da nota
   const imageInputRef = useRef(null);
+  const [imgView, setImgView] = useState(null); // { src, alt } — foto aberta maior
+  const [imgMenu, setImgMenu] = useState(null); // { x, y, src, alt } — botão direito na foto
   const savedRangeRef = useRef(null);
   const [, setTick] = useState(0);
 
@@ -359,6 +381,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       a.classList.toggle('broken', !target);
     });
     syncPagelinks(el);
+    linkifyVideos(el, { force: true }); // endereço de vídeo vira link
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.id, store.rev]);
 
@@ -375,6 +398,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       if (target) a.textContent = target.title || 'Sem título';
       a.classList.toggle('broken', !target);
     });
+    linkifyVideos(el, { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.content]);
 
@@ -420,7 +444,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
 
   // Página aberta: o cursor vai direto para o texto dela
   useEffect(() => {
-    if (!page) return undefined;
+    if (!page || fresh) return undefined; // página nova: o cursor vai para o título
     const t = setTimeout(() => {
       const el = editorRef.current;
       if (!el) return;
@@ -788,6 +812,10 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
     return undefined;
   };
 
+  // +Pag: a 1ª opção é CRIAR uma página nova; depois vêm as que já existem.
+  // [[ ]]: primeiro os neurônios, "criar" no fim.
+  const createFirst = suggest && suggest.kind === 'page';
+  const suggestAt = (i) => (createFirst ? (i === 0 ? null : matches[i - 1] || null) : matches[i] || null);
   const chooseSuggestion = (target) => {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || !suggest) return;
@@ -810,6 +838,8 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       setSuggest(null);
       save();
       sfx.play('folder');
+      // página nova sem nome: o título abre vazio, pronto para escrever
+      setFreshPage(!target && !query ? pg.id : null);
       setOpenPage(pg.id);
       return;
     }
@@ -871,7 +901,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       }
       if (e.key === 'Enter' || e.key === 'Tab') {
         e.preventDefault();
-        chooseSuggestion(matches[suggest.index] || null);
+        chooseSuggestion(suggestAt(suggest.index));
         return;
       }
       if (e.key === 'Escape') {
@@ -1262,6 +1292,12 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       return;
     }
     const a = e.target.closest('a[href]');
+    // link de vídeo: pergunta se abre no navegador (Ctrl+clique abre direto)
+    if (a && !(e.ctrlKey || e.metaKey) && (a.classList.contains('nr-video-link') || isVideoUrl(a.getAttribute('href') || ''))) {
+      e.preventDefault();
+      askOpenVideo(a.href);
+      return;
+    }
     if (a && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       window.open(a.href, '_blank', 'noopener');
@@ -1295,27 +1331,29 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
     // texto puro (linhas, espaços, tabs exatos) ou HTML com formatação de verdade
     const html = pasteHtmlFrom(e.clipboardData);
     if (html) insertHtmlAt(editorRef.current, html);
+    linkifyVideos(editorRef.current, { force: true }); // colou link de vídeo: já vira link
     save();
   };
 
   // ---------- Tags ----------
   const addTag = (raw) => {
     const t = normalizeTag(raw);
-    if (!t || (note.tags || []).includes(t)) return setTagDraft('');
-    store.updateNote(note.id, { tags: [...(note.tags || []), t] });
+    if (!t || (doc.tags || []).includes(t)) return setTagDraft('');
+    update({ tags: [...(doc.tags || []), t] });
     sfx.play('tick');
     setTagDraft('');
     return undefined;
   };
   const removeTag = (t) => {
     sfx.play('tick');
-    store.updateNote(note.id, { tags: (note.tags || []).filter((x) => x !== t) });
+    update({ tags: (doc.tags || []).filter((x) => x !== t) });
   };
 
   // ---------- Rodapé ----------
   const text = plainText(doc.content);
   const words = text ? text.split(/\s+/).length : 0;
-  const pageList = Object.values(pages);
+  // na nota: todas as páginas; numa página: as páginas que estão dentro dela
+  const pageList = page ? [...new Set(pagesIn(doc.content || ''))].map((id) => pages[id]).filter(Boolean) : Object.values(pages);
   // Excluir uma página (as páginas dentro dela vão junto)
   const removePage = async (pg) => {
     const inner = pagesIn(pg.content).filter((pid) => pages[pid]).length;
@@ -1379,7 +1417,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
     }
   };
   const incoming = [...(store.backlinks.get(note.id) || [])];
-  const tagSuggestions = store.tags.map((t) => t.tag).filter((t) => !(note.tags || []).includes(t));
+  const tagSuggestions = store.tags.map((t) => t.tag).filter((t) => !(doc.tags || []).includes(t));
 
   return (
     <div className={`nr-editor ${page ? 'is-page' : ''}`}>
@@ -1389,15 +1427,6 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             📄 Página dentro de “{note.title || 'Sem título'}”
           </span>
           <span className="nr-page-actions">
-            {/* Ligações também nas páginas +Pag (a ligação fica guardada no neurônio dono) */}
-            <LinkPicker
-              notes={store.notes}
-              folders={store.folders || []}
-              selfId={note.id}
-              linkedIds={linkedNow}
-              onToggle={toggleLink}
-              onCreate={(title) => toggleLink(store.addNote({ title, tags: [] }))}
-            />
             <button
               type="button"
               className="nr-page-neuron"
@@ -1435,26 +1464,33 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             aria-label="Cor do neurônio"
           />
         )}
-        {!page && (
-          <button
-            type="button"
-            className={`nr-emoji-btn ${note.emoji ? 'has' : ''}`}
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              setEmojiPick({ x: r.left, y: r.bottom + 6 });
-            }}
-            title="Emoji da nota (aparece na lista, no Kanban e no mapa)"
-            aria-label="Escolher emoji da nota"
-          >
-            {note.emoji || '☺'}
-          </button>
-        )}
+        <button
+          type="button"
+          className={`nr-emoji-btn ${doc.emoji || doc.icon ? 'has' : ''}`}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setEmojiPick({ x: r.left, y: r.bottom + 6 });
+          }}
+          title={page ? 'Emoji da página' : 'Emoji da nota (aparece na lista, no Kanban e no mapa)'}
+          aria-label={page ? 'Escolher emoji da página' : 'Escolher emoji da nota'}
+        >
+          <NoteIcon note={doc} fallback={page ? '📄' : '☺'} />
+        </button>
         <input
+          ref={titleRef}
           className="title-input nr-title"
-          value={doc.title}
-          placeholder={page ? 'Título da página' : 'Título do neurônio'}
+          value={fresh ? '' : doc.title}
+          placeholder={page ? (fresh ? 'Escreva o título da página…' : 'Título da página') : 'Título do neurônio'}
           maxLength={120}
-          onChange={(e) => update({ title: e.target.value })}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (fresh) {
+              if (!v) return;
+              setFresh(false);
+            }
+            update({ title: v });
+          }}
+          onBlur={() => fresh && setFresh(false)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
@@ -1484,10 +1520,10 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
         )}
       </div>
 
-      {/* Tags */}
-      {!page && (
+      {/* Tags (nota ou página) */}
+      {(
       <div className="nr-tags-row">
-        {(note.tags || []).map((t) => (
+        {(doc.tags || []).map((t) => (
           <span key={t} className="nr-tag" style={{ '--tag': tagColor(t) }}>
             <button
               type="button"
@@ -1507,7 +1543,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
         ))}
         <input
           className="nr-tag-input"
-          list={`nr-tags-${note.id}`}
+          list={`nr-tags-${doc.id}`}
           placeholder="+ tag"
           value={tagDraft}
           onChange={(e) => {
@@ -1519,23 +1555,23 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             if (e.key === 'Enter') {
               e.preventDefault();
               addTag(tagDraft);
-            } else if (e.key === 'Backspace' && !tagDraft && (note.tags || []).length) {
-              removeTag(note.tags[note.tags.length - 1]);
+            } else if (e.key === 'Backspace' && !tagDraft && (doc.tags || []).length) {
+              removeTag(doc.tags[doc.tags.length - 1]);
             }
           }}
           onBlur={() => tagDraft && addTag(tagDraft)}
         />
-        <datalist id={`nr-tags-${note.id}`}>
+        <datalist id={`nr-tags-${doc.id}`}>
           {tagSuggestions.map((t) => (
             <option key={t} value={t} />
           ))}
         </datalist>
         {/* Ligação com uma habilidade, ao lado das tags */}
         <SkillLink
-          value={note.skillId || null}
+          value={doc.skillId || null}
           onChange={(skillId) => {
             sfx.play(skillId ? 'branch' : 'tick');
-            store.updateNote(note.id, { skillId: skillId || null });
+            update({ skillId: skillId || null });
           }}
         />
         {/* Ligações com qualquer nota ou neurônio (o mesmo que [[ ]]) */}
@@ -1848,20 +1884,27 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             onClose={() => setColorPick(null)}
           />
         )}
+        {imgView && <ImageViewer src={imgView.src} alt={imgView.alt} onClose={() => setImgView(null)} />}
+        {imgMenu && <ImageMenu x={imgMenu.x} y={imgMenu.y} src={imgMenu.src} onView={() => setImgView({ src: imgMenu.src, alt: imgMenu.alt })} onClose={() => setImgMenu(null)} />}
         {emojiPick && (
           <EmojiPicker
             x={emojiPick.x}
             y={emojiPick.y}
-            title="Emoji da nota"
-            value={note.emoji}
+            title={page ? 'Emoji da página' : 'Emoji da nota'}
+            value={doc.emoji}
             onPick={(em) => {
               sfx.play('tick');
-              store.updateNote(note.id, { emoji: em });
+              update({ emoji: em, icon: null });
+              setEmojiPick(null);
+            }}
+            onIcon={(icon) => {
+              sfx.play('tick');
+              update({ icon, emoji: null });
               setEmojiPick(null);
             }}
             onReset={() => {
               sfx.play('tick');
-              store.updateNote(note.id, { emoji: null });
+              update({ emoji: null, icon: null });
               setEmojiPick(null);
             }}
             resetLabel="Sem emoji"
@@ -1903,12 +1946,29 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
           onInput={(e) => {
             const ne = e.nativeEvent;
             if (ne && ne.inputType === 'insertText' && ne.data && ne.data.endsWith(' ')) markdownShortcut();
+            // terminou de digitar um endereço de vídeo (espaço ou Enter): vira link
+            if (ne && ((ne.inputType === 'insertText' && ne.data && /\s$/.test(ne.data)) || ne.inputType === 'insertParagraph')) linkifyVideos(editorRef.current);
             save();
             detectSuggest();
           }}
           onKeyDown={onKeyDown}
           onKeyUp={refreshState}
           onMouseUp={refreshState}
+          onDoubleClick={(e) => {
+            // duplo clique na foto: abre maior
+            const img = e.target && e.target.tagName === 'IMG' ? e.target : null;
+            if (!img) return;
+            e.preventDefault();
+            setFig(null);
+            setImgView({ src: img.src, alt: img.alt || '' });
+          }}
+          onContextMenu={(e) => {
+            // botão direito na foto: copiar
+            const img = e.target && e.target.tagName === 'IMG' ? e.target : null;
+            if (!img) return;
+            e.preventDefault();
+            setImgMenu({ x: e.clientX, y: e.clientY, src: img.src, alt: img.alt || '' });
+          }}
           onClick={onEditorClick}
           onPaste={onPaste}
           onDragStart={(e) => {
@@ -1938,7 +1998,11 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             if (pos) savedRangeRef.current = pos;
             insertImages(files);
           }}
-          onBlur={() => setTimeout(() => setSuggest(null), 150)}
+          onBlur={() => {
+            setTimeout(() => setSuggest(null), 150);
+            // endereço de vídeo que ficou sem virar link: vira ao sair do texto
+            if (linkifyVideos(editorRef.current, { force: true })) save();
+          }}
         />
         <BalloonLayer editorRef={editorRef} onChange={save} />
 
@@ -1946,42 +2010,71 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
 
       {suggest && (
           <div className="menu nr-suggest" style={{ left: Math.max(8, suggest.x), top: suggest.y, transform: suggest.up ? 'translateY(-100%)' : undefined }}>
-            {matches.map((n, i) => (
-              <button
-                key={`${n.kind || 'n'}-${n.id}`}
-                type="button"
-                className={`${i === suggest.index ? 'active' : ''} ${n.kind === 'page' ? 'is-page' : ''}`}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  chooseSuggestion(n);
-                }}
-                title={n.kind === 'page' && suggest.kind === 'link' ? 'Ligar com [[ ]] transforma esta página num neurônio' : undefined}
-              >
-                {n.kind === 'page' ? <span className="nr-suggest-page">📄</span> : <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />}
-                {n.title}
-                {n.kind === 'page' && suggest.kind === 'link' && <small> · vira neurônio</small>}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={suggest.index === matches.length ? 'active' : ''}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                chooseSuggestion(null);
-              }}
-            >
-              {suggest.kind === 'page'
-                ? `＋ Criar página “${suggest.query.trim() || 'Nova página'}”`
-                : `＋ Criar “${suggest.query.trim() || 'Novo neurônio'}”`}
-            </button>
+            {(() => {
+              const createBtn = (idx) => (
+                <button
+                  key="__create"
+                  type="button"
+                  className={`${suggest.index === idx ? 'active' : ''} nr-suggest-create`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    chooseSuggestion(null);
+                  }}
+                >
+                  {suggest.kind === 'page'
+                    ? `＋ Criar nova página${suggest.query.trim() ? ` “${suggest.query.trim()}”` : ''}`
+                    : `＋ Criar “${suggest.query.trim() || 'Novo neurônio'}”`}
+                </button>
+              );
+              const items = matches.map((n, i) => {
+                const idx = createFirst ? i + 1 : i;
+                return (
+                  <button
+                    key={`${n.kind || 'n'}-${n.id}`}
+                    type="button"
+                    className={`${idx === suggest.index ? 'active' : ''} ${n.kind === 'page' ? 'is-page' : ''}`}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      chooseSuggestion(n);
+                    }}
+                    title={n.kind === 'page' && suggest.kind === 'link' ? 'Ligar com [[ ]] transforma esta página num neurônio' : undefined}
+                  >
+                    {n.kind === 'page' ? <span className="nr-suggest-page">{n.emoji || '📄'}</span> : <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />}
+                    {n.title}
+                    {n.kind === 'page' && suggest.kind === 'link' && <small> · vira neurônio</small>}
+                  </button>
+                );
+              });
+              if (!createFirst) return [...items, createBtn(matches.length)];
+              return [createBtn(0), ...(items.length ? [<div key="__sep" className="nr-suggest-sep">Páginas que já existem</div>] : []), ...items];
+            })()}
           </div>
         )}
 
-      {/* Ligações e dados */}
-      <div className="nr-footer">
-        {!page && pageList.length > 0 && (
-          <div className="nr-links">
-            <span className="nr-links-title">Páginas ({pageList.length})</span>
+      {/* Ligações e dados: uma linha só; clicar abre a lista daquele item */}
+      <div className="nr-footer nr-footer-compact">
+        <div className="nr-foot-bar">
+          {pageList.length > 0 && (
+            <button type="button" className={`nr-foot-tab ${footTab === 'pages' ? 'on' : ''}`} onClick={() => toggleFoot('pages')} title="Páginas desta nota">
+              📄 Páginas <b>{pageList.length}</b>
+            </button>
+          )}
+          {incoming.length > 0 && (
+            <button type="button" className={`nr-foot-tab ${footTab === 'in' ? 'on' : ''}`} onClick={() => toggleFoot('in')} title="Notas que citam esta">
+              ← Mencionado em <b>{incoming.length}</b>
+            </button>
+          )}
+          {outgoing.length > 0 && (
+            <button type="button" className={`nr-foot-tab ${footTab === 'out' ? 'on' : ''}`} onClick={() => toggleFoot('out')} title="Notas que esta cita">
+              → Liga para <b>{outgoing.length}</b>
+            </button>
+          )}
+          <span className="nr-meta small muted">
+            {words} {words === 1 ? 'palavra' : 'palavras'} · {text.length} caracteres · editado {timeAgo(doc.updatedAt)}
+          </span>
+        </div>
+        {footTab === 'pages' && pageList.length > 0 && (
+          <div className="nr-links nr-foot-list">
             {pageList.map((p) => (
               <span key={p.id} className="nr-link-chip is-page nr-page-chip">
                 <button
@@ -1992,7 +2085,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
                   }}
                   title="Abrir a página"
                 >
-                  📄 {p.title || 'Página sem título'}
+                  {p.icon ? <NoteIcon note={p} /> : p.emoji || '📄'} {p.title || 'Página sem título'}
                 </button>
                 <button type="button" className="nr-page-chip-x" onClick={() => removePage(p)} title="Excluir a página" aria-label="Excluir a página">
                   ×
@@ -2001,20 +2094,17 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             ))}
           </div>
         )}
-        {!page && (
-        <>
-        <div className="nr-links">
-          <span className="nr-links-title">Mencionado em ({incoming.length})</span>
-          {incoming.length === 0 && <span className="muted small">Nenhum neurônio cita este ainda.</span>}
-          {incoming.map((id) => (
-            <button key={id} type="button" className="nr-link-chip" onClick={(e) => onOpen(id, e.ctrlKey || e.metaKey)}>
-              ← {store.byId.get(id)?.title}
-            </button>
-          ))}
-        </div>
-        {outgoing.length > 0 && (
-          <div className="nr-links">
-            <span className="nr-links-title">Liga para ({outgoing.length})</span>
+        {footTab === 'in' && incoming.length > 0 && (
+          <div className="nr-links nr-foot-list">
+            {incoming.map((id) => (
+              <button key={id} type="button" className="nr-link-chip" onClick={(e) => onOpen(id, e.ctrlKey || e.metaKey)}>
+                ← {store.byId.get(id)?.title}
+              </button>
+            ))}
+          </div>
+        )}
+        {footTab === 'out' && outgoing.length > 0 && (
+          <div className="nr-links nr-foot-list">
             {outgoing.map((id) => (
               <button key={id} type="button" className="nr-link-chip" onClick={(e) => onOpen(id, e.ctrlKey || e.metaKey)}>
                 → {store.byId.get(id)?.title}
@@ -2022,11 +2112,6 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             ))}
           </div>
         )}
-        </>
-        )}
-        <div className="nr-meta small muted">
-          {words} {words === 1 ? 'palavra' : 'palavras'} · {text.length} caracteres · editado {timeAgo(doc.updatedAt)}
-        </div>
       </div>
 
       {/* Página aberta: uma janela dentro desta janela */}
@@ -2040,9 +2125,11 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             onDelete={onDelete}
             page={pages[openPage]}
             depth={depth + 1}
+            freshTitle={freshPage === openPage}
             onClosePage={() => {
               sfx.play('close');
               setOpenPage(null);
+              setFreshPage(null);
               setTimeout(() => editorRef.current?.focus(), 0);
             }}
           />

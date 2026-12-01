@@ -13,6 +13,7 @@
 //   { t: 'hr' }                               linha divisória
 //   { t: 'img', src, width (10-100), align, caption }
 // Trecho (run): { text, b, i, u, s, code, href, note, color, bg } ou { br: true }
+//   ou { text: '', fn: 'mensagem do balão' } (nota de rodapé)
 // =========================================================
 import { pagesIn } from '../store.js';
 
@@ -96,6 +97,11 @@ function inlineRuns(node, style, out, onBlock) {
       continue;
     }
     inlineRuns(n, s, out, onBlock);
+    // 🎈 balão: a mensagem vira nota de rodapé no fim do trecho (no PDF)
+    if (n.classList && n.classList.contains('nr-balloon')) {
+      const msg = (n.getAttribute('data-msg') || '').trim();
+      if (msg) out.push({ text: '', fn: msg });
+    }
   }
   return out;
 }
@@ -107,8 +113,9 @@ function tidy(runs) {
     if (!r.br && last && !last.br && JSON.stringify({ ...last, text: '' }) === JSON.stringify({ ...r, text: '' })) last.text += r.text;
     else out.push({ ...r });
   });
-  while (out.length && !out[0].br && !out[0].text.trim()) out.shift();
-  while (out.length && (out[out.length - 1].br || !out[out.length - 1].text.trim())) out.pop();
+  const blank = (r) => !r.fn && !r.text.trim();
+  while (out.length && !out[0].br && blank(out[0])) out.shift();
+  while (out.length && (out[out.length - 1].br || blank(out[out.length - 1]))) out.pop();
   if (out.length && !out[0].br) out[0].text = out[0].text.replace(/^\s+/, '');
   if (out.length && !out[out.length - 1].br) out[out.length - 1].text = out[out.length - 1].text.replace(/\s+$/, '');
   return out;

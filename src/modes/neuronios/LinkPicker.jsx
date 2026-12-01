@@ -6,6 +6,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isNeuron } from './store.js';
+import NoteIcon from './NoteIcon.jsx';
 
 const norm = (s) =>
   String(s || '')
@@ -161,7 +162,9 @@ export default function LinkPicker({ notes, pages = [], selfId, linkedIds, folde
                   <span className="nr-links-check" aria-hidden="true">
                     {on ? '✓' : ''}
                   </span>
-                  <span className="nr-links-emoji">{n.emoji || (neuron ? '🧠' : '📝')}</span>
+                  <span className="nr-links-emoji">
+                    <NoteIcon note={n} fallback={neuron ? '🧠' : '📝'} />
+                  </span>
                   <span className="nr-links-title">
                     {n.title || 'Sem título'}
                     {n.folderId && folderName.get(n.folderId) && <small>📁 {folderName.get(n.folderId)}</small>}

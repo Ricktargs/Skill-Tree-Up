@@ -2,6 +2,7 @@
 // EDITOR DE NOTAS (✏️) — aberto ou fechado, em qualquer modo
 // =========================================================
 import { useSyncExternalStore } from 'react';
+import { raiseWindow } from './windowManager.js';
 
 let open = false;
 const listeners = new Set();
@@ -22,6 +23,8 @@ export const openNoteInPanel = (id) => {
   }
   setNotesPanelOpen(true);
   window.dispatchEvent(new CustomEvent('np-open-note', { detail: { id } }));
+  // abriu uma nota (pelo Kanban, busca…): a janela das notas vem para a frente
+  raiseWindow('.np-panel');
 };
 export const toggleNotesPanel = () => setNotesPanelOpen((v) => !v);
 export const isNotesPanelOpen = () => open;

@@ -1,0 +1,89 @@
+.kbt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2800000;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.35);
+  animation: kbt-fade 0.15s ease-out;
+}
+@keyframes kbt-fade { from { opacity: 0; } }
+.kbt-win {
+  width: min(420px, 94vw);
+  max-height: min(560px, 86vh);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface, #1f2228);
+  color: var(--text, #f3f4f6);
+  border: 1px solid var(--line, rgb(127 127 127 / 0.25));
+  box-shadow: 0 22px 60px rgb(0 0 0 / 0.4);
+  font-size: 13.5px;
+}
+.kbt-head { display: flex; align-items: center; gap: 10px; }
+.kbt-logo { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--accent, #3b82f6); color: var(--theme-on-accent, #fff); font-weight: 900; }
+.kbt-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kbt-titles small { color: var(--muted, #9ca3af); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kbt-x { border: none; background: none; color: var(--muted, #9ca3af); cursor: pointer; font-size: 15px; padding: 4px 6px; border-radius: 6px; }
+.kbt-x:hover { color: var(--text, #fff); background: var(--wash-strong, rgb(127 127 127 / 0.18)); }
+.kbt-search {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line, rgb(127 127 127 / 0.3));
+  background: var(--surface-2, transparent);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.kbt-search:focus { border-color: var(--accent, #3b82f6); }
+.kbt-label { margin-top: 2px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #9ca3af); }
+.kbt-folders { display: flex; flex-wrap: wrap; gap: 5px; max-height: 92px; overflow-y: auto; }
+.kbt-folder {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgb(127 127 127 / 0.3));
+  background: none;
+  color: var(--muted, #9ca3af);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kbt-folder:hover { color: var(--text, #fff); }
+.kbt-folder.on { color: var(--text, #fff); border-color: var(--accent, #3b82f6); background: color-mix(in srgb, var(--accent, #3b82f6) 16%, transparent); }
+.kbt-list { flex: 1; min-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+.kbt-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kbt-item:hover { background: var(--wash-strong, rgb(127 127 127 / 0.15)); }
+.kbt-new { border: 1px dashed var(--line, rgb(127 127 127 / 0.35)); }
+.kbt-ico { flex-shrink: 0; width: 22px; text-align: center; font-size: 15px; color: var(--accent, #3b82f6); }
+.kbt-text { min-width: 0; display: flex; flex-direction: column; }
+.kbt-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kbt-text small { color: var(--muted, #9ca3af); font-size: 11.5px; }
+.kbt-none { padding: 6px 4px; color: var(--muted, #9ca3af); font-size: 12.5px; }
+/* fica no <body>: usa as cores do tema direto */
+.kbt-win,
+.iv-menu {
+  --surface: var(--theme-modal-bg, #fbf8f1);
+  --accent: var(--theme-accent, #2e6f8e);
+  --line: var(--theme-border, rgba(0, 0, 0, 0.2));
+  --text: var(--opt-fg, #2d281f);
+  --muted: color-mix(in srgb, var(--opt-fg, #2d281f) 62%, transparent);
+  --wash-strong: color-mix(in srgb, var(--opt-fg, #000000) 9%, transparent);
+  --surface-2: color-mix(in srgb, var(--opt-fg, #000000) 4%, transparent);
+}
