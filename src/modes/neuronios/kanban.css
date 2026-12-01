@@ -886,3 +886,29 @@ body:has(.kb-mode-full) .notes-dock { visibility: hidden; }
 .kb-pct-quick { display: flex; gap: 4px; }
 .kb-pop .kb-pct-quick button { flex: 1; justify-content: center; padding: 2px 0; font-size: 11px; border-radius: 6px; opacity: 0.75; }
 .kb-pop .kb-pct-quick button.on { opacity: 1; font-weight: 700; outline: 1px solid currentColor; }
+
+/* ---------- Celular e telas pequenas: quadros compactos (o PC não muda) ---------- */
+.kb-cover-box.adjusting { --kb-cover-scale: 1; }
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
+  .kb-root { --kb-cover-scale: 0.62; }
+  .kb-scroll { gap: 20px; }
+  .kb-columns { gap: 8px; }
+  .kb-col { flex-basis: min(208px, 58vw); gap: 6px; padding: 6px; border-radius: 10px; }
+  .kb-col-head { min-height: 24px; padding: 1px 2px; gap: 6px; }
+  .kb-col-head .kb-pill { font-size: 11.5px; padding: 1px 7px; }
+  .kb-cards { gap: 6px; }
+  .kb-card { border-radius: 8px; }
+  .kb-card-body { padding: 7px 26px 7px 9px; gap: 6px; font-size: 12.5px; line-height: 1.35; }
+  .kb-card-ico { font-size: 12.5px; line-height: 1.35; }
+  .kb-card-more { top: 4px; right: 4px; width: 20px; height: 19px; font-size: 11px; }
+  .kb-new-card { min-height: 32px; padding: 0 9px; font-size: 12.5px; border-radius: 8px; }
+  .kb-avatar.on-cover { width: 32px; height: 32px; left: 8px; bottom: -11px; border-width: 2px; }
+  .kb-card.has-avatar:has(.kb-avatar.on-cover) .kb-card-body { padding-top: 14px; }
+  .kb-avatar.inline { width: 20px; height: 20px; }
+  .kb-pct { font-size: 10px; padding: 1px 5px; }
+  .kb-pct.on-cover { right: 6px; bottom: 6px; }
+  .kb-pct.on-title { top: 5px; right: 28px; }
+  .kb-card.has-pct .kb-card-body { padding-right: 70px; }
+  .kb-card-gallery .kb-cover { height: 96px; }
+  .kb-title { font-size: 17px; }
+}

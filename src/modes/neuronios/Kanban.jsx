@@ -214,7 +214,7 @@ function CardCover({ url, note, adjusting, onAdjustEnd, onSave, gallery }) {
   };
 
   return (
-    <div ref={boxRef} className={`kb-cover-box ${adjusting ? 'adjusting' : ''}`} style={{ height: h }}>
+    <div ref={boxRef} className={`kb-cover-box ${adjusting ? 'adjusting' : ''}`} style={{ height: `calc(${h}px * var(--kb-cover-scale, 1))` }}>
       <img ref={imgRef} className="kb-cover" src={url} alt="" draggable={false} style={{ objectPosition: `${pos.x}% ${pos.y}%` }} />
       {adjusting && (
         <div className="kb-cover-adjust" onPointerDown={(e) => drag(e, 'pos')} onClick={(e) => e.stopPropagation()}>
