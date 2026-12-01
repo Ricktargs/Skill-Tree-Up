@@ -22,7 +22,7 @@ const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const DL = `https://github.com/${REPO}/releases/latest/download`;
 export const DOWNLOADS = {
   windows: { label: 'Windows', icon: '🪟', file: 'ORBE-G-Instalador.exe', url: `${DL}/ORBE-G-Instalador.exe` },
-  mac: { label: 'Mac', icon: '🍎', file: 'ORBE-G-Mac.dmg', url: `${DL}/ORBE-G-Mac.dmg` },
+  // Mac saiu (o build do Mac no GitHub dava problema demais): só Windows, Android e iPhone/site
   android: { label: 'Android', icon: '🤖', file: 'ORBE-G-Android.apk', url: `${DL}/ORBE-G-Android.apk` },
   // iPhone: a Apple só deixa instalar fora da App Store pela Tela de Início (Safari)
   iphone: { label: 'iPhone', icon: '📱', file: 'Tela de Início (Safari)', url: null }
@@ -63,7 +63,6 @@ export const visitorSystem = (() => {
   const ua = UA;
   if (IS_IOS) return 'iphone';
   if (/android/i.test(ua)) return 'android';
-  if (/mac os x|macintosh/i.test(ua) && !/iphone|ipad/i.test(ua)) return 'mac';
   if (/windows/i.test(ua)) return 'windows';
   return null;
 })();
@@ -96,11 +95,6 @@ export const hasUpdate = (s = state) => s.status === 'available' || s.status ===
 const selfUpdating = PLATFORM === 'windows' && desktop && desktop.installUpdate;
 
 const ALL_RELEASES = `https://github.com/${REPO}/releases`;
-async function latestRelease() {
-  const r = await fetch(RELEASE_API, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
-  if (!r.ok) throw new Error(`GitHub ${r.status}`);
-  return r.json();
-}
 const hasAsset = (rel, file) => Array.isArray(rel && rel.assets) && rel.assets.some((a) => a.name === file);
 
 // fetch que desiste depois de alguns segundos (não fica "procurando" para sempre)
@@ -134,6 +128,8 @@ async function checkGithub() {
   }
   const latest = String(rel.tag_name || '').replace(/^v/i, '');
   if (!newer(latest, APP_VERSION)) return null;
+  // app de Mac antigo: não há versão nova para ele (o Mac não é mais lançado)
+  if (PLATFORM === 'mac') return null;
   // versão nova sem o arquivo deste sistema (ex.: o GitHub ficou sem Mac): ainda não avisa
   const d = DOWNLOADS[PLATFORM];
   if (d && d.url && !hasAsset(rel, d.file)) return null;
@@ -210,9 +206,9 @@ export async function installUpdate() {
     }
     return;
   }
+  if (PLATFORM === 'mac') return openLink(ALL_RELEASES); // Mac: só as versões antigas
   const d = DOWNLOADS[PLATFORM];
   if (!d) return openLink(RELEASES_PAGE);
-  if (PLATFORM === 'mac') return downloadFor('mac');
   if (PLATFORM === 'android') {
     // Fallback: abre no navegador
     window.location.href = d.url;
@@ -252,17 +248,7 @@ export function downloadFor(id) {
   if (id === 'iphone') return showIphoneHelp();
   const d = DOWNLOADS[id];
   if (!d || !d.url) return openDownload(RELEASES_PAGE);
-  if (id !== 'mac') return openDownload(d.url);
-  // Mac: se a versão mais nova saiu sem o .dmg, abre a lista de versões
-  // (onde fica o .dmg anterior) em vez de um link quebrado.
-  const pre = PLATFORM === 'web' ? window.open('about:blank', '_blank') : null; // abre já no clique (bloqueador de pop-up)
-  const go = (url) => {
-    if (pre && !pre.closed) pre.location.href = url;
-    else openDownload(url);
-  };
-  return latestRelease()
-    .then((rel) => go(hasAsset(rel, d.file) ? d.url : ALL_RELEASES))
-    .catch(() => go(d.url));
+  return openDownload(d.url);
 }
 
 // Abre um link de download (no Android o navegador do celular cuida do arquivo)

@@ -2,8 +2,8 @@
 # LANÇAR VERSÃO NOVA DO ORBE-G
 # Ao enviar uma tag "v1.2.3" para o GitHub, este robô:
 #   1. gera o instalador do Windows (.exe + latest.yml do atualizador)
-#   2. gera o app do Mac (.dmg, Intel e Apple Silicon)
-#   3. gera o app do Android (.apk)
+#   2. gera o app do Android (.apk)
+#   (o Mac saiu: o build dele no GitHub dava problema demais)
 #   4. publica tudo num Release — o botão "Atualizar" do programa
 #      e os links de download pegam sempre o mais novo.
 # Como usar (no PowerShell, dentro da pasta do projeto):
@@ -43,54 +43,6 @@ jobs:
             release/ORBE-G-Instalador.exe
             release/ORBE-G-Instalador.exe.blockmap
             release/latest.yml
-
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Versão da tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
-      - run: npx vite build
-      - run: npx electron-builder --mac dmg --universal --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mac
-          path: release/ORBE-G-Mac.dmg
-
-  # Segunda chance: às vezes o GitHub fica sem máquina Mac (Apple Silicon) livre.
-  # Aí tenta numa máquina Mac Intel (o .dmg é o mesmo, serve para os dois).
-  mac-retry:
-    needs: mac
-    if: always() && needs.mac.result != 'success'
-    runs-on: macos-15-intel
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Versão da tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
-      - run: npx vite build
-      - run: npx electron-builder --mac dmg --universal --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mac
-          path: release/ORBE-G-Mac.dmg
 
   android:
     runs-on: ubuntu-latest
@@ -135,11 +87,9 @@ jobs:
           name: android
           path: ORBE-G-Android.apk
 
-  # Publica quando Windows e Android ficaram prontos — com o Mac se alguma
-  # das duas tentativas deu certo (sem ele, o programa manda o Mac para a
-  # página de versões, onde fica o .dmg anterior).
+  # Publica quando Windows e Android ficaram prontos
   publicar:
-    needs: [windows, mac, mac-retry, android]
+    needs: [windows, android]
     runs-on: ubuntu-latest
     if: always() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success' && needs.android.result == 'success'
     steps:
@@ -158,7 +108,6 @@ jobs:
             if [ -f "$f" ]; then cat "$f"; echo; echo; echo '---'; echo; fi
             echo '**Baixar:**'
             echo '- 🪟 Windows: `ORBE-G-Instalador.exe`'
-            echo '- 🍎 Mac: `ORBE-G-Mac.dmg` (na primeira vez: botão direito no app → Abrir) — se não estiver aqui, pegue na versão anterior'
             echo '- 🤖 Android: `ORBE-G-Android.apk` (permita "instalar apps desconhecidos")'
           } > corpo-da-versao.md
       - uses: softprops/action-gh-release@v3
