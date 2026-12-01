@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import './Dialog.css';
 import { tx } from '../i18n/index.jsx';
@@ -45,6 +45,12 @@ export const askText = (opts = {}) => push({ kind: 'text', yes: tx('Ok'), no: tx
 // -> value da opção escolhida, ou null se cancelar
 export const choose = (opts = {}) => push({ kind: 'choose', no: tx('Cancelar'), options: [], ...opts });
 
+// Senha: await askPassword({ title, message, isNew, check }) -> senha ou null
+//   isNew: pede duas vezes e confere a regra (4 a 10 letras/números)
+//   check(senha): async true/false — senha errada mantém a janela aberta
+export const askPassword = (opts = {}) => push({ kind: 'password', yes: tx('Ok'), no: tx('Cancelar'), ...opts });
+let pwSubmit = null; // o Enter da janela de senha
+
 export const isDialogOpen = () => queue.length > 0;
 
 // Teclado: registrado antes de qualquer atalho do programa, para a janela
@@ -61,13 +67,15 @@ export function installDialogKeys() {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        settle(current.kind === 'text' ? null : current.kind === 'inform' ? undefined : false);
+        settle(current.kind === 'text' || current.kind === 'password' ? null : current.kind === 'inform' ? undefined : false);
         return;
       }
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (current.kind === 'text') {
+        if (current.kind === 'password') {
+          if (pwSubmit) pwSubmit();
+        } else if (current.kind === 'text') {
           const input = document.querySelector('.ui-dialog-input');
           settle(input ? input.value : '');
         } else settle(current.kind === 'inform' ? undefined : true);
@@ -103,7 +111,7 @@ export function DialogHost() {
 
   if (!current) return null;
 
-  const cancel = () => settle(current.kind === 'text' || current.kind === 'choose' ? null : current.kind === 'inform' ? undefined : false);
+  const cancel = () => settle(current.kind === 'text' || current.kind === 'choose' || current.kind === 'password' ? null : current.kind === 'inform' ? undefined : false);
   const confirm = () => settle(current.kind === 'text' ? inputRef.current?.value ?? '' : current.kind === 'inform' ? undefined : true);
 
   return createPortal(
@@ -134,6 +142,7 @@ export function DialogHost() {
             placeholder={current.placeholder || ''}
           />
         )}
+        {current.kind === 'password' && <PasswordFields key={current.id} dialog={current} yesRef={yesRef} />}
         {current.kind === 'choose' && (
           <div className="ui-dialog-choices">
             {current.options.map((o, i) => (
@@ -150,20 +159,105 @@ export function DialogHost() {
             ))}
           </div>
         )}
+        {current.kind !== 'password' && (
         <div className="ui-dialog-actions">
           {current.kind !== 'inform' && (
             <button type="button" className="ui-dialog-btn" onClick={cancel}>
               {current.no}
             </button>
           )}
-          {current.kind !== 'choose' && (
+          {current.kind !== 'choose' && current.kind !== 'password' && (
             <button ref={yesRef} type="button" className={`ui-dialog-btn primary ${current.danger ? 'danger' : ''}`} onClick={confirm}>
               {current.kind === 'inform' ? current.ok : current.yes}
             </button>
           )}
         </div>
+        )}
       </div>
     </div>,
     document.body
+  );
+}
+
+// Campos da janela de senha (com aviso de erro sem fechar a janela)
+const PW_OK = /^[\p{L}\p{N}]{4,10}$/u;
+function PasswordFields({ dialog, yesRef }) {
+  const a = useRef(null);
+  const b = useRef(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
+  const submit = async () => {
+    if (busy) return;
+    const v = (a.current && a.current.value) || '';
+    if (dialog.isNew) {
+      if (!PW_OK.test(v)) return setErr(tx('A senha precisa ter de 4 a 10 letras e/ou números (sem espaços nem símbolos).'));
+      if (v !== ((b.current && b.current.value) || '')) return setErr(tx('As duas senhas não são iguais.'));
+    } else if (!v) return setErr(tx('Digite a senha.'));
+    if (dialog.check) {
+      setBusy(true);
+      const ok = await dialog.check(v);
+      setBusy(false);
+      if (!ok) {
+        setErr(tx('Senha errada.'));
+        if (a.current) {
+          a.current.select();
+          a.current.focus();
+        }
+        return;
+      }
+    }
+    settle(v);
+  };
+  useEffect(() => {
+    pwSubmit = submit;
+    return () => {
+      if (pwSubmit === submit) pwSubmit = null;
+    };
+  });
+  useEffect(() => {
+    a.current?.focus();
+  }, []);
+  return (
+    <>
+      <div className="ui-dialog-pw">
+        <input
+          ref={a}
+          className="ui-dialog-input"
+          type={show ? 'text' : 'password'}
+          maxLength={dialog.isNew ? 10 : 64}
+          placeholder={dialog.isNew ? tx('Nova senha') : tx('Senha')}
+          autoComplete={dialog.isNew ? 'new-password' : 'current-password'}
+          onInput={() => err && setErr('')}
+        />
+        {dialog.isNew && (
+          <input
+            ref={b}
+            className="ui-dialog-input"
+            type={show ? 'text' : 'password'}
+            maxLength={10}
+            placeholder={tx('Repita a senha')}
+            autoComplete="new-password"
+            onInput={() => err && setErr('')}
+          />
+        )}
+        <label className="ui-dialog-show">
+          <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> {tx('Mostrar a senha')}
+        </label>
+        {err && (
+          <p className="ui-dialog-error" role="alert">
+            {err}
+          </p>
+        )}
+      </div>
+      <div className="ui-dialog-actions ui-dialog-pw-actions">
+        <button type="button" className="ui-dialog-btn" onClick={() => settle(null)}>
+          {dialog.no}
+        </button>
+        <button ref={yesRef} type="button" className="ui-dialog-btn primary" onClick={submit} disabled={busy}>
+          {dialog.yes}
+        </button>
+      </div>
+    </>
   );
 }

@@ -11,6 +11,7 @@ import { NBSP, insertHtmlAt, pasteHtmlFrom } from '../../shared/pasteText.js';
 import ColorPicker from './ColorPicker.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import BalloonLayer from './BalloonLayer.jsx';
+import { askUnlock, noteLocker, useLocks } from '../../shared/locks.js';
 
 // Cores do marca-texto (a escolhida fica lembrada)
 // uma de cada: amarelo, laranja, vermelho, rosa, lilás, azul, ciano, verde, lima, cinza
@@ -192,6 +193,12 @@ const textAround = (container) => {
 
 export default function EditorPane({ store, openIds, activeId, onActivate, onCloseTab, onCloseAll, onOpen, onBackToMap, onDelete, fw }) {
   const note = activeId ? store.byId.get(activeId) : null;
+  // nota com senha (dela ou de uma pasta): pede a senha antes de mostrar
+  useLocks();
+  const blocked = note ? noteLocker(note, store.folders || []) : null;
+  const unlock = async () => {
+    if (blocked) await askUnlock(blocked, blocked === note ? 'a nota' : 'a pasta', 'nr');
+  };
   const paneRef = useRef(null);
 
   return (
@@ -225,10 +232,10 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
               className={`nr-tab ${id === activeId ? 'active' : ''}`}
               onClick={() => onActivate(id)}
               onAuxClick={(e) => e.button === 1 && onCloseTab(id)}
-              title={n.title}
+              title={noteLocker(n, store.folders || []) ? 'Bloqueada' : n.title}
             >
               <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />
-              <span>{n.title || 'Sem título'}</span>
+              <span>{noteLocker(n, store.folders || []) ? '🔒 Bloqueada' : n.title || 'Sem título'}</span>
               <button
                 type="button"
                 className="nr-tab-close"
@@ -250,7 +257,15 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
         )}
       </div>
 
-      {note ? (
+      {note && blocked ? (
+        <div className="empty nr-empty nr-locked">
+          <div style={{ fontSize: 34 }}>🔒</div>
+          <p>{blocked === note ? 'Esta nota está bloqueada.' : `Esta nota está na pasta “${blocked.name}”, que está bloqueada.`}</p>
+          <button type="button" className="btn small btn-primary" onClick={unlock}>
+            🔓 Desbloquear
+          </button>
+        </div>
+      ) : note ? (
         <NeuronEditor key={note.id} note={note} store={store} onOpen={onOpen} onDelete={onDelete} />
       ) : (
         <div className="empty nr-empty">Clique num neurônio do mapa para abrir aqui.</div>

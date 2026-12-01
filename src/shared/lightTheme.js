@@ -26,16 +26,31 @@ const lum = (hex) => {
 };
 
 /** Destaque mais escuro no claro (amarelo/ciano neon ficariam ilegíveis no papel). */
+// luminância "de verdade" (a da regra de contraste)
+const relLum = (hex) => {
+  const [r, g, b] = toRgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
 export function lightAccent(accent) {
   const l = lum(accent);
-  return l > 0.55 ? mix(accent, '#000000', Math.min(0.5, (l - 0.4) * 0.9)) : l > 0.4 ? mix(accent, '#000000', 0.15) : accent;
+  let out = l > 0.55 ? mix(accent, '#000000', Math.min(0.5, (l - 0.4) * 0.9)) : l > 0.4 ? mix(accent, '#000000', 0.15) : accent;
+  // garante leitura no papel claro (contraste ~4.5:1): escurece aos poucos
+  for (let k = 1; k <= 12 && relLum(out) > 0.16; k++) out = mix(accent, '#000000', Math.min(0.85, 0.15 + k * 0.06));
+  return out;
 }
+
+/** Destaque usado no modo claro (o Padrão tem o seu, escuro, já escolhido). */
+export const accentLight = (theme) => (theme && theme.lightColor) || lightAccent((theme && theme.color) || '#38bdf8');
 
 /** Variáveis --nq-* (e as --g-*) do modo claro para um tema. */
 export function lightVars(theme) {
   const base = theme.base || theme.modalBg || '#1e293b';
   const accent = theme.color || '#38bdf8';
-  const tint = mix(base, accent, 0.25);
+  // Padrão: papel neutro (cinza), sem o tom do destaque
+  const tint = theme.neutral ? '#7c7c84' : mix(base, accent, 0.25);
   const paper = mix(tint, '#ffffff', 0.93);
   const paper2 = mix(tint, '#ffffff', 0.87);
   const paper3 = mix(tint, '#ffffff', 0.78);
@@ -53,13 +68,47 @@ export function lightVars(theme) {
     '--nq-shade-rgb': shade,
     '--nq-line': `rgb(${shade} / 0.16)`,
     '--nq-line-strong': `rgb(${shade} / 0.28)`,
-    '--nq-accent': lightAccent(accent),
+    '--nq-accent': accentLight(theme),
     '--nq-title': ink,
+    '--nq-glow-rgb': shade,
+    '--nq-mix-bright': '38%',
+    '--nq-mix': '62%',
     // as cores do tema também em versão clara (Árvore, Neurônios e janelas)
     '--g-bg': `radial-gradient(circle at 50% 30%, ${paper} 0%, ${paper3} 100%)`,
     '--g-modal': paper,
     '--g-box': paper2,
-    '--g-border': mix(accent, '#ffffff', 0.45),
-    '--g-accent': lightAccent(accent)
+    '--g-border': theme.neutral ? '#d9d9de' : mix(accent, '#ffffff', 0.45),
+    '--g-accent': accentLight(theme)
+  };
+}
+
+/** Padrão no modo noturno: as mesmas traduções do claro, em preto de verdade.
+ *  "paper" é o mais escuro e "paper-3" o mais claro (igual ao original). */
+export function darkNeutralVars(theme) {
+  const accent = theme.color || '#e4e4e7';
+  return {
+    '--nq-bg': '#000000',
+    '--nq-paper': '#000000',
+    '--nq-paper-2': '#0e0e10',
+    '--nq-paper-3': '#18181b',
+    '--nq-input': '#0c0c0d',
+    '--nq-ink': '#ececee',
+    '--nq-ink-soft': '#d4d4d8',
+    '--nq-muted': '#9b9ba4',
+    // véus claros sobre o escuro; sombras pretas (sem brilho colorido)
+    '--nq-shade-rgb': '255 255 255',
+    // letra colorida no preto: quase a cor original (a tinta aqui é clara)
+    '--nq-mix-bright': '82%',
+    '--nq-mix': '80%',
+    '--nq-glow-rgb': '0 0 0',
+    '--nq-line': 'rgb(255 255 255 / 0.08)',
+    '--nq-line-strong': 'rgb(255 255 255 / 0.14)',
+    '--nq-accent': accent,
+    '--nq-title': '#f4f4f5',
+    '--g-bg': theme.bg || '#000000',
+    '--g-modal': theme.modalBg || '#0a0a0b',
+    '--g-box': theme.boxBg || '#121214',
+    '--g-border': theme.border || '#26262a',
+    '--g-accent': accent
   };
 }

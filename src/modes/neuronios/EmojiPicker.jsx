@@ -14,7 +14,7 @@ const EMOJIS = [
   '❤️', '💜', '💙', '💚', '💛', '🧡', '🙂', '😎', '🤔', '🚀'
 ];
 
-export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onPick, onReset, onClose, resetLabel = 'Padrão' }) {
+export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onPick, onReset, onClose, resetLabel = 'Padrão', extra = null }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onP
   }, [onClose]);
 
   const left = Math.max(8, Math.min(x, window.innerWidth - 300));
-  const top = Math.max(8, Math.min(y, window.innerHeight - 280));
+  const top = Math.max(8, Math.min(y, window.innerHeight - (extra ? 330 : 280)));
   const host = document.querySelector('.np-panel') || document.querySelector('.nr-root') || document.body;
 
   return createPortal(
@@ -51,6 +51,7 @@ export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onP
           </button>
         ))}
       </div>
+      {extra && <div className="np-emoji-extra">{extra}</div>}
       {onReset && (
         <div className="nr-color-foot">
           <span />

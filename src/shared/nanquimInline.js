@@ -93,9 +93,9 @@ function stop() {
 }
 
 function sync() {
-  // Nanquim ou modo claro: as cores escritas no código também são traduzidas
+  // Padrão, Nanquim ou modo claro: as cores escritas no código também são traduzidas
   const ui = getUiTheme();
-  const want = ui.visual === 'nanquim' || !ui.dark;
+  const want = ui.style === 'padrao' || ui.visual === 'nanquim' || !ui.dark;
   if (want && !active) start();
   else if (!want && active) stop();
 }

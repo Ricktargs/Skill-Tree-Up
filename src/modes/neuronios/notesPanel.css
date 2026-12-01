@@ -968,3 +968,9 @@ html.is-touch .np-cover-actions { opacity: 1; }
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 .np-io-btn:hover { background: var(--wash-strong); color: var(--text); border-color: var(--accent); border-style: solid; }
+
+/* ---------- Bloqueio com senha (cadeado) ---------- */
+.np-lock { flex-shrink: 0; font-size: 11px; opacity: 0.85; margin-left: 2px; }
+.np-locked p { line-height: 1.55; }
+.np-emoji-extra { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 2px; }
+.np-emoji-extra .np-folder-neuron-btn { width: 100%; margin-top: 0; }

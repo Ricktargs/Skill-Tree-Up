@@ -1,0 +1,171 @@
+// =========================================================
+// BLOQUEIO COM SENHA (🔒) — quadros, pastas de quadros, notas e pastas
+// A senha nunca é guardada: só a "impressão digital" dela (SHA-256 com sal).
+// O item guarda lock: { salt, hash }. Desbloquear vale até fechar a janela
+// (Kanban ou notas) ou até clicar em "Trancar agora".
+// Senha: de 4 a 10 letras e/ou números.
+// =========================================================
+import { useSyncExternalStore } from 'react';
+import { askPassword } from './Dialog.jsx';
+
+export const PW_RULE = /^[\p{L}\p{N}]{4,10}$/u;
+export const PW_HINT = 'De 4 a 10 caracteres: só letras, só números ou os dois.';
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+// Reserva (sem crypto.subtle): FNV-1a repetido, só para não travar o app
+function weakHash(text) {
+  let out = '';
+  let h = 0x811c9dc5;
+  for (let round = 0; round < 8; round++) {
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i) + round;
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    out += h.toString(16).padStart(8, '0');
+  }
+  return `w${out}`;
+}
+
+async function digest(pw, salt) {
+  const text = `${salt}:${pw}`;
+  try {
+    if (globalThis.crypto && crypto.subtle) return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  } catch {
+    /* usa a reserva */
+  }
+  return weakHash(text);
+}
+
+const newSalt = () => {
+  try {
+    return hex(crypto.getRandomValues(new Uint8Array(12)));
+  } catch {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+};
+
+export async function makeLock(pw) {
+  const salt = newSalt();
+  return { salt, hash: await digest(pw, salt) };
+}
+
+export async function checkLock(lock, pw) {
+  if (!lock || !lock.hash) return true;
+  const h = await digest(pw, lock.salt);
+  return h === lock.hash;
+}
+
+// ---------- O que está desbloqueado agora (só na memória) ----------
+const open = new Map(); // id -> escopo ('kb' | 'notes')
+let ver = 0;
+const subs = new Set();
+const emit = () => {
+  ver += 1;
+  subs.forEach((f) => f());
+};
+const subscribe = (f) => {
+  subs.add(f);
+  return () => subs.delete(f);
+};
+
+export const isUnlocked = (id) => open.has(id);
+export const unlockId = (id, scope) => {
+  open.set(id, scope);
+  emit();
+};
+export const relockId = (id) => {
+  if (open.delete(id)) emit();
+};
+// fechou a janela: tudo o que foi aberto nela volta a ficar trancado
+export const relockScope = (scope) => {
+  let changed = false;
+  open.forEach((s, id) => {
+    if (s === scope) {
+      open.delete(id);
+      changed = true;
+    }
+  });
+  if (changed) emit();
+};
+// redesenha quem usa isUnlocked quando algo é aberto/trancado
+export const useLocks = () => useSyncExternalStore(subscribe, () => ver);
+
+// trancado E ainda não aberto agora?
+export const isClosed = (item) => Boolean(item && item.lock && !open.has(item.id));
+
+// ---------- Janelas de senha ----------
+// Pede a senha e abre o item. true = abriu.
+export async function askUnlock(item, what, scope) {
+  if (!item || !item.lock) return true;
+  if (open.has(item.id)) return true;
+  const pw = await askPassword({
+    icon: '🔒',
+    title: `Desbloquear ${what}`,
+    message: `Digite a senha de “${item.title || item.name || 'Sem título'}”.`,
+    yes: 'Desbloquear',
+    check: (v) => checkLock(item.lock, v)
+  });
+  if (pw == null) return false;
+  unlockId(item.id, scope);
+  return true;
+}
+
+// Cria a senha nova (com confirmação). Devolve o lock ou null.
+export async function askNewLock(item, what) {
+  const pw = await askPassword({
+    icon: '🔒',
+    title: `Bloquear ${what}`,
+    message: `Crie uma senha para “${item.title || item.name || 'Sem título'}”. ${PW_HINT}\nSem a senha não dá para ver o conteúdo: guarde-a bem.`,
+    yes: 'Bloquear',
+    isNew: true
+  });
+  if (pw == null) return null;
+  return makeLock(pw);
+}
+
+// Tirar o bloqueio: pede a senha atual. true = pode tirar.
+export async function askRemoveLock(item, what) {
+  const pw = await askPassword({
+    icon: '🔓',
+    title: `Tirar o bloqueio ${what}`,
+    message: `Digite a senha de “${item.title || item.name || 'Sem título'}” para tirar o cadeado.`,
+    yes: 'Tirar o bloqueio',
+    check: (v) => checkLock(item.lock, v)
+  });
+  if (pw == null) return false;
+  relockId(item.id);
+  return true;
+}
+
+// Nota: trancada por ela mesma ou por alguma pasta acima dela (ainda não aberta)
+export function noteLocker(note, folders) {
+  if (!note) return null;
+  if (isClosed(note)) return note;
+  return folderLocker(note.folderId, folders);
+}
+export function folderLocker(folderId, folders) {
+  let cur = folderId;
+  let guard = 0;
+  while (cur && guard++ < 60) {
+    const f = folders.find((x) => x.id === cur);
+    if (!f) return null;
+    if (isClosed(f)) return f;
+    cur = f.parentId;
+  }
+  return null;
+}
+// Nota com cadeado (dela ou de pasta acima), aberta ou não
+export function noteHasLock(note, folders) {
+  if (!note) return false;
+  if (note.lock) return true;
+  let cur = note.folderId;
+  let guard = 0;
+  while (cur && guard++ < 60) {
+    const f = folders.find((x) => x.id === cur);
+    if (!f) return false;
+    if (f.lock) return true;
+    cur = f.parentId;
+  }
+  return false;
+}

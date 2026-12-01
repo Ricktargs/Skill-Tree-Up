@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import './Settings.css';
 import { useLanguage, LANGUAGES, tx } from '../i18n/index.jsx';
-import { useMode, MODES } from '../modes/modeState.js';
-import { useUiTheme, setVisual, setDark, VISUAL_THEMES } from '../shared/uiTheme.js';
+import { useMode, MODES, setMode } from '../modes/modeState.js';
+import { useUiTheme, setDark, setStyle, setPadraoAccent, PADRAO_ACCENTS } from '../shared/uiTheme.js';
 import { useModeActions } from '../shared/modeBridge.js';
 import { useSoundSettings, setSoundSettings, sfx } from '../modes/arvore/lib/sound.js';
 import { isDesktopApp, useDesktopSettings } from '../shared/desktop.js';
 import { APP_VERSION, DOWNLOADS, IS_IOS_HOME, PLATFORM, PLATFORM_LABEL, RELEASES_PAGE, checkForUpdate, downloadFor, hasUpdate, installUpdate, openDownload, useUpdate, visitorSystem } from '../shared/updater.js';
 import { startTutorial } from '../shared/tutorial.js';
+import { useNeuronios } from '../modes/neuronios/store.js';
 
 // Interruptor no padrão das Configurações
 function Toggle({ title, desc, checked, onChange }) {
@@ -23,8 +24,40 @@ function Toggle({ title, desc, checked, onChange }) {
   );
 }
 
+// Opções do editor de notas e do Kanban guardadas no aparelho
+const readLocal = (key, fallback) => {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : JSON.parse(v);
+  } catch {
+    return fallback;
+  }
+};
+const writeLocal = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* só não lembra */
+  }
+};
+
+// Categorias da janela principal (cada uma abre a janelinha dela)
+const SECTIONS = [
+  ['aparencia', '🎨', 'Aparência'],
+  ['idioma', '🌐', 'Idioma'],
+  ['som', '🔊', 'Som'],
+  ['habilidades', '🧩', 'Habilidades'],
+  ['santuario', '🏕️', 'Santuário'],
+  ['neuronios', '🧠', 'Neurônios'],
+  ['notas', '✏️', 'Notas e Kanban'],
+  ['app', '💻', 'App e downloads']
+];
+
 // =========================================================
-// CONFIGURAÇÕES (Esc) — tudo num lugar só, agrupado por assunto
+// CONFIGURAÇÕES (Esc)
+// Janela principal limpa: só as categorias, com um resumo de cada.
+// Clicar numa categoria abre uma janela menor por cima, com as opções.
+// Todas as categorias aparecem em qualquer modo.
 // =========================================================
 export function SettingsModal({
   isOpen,
@@ -48,10 +81,40 @@ export function SettingsModal({
   const ui = useUiTheme();
   const arvore = useModeActions('arvore');
   const growth = useModeActions('arvoreGrowth');
-  const neuronios = useModeActions('neuronios');
+  // Neurônios: as opções do mapa vêm direto das notas (funcionam em qualquer modo)
+  const nr = useNeuronios();
+  const nrView = nr.view || {};
   const sound = useSoundSettings();
   const [desk, setDesk] = useDesktopSettings();
   const upd = useUpdate();
+  const [section, setSection] = useState(null);
+  // opções locais do ✏️ e do Kanban (valem na próxima vez que abrirem)
+  const [notesView, setNotesView] = useState(() => readLocal('nr-notes-view', 'large'));
+  const [kbView, setKbView] = useState(() => readLocal('kb-view', 'large'));
+  const [toolbarHidden, setToolbarHidden] = useState(() => {
+    try {
+      return localStorage.getItem('nr-toolbar-hidden-v2') !== '0';
+    } catch {
+      return true;
+    }
+  });
+
+  // Esc com uma categoria aberta: fecha só ela (a janela principal continua)
+  useEffect(() => {
+    if (!section) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || document.querySelector('.ui-dialog-backdrop')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setSection(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [section]);
+  useEffect(() => {
+    if (!isOpen) setSection(null);
+  }, [isOpen]);
+
   if (!isOpen) return null;
   const modeName = (MODES.find((m) => m.id === mode) || {}).name;
 
@@ -65,406 +128,587 @@ export function SettingsModal({
     fn();
   };
 
+  // Resumo que aparece embaixo do nome de cada categoria
+  const summary = {
+    aparencia: `${ui.style === 'padrao' ? tx('Padrão') : tx('Gameficado')} · ${ui.dark ? tx('Noturno') : tx('Claro')}`,
+    idioma: (LANGUAGES.find((l) => l.code === lang) || {}).native || lang,
+    som: sound.enabled ? `${tx('Ligado')} · ${Math.round((sound.volume || 0) * 100)}%` : tx('Desligado'),
+    habilidades: linkSkillsByCategory ? tx('Interligadas por categoria') : tx('Ordem manual'),
+    santuario: mode === 'arvore' ? tx('Crescimento e restauração') : tx('Abre o Santuário'),
+    neuronios: [nrView.tagNodes ? tx('Tags no mapa') : null, nrView.hideOrphans ? tx('Só ligados') : null].filter(Boolean).join(' · ') || tx('Mapa completo'),
+    notas: tx('Janelas e barra de formatação'),
+    app: isDesktopApp ? tx('Bandeja, iniciar com o PC e downloads') : tx('Baixar para PC e celular'),
+  };
+
+  const sizeSeg = (value, onPick) => (
+    <div className="st-segmented">
+      {[
+        ['small', tx('Pequena')],
+        ['large', tx('Grande')],
+        ['full', tx('Tela cheia')]
+      ].map(([v, label]) => (
+        <button
+          key={v}
+          type="button"
+          className={value === v ? 'active' : ''}
+          onClick={() => {
+            click();
+            onPick(v);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  // ---------- Conteúdo de cada categoria ----------
+  const renderSection = (id) => {
+    if (id === 'aparencia')
+      return (
+        <>
+          <div className="st-row">
+            <div className="st-row-text">
+              <strong>{tx('Estilo')}</strong>
+              <span>{tx('Padrão: limpo, em preto e branco. Gameficado: temas de jogo.')}</span>
+            </div>
+            <div className="st-segmented">
+              <button
+                type="button"
+                className={ui.style === 'padrao' ? 'active' : ''}
+                onClick={() => {
+                  click('train');
+                  setStyle('padrao');
+                }}
+              >
+                {tx('Padrão')}
+              </button>
+              <button
+                type="button"
+                className={ui.style === 'gamificado' ? 'active' : ''}
+                onClick={() => {
+                  click('train');
+                  setStyle('gamificado');
+                }}
+              >
+                {tx('Gameficado')}
+              </button>
+            </div>
+          </div>
+          <Toggle
+            title={tx('Modo noturno')}
+            desc={tx('Desligado: tudo fica claro. Também troca o dia/noite do Santuário.')}
+            checked={ui.dark}
+            onChange={(v) => {
+              click();
+              setDark(v);
+            }}
+          />
+          {ui.style === 'padrao' ? (
+            <div className="st-row st-row-col">
+              <div className="st-row-text">
+                <strong>{tx('Cor de destaque')}</strong>
+                <span>{tx('O fundo continua neutro; o destaque aparece nos botões e seleções.')}</span>
+              </div>
+              <div className="st-accents" data-keep-colors>
+                {PADRAO_ACCENTS.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className={`st-accent ${ui.accent === a.id ? 'active' : ''}`}
+                    onClick={() => {
+                      click('train');
+                      setPadraoAccent(a.id);
+                    }}
+                    title={tx(a.name)}
+                    aria-label={tx(a.name)}
+                  >
+                    <span style={{ background: ui.dark ? a.dark : a.light }} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="st-row">
+              <div className="st-row-text">
+                <strong>{tx('Tema de cores')}</strong>
+                <span>
+                  {tx('Atual')}: <em className="st-theme-name" data-keep-colors>
+                    <i style={{ background: themeColor }} aria-hidden="true" />
+                    {tx(themeName)}
+                  </em>
+                </span>
+              </div>
+              <button type="button" className="st-btn" onClick={open(onOpenTheme)}>
+                {tx('Escolher')} <kbd>C</kbd>
+              </button>
+            </div>
+          )}
+          <div className="st-row">
+            <div className="st-row-text">
+              <strong>{tx('Cor das caixas de habilidade')}</strong>
+              <span>{tx('Fundo dos cards na tela das Habilidades')}</span>
+            </div>
+            <div className="st-segmented">
+              <button
+                type="button"
+                className={boxColorType !== 'theme' ? 'active' : ''}
+                onClick={() => {
+                  click();
+                  setBoxColorType('default');
+                }}
+              >
+                {tx('Padrão')}
+              </button>
+              <button
+                type="button"
+                className={boxColorType === 'theme' ? 'active' : ''}
+                onClick={() => {
+                  click();
+                  setBoxColorType('theme');
+                }}
+              >
+                {tx('Do tema')}
+              </button>
+            </div>
+          </div>
+          <button type="button" className="st-btn wide" onClick={open(onOpenTheme)}>
+            <span>🎨 {tx('Abrir a janela de temas')}</span> <kbd>C</kbd>
+          </button>
+        </>
+      );
+    if (id === 'idioma')
+      return (
+        <div className="st-langs">
+          {LANGUAGES.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              className={`st-lang ${lang === l.code ? 'active' : ''}`}
+              onClick={() => {
+                if (lang !== l.code) click('train');
+                setLanguage(l.code);
+              }}
+            >
+              <span className="st-lang-flag">{l.flag}</span>
+              <span>{l.native}</span>
+            </button>
+          ))}
+        </div>
+      );
+    if (id === 'som')
+      return (
+        <>
+          <Toggle
+            title={tx('Efeitos sonoros')}
+            desc={tx('Sons ao criar galhos, notas e pastas')}
+            checked={sound.enabled}
+            onChange={(v) => {
+              setSoundSettings({ enabled: v });
+              if (v) sfx.play('grow');
+            }}
+          />
+          <Toggle title={tx('Som ambiente')} desc={tx('Vento e pássaros')} checked={sound.ambient} onChange={(v) => setSoundSettings({ ambient: v })} />
+          <div className="st-row">
+            <div className="st-row-text">
+              <strong>{tx('Volume')}</strong>
+            </div>
+            <input
+              className="st-range"
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={sound.volume}
+              disabled={!sound.enabled}
+              onChange={(e) => setSoundSettings({ volume: Number(e.target.value) })}
+            />
+          </div>
+        </>
+      );
+    if (id === 'habilidades')
+      return (
+        <>
+          <label className="st-row st-toggle-row">
+            <div className="st-row-text">
+              <strong>{tx('Interligar por categoria')}</strong>
+              <span>{linkSkillsByCategory ? tx('Habilidades da mesma categoria ficam interligadas') : tx('As habilidades seguem só a ordem manual')}</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={!!linkSkillsByCategory}
+              onChange={() => {
+                click();
+                setLinkSkillsByCategory(!linkSkillsByCategory);
+              }}
+            />
+            <span className="st-switch" />
+          </label>
+          <div className="st-actions list">
+            <button type="button" className="st-btn wide" onClick={open(onOpenLayoutEditor)}>
+              <span>{tx('Organizar habilidades (ordem, ocultas e pastas)')}</span> <kbd>L</kbd>
+            </button>
+            <button type="button" className="st-btn wide" onClick={open(onOpenFolders)}>
+              <span>🗂️ {tx('Pastas')}</span> <kbd>G</kbd>
+            </button>
+          </div>
+        </>
+      );
+    if (id === 'santuario') {
+      if (mode !== 'arvore' || !arvore)
+        return (
+          <>
+            <p className="st-note">{tx('Estas opções ficam no próprio Santuário. Abra-o e elas aparecem aqui.')}</p>
+            <button
+              type="button"
+              className="st-btn primary wide"
+              onClick={() => {
+                click('train');
+                setMode('arvore');
+              }}
+            >
+              <span>🏕️ {tx('Ir para o Santuário')}</span>
+            </button>
+          </>
+        );
+      return (
+        <>
+          {growth && (
+            <>
+              <Toggle
+                title={tx('Dividir o tronco ao crescer')}
+                desc={tx('Com muitos galhos, o tronco vira dois (um saindo do outro)')}
+                checked={growth.fork === true}
+                onChange={(v) => {
+                  click();
+                  growth.setFork(v);
+                }}
+              />
+              <Toggle
+                title={tx('Árvores novas ao lado')}
+                desc={growth.allowTrees ? tx('Quando ficar grande demais, os galhos novos crescem numa árvore ligada pelas raízes') : tx('Recusado: todos os galhos ficam numa árvore só')}
+                checked={growth.allowTrees}
+                onChange={(v) => {
+                  click();
+                  growth.setAllowTrees(v);
+                }}
+              />
+              {growth.extraTrees && (
+                <div className="st-actions list">
+                  <button
+                    type="button"
+                    className="st-btn wide"
+                    onClick={() => {
+                      click();
+                      growth.mergeTrees();
+                    }}
+                  >
+                    <span>🌳 {tx('Recusar árvores extras e juntar numa só')}</span>
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+          <div className="st-actions list">
+            <button type="button" className="st-btn wide" onClick={open(arvore.shuffle)}>
+              <span>🔀 {tx('Aleatorizar galhos')}</span> <kbd>Ctrl+M</kbd>
+            </button>
+            <button
+              type="button"
+              className="st-btn wide"
+              onClick={() => {
+                click();
+                onClose();
+                arvore.openRevisions();
+              }}
+            >
+              <span>🕰️ {tx('Pontos de restauração (diários)')}</span>
+            </button>
+          </div>
+        </>
+      );
+    }
+    if (id === 'neuronios')
+      return (
+        <>
+          <Toggle
+            title={tx('Tags no mapa')}
+            desc={tx('Mostra as tags como nós ligados aos neurônios')}
+            checked={Boolean(nrView.tagNodes)}
+            onChange={(v) => {
+              click();
+              nr.setView({ tagNodes: v });
+            }}
+          />
+          <Toggle
+            title={tx('Esconder neurônios sem ligação')}
+            desc={tx('Deixa no mapa só quem está ligado a alguém')}
+            checked={Boolean(nrView.hideOrphans)}
+            onChange={(v) => {
+              click();
+              nr.setView({ hideOrphans: v });
+            }}
+          />
+        </>
+      );
+    if (id === 'notas')
+      return (
+        <>
+          <div className="st-row st-row-col">
+            <div className="st-row-text">
+              <strong>✏️ {tx('Tamanho da janela de notas')}</strong>
+              <span>{tx('Vale na próxima vez que abrir')}</span>
+            </div>
+            {sizeSeg(notesView, (v) => {
+              setNotesView(v);
+              writeLocal('nr-notes-view', v);
+            })}
+          </div>
+          <Toggle
+            title={tx('Barra de formatação escondida')}
+            desc={tx('Fica só a setinha; clicar nela mostra a barra')}
+            checked={toolbarHidden}
+            onChange={(v) => {
+              click();
+              setToolbarHidden(v);
+              try {
+                localStorage.setItem('nr-toolbar-hidden-v2', v ? '1' : '0');
+              } catch {
+                /* só não lembra */
+              }
+              window.dispatchEvent(new CustomEvent('nr-toolbar-hidden', { detail: v }));
+            }}
+          />
+          <div className="st-row st-row-col">
+            <div className="st-row-text">
+              <strong>▦ {tx('Tamanho da janela do Kanban')}</strong>
+              <span>{tx('Vale na próxima vez que abrir')}</span>
+            </div>
+            {sizeSeg(kbView, (v) => {
+              setKbView(v);
+              writeLocal('kb-view', v);
+            })}
+          </div>
+        </>
+      );
+    if (id === 'app')
+      return (
+        <>
+          {isDesktopApp && (
+            <>
+              <Toggle
+                title={tx('Manter aberto na bandeja ao fechar')}
+                desc={tx('Fechar a janela deixa o ORBE-G perto do relógio; para sair de vez use "Sair" no ícone da bandeja')}
+                checked={desk ? desk.closeToTray : true}
+                onChange={(v) => {
+                  click();
+                  setDesk({ closeToTray: v });
+                }}
+              />
+              <Toggle
+                title={tx('Iniciar junto com o PC')}
+                desc={desk && desk.canStartWithPc === false ? tx('Só funciona no app instalado') : tx('Abre escondido na bandeja quando o Windows liga')}
+                checked={desk ? desk.openAtLogin : false}
+                onChange={(v) => {
+                  click();
+                  setDesk({ openAtLogin: v });
+                }}
+              />
+            </>
+          )}
+          <div className="st-downloads">
+            <strong>⬇ {tx('Baixar o ORBE-G')}</strong>
+            <div className="st-download-btns">
+              {Object.entries(DOWNLOADS).map(([dl, d]) => (
+                <button
+                  key={dl}
+                  type="button"
+                  className={`st-download ${visitorSystem === dl ? 'mine' : ''}`}
+                  title={d.file}
+                  onClick={() => {
+                    click();
+                    downloadFor(dl);
+                  }}
+                >
+                  <span className="st-download-ico">{d.icon}</span>
+                  <span>{d.label}</span>
+                  {visitorSystem === dl && <small>{PLATFORM === dl || (dl === 'iphone' && IS_IOS_HOME) ? tx('este app') : tx('seu sistema')}</small>}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="st-download-page"
+              onClick={() => {
+                click();
+                openDownload(RELEASES_PAGE);
+              }}
+            >
+              🔗 {tx('Página de downloads e novidades')}
+            </button>
+          </div>
+          <div className="st-row">
+            <div className="st-row-text">
+              <strong>{tx('Tutorial')}</strong>
+              <span>{tx('Passeio rápido pelos 3 modos: Habilidades, Santuário e Neurônios')}</span>
+            </div>
+            <button
+              type="button"
+              className="st-btn"
+              onClick={() => {
+                click();
+                onClose();
+                startTutorial();
+              }}
+            >
+              ▶ {tx('Ver tutorial')}
+            </button>
+          </div>
+        </>
+      );
+    return null;
+  };
+
+  const current = SECTIONS.find((s) => s[0] === section);
+
   return (
     <div className="modal-backdrop" onClick={close}>
-      <div className="modal-window st-window" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-window st-window st-window-grid" onClick={(e) => e.stopPropagation()}>
         <div className="st-header">
           <div>
             <h3>⚙️ {tx('Configurações')}</h3>
-            <p>{tx('Vale para Neurônios, Santuário e Habilidades')}</p>
+            <p>{tx('Vale para todos os modos')} · v{APP_VERSION}</p>
           </div>
           <button type="button" className="st-close" onClick={close} title={tx('Fechar (Esc)')}>
             ✕
           </button>
         </div>
 
-        <div className="st-body">
-          {/* Idioma */}
-          <section className="st-section">
-            <h4>🌐 {tx('Idioma')}</h4>
-            <div className="st-langs">
-              {LANGUAGES.map((l) => (
-                <button
-                  key={l.code}
-                  type="button"
-                  className={`st-lang ${lang === l.code ? 'active' : ''}`}
-                  onClick={() => {
-                    if (lang !== l.code) click('train');
-                    setLanguage(l.code);
-                  }}
-                >
-                  <span className="st-lang-flag">{l.flag}</span>
-                  <span>{l.native}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* App de PC e tutorial */}
-          <section className="st-section">
-            <h4>💻 {tx('App de PC e tutorial')}</h4>
-            {isDesktopApp && (
-              <>
-                <Toggle
-                  title={tx('Manter aberto na bandeja ao fechar')}
-                  desc={tx('Fechar a janela deixa o ORBE-G perto do relógio; para sair de vez use "Sair" no ícone da bandeja')}
-                  checked={desk ? desk.closeToTray : true}
-                  onChange={(v) => {
-                    click();
-                    setDesk({ closeToTray: v });
-                  }}
-                />
-                <Toggle
-                  title={tx('Iniciar junto com o PC')}
-                  desc={desk && desk.canStartWithPc === false ? tx('Só funciona no app instalado') : tx('Abre escondido na bandeja quando o Windows liga')}
-                  checked={desk ? desk.openAtLogin : false}
-                  onChange={(v) => {
-                    click();
-                    setDesk({ openAtLogin: v });
-                  }}
-                />
-              </>
-            )}
-            {/* Atualização: pisca quando tem versão nova */}
-            <div className={`st-row st-update ${hasUpdate(upd) ? 'has-update' : ''}`}>
-              <div className="st-row-text">
-                <strong>
-                  {tx('Atualização')}
-                  {hasUpdate(upd) && <span className="st-update-tag">{tx('Nova versão!')}</span>}
-                </strong>
-                <span>
-                  {tx(PLATFORM_LABEL)} · v{APP_VERSION}
-                  {upd.status === 'none' && ` · ${tx('Você está na versão mais recente')}`}
-                  {upd.status === 'checking' && ` · ${tx('Procurando…')}`}
-                  {upd.status === 'error' && ` · ${tx('Não deu para verificar agora')}`}
-                  {hasUpdate(upd) && upd.version && upd.version !== 'nova' && ` → v${upd.version}`}
-                  {upd.status === 'downloading' && ` · ${tx('Baixando')} ${upd.progress || 0}%`}
-                </span>
-              </div>
-              {hasUpdate(upd) ? (
-                <button
-                  type="button"
-                  className="st-btn primary st-update-btn"
-                  onClick={() => {
-                    click('train');
-                    installUpdate();
-                  }}
-                  title={PLATFORM === 'windows' ? tx('Baixa, fecha e reinstala sozinho') : PLATFORM === 'web' ? tx('Recarrega com a versão nova') : tx('Baixa o instalador da versão nova')}
-                >
-                  ⟳ {tx('Atualizar')}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="st-btn"
-                  disabled={upd.status === 'checking' || upd.status === 'downloading'}
-                  onClick={() => {
-                    click();
-                    checkForUpdate();
-                  }}
-                >
-                  {upd.status === 'downloading' ? `⬇ ${upd.progress || 0}%` : `🔄 ${tx('Procurar')}`}
-                </button>
-              )}
-            </div>
-
-            {/* Downloads (centralizados) */}
-            <div className="st-downloads">
-              <strong>⬇ {tx('Baixar o ORBE-G')}</strong>
-              <div className="st-download-btns">
-                {Object.entries(DOWNLOADS).map(([id, d]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`st-download ${visitorSystem === id ? 'mine' : ''}`}
-                    title={d.file}
-                    onClick={() => {
-                      click();
-                      downloadFor(id);
-                    }}
-                  >
-                    <span className="st-download-ico">{d.icon}</span>
-                    <span>{d.label}</span>
-                    {visitorSystem === id && <small>{PLATFORM === id || (id === 'iphone' && IS_IOS_HOME) ? tx('este app') : tx('seu sistema')}</small>}
-                  </button>
-                ))}
-              </div>
+        {/* Atualização: sempre à vista, em cima de tudo */}
+        <div className={`st-backup st-upd-card ${hasUpdate(upd) ? 'has-update' : ''}`}>
+          <span className="st-backup-ico" aria-hidden="true">
+            ⟳
+          </span>
+          <div className="st-backup-text">
+            <strong>
+              {tx('Atualização')}
+              {hasUpdate(upd) && <span className="st-update-tag">{tx('Nova versão!')}</span>}
+            </strong>
+            <small>
+              {tx(PLATFORM_LABEL)} · v{APP_VERSION}
+              {upd.status === 'none' && ` · ${tx('Você está na versão mais recente')}`}
+              {upd.status === 'checking' && ` · ${tx('Procurando…')}`}
+              {upd.status === 'error' && ` · ${tx('Não deu para verificar agora')}`}
+              {hasUpdate(upd) && upd.version && upd.version !== 'nova' && ` → v${upd.version}`}
+              {upd.status === 'downloading' && ` · ${tx('Baixando')} ${upd.progress || 0}%`}
+            </small>
+          </div>
+          <div className="st-backup-btns">
+            {hasUpdate(upd) ? (
               <button
                 type="button"
-                className="st-download-page"
+                className="st-btn primary st-update-btn"
                 onClick={() => {
-                  click();
-                  openDownload(RELEASES_PAGE);
+                  click('train');
+                  installUpdate();
                 }}
+                title={PLATFORM === 'windows' ? tx('Baixa, fecha e reinstala sozinho') : PLATFORM === 'web' ? tx('Recarrega com a versão nova') : tx('Baixa o instalador da versão nova')}
               >
-                🔗 {tx('Página de downloads e novidades')}
+                ⟳ {tx('Atualizar')}
               </button>
-            </div>
-            <div className="st-row">
-              <div className="st-row-text">
-                <strong>{tx('Tutorial')}</strong>
-                <span>{tx('Passeio rápido pelos 3 modos: Habilidades, Santuário e Neurônios')}</span>
-              </div>
+            ) : (
               <button
                 type="button"
                 className="st-btn"
+                disabled={upd.status === 'checking' || upd.status === 'downloading'}
                 onClick={() => {
                   click();
-                  onClose();
-                  startTutorial();
+                  checkForUpdate();
                 }}
               >
-                ▶ {tx('Ver tutorial')}
+                {upd.status === 'downloading' ? `⬇ ${upd.progress || 0}%` : `🔄 ${tx('Procurar')}`}
               </button>
-            </div>
-          </section>
-
-          {/* Aparência (todos os modos) */}
-          <section className="st-section">
-            <h4>🎨 {tx('Aparência')}</h4>
-            <Toggle
-              title={tx('Modo noturno')}
-              desc={tx('Desligado: todos os temas ficam claros. Também troca o dia/noite do Santuário.')}
-              checked={ui.dark}
-              onChange={(v) => {
-                click();
-                setDark(v);
-              }}
-            />
-          </section>
-
-          {mode === 'skills' && (
-          <section className="st-section">
-            <h4>🖌️ {tx('Cores das Habilidades')}</h4>
-            <div className="st-row">
-              <div className="st-row-text">
-                <strong>{ui.visual === 'nanquim' ? tx('Cor da tinta') : tx('Tema de cores')}</strong>
-                <span>
-                  {tx('Atual')}: <em style={{ color: themeColor }}>{tx(themeName)}</em>
-                </span>
-              </div>
-              <button type="button" className="st-btn" onClick={open(onOpenTheme)}>
-                {tx('Personalizar')} <kbd>C</kbd>
-              </button>
-            </div>
-            <div className="st-row">
-              <div className="st-row-text">
-                <strong>{tx('Cor das caixas de habilidade')}</strong>
-                <span>{tx('Fundo dos cards na tela inicial')}</span>
-              </div>
-              <div className="st-segmented">
-                <button
-                  type="button"
-                  className={boxColorType !== 'theme' ? 'active' : ''}
-                  onClick={() => {
-                    click();
-                    setBoxColorType('default');
-                  }}
-                >
-                  {tx('Padrão')}
-                </button>
-                <button
-                  type="button"
-                  className={boxColorType === 'theme' ? 'active' : ''}
-                  onClick={() => {
-                    click();
-                    setBoxColorType('theme');
-                  }}
-                >
-                  {tx('Do tema')}
-                </button>
-              </div>
-            </div>
-          </section>
-          )}
-
-          {/* Opções do modo aberto */}
-          {mode === 'arvore' && (
-            <section className="st-section">
-              <h4>🏕️ {tx('Santuário')}</h4>
-              {arvore ? (
-                <>
-                  {growth && (
-                    <>
-                      <Toggle
-                        title={tx('Dividir o tronco ao crescer')}
-                        desc={tx('Com muitos galhos, o tronco vira dois (um saindo do outro)')}
-                        checked={growth.fork === true}
-                        onChange={(v) => {
-                          click();
-                          growth.setFork(v);
-                        }}
-                      />
-                      <Toggle
-                        title={tx('Árvores novas ao lado')}
-                        desc={
-                          growth.allowTrees
-                            ? tx('Quando ficar grande demais, os galhos novos crescem numa árvore ligada pelas raízes')
-                            : tx('Recusado: todos os galhos ficam numa árvore só')
-                        }
-                        checked={growth.allowTrees}
-                        onChange={(v) => {
-                          click();
-                          growth.setAllowTrees(v);
-                        }}
-                      />
-                      {growth.extraTrees && (
-                        <div className="st-actions list">
-                          <button type="button" className="st-btn wide" onClick={() => { click(); growth.mergeTrees(); }}>
-                            <span>🌳 {tx('Recusar árvores extras e juntar numa só')}</span>
-                          </button>
-                        </div>
-                      )}
-                    </>
-                  )}
-                  <div className="st-actions list">
-                    <button type="button" className="st-btn wide" onClick={open(arvore.shuffle)}>
-                      <span>🔀 {tx('Aleatorizar galhos')}</span> <kbd>Ctrl+M</kbd>
-                    </button>
-                    <button
-                      type="button"
-                      className="st-btn wide"
-                      onClick={() => {
-                        click();
-                        onClose();
-                        arvore.openRevisions();
-                      }}
-                    >
-                      <span>🕰️ {tx('Pontos de restauração (diários)')}</span>
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <p className="st-note">{tx('Carregando…')}</p>
-              )}
-            </section>
-          )}
-
-          {mode === 'neuronios' && (
-            <section className="st-section">
-              <h4>🧠 {tx('Neurônios')}</h4>
-              {neuronios ? (
-                <>
-                  <Toggle
-                    title={tx('Tags no mapa')}
-                    desc={tx('Mostra as tags como nós ligados aos neurônios')}
-                    checked={neuronios.tagNodes}
-                    onChange={(v) => {
-                      click();
-                      neuronios.setView({ tagNodes: v });
-                    }}
-                  />
-                  <Toggle
-                    title={tx('Esconder neurônios sem ligação')}
-                    desc={tx('Deixa no mapa só quem está ligado a alguém')}
-                    checked={neuronios.hideOrphans}
-                    onChange={(v) => {
-                      click();
-                      neuronios.setView({ hideOrphans: v });
-                    }}
-                  />
-                </>
-              ) : (
-                <p className="st-note">{tx('Carregando…')}</p>
-              )}
-            </section>
-          )}
-
-          {mode === 'skills' && (
-          <section className="st-section">
-            <h4>🧩 {tx('Habilidades')}</h4>
-            <label className="st-row st-toggle-row">
-              <div className="st-row-text">
-                <strong>{tx('Interligar por categoria')}</strong>
-                <span>
-                  {linkSkillsByCategory
-                    ? tx('Habilidades da mesma categoria ficam interligadas')
-                    : tx('As habilidades seguem só a ordem manual')}
-                </span>
-              </div>
-              <input
-                type="checkbox"
-                checked={!!linkSkillsByCategory}
-                onChange={() => {
-                  click();
-                  setLinkSkillsByCategory(!linkSkillsByCategory);
-                }}
-              />
-              <span className="st-switch" />
-            </label>
-            <div className="st-actions list">
-              <button type="button" className="st-btn wide" onClick={open(onOpenLayoutEditor)}>
-                <span>{tx('Organizar habilidades (ordem, ocultas e pastas)')}</span> <kbd>L</kbd>
-              </button>
-              <button type="button" className="st-btn wide" onClick={open(onOpenFolders)}>
-                <span>🗂️ {tx('Pastas')}</span> <kbd>G</kbd>
-              </button>
-            </div>
-          </section>
-          )}
-
-          {/* Dados */}
-          {/* Som: vale nos 3 modos (Neurônios, Santuário e Habilidades) */}
-          <section className="st-section">
-            <h4>🔊 {tx('Som')}</h4>
-            <Toggle
-              title={tx('Efeitos sonoros')}
-              desc={tx('Sons ao criar galhos, notas e pastas')}
-              checked={sound.enabled}
-              onChange={(v) => {
-                setSoundSettings({ enabled: v });
-                if (v) sfx.play('grow');
-              }}
-            />
-            <Toggle
-              title={tx('Som ambiente')}
-              desc={tx('Vento e pássaros')}
-              checked={sound.ambient}
-              onChange={(v) => setSoundSettings({ ambient: v })}
-            />
-            <div className="st-row">
-              <div className="st-row-text">
-                <strong>{tx('Volume')}</strong>
-              </div>
-              <input
-                className="st-range"
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={sound.volume}
-                disabled={!sound.enabled}
-                onChange={(e) => setSoundSettings({ volume: Number(e.target.value) })}
-              />
-            </div>
-          </section>
-
-          <section className="st-section">
-            <h4>💾 {tx('Dados e backup')}</h4>
-            <p className="st-note">
-              {tx('Um backup só para os três modos: Neurônios, Santuário e Habilidades de todos os perfis, com tarefas, flashcards, Pomodoro e aparência.')}
-            </p>
-            <div className="st-actions two">
-              <button type="button" className="st-btn primary" onClick={onExport}>
-                ⬇️ {tx('Fazer backup')}
-              </button>
-              <button type="button" className="st-btn" onClick={open(onImport)}>
-                ⬆️ {tx('Importar backup')}
-              </button>
-            </div>
-          </section>
-
-          {/* Atalhos */}
-          <section className="st-section">
-            <h4>⌨️ {tx('Atalhos')}</h4>
-            <button type="button" className="st-btn wide" onClick={open(onOpenCommands)}>
-              {tx('Ver os atalhos de {mode}', { mode: tx(modeName) })} →
-            </button>
-          </section>
+            )}
+          </div>
         </div>
 
-        <div className="st-footer">Feito por Ricardo Bezerra :D</div>
+        {/* Dados e backup: sempre à vista, sem abrir outra janela */}
+        <div className="st-backup">
+          <span className="st-backup-ico" aria-hidden="true">
+            💾
+          </span>
+          <div className="st-backup-text">
+            <strong>{tx('Dados e backup')}</strong>
+            <small>{tx('Um backup só para tudo: Neurônios, notas, Kanban, Santuário e Habilidades de todos os perfis, com tarefas, flashcards (com fotos e áudios), Pomodoro e aparência.')}</small>
+          </div>
+          <div className="st-backup-btns">
+            <button type="button" className="st-btn primary" onClick={onExport}>
+              ⬇️ {tx('Fazer backup')}
+            </button>
+            <button type="button" className="st-btn" onClick={open(onImport)}>
+              ⬆️ {tx('Importar backup')}
+            </button>
+          </div>
+        </div>
+
+        <div className="st-tiles">
+          {SECTIONS.map(([id, icon, name]) => (
+            <button
+              key={id}
+              type="button"
+              className={`st-tile ${section === id ? 'active' : ''}`}
+              onClick={() => {
+                click();
+                setSection(id);
+              }}
+            >
+              <span className="st-tile-ico" aria-hidden="true">
+                {icon}
+              </span>
+              <span className="st-tile-text">
+                <strong>{tx(name)}</strong>
+                <small>{summary[id]}</small>
+              </span>
+              <span className="st-tile-go" aria-hidden="true">
+                ›
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="st-footer st-footer-row">
+          <button type="button" className="st-link" onClick={open(onOpenCommands)}>
+            ⌨️ {tx('Ver os atalhos de {mode}', { mode: tx(modeName) })}
+          </button>
+          <span>Feito por Ricardo Bezerra :D</span>
+        </div>
       </div>
+
+      {/* Janela menor da categoria escolhida */}
+      {current && (
+        <div
+          className="st-sub-backdrop"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSection(null);
+          }}
+        >
+          <div className="modal-window st-window st-sub-window" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tx(current[2])}>
+            <div className="st-header">
+              <button type="button" className="st-back" onClick={() => (click(), setSection(null))} title={tx('Voltar (Esc)')} aria-label={tx('Voltar')}>
+                ‹
+              </button>
+              <h3>
+                {current[1]} {tx(current[2])}
+              </h3>
+              <button type="button" className="st-close" onClick={close} title={tx('Fechar tudo')}>
+                ✕
+              </button>
+            </div>
+            <div className="st-body st-sub-body">{renderSection(current[0])}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

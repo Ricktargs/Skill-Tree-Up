@@ -629,3 +629,43 @@ body:has(.kb-mode-full) .notes-dock { visibility: hidden; }
   0%, 30% { box-shadow: 0 0 0 3px var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
   100% { box-shadow: 0 0 0 0 transparent; background: transparent; }
 }
+
+/* botões na cor de destaque: letra que contrasta com ela (no Padrão claro o destaque é preto) */
+.kb-root .kb-nova,
+.kb-root .kb-cover-done { color: var(--theme-on-accent, #fff); }
+
+/* ---------- Bloqueio com senha (cadeado) ---------- */
+.kb-board-locked { gap: 0; }
+.kb-locked-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px dashed var(--line-strong, var(--line));
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.kb-locked-card:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: var(--accent); }
+.kb-locked-ico { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--text) 7%, transparent); font-size: 20px; flex-shrink: 0; }
+.kb-locked-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kb-locked-text strong { font-size: 1.05rem; font-family: var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-locked-text small { color: var(--muted); font-size: 0.8rem; }
+.kb-lock-open {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.kb-lock-open:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.kb-folder-lock { font-size: 0.78em; margin-right: 2px; }
+.kb-locked-folder .kb-empty-logo { background: color-mix(in srgb, var(--text) 8%, transparent); font-size: 28px; }

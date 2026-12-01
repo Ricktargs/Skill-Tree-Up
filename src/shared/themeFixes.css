@@ -12,6 +12,12 @@ html[data-ui-theme='gamificado'] {
   --opt-bg: var(--g-modal, #0f172a);
   --opt-fg: #e2e8f0;
 }
+/* Modo claro (qualquer estilo) e estilo Padrão: letra e fundo das janelas
+   soltas e dos botões do canto seguem a "tinta" e o "papel" das traduções */
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) {
+  --opt-bg: var(--nq-paper-2);
+  --opt-fg: var(--nq-ink);
+}
 html[data-ui-theme='nanquim'] {
   --theme-accent: var(--nq-accent);
   --theme-on-accent: var(--nq-paper);
@@ -250,9 +256,7 @@ html .notes-dock .top-icon-button.is-on {
   body:has(.ui-dialog-backdrop) .notes-dock,
   body:has(.np-panel) .notes-dock { display: none !important; }
 }
-/* painel de notas aberto: só o ✒️ fica (para fechar), sem cobrir o painel */
-body:has(.np-panel) .notes-dock .dock-tasks,
-body:has(.np-panel) .notes-dock .dock-flash { display: none !important; }
+/* (PC) com o painel de notas aberto, Tarefas e Flashcards continuam à mão */
 
 /* ---------- Menu do botão direito (em todo o programa) ---------- */
 .orbe-ctx {
@@ -449,3 +453,28 @@ body:has(.full-screen-edit) #root .app-screen { z-index: 9600 !important; }
   transition: opacity 0.15s, background 0.15s;
 }
 .skill-size-btn:hover { opacity: 1; background: color-mix(in srgb, var(--theme-accent, #38bdf8) 18%, transparent); }
+
+/* =========================================================
+   GERENCIADOR DE JANELAS: alças para mudar o tamanho e cursor de mover
+   ========================================================= */
+.wm-window > [class*='header'] { cursor: move; }
+.wm-window > [class*='header'] :is(button, input, select, textarea, a, label) { cursor: pointer; }
+.wm-resize { position: absolute; z-index: 6; touch-action: none; }
+.wm-resize.wm-r { top: 14px; right: 0; bottom: 14px; width: 8px; cursor: ew-resize; }
+.wm-resize.wm-b { left: 14px; right: 14px; bottom: 0; height: 8px; cursor: ns-resize; }
+.wm-resize.wm-rb {
+  right: 2px;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  opacity: 0.45;
+  background:
+    linear-gradient(135deg, transparent 50%, currentColor 50%, currentColor 58%, transparent 58%, transparent 70%, currentColor 70%, currentColor 78%, transparent 78%);
+  border-bottom-right-radius: 10px;
+}
+.wm-resize.wm-rb:hover, .wm-resize.wm-r:hover, .wm-resize.wm-b:hover { opacity: 1; background-color: color-mix(in srgb, var(--theme-accent, #38bdf8) 25%, transparent); }
+/* janela movida: o conteúdo rola dentro dela se ficar menor */
+.wm-window.wm-moved { overflow: auto; }
+body.wm-moving, body.wm-moving * { cursor: move !important; user-select: none !important; }
+body.wm-resizing, body.wm-resizing * { user-select: none !important; }

@@ -88,7 +88,7 @@
 .th-tab.active {
   border-color: var(--th-accent);
   background: var(--th-accent);
-  color: #fff;
+  color: var(--theme-on-accent, #fff);
   box-shadow: 0 0 12px color-mix(in srgb, var(--th-accent) 40%, transparent);
 }
 
@@ -327,7 +327,7 @@
 .th-btn.primary {
   background: var(--th-accent);
   border-color: var(--th-accent);
-  color: #fff;
+  color: var(--theme-on-accent, #fff);
 }
 
 .th-btn.primary:hover { filter: brightness(1.1); }
@@ -646,3 +646,84 @@
 .th-simple .th-check,
 .th-simple .th-edit-badge,
 .th-simple .th-fav-badge { position: absolute; top: 6px; right: 8px; left: auto; bottom: auto; }
+
+/* =========================================================
+   ESTILO: Padrão (limpo) ou Gameficado (temas de jogo)
+   ========================================================= */
+.th-styles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.th-style {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--th-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.th-style:hover { background: rgba(255, 255, 255, 0.08); }
+.th-style.active { border-color: var(--th-accent); background: color-mix(in srgb, var(--th-accent) 12%, transparent); }
+.th-style-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.th-style-text strong { font-size: 0.98rem; }
+.th-style-text small { font-size: 0.76rem; color: #94a3b8; }
+/* miniatura de cada estilo: três "linhas" de interface */
+.th-style-preview {
+  flex-shrink: 0;
+  width: 64px;
+  height: 46px;
+  border-radius: 9px;
+  padding: 7px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.th-style-preview i { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.55); }
+.th-style-preview i:nth-child(2) { width: 70%; opacity: 0.6; }
+.th-style-preview i:nth-child(3) { width: 45%; opacity: 0.35; }
+
+/* opções do Padrão */
+.th-padrao { display: flex; flex-direction: column; gap: 14px; padding: 4px 2px; }
+.th-padrao-row { display: flex; flex-direction: column; gap: 8px; }
+.th-padrao-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #94a3b8; }
+.th-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); align-self: flex-start; }
+.th-seg button {
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.th-seg button.active { background: rgba(255, 255, 255, 0.12); color: #f8fafc; }
+.th-accents { display: flex; flex-wrap: wrap; gap: 8px; }
+.th-accent {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--th-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.th-accent:hover { background: rgba(255, 255, 255, 0.09); }
+.th-accent.active { border-color: var(--th-accent); color: #f8fafc; }
+.th-accent span { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); }
+.th-accent small { font-size: 0.84rem; }
+@media (max-width: 640px) {
+  .th-styles { grid-template-columns: 1fr; }
+}
+
+/* Padrão: a janela fica do tamanho do conteúdo (sem espaço vazio) */
+.th-window.th-window-compact { min-height: 0; width: 720px !important; }

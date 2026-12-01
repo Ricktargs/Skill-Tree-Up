@@ -24,6 +24,9 @@ import './shared/modeThemes.css'
 import './shared/themeFixes.css'
 // Lobby das Habilidades + quadro de nível do editor
 import './shared/lobbyPolish.css'
+// Estilo Padrão (limpo): sem os brilhos coloridos do visual de jogo
+import './shared/padrao.generated.css'
+import './shared/padrao.css'
 // Celular: janelas compactas (retrato e paisagem) — sempre por último
 import './mobile.css'
 import { installNanquimInline } from './shared/nanquimInline.js'
@@ -38,6 +41,9 @@ import { installSwatchHints } from './shared/swatchHints.js'
 installSwatchHints()
 import { installGlobalContextMenu } from './shared/globalContextMenu.js'
 installGlobalContextMenu()
+// Todas as janelas: arrastar, mudar o tamanho e vir para frente ao clicar
+import { installWindowManager } from './shared/windowManager.js'
+installWindowManager()
 import UpdatePopup from './shared/UpdatePopup.jsx'
 // skins: no npm run dev, __orbeExportSkins() gera public/skins/_originais
 if (import.meta.env.DEV) import('./shared/skinsExport.jsx').then((m) => { window.__orbeExportSkins = m.exportOriginalSkins })

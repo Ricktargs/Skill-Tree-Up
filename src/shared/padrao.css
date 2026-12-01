@@ -1,0 +1,21 @@
+/* =========================================================
+   ESTILO PADRÃO — retoques à mão
+   As cores vêm das traduções (light.generated.css, que vale no
+   claro e no Padrão) e os brilhos saem em padrao.generated.css.
+   Aqui ficam só os detalhes de "cara de jogo" que não são cor.
+   ========================================================= */
+
+/* títulos dos modos: sem letras espaçadas de placar */
+html[data-ui-style='padrao'] .arvore-root .top-center h1 {
+  letter-spacing: 0.5px;
+  font-weight: 700;
+}
+
+/* Botão principal das Configurações (ex.: "Fazer backup"): a tradução de
+   cores do .st-btn tem mais força e apagava o fundo colorido dele */
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .st-btn.primary,
+:is(html[data-ui-light='true'], html[data-ui-style='padrao']) .st-btn.primary:hover {
+  background: var(--st-accent);
+  border-color: var(--st-accent);
+  color: var(--theme-on-accent, var(--g-on-accent, #fff));
+}

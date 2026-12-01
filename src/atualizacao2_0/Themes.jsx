@@ -2,31 +2,11 @@ import React, { useState, useEffect } from 'react';
 import './Themes.css';
 import { tx, useLanguage } from '../i18n/index.jsx';
 import { THEME_CATEGORIES, makeTheme, findCategoryOf, getThemeById } from './Themes.js';
-import { useUiTheme, setVisual, setNanquimTheme } from '../shared/uiTheme.js';
-import { NANQUIM_THEMES } from '../shared/nanquimThemes.js';
+import { useUiTheme, setStyle, setPadraoAccent, setDark, PADRAO_ACCENTS } from '../shared/uiTheme.js';
 
 // Degradê de verdade de um tema do Gameficado (cor de destaque → borda → fundo)
 const themeGradient = (t) =>
   `linear-gradient(145deg, ${t.color} 0%, ${t.border || t.color} 45%, ${t.boxBg || t.modalBg || '#0b0f1a'} 75%, ${t.modalBg || '#0b0f1a'} 100%)`;
-
-// Tema do Nanquim: só a cor, o nome e a descrição
-function NanquimCard({ theme, palette, accent, active, onClick }) {
-  return (
-    <button type="button" className={`th-card th-simple ${active ? 'active' : ''}`} onClick={onClick}>
-      <span
-        className="th-swatch"
-        style={{
-          background: `linear-gradient(145deg, ${accent} 0%, ${palette.foliage2 || accent} 38%, ${palette.paper3 || palette.bg} 72%, ${palette.paper} 100%)`
-        }}
-      />
-      <span className="th-text">
-        <span className="th-name">{tx(theme.name)}</span>
-        <small className="th-desc">{tx(theme.desc)}</small>
-      </span>
-      {active && <span className="th-check">✓</span>}
-    </button>
-  );
-}
 
 // Quantas categorias aparecem antes do botão "+"
 const VISIBLE_CATEGORIES = 3;
@@ -74,8 +54,8 @@ export function ThemeModal({
 }) {
   useLanguage();
   const ui = useUiTheme();
-  // só existe o visual Gameficado
-  const family = 'gamificado';
+  // Estilo: Padrão (limpo, preto e branco) ou Gameficado (catálogo de jogo)
+  const family = ui.style;
   const setFamily = () => {};
   const [category, setCategory] = useState(() => findCategoryOf(currentTheme, customThemes));
   const [expanded, setExpanded] = useState(false);
@@ -184,7 +164,7 @@ export function ThemeModal({
 
   return (
     <div className="modal-backdrop" onClick={close}>
-      <div className="modal-window th-window" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal-window th-window ${family === 'padrao' ? 'th-window-compact' : ''}`} onClick={(e) => e.stopPropagation()}>
         {/* Cabeçalho */}
         <div className="th-header">
           <div>
@@ -207,6 +187,104 @@ export function ThemeModal({
             </button>
           </div>
         </div>
+
+        {/* Estilo do programa */}
+        <div className="th-styles" role="radiogroup" aria-label={tx('Estilo')}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={family === 'padrao'}
+            className={`th-style ${family === 'padrao' ? 'active' : ''}`}
+            onClick={() => {
+              click('train');
+              setStyle('padrao');
+            }}
+          >
+            {/* cores fixas de propósito (prévia): ficam no próprio elemento */}
+            <span className="th-style-preview" aria-hidden="true" style={{ background: 'linear-gradient(135deg, #18181b 0 50%, #f4f4f5 50% 100%)', borderColor: '#71717a' }}>
+              <i style={{ background: '#a1a1aa' }} />
+              <i style={{ background: '#a1a1aa' }} />
+              <i style={{ background: '#a1a1aa' }} />
+            </span>
+            <span className="th-style-text">
+              <strong>{tx('Padrão')}</strong>
+              <small>{tx('Limpo, em preto e branco')}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={family === 'gamificado'}
+            className={`th-style ${family === 'gamificado' ? 'active' : ''}`}
+            onClick={() => {
+              click('train');
+              setStyle('gamificado');
+            }}
+          >
+            <span className="th-style-preview th-style-game" aria-hidden="true" style={{ background: themeGradient(getThemeById(currentTheme, customThemes)) }}>
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="th-style-text">
+              <strong>{tx('Gameficado')}</strong>
+              <small>{tx('Temas de jogo: neon, cosmos, reinos…')}</small>
+            </span>
+          </button>
+        </div>
+
+        {family === 'padrao' && (
+          <div className="th-padrao">
+            <div className="th-padrao-row">
+              <span className="th-padrao-label">{tx('Modo')}</span>
+              <div className="th-seg">
+                <button
+                  type="button"
+                  className={ui.dark ? 'active' : ''}
+                  onClick={() => {
+                    click();
+                    setDark(true);
+                  }}
+                >
+                  🌙 {tx('Noturno')}
+                </button>
+                <button
+                  type="button"
+                  className={!ui.dark ? 'active' : ''}
+                  onClick={() => {
+                    click();
+                    setDark(false);
+                  }}
+                >
+                  ☀️ {tx('Claro')}
+                </button>
+              </div>
+            </div>
+            <div className="th-padrao-row">
+              <span className="th-padrao-label">{tx('Cor de destaque')}</span>
+              <div className="th-accents">
+                {PADRAO_ACCENTS.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className={`th-accent ${ui.accent === a.id ? 'active' : ''}`}
+                    onClick={() => {
+                      click('train');
+                      setPadraoAccent(a.id);
+                    }}
+                    title={tx(a.name)}
+                    aria-label={tx(a.name)}
+                    aria-pressed={ui.accent === a.id}
+                  >
+                    <span style={{ background: ui.dark ? a.dark : a.light }} />
+                    <small>{tx(a.name)}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="th-hint">{tx('O fundo continua neutro; o destaque aparece nos botões, seleções e links.')}</p>
+          </div>
+        )}
 
         {family === 'gamificado' && (
         <>
@@ -348,7 +426,7 @@ export function ThemeModal({
               <ThemeCard
                 key={theme.id}
                 theme={theme}
-                active={ui.visual === 'gamificado' && currentTheme === theme.id}
+                active={ui.style === 'gamificado' && currentTheme === theme.id}
                 editing={isEditMode && theme.custom}
                 favorite={isFavorite(theme.id)}
                 onContextMenu={(e) => openMenu(e, theme)}
@@ -361,7 +439,7 @@ export function ThemeModal({
                   }
                   click('train');
                   setCurrentTheme(theme.id);
-                  setVisual('gamificado');
+                  setStyle('gamificado');
                 }}
               />
             ))}
@@ -390,7 +468,7 @@ export function ThemeModal({
                 onClick={() => {
                   click('train');
                   setCurrentTheme(menu.theme.id);
-                  setVisual('gamificado');
+                  setStyle('gamificado');
                   setMenu(null);
                 }}
               >

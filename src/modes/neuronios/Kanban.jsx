@@ -13,6 +13,7 @@ import EmojiPicker from './EmojiPicker.jsx';
 import { useIsMobile, useWindowSizes } from '../../shared/useFloatingWindow.js';
 import WindowSizes from '../../shared/WindowSizes.jsx';
 import { sfx } from '../arvore/lib/sound.js';
+import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLocker, relockId, relockScope, useLocks } from '../../shared/locks.js';
 
 // =========================================================
 // KANBAN (K) — quadros no estilo do Notion, feitos das suas notas
@@ -178,8 +179,13 @@ function CardCover({ url, note, adjusting, onAdjustEnd, onSave, gallery }) {
   );
 }
 
+// O que está sendo arrastado agora, visto por TODOS os quadros
+// (assim uma página pode ir de um quadro para outro)
+const kbDrag = { current: null }; // { kind: 'card' | 'group', id, boardId }
+
 // ---------- Linha da visualização em lista ----------
-function ListRow({ note, group, onOpen, onMenu }) {
+function ListRow({ note, group, onOpen, onMenu, locked }) {
+  if (locked) note = { ...note, title: 'Nota bloqueada', emoji: '🔒', cover: null, tags: [] };
   return (
     <div
       className="kb-list-row"
@@ -222,7 +228,9 @@ function ListRow({ note, group, onOpen, onMenu }) {
 }
 
 // ---------- Cartão ----------
-function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, dragProps, gallery, groupName, adjusting, onAdjust, onAdjustEnd, onSaveCover }) {
+function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, dragProps, gallery, groupName, adjusting, onAdjust, onAdjustEnd, onSaveCover, locked }) {
+  // nota com cadeado (dela ou da pasta): sem título nem capa até abrir com a senha
+  if (locked) note = { ...note, title: 'Nota bloqueada', emoji: '🔒', cover: null };
   const cover = useMediaUrl(note.cover || null);
   return (
     <div
@@ -315,7 +323,42 @@ const shortDate = (iso) => {
 };
 
 // ---------- Quadro ----------
-function Board({ board, store, index, total, boardFolders = [] }) {
+function Board(props) {
+  useLocks();
+  // quadro trancado: só o nome e o cadeado até digitar a senha
+  if (isClosed(props.board)) return <LockedBoard board={props.board} />;
+  return <OpenBoard {...props} />;
+}
+
+function LockedBoard({ board }) {
+  const open = async () => {
+    if (await askUnlock(board, 'o quadro', 'kb')) sfx.play('open');
+  };
+  return (
+    <section className="kb-board kb-board-locked" data-board-id={board.id}>
+      <button
+        type="button"
+        className="kb-locked-card"
+        onClick={open}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          open();
+        }}
+        title="Clique e digite a senha para ver o quadro"
+      >
+        <span className="kb-locked-ico" aria-hidden="true">
+          🔒
+        </span>
+        <span className="kb-locked-text">
+          <strong>{board.title}</strong>
+          <small>Quadro bloqueado · clique para desbloquear</small>
+        </span>
+      </button>
+    </section>
+  );
+}
+
+function OpenBoard({ board, store, index, total, boardFolders = [] }) {
   const { byId } = store;
   const update = (fn) => store.setBoards((bs) => bs.map((b) => (b.id === board.id ? fn(b) : b)));
   const [query, setQuery] = useState('');
@@ -327,8 +370,17 @@ function Board({ board, store, index, total, boardFolders = [] }) {
   const [adjustId, setAdjustId] = useState(null); // capa sendo ajustada
   const [drag, setDrag] = useState(null); // { kind: 'card'|'group', id }
   const [dropAt, setDropAt] = useState(null); // { groupId, beforeId|null } ou { group: id, side }
-  const dragRef = useRef(null);
+  const dragRef = kbDrag;
   const fileRef = useRef(null);
+  // terminou um arrastar em qualquer quadro: apaga as marcas de onde ia cair
+  useEffect(() => {
+    const on = () => {
+      setDrag(null);
+      setDropAt(null);
+    };
+    window.addEventListener('kb-drag-end', on);
+    return () => window.removeEventListener('kb-drag-end', on);
+  }, []);
   const coverFor = useRef(null);
 
   const groups = board.groups || [];
@@ -354,7 +406,9 @@ function Board({ board, store, index, total, boardFolders = [] }) {
     update((b) => ({ ...b, cards: [...(b.cards || []).filter((c) => c.noteId !== noteId), { noteId, groupId }] }));
     sfx.play('drop');
   };
-  const moveCard = (noteId, groupId, beforeId) => {
+  const moveCard = (noteId, groupId, beforeId, fromBoardId = board.id) => {
+    // veio de outro quadro: sai de lá
+    if (fromBoardId !== board.id) store.setBoards((bs) => bs.map((b) => (b.id === fromBoardId ? { ...b, cards: (b.cards || []).filter((c) => c.noteId !== noteId) } : b)));
     update((b) => {
       const rest = (b.cards || []).filter((c) => c.noteId !== noteId);
       const card = { noteId, groupId };
@@ -426,12 +480,13 @@ function Board({ board, store, index, total, boardFolders = [] }) {
     dragRef.current = null;
     setDrag(null);
     setDropAt(null);
+    window.dispatchEvent(new Event('kb-drag-end'));
   };
   const cardDrag = (noteId) => ({
     draggable: true,
     onDragStart: (e) => {
       e.stopPropagation();
-      dragRef.current = { kind: 'card', id: noteId };
+      dragRef.current = { kind: 'card', id: noteId, boardId: board.id };
       e.dataTransfer.effectAllowed = 'move';
       try {
         e.dataTransfer.setData('text/plain', noteId);
@@ -448,7 +503,7 @@ function Board({ board, store, index, total, boardFolders = [] }) {
       e.stopPropagation();
       const r = e.currentTarget.getBoundingClientRect();
       const card = (board.cards || []).find((c) => c.noteId === noteId);
-      if (!card || d.id === noteId) return;
+      if (!card || (d.id === noteId && d.boardId === board.id)) return;
       const list = cardsOf(card.groupId);
       const i = list.findIndex((c) => c.noteId === noteId);
       const before = e.clientY < r.top + r.height / 2 ? noteId : (list[i + 1] || {}).noteId || null;
@@ -459,18 +514,18 @@ function Board({ board, store, index, total, boardFolders = [] }) {
       if (!d || d.kind !== 'card') return;
       e.preventDefault();
       e.stopPropagation();
-      if (dropAt) moveCard(d.id, dropAt.groupId, dropAt.beforeId === d.id ? null : dropAt.beforeId);
+      if (dropAt) moveCard(d.id, dropAt.groupId, dropAt.beforeId === d.id ? null : dropAt.beforeId, d.boardId);
       endDrag();
     }
   });
   const columnDrop = (gid) => ({
     onDragOver: (e) => {
       const d = dragRef.current;
-      if (!d) return;
+      if (!d || (d.kind === 'group' && d.boardId !== board.id)) return;
       e.preventDefault();
       if (d.kind === 'card') {
         setDropAt((cur) => (cur && cur.groupId === gid ? cur : { groupId: gid, beforeId: null }));
-      } else if (d.kind === 'group' && d.id !== gid) {
+      } else if (d.kind === 'group' && d.id !== gid && d.boardId === board.id) {
         const r = e.currentTarget.getBoundingClientRect();
         const side = e.clientX < r.left + r.width / 2 ? 'before' : 'after';
         setDropAt((cur) => (cur && cur.group === gid && cur.side === side ? cur : { group: gid, side }));
@@ -480,8 +535,8 @@ function Board({ board, store, index, total, boardFolders = [] }) {
       const d = dragRef.current;
       if (!d) return;
       e.preventDefault();
-      if (d.kind === 'card') moveCard(d.id, gid, dropAt && dropAt.groupId === gid ? dropAt.beforeId : null);
-      else if (d.kind === 'group' && d.id !== gid && dropAt && dropAt.group === gid) {
+      if (d.kind === 'card') moveCard(d.id, gid, dropAt && dropAt.groupId === gid ? dropAt.beforeId : null, d.boardId);
+      else if (d.kind === 'group' && d.boardId === board.id && d.id !== gid && dropAt && dropAt.group === gid) {
         const without = groups.filter((g) => g.id !== d.id);
         const i = without.findIndex((g) => g.id === gid);
         moveGroup(d.id, dropAt.side === 'before' ? i : i + 1);
@@ -493,7 +548,7 @@ function Board({ board, store, index, total, boardFolders = [] }) {
   const groupDrag = (gid) => ({
     draggable: !renamingGroup,
     onDragStart: (e) => {
-      dragRef.current = { kind: 'group', id: gid };
+      dragRef.current = { kind: 'group', id: gid, boardId: board.id };
       e.dataTransfer.effectAllowed = 'move';
       try {
         e.dataTransfer.setData('text/plain', gid);
@@ -572,7 +627,7 @@ function Board({ board, store, index, total, boardFolders = [] }) {
       color: g ? g.color : '#8b8b8b',
       gallery,
       groupName: g && g.name,
-      dragging: drag && drag.kind === 'card' && drag.id === c.noteId,
+      dragging: drag && drag.kind === 'card' && drag.id === c.noteId && (!kbDrag.current || kbDrag.current.boardId === board.id),
       dropClass: !gallery && dropAt && dropAt.beforeId === c.noteId && drag && drag.id !== c.noteId ? 'drop-before' : '',
       onOpen: () => {
         sfx.play('tick');
@@ -587,6 +642,7 @@ function Board({ board, store, index, total, boardFolders = [] }) {
         sfx.play('tick');
       },
       onSaveCover: (fields) => store.updateNote(c.noteId, fields),
+      locked: Boolean(noteLocker(byId.get(c.noteId), store.folders || [])),
       dragProps: gallery ? {} : cardDrag(c.noteId)
     };
   };
@@ -623,7 +679,28 @@ function Board({ board, store, index, total, boardFolders = [] }) {
 
   return (
     <section className="kb-board" data-board-id={board.id}>
-      <div className="kb-board-head">
+      <div
+        className="kb-board-head"
+        onContextMenu={(e) => {
+          if (e.target.closest('input, textarea')) return;
+          e.preventDefault();
+          setMenu({ kind: 'board', id: board.id, x: e.clientX, y: e.clientY });
+        }}
+      >
+        {board.lock && (
+          <button
+            type="button"
+            className="kb-lock-open"
+            onClick={() => {
+              relockId(board.id);
+              sfx.play('tick');
+            }}
+            title="Quadro com senha (aberto agora) · clique para trancar"
+            aria-label="Trancar o quadro"
+          >
+            🔓
+          </button>
+        )}
         {title !== null ? (
           <input
             className="kb-title-input"
@@ -762,6 +839,7 @@ function Board({ board, store, index, total, boardFolders = [] }) {
               <ListRow
                 key={c.noteId}
                 note={note}
+                locked={Boolean(noteLocker(note, store.folders || []))}
                 group={g}
                 onOpen={() => {
                   sfx.play('tick');
@@ -1022,6 +1100,49 @@ function Board({ board, store, index, total, boardFolders = [] }) {
           <button type="button" onClick={() => (setTitle(board.title), setMenu(null))}>
             ✎ Renomear quadro
           </button>
+          {!board.lock ? (
+            <button
+              type="button"
+              onClick={async () => {
+                setMenu(null);
+                const lock = await askNewLock(board, 'o quadro');
+                if (!lock) return;
+                update((b) => ({ ...b, lock }));
+                relockId(board.id);
+                sfx.play('tick');
+              }}
+            >
+              🔒 Bloquear
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  relockId(board.id);
+                  setMenu(null);
+                  sfx.play('tick');
+                }}
+              >
+                🔒 Trancar agora
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setMenu(null);
+                  if (!(await askRemoveLock(board, 'do quadro'))) return;
+                  update((b) => {
+                    const copy = { ...b };
+                    delete copy.lock;
+                    return copy;
+                  });
+                  sfx.play('tick');
+                }}
+              >
+                🔓 Tirar o bloqueio
+              </button>
+            </>
+          )}
           <button type="button" disabled={index === 0} onClick={() => (store.setBoards((bs) => { const l = [...bs]; l.splice(index - 1, 0, l.splice(index, 1)[0]); return l; }), setMenu(null))}>
             ↑ Subir quadro
           </button>
@@ -1054,6 +1175,9 @@ export default function Kanban() {
   const store = useNeuronios();
   const boards = store.boards;
   const dark = useUiTheme().dark;
+  useLocks();
+  // fechou o Kanban: o que foi desbloqueado nele volta a ficar trancado
+  useEffect(() => () => relockScope('kb'), []);
   const isMobile = useIsMobile();
   const panelRef = useRef(null);
   const win = useWindowSizes({ windowKey: 'kb-window', viewKey: 'kb-view', isMobile, panelRef, small: { width: 760, height: 580 } });
@@ -1100,12 +1224,27 @@ export default function Kanban() {
       /* só não lembra */
     }
   };
-  const activeFolder = folder === 'all' || boardFolders.some((f) => f.id === folder) ? folder : 'all';
+  // quadros com senha (deles ou da pasta) não aparecem em "Todos"
+  const folderOfBoard = (b) => boardFolders.find((f) => f.id === b.folderId) || null;
+  const hasLock = (b) => Boolean(b.lock || (folderOfBoard(b) && folderOfBoard(b).lock));
+  // quadros bloqueados sem pasta ficam na aba "🔒 Bloqueados"
+  const lockedLoose = boards.filter((b) => b.lock && !folderOfBoard(b));
+  const activeFolder = folder === 'all' || boardFolders.some((f) => f.id === folder) || (folder === 'locked' && lockedLoose.length) ? folder : 'all';
+  const activeFolderObj = boardFolders.find((f) => f.id === activeFolder) || null;
+  const folderClosed = isClosed(activeFolderObj);
   const [renamingFolder, setRenamingFolder] = useState(null); // { id, name }
   const [folderMenu, setFolderMenu] = useState(null); // { id, x, y }
   const [folderEmoji, setFolderEmoji] = useState(null); // { id, x, y } — escolhendo o emoji da pasta
   const [dropFolder, setDropFolder] = useState(null); // aba sob o quadro arrastado
-  const shown = boards.filter((b) => (activeFolder === 'all' ? true : activeFolder === 'none' ? !b.folderId || !boardFolders.some((f) => f.id === b.folderId) : b.folderId === activeFolder));
+  const shown = folderClosed
+    ? []
+    : boards.filter((b) => (activeFolder === 'all' ? !hasLock(b) : activeFolder === 'locked' ? b.lock && !folderOfBoard(b) : b.folderId === activeFolder));
+  const openFolderTab = async (f) => {
+    if (!f || !isClosed(f)) return true;
+    const ok = await askUnlock(f, 'a pasta', 'kb');
+    if (ok) sfx.play('open');
+    return ok;
+  };
   useEffect(() => {
     const on = (e) => {
       setFolder('all');
@@ -1181,9 +1320,9 @@ export default function Kanban() {
       {/* Pastas de quadros: linha própria logo abaixo do título */}
       <div className="kb-folder-row">
         <nav className="kb-folders" aria-label="Pastas de quadros">
-          {[{ id: 'all', name: 'Todos' }, ...boardFolders].map((f) => {
-            const real = f.id !== 'all' && f.id !== 'none';
-            const count = f.id === 'all' ? boards.length : f.id === 'none' ? boards.filter((b) => !b.folderId || !boardFolders.some((x) => x.id === b.folderId)).length : boards.filter((b) => b.folderId === f.id).length;
+          {[{ id: 'all', name: 'Todos' }, ...boardFolders, ...(lockedLoose.length ? [{ id: 'locked', name: 'Bloqueados', virtual: true }] : [])].map((f) => {
+            const real = f.id !== 'all' && f.id !== 'none' && !f.virtual;
+            const count = f.id === 'all' ? boards.filter((b) => !hasLock(b)).length : f.id === 'locked' ? lockedLoose.length : boards.filter((b) => b.folderId === f.id).length;
             if (renamingFolder && renamingFolder.id === f.id)
               return (
                 <input
@@ -1211,14 +1350,15 @@ export default function Kanban() {
               <button
                 key={f.id}
                 type="button"
-                className={`kb-folder ${activeFolder === f.id ? 'on' : ''} ${dropFolder === f.id ? 'drop' : ''}`}
+                className={`kb-folder ${activeFolder === f.id ? 'on' : ''} ${dropFolder === f.id ? 'drop' : ''} ${f.lock || f.virtual ? 'locked' : ''}`}
                 onClick={() => {
                   setFolder(f.id);
                   sfx.play('tick');
+                  if (real) openFolderTab(f);
                 }}
                 onDoubleClick={() => real && setRenamingFolder({ id: f.id, name: f.name })}
                 onDragOver={(e) => {
-                  if (f.id === 'all' || ![...(e.dataTransfer.types || [])].includes('application/x-kb-board')) return;
+                  if (f.id === 'all' || f.virtual || ![...(e.dataTransfer.types || [])].includes('application/x-kb-board')) return;
                   e.preventDefault();
                   e.dataTransfer.dropEffect = 'move';
                   if (dropFolder !== f.id) setDropFolder(f.id);
@@ -1227,7 +1367,7 @@ export default function Kanban() {
                 onDrop={(e) => {
                   const id = e.dataTransfer.getData('application/x-kb-board');
                   setDropFolder(null);
-                  if (!id || f.id === 'all') return;
+                  if (!id || f.id === 'all' || f.virtual) return;
                   e.preventDefault();
                   store.setBoards((bs) => bs.map((b) => (b.id === id ? { ...b, folderId: f.id === 'none' ? null : f.id } : b)));
                   sfx.play('drop');
@@ -1239,9 +1379,14 @@ export default function Kanban() {
                 }}
                 title={real ? 'Duplo clique renomeia · botão direito: mais opções' : undefined}
               >
+                {(f.lock || f.virtual) && (
+                  <span className="kb-folder-lock" aria-label={isClosed(f) ? 'Bloqueada' : 'Com senha (aberta)'}>
+                    {f.virtual || isClosed(f) ? '🔒' : '🔓'}
+                  </span>
+                )}
                 {real && f.emoji ? <span className="kb-folder-emoji">{f.emoji}</span> : null}
                 {f.name}
-                <small>{count}</small>
+                <small>{isClosed(f) ? '' : count}</small>
               </button>
             );
           })}
@@ -1251,16 +1396,26 @@ export default function Kanban() {
         </nav>
       </div>
       <div className="kb-scroll">
+        {folderClosed && (
+          <div className="kb-empty kb-locked-folder">
+            <div className="kb-empty-logo">🔒</div>
+            <h2>A pasta “{activeFolderObj.name}” está bloqueada</h2>
+            <p>Digite a senha para ver os quadros dela.</p>
+            <button type="button" className="btn btn-primary" onClick={() => openFolderTab(activeFolderObj)}>
+              🔓 Desbloquear
+            </button>
+          </div>
+        )}
         {shown.map((b) => (
           <Board key={b.id} board={b} store={store} index={boards.indexOf(b)} total={boards.length} boardFolders={boardFolders} />
         ))}
-        {boards.length > 0 && !shown.length && (
+        {boards.length > 0 && !shown.length && !folderClosed && (
           <div className="kb-empty">
             <div className="kb-empty-logo">📁</div>
-            <h2>Esta pasta ainda não tem quadros</h2>
-            <p>Crie um quadro aqui ou mova um quadro para cá pelo ⋯ dele.</p>
+            <h2>{activeFolder === 'all' ? 'Nenhum quadro aberto aqui' : 'Esta pasta ainda não tem quadros'}</h2>
+            <p>{activeFolder === 'all' ? 'Quadros com senha não aparecem em “Todos”: ficam na pasta deles (🔒).' : 'Crie um quadro aqui ou mova um quadro para cá pelo ⋯ dele.'}</p>
             <button type="button" className="btn btn-primary" onClick={addBoard}>
-              ＋ Novo quadro nesta pasta
+              ＋ {activeFolder === 'all' ? 'Novo quadro' : 'Novo quadro nesta pasta'}
             </button>
           </div>
         )}
@@ -1291,6 +1446,54 @@ export default function Kanban() {
                 <button type="button" onClick={() => (setRenamingFolder({ id: f.id, name: f.name }), setFolderMenu(null))}>
                   ✎ Renomear
                 </button>
+                {!f.lock ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setFolderMenu(null);
+                      const lock = await askNewLock(f, 'a pasta');
+                      if (!lock) return;
+                      store.setBoardFolders((fs) => fs.map((x) => (x.id === f.id ? { ...x, lock } : x)));
+                      relockId(f.id);
+                      sfx.play('tick');
+                    }}
+                  >
+                    🔒 Bloquear
+                  </button>
+                ) : (
+                  <>
+                    {isUnlocked(f.id) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          relockId(f.id);
+                          setFolderMenu(null);
+                          sfx.play('tick');
+                        }}
+                      >
+                        🔒 Trancar agora
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setFolderMenu(null);
+                        if (!(await askRemoveLock(f, 'da pasta'))) return;
+                        store.setBoardFolders((fs) =>
+                          fs.map((x) => {
+                            if (x.id !== f.id) return x;
+                            const copy = { ...x };
+                            delete copy.lock;
+                            return copy;
+                          })
+                        );
+                        sfx.play('tick');
+                      }}
+                    >
+                      🔓 Tirar o bloqueio
+                    </button>
+                  </>
+                )}
                 <button type="button" onClick={() => (setFolderEmoji({ id: f.id, x: folderMenu.x, y: folderMenu.y }), setFolderMenu(null))}>
                   ☺ {f.emoji ? 'Trocar o emoji' : 'Colocar um emoji'}
                 </button>

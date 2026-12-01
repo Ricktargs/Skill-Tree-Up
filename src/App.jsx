@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { registerModeActions } from './shared/modeBridge.js';
 import { getMode, isSkillsMode, useMode } from './modes/modeState.js';
-import { useUiTheme, toggleDark } from './shared/uiTheme.js';
-import { lightAccent, lightVars } from './shared/lightTheme.js';
+import { useUiTheme, toggleDark, getPadraoAccent } from './shared/uiTheme.js';
+import { accentLight, lightVars, darkNeutralVars } from './shared/lightTheme.js';
 import { tx } from './i18n/index.jsx';
 import { useGameData, PRESET_DECKS, getXpNeededForLevel, getGameDayKey } from './hooks/useGameData';
 import EmojiPicker from './shared/EmojiPickerPT.jsx';
@@ -22,7 +22,7 @@ import { registerAppActions } from './shared/globalContextMenu.js';
 import { ThemeModal } from './atualizacao2_0/Themes.jsx';
 import { HeroStage, HeroMenu } from './atualizacao2_0/Hero.jsx';
 import { DEFAULT_HERO } from './atualizacao2_0/HeroModels.js';
-import { useCustomThemes, getThemeById, onAccentColor } from './atualizacao2_0/Themes.js';
+import { useCustomThemes, getThemeById, onAccentColor, makePadraoTheme } from './atualizacao2_0/Themes.js';
 import { useProfileStoredState, collectBackupExtras, applyBackupExtras, collectFullStorage, restoreFullStorage } from './atualizacao2_0/ProfileStorage.js';
 import { sfx } from './modes/arvore/lib/sound.js';
 import HackCoins from './shared/HackCoins.jsx';
@@ -54,6 +54,12 @@ const CLOSE_BUTTON_SELECTOR =
   '.close-modal-x-btn, .close-popup-btn, .st-close, .dh-close, .th-icon-btn.close, .ck-icon-btn.close, .pomo-icon-btn.close';
 
 function closeTopmostWindow() {
+  // Configurações: a janelinha da categoria fecha primeiro (volta para a principal)
+  const subBack = document.querySelector('.st-sub-backdrop .st-back');
+  if (subBack) {
+    subBack.click();
+    return true;
+  }
   const backdrops = [...document.querySelectorAll('.modal-backdrop')];
   if (backdrops.length === 0) return false;
   let top = null;
@@ -997,7 +1003,8 @@ const handleSaveMiniEdit = (idx, oldText) => {
     return () => window.removeEventListener('click', handleClickOutside);
   }, []);
 
-  const activeThemePreset = getThemeById(currentTheme, customThemes);
+  // Padrão: paleta neutra (o catálogo de temas é só do Gameficado)
+  const activeThemePreset = uiTheme.style === 'padrao' ? makePadraoTheme(getPadraoAccent(uiTheme.accent)) : getThemeById(currentTheme, customThemes);
 
   // Ações que o menu do botão direito (em qualquer lugar) pode chamar
   useEffect(() => {
@@ -1033,8 +1040,12 @@ const handleSaveMiniEdit = (idx, oldText) => {
     if (!uiTheme.dark) {
       const vars = lightVars(activeThemePreset);
       Object.entries(vars).forEach(([k, v]) => html.setProperty(k, v));
-      html.setProperty('--theme-accent', lightAccent(activeThemePreset.color));
-      html.setProperty('--g-on-accent', onAccentColor(lightAccent(activeThemePreset.color)));
+      html.setProperty('--theme-accent', accentLight(activeThemePreset));
+      html.setProperty('--g-on-accent', onAccentColor(accentLight(activeThemePreset)));
+    } else if (activeThemePreset.padrao) {
+      // Padrão no noturno: as mesmas traduções de cor do claro, em tons de grafite
+      Object.entries(darkNeutralVars(activeThemePreset)).forEach(([k, v]) => html.setProperty(k, v));
+      html.setProperty('--theme-accent', activeThemePreset.color);
     } else {
       html.removeProperty('--theme-accent');
     }
@@ -1747,11 +1758,12 @@ if (folderSortOrder === 'a-z') {
       onTouchEnd={handleCardTouchEndOrMove}
       onTouchMove={handleCardTouchEndOrMove}
       style={{
-        background: uiTheme.dark ? activeThemePreset.bg : 'var(--g-bg)',
-        '--theme-accent': uiTheme.dark ? activeThemePreset.color : lightAccent(activeThemePreset.color),
+        // Padrão e modo claro: fundo pela variável (o degradê não passa pelo tradutor de cores)
+        background: uiTheme.dark && !activeThemePreset.padrao ? activeThemePreset.bg : 'var(--g-bg)',
+        '--theme-accent': uiTheme.dark ? activeThemePreset.color : accentLight(activeThemePreset),
         // Cor "crua" do tema: no Nanquim vira a cor da tinta (mais escura no papel)
         '--theme-accent-src': activeThemePreset.color,
-        '--theme-on-accent': onAccentColor(uiTheme.dark ? activeThemePreset.color : lightAccent(activeThemePreset.color)),
+        '--theme-on-accent': onAccentColor(uiTheme.dark ? activeThemePreset.color : accentLight(activeThemePreset)),
         '--theme-modal-bg': uiTheme.dark ? activeThemePreset.modalBg : 'var(--g-modal)',
         '--theme-border': uiTheme.dark ? activeThemePreset.border : 'var(--g-border)'
       }}

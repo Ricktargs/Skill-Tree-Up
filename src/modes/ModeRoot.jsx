@@ -32,6 +32,12 @@ export default function ModeRoot() {
     if (m) document.title = `${m.title} · ORBE-G`;
   }, [mode]);
 
+  // Deixa o Kanban já carregado (abre na hora, sem piscar)
+  useEffect(() => {
+    const t = setTimeout(() => import('./neuronios/Kanban.jsx').catch(() => {}), 2500);
+    return () => clearTimeout(t);
+  }, []);
+
   // Alt+1 / Alt+2 / Alt+3 trocam de modo (Neurônios, Habilidades, Santuário)
   useEffect(() => {
     const onKey = (e) => {
@@ -66,7 +72,8 @@ export default function ModeRoot() {
       )}
 
       {kanbanOpen && (
-        <Suspense fallback={<div className="mode-loading" />}>
+        // sem tela de "carregando" (era ela que piscava branca): a janela aparece em seguida
+        <Suspense fallback={null}>
           <KanbanPage key={profileId} />
         </Suspense>
       )}

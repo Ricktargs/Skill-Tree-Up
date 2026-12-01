@@ -1,0 +1,161 @@
+/* GERADO por scripts/build-nanquim.mjs — estilo Padrão sem brilhos coloridos (npm run nanquim) */
+
+/* ===== src/index.css ===== */
+html[data-ui-style='padrao'] .avatar-circle {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .xp-fill {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .category-connector-line {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .subtle-side-rail:hover .rail-line-glow {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .level-row-item.current {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .theme-card.active {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .level-card-item.active-level {
+    box-shadow: none
+}
+
+/* ===== src/App.css ===== */
+html[data-ui-style='padrao'] .avatar-circle {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .xp-fill {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .category-connector-line {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .subtle-side-rail:hover .rail-line-glow {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .level-row-item.current {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .profile-card-item.active {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .theme-card.active {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .hack-stat-card:hover {
+    box-shadow: none
+}
+
+/* ===== src/atualizacao2_0/DiamondHistory.css ===== */
+html[data-ui-style='padrao'] .diamonds-box.dh-clickable:hover {
+    box-shadow: none
+}
+
+/* ===== src/atualizacao2_0/Flashcards.css ===== */
+html[data-ui-style='padrao'] .fc-summary-badge {
+    box-shadow: none
+}
+
+/* ===== src/atualizacao2_0/Hero.css ===== */
+html[data-ui-style='padrao'] .vx-sparkles span {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .hm-slot.active {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .hm-power-value {
+    text-shadow: none
+}
+html[data-ui-style='padrao'] .hm-pips span.on {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .hm-stat.maxed .hm-pips span.on {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .rp-radar-value {
+    filter: none
+}
+html[data-ui-style='padrao'] .ga-seg span.on {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .ga-card.maxed .ga-seg span.on {
+    box-shadow: none
+}
+
+/* ===== src/atualizacao2_0/TaskUpdate.css ===== */
+html[data-ui-style='padrao'] .ck-progress-fill {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .ck-check.checked {
+    box-shadow: none
+}
+
+/* ===== src/atualizacao2_0/Themes.css ===== */
+html[data-ui-style='padrao'] .th-tab.active {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .th-card.active {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .th-fav-badge {
+    text-shadow: none
+}
+
+/* ===== src/atualizacao2_0/Update_2.css ===== */
+html[data-ui-style='padrao'] .pomodoro-mode-btn.active {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .pomo-primary.alarm {
+    box-shadow: none
+}
+html[data-ui-style='padrao'] .pomo-tab.active::after {
+    box-shadow: none
+}
+
+/* ===== src/atualizacao2_0/UpIdioma.css ===== */
+html[data-ui-style='padrao'] .up-idioma-card.active {
+    box-shadow: none
+}
+
+/* ===== src/mobile.css ===== */
+html[data-ui-style='padrao'] .touch-hold-ring {
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25)
+}
+
+/* ===== src/shared/modeThemes.css ===== */
+html[data-ui-style='padrao'][data-ui-theme='gamificado'] .arvore-root .top-center h1 {
+    text-shadow: none
+}
+html[data-ui-style='padrao'][data-ui-theme='gamificado'] .arvore-root .nr-dot {
+    filter: none
+}
+
+/* ===== src/shared/Onboarding.css ===== */
+html[data-ui-style='padrao'] .ob-hole {
+    box-shadow: 0 0 0 9999px rgb(10 14 22 / 0.58), 0 0 0 3px var(--nq-accent, #38bdf8)
+}
+html[data-ui-style='padrao'][data-ui-theme='gamificado'] .ob-hole {
+    box-shadow: 0 0 0 9999px rgb(4 8 16 / 0.62), 0 0 0 3px var(--g-accent, #38bdf8)
+}
+
+/* ===== src/modes/neuronios/neuronios.css ===== */
+html[data-ui-style='padrao'] .nr-root .nr-text a.pagelink {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent)
+}
+html[data-ui-style='padrao'] .nr-root .nr-text a.pagelink:hover {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent)
+}
+html[data-ui-style='padrao'] .nr-page-window {
+    box-shadow: var(--window-shadow)
+}
+html[data-ui-style='padrao'] .nr-link-chip.is-page {
+    box-shadow: none
+}
+
+/* ===== src/modes/arvore/App.css ===== */
+html[data-ui-style='padrao'] .sanc-firefly {
+    filter: none
+}

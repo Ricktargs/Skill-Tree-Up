@@ -18,6 +18,7 @@ import { ask } from '../../shared/Dialog.jsx';
 import { sfx } from '../arvore/lib/sound.js';
 import { putMedia, shrinkImage, useMediaUrl } from '../../shared/mediaStore.js';
 import { describeNote, folderToKanban, noteToKanban } from './toKanban.js';
+import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLocker, relockId, relockScope, useLocks } from '../../shared/locks.js';
 
 // Foto de capa da nota (a mesma que aparece no cartão do Kanban)
 function NoteCover({ id, pos, onChange, onRemove }) {
@@ -94,6 +95,9 @@ export default function NotesPanel() {
   const store = useNeuronios();
   const { notes, folders } = store;
   const dark = useUiTheme().dark;
+  useLocks();
+  // fechou as notas: o que foi desbloqueado aqui volta a ficar trancado
+  useEffect(() => () => relockScope('notes'), []);
   const [activeId, setActiveId] = useState(() => readJSON(ACTIVE_KEY, null));
   const [openFolders, setOpenFolders] = useState(() => new Set(readJSON(OPEN_KEY, [])));
   const [selectedFolder, setSelectedFolder] = useState(null); // onde entram notas/pastas novas
@@ -178,6 +182,65 @@ export default function NotesPanel() {
   }, []);
 
   const note = activeId ? store.byId.get(activeId) : null;
+  const noteBlocked = note ? noteLocker(note, folders) : null;
+  const unlockNote = async () => {
+    if (!noteBlocked) return;
+    const ok = await askUnlock(noteBlocked, noteBlocked === note ? 'a nota' : 'a pasta', 'notes');
+    if (ok) sfx.play('open');
+  };
+  // Bloquear / trancar / tirar o cadeado (notas e pastas)
+  const lockActions = (item, kind, close) => {
+    const what = kind === 'note' ? 'a nota' : 'a pasta';
+    const of = kind === 'note' ? 'da nota' : 'da pasta';
+    const save = (fields) => (kind === 'note' ? store.updateNote(item.id, fields) : store.updateFolder(item.id, fields));
+    if (!item.lock)
+      return (
+        <button
+          type="button"
+          className="np-folder-neuron-btn np-lock-btn"
+          onClick={async () => {
+            close();
+            const lock = await askNewLock(item, what);
+            if (!lock) return;
+            save({ lock });
+            relockId(item.id);
+            sfx.play('tick');
+          }}
+          title={`Pede senha para ver ${what}`}
+        >
+          🔒 Bloquear
+        </button>
+      );
+    return (
+      <>
+        {isUnlocked(item.id) && (
+          <button
+            type="button"
+            className="np-folder-neuron-btn np-lock-btn"
+            onClick={() => {
+              relockId(item.id);
+              close();
+              sfx.play('tick');
+            }}
+          >
+            🔒 Trancar agora
+          </button>
+        )}
+        <button
+          type="button"
+          className="np-folder-neuron-btn np-lock-btn"
+          onClick={async () => {
+            close();
+            if (!(await askRemoveLock(item, of))) return;
+            save({ lock: null });
+            sfx.play('tick');
+          }}
+        >
+          🔓 Tirar o bloqueio
+        </button>
+      </>
+    );
+  };
   const folderIds = useMemo(() => new Set(folders.map((f) => f.id)), [folders]);
   const folderOf = (n) => (n.folderId && folderIds.has(n.folderId) ? n.folderId : null);
 
@@ -504,12 +567,18 @@ export default function NotesPanel() {
         <span className="np-ico">📝</span>
       )}
       <span className="np-label">{n.title || 'Sem título'}</span>
+      {n.lock && (
+        <small className="np-lock" title={isClosed(n) ? 'Bloqueada com senha' : 'Com senha (aberta agora)'}>
+          {isClosed(n) ? '🔒' : '🔓'}
+        </small>
+      )}
       {isNeuron(n) && <small className="np-kind">🧠</small>}
     </button>
   );
 
   const renderFolder = (f, depth) => {
-    const isOpen = openFolders.has(f.id);
+    const closed = isClosed(f);
+    const isOpen = openFolders.has(f.id) && !closed;
     const subFolders = childrenOf('folder', f.id);
     const inside = childrenOf('note', f.id);
     return (
@@ -540,9 +609,15 @@ export default function NotesPanel() {
             style={{ '--depth': depth }}
             role="button"
             tabIndex={0}
-            onClick={() => {
-              toggleFolder(f.id);
+            onClick={async () => {
               setSelectedFolder(f.id);
+              if (closed) {
+                if (!(await askUnlock(f, 'a pasta', 'notes'))) return;
+                sfx.play('open');
+                setOpenFolders((s) => new Set(s).add(f.id));
+                return;
+              }
+              toggleFolder(f.id);
             }}
             onDoubleClick={() => setRenaming({ id: f.id, name: f.name })}
             onContextMenu={(e) => {
@@ -556,12 +631,17 @@ export default function NotesPanel() {
             <span className="np-caret">{isOpen ? '▾' : '▸'}</span>
             <FolderIcon color={f.color} open={isOpen} />
             <span className="np-label">{f.name}</span>
+            {f.lock && (
+              <span className="np-lock" title={closed ? 'Bloqueada com senha' : 'Com senha (aberta agora)'}>
+                {closed ? '🔒' : '🔓'}
+              </span>
+            )}
             {f.neuronId && (
               <span className="np-folder-neuron" title="Esta pasta é um neurônio (aparece no mapa)">
                 🧠
               </span>
             )}
-            <small className="np-count">{inside.length + subFolders.length || ''}</small>
+            <small className="np-count">{closed ? '' : inside.length + subFolders.length || ''}</small>
             <span className="np-folder-actions">
               <button
                 type="button"
@@ -624,7 +704,7 @@ export default function NotesPanel() {
 
   const q = query.trim().toLowerCase();
   const found = q
-    ? notes.filter((n) => (n.title || '').toLowerCase().includes(q) || plainText(n.content).toLowerCase().includes(q)).sort(byTitle)
+    ? notes.filter((n) => !noteLocker(n, folders) && ((n.title || '').toLowerCase().includes(q) || plainText(n.content).toLowerCase().includes(q))).sort(byTitle)
     : null;
   const rootFolders = childrenOf('folder', null);
   const rootNotes = childrenOf('note', null);
@@ -698,7 +778,7 @@ export default function NotesPanel() {
                 </select>
               </label>
               <span className="np-crumb-sep">/</span>
-              <span className="np-crumb-title">{note.title || 'Sem título'}</span>
+              <span className="np-crumb-title">{noteBlocked ? '🔒 Bloqueada' : note.title || 'Sem título'}</span>
             </>
           ) : (
             <>
@@ -710,22 +790,22 @@ export default function NotesPanel() {
           )}
         </div>
 
-        {note && (
+        {note && !noteBlocked && (
           <button type="button" className="np-icon-btn" onClick={() => kanbanFromNote(note)} title="Transformar em Kanban (títulos viram colunas, itens viram cartões)" aria-label="Transformar em Kanban">
             ▦
           </button>
         )}
-        {note && (
+        {note && !noteBlocked && (
           <button type="button" className="np-icon-btn" onClick={() => setTransfer({ tab: 'export', noteId: note.id })} title="Exportar esta nota (PDF, Word, EPUB, HTML, TXT)" aria-label="Exportar esta nota">
             ⤓
           </button>
         )}
-        {note && !note.cover && (
+        {note && !noteBlocked && !note.cover && (
           <button type="button" className="np-icon-btn np-cover-btn" onClick={pickCover} title="Adicionar foto de capa (aparece também no Kanban)" aria-label="Adicionar capa">
             🖼
           </button>
         )}
-        {note && (
+        {note && !noteBlocked && (
           <button
             type="button"
             className={`np-kind ${isNeuron(note) ? 'on' : ''}`}
@@ -894,7 +974,22 @@ export default function NotesPanel() {
               e.target.value = '';
             }}
           />
-          {note && note.cover && (
+          {note && noteBlocked ? (
+            <div className="np-empty np-locked">
+              <div className="np-empty-ico">🔒</div>
+              <p>
+                {noteBlocked === note ? 'Esta nota está bloqueada.' : `Esta nota está na pasta “${noteBlocked.name}”, que está bloqueada.`}
+                <br />
+                Digite a senha para ver o conteúdo.
+              </p>
+              <div className="np-empty-actions">
+                <button type="button" className="btn small btn-primary" onClick={unlockNote}>
+                  🔓 Desbloquear
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {note && !noteBlocked && note.cover && (
             <NoteCover
               id={note.cover}
               pos={note.coverPos}
@@ -905,7 +1000,7 @@ export default function NotesPanel() {
               }}
             />
           )}
-          {note ? (
+          {note && noteBlocked ? null : note ? (
             <NeuronEditor
               key={note.id}
               note={note}
@@ -992,6 +1087,7 @@ export default function NotesPanel() {
             const on = Boolean(f && f.neuronId);
             return (
               <>
+              {f && lockActions(f, 'folder', () => setMenu(null))}
               <button
                 type="button"
                 className="np-folder-neuron-btn"
@@ -1039,6 +1135,7 @@ export default function NotesPanel() {
           }}
           resetLabel="Sem emoji"
           onClose={() => setMenu(null)}
+          extra={store.byId.get(menu.id) ? lockActions(store.byId.get(menu.id), 'note', () => setMenu(null)) : null}
         />
       )}
     </aside>

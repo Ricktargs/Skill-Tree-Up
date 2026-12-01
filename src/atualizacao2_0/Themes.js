@@ -174,6 +174,32 @@ export const THEME_CATEGORIES = [
 
 export const DEFAULT_THEME = NEON_CLASSIC[0];
 
+// ---------- Padrão: neutro (preto/cinza/branco) com um destaque opcional ----------
+// No noturno: fundo preto, janelas quase pretas, destaque claro.
+// No claro: papel branco/cinza bem claro, destaque escuro (lightColor).
+const padraoCache = new Map();
+export const makePadraoTheme = (accent) => {
+  const key = accent && accent.id ? accent.id : 'neutro';
+  if (padraoCache.has(key)) return padraoCache.get(key);
+  const t = {
+    id: `padrao_${key}`,
+    name: 'Padrão',
+    padrao: true,
+    neutral: true, // o modo claro usa papel neutro (sem o tom do destaque)
+    color: (accent && accent.dark) || '#e4e4e7',
+    lightColor: (accent && accent.light) || '#18181b',
+    // noturno bem escuro: preto de verdade, com janelas e caixas quase pretas
+    base: '#0a0a0a',
+    // leve degradê: centro grafite bem escuro → preto nas bordas
+    bg: 'radial-gradient(ellipse at 50% 28%, #1a1a1d 0%, #08080a 52%, #000000 100%)',
+    modalBg: '#0a0a0b',
+    boxBg: '#121214',
+    border: '#26262a'
+  };
+  padraoCache.set(key, t);
+  return t;
+};
+
 // ---------- Temas criados pelo usuário ----------
 const STORAGE_KEY_CUSTOM = 'rpg_custom_themes_v1';
 
@@ -245,7 +271,11 @@ export const onAccentColor = (hex) => {
       return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
     });
     const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    return luminance > 0.45 ? '#0b1020' : '#ffffff';
+    // escolhe o que tiver MAIS contraste com a cor (antes o branco ganhava
+    // em cores médias/claras, como o azul-claro, e o texto sumia)
+    const withWhite = 1.05 / (luminance + 0.05);
+    const withDark = (luminance + 0.05) / 0.0567;
+    return withDark > withWhite ? '#0b1020' : '#ffffff';
   } catch (e) {
     return '#ffffff';
   }

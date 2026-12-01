@@ -47,6 +47,8 @@ const fmt = ([r, g, b], alpha = 1) => (alpha >= 0.999 ? `rgb(${r}, ${g}, ${b})` 
 const pct = (v) => `${Math.round(v * 100)}%`;
 const alpha = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
 const shade = (a) => `rgb(var(--nq-shade-rgb) / ${alpha(a)})`;
+// Sombras e brilhos: no claro é a mesma "tinta" do véu; no Padrão noturno é preto
+const glow = (a) => `rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / ${alpha(a)})`;
 
 // eslint-disable-next-line no-unused-vars
 export function mapColor(rgba, role, dark = false) {
@@ -59,13 +61,23 @@ export function mapColor(rgba, role, dark = false) {
 
   // Cores fortes (acentos, verde, vermelho...) continuam, misturadas com a tinta
   if (!neutral) {
-    if (role === 'text') return `color-mix(in srgb, ${fmt([r, g, b])} 62%, var(--nq-ink))`;
-    if (role === 'glow') return shade(Math.min(a, 0.18));
+    if (role === 'text') {
+      // cores claras (amarelo, ciano, lima…) sumiam no papel branco: levam
+      // mais tinta no claro; no noturno (tinta clara) ficam quase como são
+      const lin = (v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const mix = lum > 0.25 ? 'var(--nq-mix-bright, 38%)' : 'var(--nq-mix, 62%)';
+      return `color-mix(in srgb, ${fmt([r, g, b])} ${mix}, var(--nq-ink))`;
+    }
+    if (role === 'glow') return glow(Math.min(a, 0.18));
     if (role === 'bg' && l < 0.3) return `color-mix(in srgb, ${fmt([r, g, b])} 16%, var(--nq-paper))`;
     return own;
   }
 
-  if (role === 'glow') return shade(Math.min(a * 0.35, 0.22));
+  if (role === 'glow') return glow(Math.min(a * 0.35, 0.22));
 
   if (a < 0.999) {
     // Véus: branco translúcido (destaque no escuro) vira sombra de tinta no papel

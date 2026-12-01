@@ -15,6 +15,7 @@ import { useUiTheme } from '../../shared/uiTheme.js';
 import { registerModeActions } from '../../shared/modeBridge.js';
 // mesmos sons do Santuário (respeitam "Efeitos sonoros" nas Configurações)
 import { sfx } from '../arvore/lib/sound.js';
+import { noteLocker, relockScope, useLocks } from '../../shared/locks.js';
 
 const isTyping = (el) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -32,6 +33,9 @@ const useNarrow = () => {
 export default function Neuronios() {
   const store = useNeuronios();
   const { notes, tags, links, view, setView } = store;
+  // notas com senha: no mapa aparecem só como 🔒 até desbloquear
+  const lockVer = useLocks();
+  useEffect(() => () => relockScope('nr'), []);
   // Modo noturno é o mesmo dos três modos (botão 🌙 das ferramentas)
   const dark = useUiTheme().dark;
   const [openIds, setOpenIds] = useState(() => (Array.isArray(view.openIds) ? view.openIds : []));
@@ -227,9 +231,10 @@ export default function Neuronios() {
         pages: Object.keys(n.pages || {}).length,
         images: ((html + pagesHtml).match(/<img\b/gi) || []).length
       });
+      const locked = noteLocker(n, store.folders || []);
       return {
         id: n.id,
-        label: n.title || 'Sem título',
+        label: locked ? '🔒' : n.title || 'Sem título',
         color: glowColor(base, t),
         glow: glowSize(t),
         x: n.x,
@@ -247,7 +252,7 @@ export default function Neuronios() {
     noteLinks = noteLinks.map((l) => ({ ...l }));
     return { nodes, links: noteLinks };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as cores das tags mudam o desenho
-  }, [notes, links, selectedTags, matchAll, tagNodes, hideOrphans, activeId, store.view.tagColors]);
+  }, [notes, links, selectedTags, matchAll, tagNodes, hideOrphans, activeId, store.view.tagColors, lockVer, store.folders]);
 
   // Busca: destaca os neurônios encontrados (os outros ficam claros)
   const highlightIds = useMemo(() => {
@@ -255,10 +260,12 @@ export default function Neuronios() {
     if (!q) return null;
     return new Set(
       notes
+        .filter((n) => !noteLocker(n, store.folders || []))
         .filter((n) => (n.title || '').toLowerCase().includes(q) || plainText(n.content).toLowerCase().includes(q) || (n.tags || []).some((t) => t.includes(q)))
         .map((n) => n.id)
     );
-  }, [query, notes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lockVer: abrir/trancar muda o resultado
+  }, [query, notes, lockVer, store.folders]);
 
   // ---------- Teclado (só quando este modo está aberto) ----------
   useEffect(() => {

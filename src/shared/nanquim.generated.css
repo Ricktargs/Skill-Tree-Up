@@ -16,13 +16,13 @@ html[data-ui-theme='nanquim'] .top-icon-button:hover {
 }
 html[data-ui-theme='nanquim'] .avatar-circle {
     background: radial-gradient(circle, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 50%) 0%, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%) 100%);
-    box-shadow: 0 0 35px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 35px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .hero-nickname {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .hero-nickname:hover {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .edit-nickname-btn {
@@ -42,13 +42,13 @@ html[data-ui-theme='nanquim'] .hero-level-title {
 html[data-ui-theme='nanquim'] .inspect-level-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .inspect-level-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.162)
 }
 html[data-ui-theme='nanquim'] .hero-rank {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .xp-labels {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -58,21 +58,21 @@ html[data-ui-theme='nanquim'] .xp-track {
 }
 html[data-ui-theme='nanquim'] .xp-fill {
     background: linear-gradient(90deg, rgb(37, 99, 235), var(--theme-accent, rgb(56, 189, 248)));
-    box-shadow: 0 0 12px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 12px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .panel-title {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .category-connector-line {
     background: var(--category-line-color, var(--theme-accent, rgb(56, 189, 248)));
-    box-shadow: 0 0 8px var(--category-line-color, var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18)))
+    box-shadow: 0 0 8px var(--category-line-color, var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)))
 }
 html[data-ui-theme='nanquim'] .skill-card {
     background: rgb(var(--nq-shade-rgb) / 0.12);
-    box-shadow: 0 10px 25px rgb(var(--nq-shade-rgb) / 0.14)
+    box-shadow: 0 10px 25px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.14)
 }
 html[data-ui-theme='nanquim'] .skill-card:hover {
-    box-shadow: 0 15px 30px rgb(var(--nq-shade-rgb) / 0.21);
+    box-shadow: 0 15px 30px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.21);
     border-color: var(--skill-accent, rgb(59, 130, 246))
 }
 html[data-ui-theme='nanquim'] .skill-card.gold-maxed {
@@ -97,20 +97,20 @@ html[data-ui-theme='nanquim'] .skill-category {
     color: var(--nq-muted)
 }
 html[data-ui-theme='nanquim'] .current-goal-title {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .tasks-toggle-btn {
     background: rgb(var(--nq-shade-rgb) / 0.12);
     border: 1px solid var(--nq-line-strong);
-    color: color-mix(in srgb, rgb(251, 191, 36) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(251, 191, 36) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .tasks-toggle-btn.has-pending {
     border-color: rgb(245, 158, 11);
-    color: color-mix(in srgb, rgb(251, 191, 36) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(251, 191, 36) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .tasks-toggle-btn.all-done {
     border-color: rgb(16, 185, 129);
-    color: color-mix(in srgb, rgb(52, 211, 153) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(52, 211, 153) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .tasks-toggle-btn:hover {
     background: color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 50%)
@@ -134,35 +134,35 @@ html[data-ui-theme='nanquim'] .rail-line-glow {
 html[data-ui-theme='nanquim'] .rail-plus-badge {
     background: color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 50%);
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.22);
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
-    box-shadow: 0 0 8px rgb(var(--nq-shade-rgb) / 0.175)
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
+    box-shadow: 0 0 8px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.175)
 }
 html[data-ui-theme='nanquim'] .subtle-side-rail:hover .rail-line-glow {
     background: var(--theme-accent, rgb(56, 189, 248));
-    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .subtle-side-rail:hover .rail-plus-badge {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .rail-tooltip {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
-    box-shadow: 0 4px 12px rgb(var(--nq-shade-rgb) / 0.175)
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
+    box-shadow: 0 4px 12px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.175)
 }
 html[data-ui-theme='nanquim'] .custom-context-menu {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    box-shadow: 0 10px 25px rgb(var(--nq-shade-rgb) / 0.22)
+    box-shadow: 0 10px 25px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.22)
 }
 html[data-ui-theme='nanquim'] .context-menu-item {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .context-menu-item:hover {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .context-menu-item.delete-item:hover {
     background: rgb(239, 68, 68);
@@ -173,7 +173,7 @@ html[data-ui-theme='nanquim'] .modal-backdrop {
 }
 html[data-ui-theme='nanquim'] .modal-window {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
-    box-shadow: 0 25px 50px rgb(var(--nq-shade-rgb) / 0.22);
+    box-shadow: 0 25px 50px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.22);
     color: var(--nq-ink);
     border: 1px solid var(--theme-border, rgb(var(--nq-shade-rgb) / 0.135))
 }
@@ -192,7 +192,7 @@ html[data-ui-theme='nanquim'] .stat-box span {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .stat-box strong {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .level-row-item {
     background: rgb(var(--nq-shade-rgb) / 0.036);
@@ -200,22 +200,22 @@ html[data-ui-theme='nanquim'] .level-row-item {
 }
 html[data-ui-theme='nanquim'] .level-row-item.current {
     border-color: var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 0 10px rgb(var(--nq-shade-rgb) / 0.15)
+    box-shadow: 0 0 10px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.15)
 }
 html[data-ui-theme='nanquim'] .level-row-xp {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .level-row-rank {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .reorder-btn {
     background: rgb(var(--nq-shade-rgb) / 0.045);
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     border: 1px solid var(--theme-border, var(--nq-line-strong))
 }
 html[data-ui-theme='nanquim'] .reorder-btn:hover:not(:disabled) {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .reorder-btn.edge-btn {
@@ -223,7 +223,7 @@ html[data-ui-theme='nanquim'] .reorder-btn.edge-btn {
 }
 html[data-ui-theme='nanquim'] .editor-remove-btn {
     background: rgb(var(--nq-shade-rgb) / 0.045);
-    color: color-mix(in srgb, rgb(239, 68, 68) 62%, var(--nq-ink));
+    color: color-mix(in srgb, rgb(239, 68, 68) var(--nq-mix, 62%), var(--nq-ink));
     border: 1px solid var(--theme-border, var(--nq-line-strong))
 }
 html[data-ui-theme='nanquim'] .editor-remove-btn:hover {
@@ -254,10 +254,10 @@ html[data-ui-theme='nanquim'] .hide-action-btn:hover {
 }
 html[data-ui-theme='nanquim'] .manage-edit-btn {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .card-section-label {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .color-custom-card-compact {
     background: rgb(var(--nq-shade-rgb) / 0.045);
@@ -278,18 +278,18 @@ html[data-ui-theme='nanquim'] .color-hex-compact {
 }
 html[data-ui-theme='nanquim'] .use-btn {
     color: var(--nq-ink);
-    text-shadow: 0 1px 2px rgb(var(--nq-shade-rgb) / 0.22)
+    text-shadow: 0 1px 2px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.22)
 }
 html[data-ui-theme='nanquim'] .save-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .save-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.135)
 }
 html[data-ui-theme='nanquim'] .edit-max-custom-btn {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .edit-max-custom-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.09)
@@ -302,7 +302,7 @@ html[data-ui-theme='nanquim'] .custom-max-lvl-input {
 html[data-ui-theme='nanquim'] .preset-level-dropdown {
     background: rgb(var(--nq-shade-rgb) / 0.054);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .preset-level-dropdown.mini {
     background: rgb(var(--nq-shade-rgb) / 0.072);
@@ -320,7 +320,7 @@ html[data-ui-theme='nanquim'] .deck-row-card {
 }
 html[data-ui-theme='nanquim'] .deck-row-card.is-active-deck {
     border-color: var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 0 10px rgb(var(--nq-shade-rgb) / 0.14)
+    box-shadow: 0 0 10px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.14)
 }
 html[data-ui-theme='nanquim'] .deck-title {
     color: var(--nq-ink)
@@ -336,7 +336,7 @@ html[data-ui-theme='nanquim'] .deck-status-btn:hover {
 }
 html[data-ui-theme='nanquim'] .deck-status-btn.active {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
     border-color: var(--theme-accent, rgb(59, 130, 246))
 }
 html[data-ui-theme='nanquim'] .color-chip-btn {
@@ -361,7 +361,7 @@ html[data-ui-theme='nanquim'] .settings-description {
 }
 html[data-ui-theme='nanquim'] .export-btn {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .import-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
@@ -373,7 +373,7 @@ html[data-ui-theme='nanquim'] .import-btn:hover {
 }
 html[data-ui-theme='nanquim'] .commands-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
-    color: color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink));
+    color: color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink));
     border: 1px solid var(--theme-border, var(--nq-line-strong))
 }
 html[data-ui-theme='nanquim'] .commands-btn:hover {
@@ -386,12 +386,12 @@ html[data-ui-theme='nanquim'] .command-item {
 html[data-ui-theme='nanquim'] kbd {
     background: color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 50%);
     border: 1px solid var(--nq-line-strong);
-    box-shadow: 0 2px 0 rgb(var(--nq-shade-rgb) / 0.22);
-    color: color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink))
+    box-shadow: 0 2px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.22);
+    color: color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .mouse-badge {
     border: 1px solid rgb(56, 189, 248);
-    color: color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .command-desc {
     color: var(--nq-ink)
@@ -408,7 +408,7 @@ html[data-ui-theme='nanquim'] .theme-card:hover {
 }
 html[data-ui-theme='nanquim'] .theme-card.active {
     border-color: var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .theme-card-name {
     color: var(--nq-ink)
@@ -442,7 +442,7 @@ html[data-ui-theme='nanquim'] .level-text {
 }
 html[data-ui-theme='nanquim'] .plus-button {
     color: var(--nq-ink);
-    box-shadow: 0 4px 12px rgb(var(--nq-shade-rgb) / 0.14)
+    box-shadow: 0 4px 12px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.14)
 }
 html[data-ui-theme='nanquim'] .plus-button:disabled {
     background: rgb(var(--nq-shade-rgb) / 0.045) !important;
@@ -453,7 +453,7 @@ html[data-ui-theme='nanquim'] .add-skill-button {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .add-skill-button:hover {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     background: rgb(var(--nq-shade-rgb) / 0.072)
 }
 html[data-ui-theme='nanquim'] .color-dot.selected {
@@ -462,7 +462,7 @@ html[data-ui-theme='nanquim'] .color-dot.selected {
 html[data-ui-theme='nanquim'] .add-custom-color-dot-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 2px dashed rgb(var(--nq-shade-rgb) / 0.22);
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .add-custom-color-dot-btn:hover {
     border-color: var(--theme-accent, rgb(56, 189, 248));
@@ -477,7 +477,7 @@ html[data-ui-theme='nanquim'] .subtasks-header {
 }
 html[data-ui-theme='nanquim'] .add-task-mini-btn {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .task-checkbox {
     accent-color: var(--theme-accent, rgb(37, 99, 235))
@@ -490,13 +490,13 @@ html[data-ui-theme='nanquim'] .subtask-row input[type="text"]:focus {
     border-color: var(--theme-accent, rgb(59, 130, 246))
 }
 html[data-ui-theme='nanquim'] .remove-task-btn {
-    color: color-mix(in srgb, rgb(239, 68, 68) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(239, 68, 68) var(--nq-mix, 62%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .modal-header-row h2, html[data-ui-theme='nanquim'] .modal-header-row h3 {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .delete-btn {
-    color: color-mix(in srgb, rgb(239, 68, 68) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(239, 68, 68) var(--nq-mix, 62%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .horizontal-info-bar {
     background: rgb(var(--nq-shade-rgb) / 0.054);
@@ -508,11 +508,11 @@ html[data-ui-theme='nanquim'] .field-group label {
 html[data-ui-theme='nanquim'] .link-new-skill-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 1px dashed var(--theme-accent, rgb(56, 189, 248));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .link-new-skill-btn:hover {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .horizontal-info-bar input, html[data-ui-theme='nanquim'] .modal-window input {
     background: rgb(var(--nq-shade-rgb) / 0.054);
@@ -534,7 +534,7 @@ html[data-ui-theme='nanquim'] .icon-button:hover:not(:disabled) {
     background: rgb(var(--nq-shade-rgb) / 0.162)
 }
 html[data-ui-theme='nanquim'] .section-label-large {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .level-card-item {
     background: rgb(var(--nq-shade-rgb) / 0.054);
@@ -542,7 +542,7 @@ html[data-ui-theme='nanquim'] .level-card-item {
 }
 html[data-ui-theme='nanquim'] .level-card-item.active-level {
     border-color: var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .level-card-item.passed-level {
     border-color: rgb(16, 185, 129)
@@ -552,7 +552,7 @@ html[data-ui-theme='nanquim'] .level-card-badge {
 }
 html[data-ui-theme='nanquim'] .current-indicator {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .passed-indicator {
     background: rgb(5, 150, 105);
@@ -574,7 +574,7 @@ html[data-ui-theme='nanquim'] .cancel-button:hover {
 }
 html[data-ui-theme='nanquim'] .confirm-button {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 @media (min-width: 769px) and (max-width: 1024px) {
     html[data-ui-theme='nanquim'] .horizontal-info-bar {
@@ -607,7 +607,7 @@ html[data-ui-theme='nanquim'] .subtle-mission-badge {
     background: rgb(239, 68, 68);
     color: var(--nq-ink);
     border: 1.5px solid var(--nq-line-strong);
-    box-shadow: 0 2px 5px rgb(var(--nq-shade-rgb) / 0.14)
+    box-shadow: 0 2px 5px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.14)
 }
 html[data-ui-theme='nanquim'] .mail-count-badge {
     background: rgb(239, 68, 68);
@@ -616,13 +616,13 @@ html[data-ui-theme='nanquim'] .mail-count-badge {
 }
 html[data-ui-theme='nanquim'] .avatar-circle {
     background: radial-gradient(circle, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 50%) 0%, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%) 100%);
-    box-shadow: 0 0 35px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 35px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .hero-nickname {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .hero-nickname:hover {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .edit-nickname-btn {
@@ -642,13 +642,13 @@ html[data-ui-theme='nanquim'] .hero-level-title {
 html[data-ui-theme='nanquim'] .inspect-level-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .inspect-level-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.162)
 }
 html[data-ui-theme='nanquim'] .hero-rank {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .xp-labels {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -658,14 +658,14 @@ html[data-ui-theme='nanquim'] .xp-track {
 }
 html[data-ui-theme='nanquim'] .xp-fill {
     background: linear-gradient(90deg, rgb(37, 99, 235), var(--theme-accent, rgb(56, 189, 248)));
-    box-shadow: 0 0 12px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 12px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .diamonds-box {
     background: rgb(var(--nq-shade-rgb) / 0.12);
-    box-shadow: 0 4px 12px rgb(var(--nq-shade-rgb) / 0.105)
+    box-shadow: 0 4px 12px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.105)
 }
 html[data-ui-theme='nanquim'] .diamonds-count {
-    color: color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .panel-title {
     color: var(--nq-ink)
@@ -675,7 +675,7 @@ html[data-ui-theme='nanquim'] .show-categories-trigger {
     border-bottom: 1px dashed var(--nq-line-strong)
 }
 html[data-ui-theme='nanquim'] .show-categories-trigger:hover {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .skills-list::-webkit-scrollbar-track {
@@ -689,14 +689,14 @@ html[data-ui-theme='nanquim'] .skills-list::-webkit-scrollbar-thumb:hover {
 }
 html[data-ui-theme='nanquim'] .category-connector-line {
     background: var(--category-line-color, var(--theme-accent, rgb(56, 189, 248)));
-    box-shadow: 0 0 8px var(--category-line-color, var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18)))
+    box-shadow: 0 0 8px var(--category-line-color, var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)))
 }
 html[data-ui-theme='nanquim'] .skill-card {
     background: rgb(var(--nq-shade-rgb) / 0.12);
-    box-shadow: 0 10px 25px rgb(var(--nq-shade-rgb) / 0.14)
+    box-shadow: 0 10px 25px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.14)
 }
 html[data-ui-theme='nanquim'] .skill-card:hover {
-    box-shadow: 0 15px 30px rgb(var(--nq-shade-rgb) / 0.21);
+    box-shadow: 0 15px 30px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.21);
     border-color: var(--skill-accent, rgb(59, 130, 246))
 }
 html[data-ui-theme='nanquim'] .skill-card.gold-maxed {
@@ -721,20 +721,20 @@ html[data-ui-theme='nanquim'] .skill-category {
     color: var(--nq-muted)
 }
 html[data-ui-theme='nanquim'] .current-goal-title {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .tasks-toggle-btn {
     background: rgb(var(--nq-shade-rgb) / 0.12);
     border: 1px solid var(--nq-line-strong);
-    color: color-mix(in srgb, rgb(251, 191, 36) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(251, 191, 36) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .tasks-toggle-btn.has-pending {
     border-color: rgb(245, 158, 11);
-    color: color-mix(in srgb, rgb(251, 191, 36) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(251, 191, 36) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .tasks-toggle-btn.all-done {
     border-color: rgb(16, 185, 129);
-    color: color-mix(in srgb, rgb(52, 211, 153) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(52, 211, 153) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .tasks-toggle-btn:hover {
     background: color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 50%)
@@ -757,7 +757,7 @@ html[data-ui-theme='nanquim'] .hide-skill-mini-btn:hover {
 }
 html[data-ui-theme='nanquim'] .plus-button {
     color: var(--nq-ink);
-    box-shadow: 0 4px 12px rgb(var(--nq-shade-rgb) / 0.14)
+    box-shadow: 0 4px 12px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.14)
 }
 html[data-ui-theme='nanquim'] .plus-button:disabled {
     background: rgb(var(--nq-shade-rgb) / 0.045) !important;
@@ -795,10 +795,10 @@ html[data-ui-theme='nanquim'] .mission-card-item.completed {
     border-color: rgb(16, 185, 129)
 }
 html[data-ui-theme='nanquim'] .mission-skill-badge {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .mission-reward-badge {
-    color: color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink));
+    color: color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink));
     background: rgb(var(--nq-shade-rgb) / 0.072)
 }
 html[data-ui-theme='nanquim'] .mission-text-content {
@@ -806,7 +806,7 @@ html[data-ui-theme='nanquim'] .mission-text-content {
 }
 html[data-ui-theme='nanquim'] .mission-complete-btn {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .mission-complete-btn.is-done {
     background: rgb(16, 185, 129)
@@ -819,7 +819,7 @@ html[data-ui-theme='nanquim'] .bonus-pending-text {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .bonus-claimed-text {
-    color: color-mix(in srgb, rgb(52, 211, 153) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(52, 211, 153) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .mini-missions-envelope-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
@@ -836,7 +836,7 @@ html[data-ui-theme='nanquim'] .mini-tab-btn {
 }
 html[data-ui-theme='nanquim'] .mini-tab-btn.active {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .mini-mission-row-item {
@@ -850,35 +850,35 @@ html[data-ui-theme='nanquim'] .rail-line-glow {
 html[data-ui-theme='nanquim'] .rail-plus-badge {
     background: color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 50%);
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.22);
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
-    box-shadow: 0 0 8px rgb(var(--nq-shade-rgb) / 0.175)
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
+    box-shadow: 0 0 8px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.175)
 }
 html[data-ui-theme='nanquim'] .subtle-side-rail:hover .rail-line-glow {
     background: var(--theme-accent, rgb(56, 189, 248));
-    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .subtle-side-rail:hover .rail-plus-badge {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .rail-tooltip {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
-    box-shadow: 0 4px 12px rgb(var(--nq-shade-rgb) / 0.175)
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
+    box-shadow: 0 4px 12px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.175)
 }
 html[data-ui-theme='nanquim'] .custom-context-menu {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    box-shadow: 0 10px 25px rgb(var(--nq-shade-rgb) / 0.22)
+    box-shadow: 0 10px 25px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.22)
 }
 html[data-ui-theme='nanquim'] .context-menu-item {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .context-menu-item:hover {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .context-menu-item.delete-item:hover {
     background: rgb(239, 68, 68);
@@ -889,7 +889,7 @@ html[data-ui-theme='nanquim'] .modal-backdrop {
 }
 html[data-ui-theme='nanquim'] .modal-window {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
-    box-shadow: 0 25px 50px rgb(var(--nq-shade-rgb) / 0.22);
+    box-shadow: 0 25px 50px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.22);
     color: var(--nq-ink);
     border: 1px solid var(--theme-border, rgb(var(--nq-shade-rgb) / 0.135))
 }
@@ -920,7 +920,7 @@ html[data-ui-theme='nanquim'] .stat-box span {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .stat-box strong {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .level-row-item {
     background: rgb(var(--nq-shade-rgb) / 0.036);
@@ -928,13 +928,13 @@ html[data-ui-theme='nanquim'] .level-row-item {
 }
 html[data-ui-theme='nanquim'] .level-row-item.current {
     border-color: var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 0 10px rgb(var(--nq-shade-rgb) / 0.15)
+    box-shadow: 0 0 10px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.15)
 }
 html[data-ui-theme='nanquim'] .level-row-xp {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .level-row-rank {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .profile-card-item {
     background: rgb(var(--nq-shade-rgb) / 0.045);
@@ -945,7 +945,7 @@ html[data-ui-theme='nanquim'] .profile-card-item:hover {
 }
 html[data-ui-theme='nanquim'] .profile-card-item.active {
     border-color: var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 0 12px rgb(var(--nq-shade-rgb) / 0.18)
+    box-shadow: 0 0 12px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)
 }
 html[data-ui-theme='nanquim'] .profile-card-avatar {
     background: rgb(var(--nq-shade-rgb) / 0.045);
@@ -958,22 +958,22 @@ html[data-ui-theme='nanquim'] .profile-card-xp {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .profile-card-badge {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .editor-transfer-btn {
     background: rgb(var(--nq-shade-rgb) / 0.045);
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     border: 1px solid var(--theme-border, var(--nq-line-strong))
 }
 html[data-ui-theme='nanquim'] .editor-transfer-btn:hover {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .profile-transfer-inline-box {
     background: rgb(var(--nq-shade-rgb) / 0.12);
     border: 1px solid var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 8px 20px rgb(var(--nq-shade-rgb) / 0.175)
+    box-shadow: 0 8px 20px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.175)
 }
 html[data-ui-theme='nanquim'] .transfer-title {
     color: var(--nq-ink)
@@ -981,14 +981,14 @@ html[data-ui-theme='nanquim'] .transfer-title {
 html[data-ui-theme='nanquim'] .transfer-target-select {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .transfer-question {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .transfer-opt-btn.all-opt {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .transfer-opt-btn.xp-opt {
     background: rgb(234, 179, 8);
@@ -1005,13 +1005,13 @@ html[data-ui-theme='nanquim'] .transfer-info-notice {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .transfer-info-notice.warning {
-    color: color-mix(in srgb, rgb(254, 240, 138) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(254, 240, 138) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .profile-delete-confirm-box {
     border: 1px solid rgb(239, 68, 68)
 }
 html[data-ui-theme='nanquim'] .confirm-delete-text {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .confirm-yes-btn {
     background: rgb(239, 68, 68);
@@ -1034,16 +1034,16 @@ html[data-ui-theme='nanquim'] .new-profile-emoji-select:hover {
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .emoji-change-label {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .reorder-btn {
     background: rgb(var(--nq-shade-rgb) / 0.045);
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     border: 1px solid var(--theme-border, var(--nq-line-strong))
 }
 html[data-ui-theme='nanquim'] .reorder-btn:hover:not(:disabled) {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .reorder-btn.edge-btn {
@@ -1051,7 +1051,7 @@ html[data-ui-theme='nanquim'] .reorder-btn.edge-btn {
 }
 html[data-ui-theme='nanquim'] .editor-remove-btn {
     background: rgb(var(--nq-shade-rgb) / 0.045);
-    color: color-mix(in srgb, rgb(239, 68, 68) 62%, var(--nq-ink));
+    color: color-mix(in srgb, rgb(239, 68, 68) var(--nq-mix, 62%), var(--nq-ink));
     border: 1px solid var(--theme-border, var(--nq-line-strong))
 }
 html[data-ui-theme='nanquim'] .editor-remove-btn:hover {
@@ -1062,7 +1062,7 @@ html[data-ui-theme='nanquim'] .editor-remove-btn:hover {
 html[data-ui-theme='nanquim'] .batch-toggle-square {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .batch-toggle-square:hover {
     background: rgb(var(--nq-shade-rgb) / 0.162);
@@ -1070,7 +1070,7 @@ html[data-ui-theme='nanquim'] .batch-toggle-square:hover {
 }
 html[data-ui-theme='nanquim'] .batch-toggle-square.active {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .card-batch-checkbox {
@@ -1086,7 +1086,7 @@ html[data-ui-theme='nanquim'] .batch-delete-btn {
 }
 html[data-ui-theme='nanquim'] .batch-confirm-box {
     border: 1px solid rgb(239, 68, 68);
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .manage-card-section {
     background: rgb(var(--nq-shade-rgb) / 0.045);
@@ -1111,13 +1111,13 @@ html[data-ui-theme='nanquim'] .hide-action-btn:hover {
 }
 html[data-ui-theme='nanquim'] .manage-edit-btn {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink)
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .high-z-backdrop {
     background: rgb(var(--nq-shade-rgb) / 0.12) !important
 }
 html[data-ui-theme='nanquim'] .card-section-label {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .color-custom-card-compact {
     background: rgb(var(--nq-shade-rgb) / 0.045);
@@ -1138,18 +1138,18 @@ html[data-ui-theme='nanquim'] .color-hex-compact {
 }
 html[data-ui-theme='nanquim'] .use-btn {
     color: var(--nq-ink);
-    text-shadow: 0 1px 2px rgb(var(--nq-shade-rgb) / 0.22)
+    text-shadow: 0 1px 2px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.22)
 }
 html[data-ui-theme='nanquim'] .save-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .save-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.135)
 }
 html[data-ui-theme='nanquim'] .edit-max-custom-btn {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .edit-max-custom-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.09)
@@ -1162,7 +1162,7 @@ html[data-ui-theme='nanquim'] .custom-max-lvl-input {
 html[data-ui-theme='nanquim'] .preset-level-dropdown {
     background: rgb(var(--nq-shade-rgb) / 0.054);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .preset-level-dropdown.mini {
     background: rgb(var(--nq-shade-rgb) / 0.072);
@@ -1180,7 +1180,7 @@ html[data-ui-theme='nanquim'] .deck-row-card {
 }
 html[data-ui-theme='nanquim'] .deck-row-card.is-active-deck {
     border-color: var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 0 10px rgb(var(--nq-shade-rgb) / 0.14)
+    box-shadow: 0 0 10px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.14)
 }
 html[data-ui-theme='nanquim'] .deck-title {
     color: var(--nq-ink)
@@ -1196,7 +1196,7 @@ html[data-ui-theme='nanquim'] .deck-status-btn:hover {
 }
 html[data-ui-theme='nanquim'] .deck-status-btn.active {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--nq-ink);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
     border-color: var(--theme-accent, rgb(59, 130, 246))
 }
 html[data-ui-theme='nanquim'] .color-chip-btn {
@@ -1240,7 +1240,7 @@ html[data-ui-theme='nanquim'] .settings-footer-credit {
 }
 html[data-ui-theme='nanquim'] .commands-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
-    color: color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink));
+    color: color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink));
     border: 1px solid var(--theme-border, var(--nq-line-strong))
 }
 html[data-ui-theme='nanquim'] .commands-btn:hover {
@@ -1253,12 +1253,12 @@ html[data-ui-theme='nanquim'] .command-item {
 html[data-ui-theme='nanquim'] kbd {
     background: color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 50%);
     border: 1px solid var(--nq-line-strong);
-    box-shadow: 0 2px 0 rgb(var(--nq-shade-rgb) / 0.22);
-    color: color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink))
+    box-shadow: 0 2px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.22);
+    color: color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .mouse-badge {
     border: 1px solid rgb(56, 189, 248);
-    color: color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .command-desc {
     color: var(--nq-ink)
@@ -1275,7 +1275,7 @@ html[data-ui-theme='nanquim'] .theme-card:hover {
 }
 html[data-ui-theme='nanquim'] .theme-card.active {
     border-color: var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 15px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .theme-card-name {
     color: var(--nq-ink)
@@ -1303,7 +1303,7 @@ html[data-ui-theme='nanquim'] .add-skill-button {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .add-skill-button:hover {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     background: rgb(var(--nq-shade-rgb) / 0.072)
 }
 html[data-ui-theme='nanquim'] .color-dot.selected {
@@ -1320,7 +1320,7 @@ html[data-ui-theme='nanquim'] .add-custom-color-dot-btn:hover {
 html[data-ui-theme='nanquim'] .folder-list-select-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .folder-list-select-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.162);
@@ -1333,7 +1333,7 @@ html[data-ui-theme='nanquim'] .folder-list-select-btn option {
 html[data-ui-theme='nanquim'] .folder-list-select-btn {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .folder-list-select-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.162);
@@ -1358,9 +1358,162 @@ html[data-ui-theme='nanquim'] .folder-list-checkbox-label input[type="checkbox"]
 html[data-ui-theme='nanquim'] .custom-folder-dropdown-item:hover {
     background: rgb(var(--nq-shade-rgb) / 0.108)
 }
+html[data-ui-theme='nanquim'] .hack-menu-window {
+    border: 2px solid var(--theme-border, var(--nq-line-strong));
+    box-shadow: 0 25px 50px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.22), 0 0 0 1px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.017)
+}
+html[data-ui-theme='nanquim'] .hack-header {
+    border-bottom: 1px solid var(--theme-border, var(--nq-line-strong))
+}
+html[data-ui-theme='nanquim'] .hack-title {
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
+    background: linear-gradient(90deg, var(--theme-accent, rgb(56, 189, 248)), rgb(250, 204, 21), rgb(245, 158, 11), rgb(239, 68, 68))
+}
+html[data-ui-theme='nanquim'] .hack-profile-badge {
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted));
+    background: rgb(var(--nq-shade-rgb) / 0.045);
+    border: 1px solid var(--theme-border, var(--nq-line-strong))
+}
+html[data-ui-theme='nanquim'] .hack-profile-badge strong {
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .hack-tab {
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted));
+    background: rgb(var(--nq-shade-rgb) / 0.045);
+    border: 1px solid var(--theme-border, var(--nq-line-strong))
+}
+html[data-ui-theme='nanquim'] .hack-tab:hover {
+    color: var(--nq-ink);
+    background: rgb(var(--nq-shade-rgb) / 0.072)
+}
+html[data-ui-theme='nanquim'] .hack-tab.active {
+    background: rgb(var(--nq-shade-rgb) / 0.054)
+}
+html[data-ui-theme='nanquim'] .hack-close-btn {
+    background: rgb(var(--nq-shade-rgb) / 0.072);
+    border: 1px solid var(--theme-border, var(--nq-line-strong));
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .hack-close-btn:hover {
+    background: rgb(239, 68, 68);
+    border-color: rgb(248, 113, 113);
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .hack-stat-card {
+    background: rgb(var(--nq-shade-rgb) / 0.063);
+    border: 1px solid var(--theme-border, var(--nq-line-strong))
+}
+html[data-ui-theme='nanquim'] .hack-stat-card:hover {
+    border-color: var(--theme-accent, rgb(56, 189, 248));
+    box-shadow: 0 0 15px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.1)
+}
+html[data-ui-theme='nanquim'] .hack-stat-card.xp-card {
+    border-left: 3px solid var(--theme-accent, rgb(56, 189, 248))
+}
+html[data-ui-theme='nanquim'] .hack-stat-card.diamond-card {
+    border-left: 3px solid rgb(250, 204, 21)
+}
+html[data-ui-theme='nanquim'] .hack-stat-card.coin-card {
+    border-left: 3px solid rgb(245, 158, 11)
+}
+html[data-ui-theme='nanquim'] .hack-stat-card.mission-card {
+    border-left: 3px solid rgb(249, 115, 22)
+}
+html[data-ui-theme='nanquim'] .hack-stat-card.refresh-card {
+    border-left: 3px solid rgb(249, 115, 22)
+}
+html[data-ui-theme='nanquim'] .hack-stat-card.danger-card {
+    border-left: 3px solid rgb(239, 68, 68)
+}
+html[data-ui-theme='nanquim'] .hack-stat-label {
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .hack-stat-value.xp-value {
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
+}
+html[data-ui-theme='nanquim'] .hack-stat-value.diamond-value {
+    color: color-mix(in srgb, rgb(250, 204, 21) var(--nq-mix-bright, 38%), var(--nq-ink))
+}
+html[data-ui-theme='nanquim'] .hack-stat-value.coin-value {
+    color: color-mix(in srgb, rgb(245, 158, 11) var(--nq-mix-bright, 38%), var(--nq-ink))
+}
+html[data-ui-theme='nanquim'] .hack-stat-value.mission-value, html[data-ui-theme='nanquim'] .hack-stat-value.refresh-value {
+    color: color-mix(in srgb, rgb(249, 115, 22) var(--nq-mix-bright, 38%), var(--nq-ink))
+}
+html[data-ui-theme='nanquim'] .hack-quick-label {
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
+}
+html[data-ui-theme='nanquim'] .hack-btn-primary {
+    background: var(--theme-accent, rgb(37, 99, 235));
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
+}
+html[data-ui-theme='nanquim'] .hack-btn-secondary {
+    background: rgb(var(--nq-shade-rgb) / 0.072);
+    color: var(--nq-ink);
+    border: 1px solid var(--theme-border, var(--nq-line-strong))
+}
+html[data-ui-theme='nanquim'] .hack-btn-secondary:hover {
+    background: rgb(var(--nq-shade-rgb) / 0.135);
+    border-color: var(--theme-accent, rgb(56, 189, 248))
+}
+html[data-ui-theme='nanquim'] .hack-btn-positive {
+    background: var(--theme-accent, rgb(37, 99, 235));
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
+}
+html[data-ui-theme='nanquim'] .hack-btn-negative {
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
+}
+html[data-ui-theme='nanquim'] .hack-btn-negative:hover {
+    border-color: rgb(239, 68, 68)
+}
+html[data-ui-theme='nanquim'] .hack-btn-gold {
+    background: rgb(234, 179, 8);
+    color: var(--nq-muted)
+}
+html[data-ui-theme='nanquim'] .hack-btn-gold:hover {
+    background: rgb(250, 204, 21)
+}
+html[data-ui-theme='nanquim'] .hack-btn-gold-secondary {
+    color: color-mix(in srgb, rgb(250, 204, 21) var(--nq-mix-bright, 38%), var(--nq-ink))
+}
+html[data-ui-theme='nanquim'] .hack-btn-gold-secondary:hover {
+    border-color: rgb(250, 204, 21)
+}
+html[data-ui-theme='nanquim'] .hack-btn-danger {
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
+}
+html[data-ui-theme='nanquim'] .hack-btn-danger:hover {
+    background: rgb(239, 68, 68);
+    color: var(--nq-ink);
+    border-color: rgb(248, 113, 113)
+}
+html[data-ui-theme='nanquim'] .hack-input {
+    background: rgb(var(--nq-shade-rgb) / 0.072);
+    border: 1px solid var(--theme-border, var(--nq-line-strong));
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .hack-input:focus {
+    border-color: var(--theme-accent, rgb(56, 189, 248));
+    box-shadow: 0 0 0 2px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)
+}
+html[data-ui-theme='nanquim'] .hack-desc {
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
+}
+html[data-ui-theme='nanquim'] .hack-footer {
+    border-top: 1px solid var(--theme-border, var(--nq-line-strong))
+}
+html[data-ui-theme='nanquim'] .hack-menu-window::-webkit-scrollbar-track {
+    background: rgb(var(--nq-shade-rgb) / 0.036)
+}
+html[data-ui-theme='nanquim'] .hack-menu-window::-webkit-scrollbar-thumb {
+    background: var(--theme-border, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 76%))
+}
+html[data-ui-theme='nanquim'] .hack-menu-window::-webkit-scrollbar-thumb:hover {
+    background: var(--theme-accent, rgb(56, 189, 248))
+}
 html[data-ui-theme='nanquim'] .btn-level-info {
     background: rgb(var(--nq-shade-rgb) / 0.072);
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     border: 1px solid var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .btn-level-info:hover {
@@ -1369,11 +1522,11 @@ html[data-ui-theme='nanquim'] .btn-level-info:hover {
 }
 html[data-ui-theme='nanquim'] .info-textarea:focus {
     border-color: var(--theme-accent, rgb(56, 189, 248)) !important;
-    box-shadow: 0 0 0 2px rgb(var(--nq-shade-rgb) / 0.18)
+    box-shadow: 0 0 0 2px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)
 }
 html[data-ui-theme='nanquim'] .top-icon-button.is-on {
     border-color: var(--theme-accent, rgb(56, 189, 248));
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18)) 45%, transparent)
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)) 45%, transparent)
 }
 html[data-ui-theme='nanquim'] .top-icon-button .update-dot {
     background: rgb(34, 197, 94);
@@ -1454,7 +1607,7 @@ html[data-ui-theme='nanquim'] .alc-ring-card {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 45%));
     color: var(--opt-fg, var(--nq-ink));
     border: 1px solid var(--theme-accent, rgb(56, 189, 248));
-    box-shadow: 0 12px 34px rgb(var(--nq-shade-rgb) / 0.158), 0 0 0 4px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18)) 18%, transparent)
+    box-shadow: 0 12px 34px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.158), 0 0 0 4px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)) 18%, transparent)
 }
 
 /* ===== src/atualizacao2_0/ColorDeck.css ===== */
@@ -1465,7 +1618,7 @@ html[data-ui-theme='nanquim'] .cd-header p {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .cd-preview {
-    box-shadow: inset 0 -40px 60px rgb(var(--nq-shade-rgb) / 0.063), 0 10px 24px rgb(var(--nq-shade-rgb) / 0.105)
+    box-shadow: inset 0 -40px 60px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.063), 0 10px 24px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.105)
 }
 html[data-ui-theme='nanquim'] .cd-preview-hint {
     background: rgb(var(--nq-shade-rgb) / 0.04);
@@ -1491,6 +1644,9 @@ html[data-ui-theme='nanquim'] .cd-fields input {
     background: rgb(var(--nq-shade-rgb) / 0.054);
     color: var(--nq-ink)
 }
+html[data-ui-theme='nanquim'] .cd-fields input:focus {
+    border-color: var(--cd-accent)
+}
 html[data-ui-theme='nanquim'] .cd-fields input.invalid {
     border-color: rgb(239, 68, 68)
 }
@@ -1498,14 +1654,15 @@ html[data-ui-theme='nanquim'] .cd-current {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .cd-current:hover {
-    color: var(--nq-ink)
+    color: var(--nq-ink);
+    border-color: var(--cd-accent)
 }
 html[data-ui-theme='nanquim'] .cd-btn {
     background: rgb(var(--nq-shade-rgb) / 0.045);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .cd-btn.primary {
-    box-shadow: 0 6px 16px rgb(var(--nq-shade-rgb) / 0.105)
+    box-shadow: 0 6px 16px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.105)
 }
 html[data-ui-theme='nanquim'] .cd-deck-tab {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.063);
@@ -1517,6 +1674,7 @@ html[data-ui-theme='nanquim'] .cd-deck-tab:hover {
 }
 html[data-ui-theme='nanquim'] .cd-deck-tab.active {
     color: var(--nq-ink);
+    border-color: var(--cd-accent);
     background: color-mix(in srgb, var(--cd-accent) 12%, rgb(var(--nq-shade-rgb) / 0.045))
 }
 html[data-ui-theme='nanquim'] .cd-deck-strip i.empty {
@@ -1537,18 +1695,23 @@ html[data-ui-theme='nanquim'] .cd-default {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .cd-default:hover:not(:disabled) {
+    border-color: var(--cd-accent);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .cd-default.on {
-    color: var(--theme-on-accent, var(--nq-ink))
+    background: var(--cd-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .cd-tile-main, html[data-ui-theme='nanquim'] .cd-tile.add {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.063);
     background: rgb(var(--nq-shade-rgb) / 0.027);
     color: var(--nq-ink)
 }
+html[data-ui-theme='nanquim'] .cd-tile.selected .cd-tile-main {
+    border-color: var(--cd-accent)
+}
 html[data-ui-theme='nanquim'] .cd-tile-color {
-    box-shadow: inset 0 -10px 18px rgb(var(--nq-shade-rgb) / 0.063)
+    box-shadow: inset 0 -10px 18px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.063)
 }
 html[data-ui-theme='nanquim'] .cd-tile-hex {
     color: var(--nq-muted)
@@ -1566,7 +1729,7 @@ html[data-ui-theme='nanquim'] .cd-tile.add {
 html[data-ui-theme='nanquim'] .cd-tile.add .cd-tile-color {
     background: rgb(var(--nq-shade-rgb) / 0.054);
     color: var(--nq-ink);
-    text-shadow: 0 1px 3px rgb(var(--nq-shade-rgb) / 0.175)
+    text-shadow: 0 1px 3px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.175)
 }
 html[data-ui-theme='nanquim'] .cd-empty {
     color: var(--nq-muted)
@@ -1593,6 +1756,7 @@ html[data-ui-theme='nanquim'] .dh-stat {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.054)
 }
 html[data-ui-theme='nanquim'] .dh-stat.main {
+    border-color: var(--dh-accent);
     background: color-mix(in srgb, var(--dh-accent) 10%, rgb(var(--nq-shade-rgb) / 0.05))
 }
 html[data-ui-theme='nanquim'] .dh-stat-value {
@@ -1609,13 +1773,15 @@ html[data-ui-theme='nanquim'] .dh-filters button:hover {
     background: rgb(var(--nq-shade-rgb) / 0.09)
 }
 html[data-ui-theme='nanquim'] .dh-filters button.active {
+    border-color: var(--dh-accent);
+    background: color-mix(in srgb, var(--dh-accent) 18%, transparent);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .dh-group-head {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .dh-group-total.neg {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .dh-entry {
     background: rgb(var(--nq-shade-rgb) / 0.032)
@@ -1633,7 +1799,7 @@ html[data-ui-theme='nanquim'] .dh-entry-sub {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .dh-amount.neg {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .dh-empty {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -1643,7 +1809,7 @@ html[data-ui-theme='nanquim'] .dh-footnote {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .diamonds-box.dh-clickable:hover {
-    box-shadow: 0 0 14px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18)) 35%, transparent)
+    box-shadow: 0 0 14px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)) 35%, transparent)
 }
 
 /* ===== src/atualizacao2_0/Flashcards.css ===== */
@@ -1656,14 +1822,15 @@ html[data-ui-theme='nanquim'] .fc-pill {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .fc-pill.hot {
-    color: color-mix(in srgb, rgb(254, 215, 170) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(254, 215, 170) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-btn {
     background: rgb(var(--nq-shade-rgb) / 0.045);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .fc-btn.primary {
-    color: var(--theme-on-accent, var(--nq-ink))
+    background: var(--fc-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .fc-btn.ghost {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -1676,7 +1843,7 @@ html[data-ui-theme='nanquim'] .fc-btn.danger {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .fc-btn.danger-ghost {
-    color: color-mix(in srgb, rgb(252, 165, 165) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(252, 165, 165) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-btn kbd, html[data-ui-theme='nanquim'] .fc-rate kbd {
     background: rgb(var(--nq-shade-rgb) / 0.045)
@@ -1684,6 +1851,9 @@ html[data-ui-theme='nanquim'] .fc-btn kbd, html[data-ui-theme='nanquim'] .fc-rat
 html[data-ui-theme='nanquim'] .fc-input {
     background: rgb(var(--nq-shade-rgb) / 0.054);
     color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .fc-input:focus {
+    border-color: var(--fc-accent)
 }
 html[data-ui-theme='nanquim'] .fc-help {
     color: var(--nq-muted)
@@ -1693,7 +1863,8 @@ html[data-ui-theme='nanquim'] .fc-bar-stats {
 }
 html[data-ui-theme='nanquim'] .fc-hero {
     background: radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--fc-accent) 22%, transparent), transparent 60%),
-    rgb(var(--nq-shade-rgb) / 0.045)
+    rgb(var(--nq-shade-rgb) / 0.045);
+    border: 1px solid color-mix(in srgb, var(--fc-accent) 30%, transparent)
 }
 html[data-ui-theme='nanquim'] .fc-hero strong {
     color: var(--nq-ink)
@@ -1720,10 +1891,10 @@ html[data-ui-theme='nanquim'] .fc-deck-counts {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .fc-deck-counts b.new {
-    color: color-mix(in srgb, rgb(96, 165, 250) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(96, 165, 250) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-deck-counts b.due {
-    color: color-mix(in srgb, rgb(251, 191, 36) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(251, 191, 36) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-mastery {
     background: rgb(var(--nq-shade-rgb) / 0.072)
@@ -1736,7 +1907,7 @@ html[data-ui-theme='nanquim'] .fc-deck-study {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .fc-deck-study:disabled {
-    color: color-mix(in srgb, rgb(34, 197, 94) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(34, 197, 94) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-deck-new button {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -1772,7 +1943,7 @@ html[data-ui-theme='nanquim'] .fc-linked small {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .fc-confirm {
-    color: color-mix(in srgb, rgb(252, 165, 165) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(252, 165, 165) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-add {
     background: rgb(var(--nq-shade-rgb) / 0.045);
@@ -1780,6 +1951,9 @@ html[data-ui-theme='nanquim'] .fc-add {
 }
 html[data-ui-theme='nanquim'] .fc-add-actions small {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
+}
+html[data-ui-theme='nanquim'] .fc-notice {
+    background: color-mix(in srgb, var(--fc-accent) 18%, transparent)
 }
 html[data-ui-theme='nanquim'] .fc-card-row {
     background: rgb(var(--nq-shade-rgb) / 0.027);
@@ -1796,16 +1970,16 @@ html[data-ui-theme='nanquim'] .fc-status {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .fc-status.new {
-    color: color-mix(in srgb, rgb(147, 197, 253) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(147, 197, 253) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-status.due {
-    color: color-mix(in srgb, rgb(252, 211, 77) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(252, 211, 77) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-status.learning {
-    color: color-mix(in srgb, rgb(196, 181, 253) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(196, 181, 253) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-status.mastered {
-    color: color-mix(in srgb, rgb(134, 239, 172) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(134, 239, 172) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-row-actions button:hover {
     background: rgb(var(--nq-shade-rgb) / 0.072)
@@ -1822,7 +1996,7 @@ html[data-ui-theme='nanquim'] .fc-study-meta em {
 html[data-ui-theme='nanquim'] .fc-face {
     background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--fc-deck) 22%, transparent), transparent 65%),
     color-mix(in srgb, var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%)) 70%, var(--nq-paper));
-    box-shadow: 0 18px 40px rgb(var(--nq-shade-rgb) / 0.158), inset 0 1px 0 rgb(var(--nq-shade-rgb) / 0.017)
+    box-shadow: 0 18px 40px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.158), inset 0 1px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.017)
 }
 html[data-ui-theme='nanquim'] .fc-face-text {
     color: var(--nq-ink)
@@ -1864,7 +2038,7 @@ html[data-ui-theme='nanquim'] .fc-summary-grid span {
 html[data-ui-theme='nanquim'] .fc-menu {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    box-shadow: 0 14px 34px rgb(var(--nq-shade-rgb) / 0.193)
+    box-shadow: 0 14px 34px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.193)
 }
 html[data-ui-theme='nanquim'] .fc-menu-title {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted));
@@ -1877,24 +2051,28 @@ html[data-ui-theme='nanquim'] .fc-menu > button:hover {
     background: rgb(var(--nq-shade-rgb) / 0.063)
 }
 html[data-ui-theme='nanquim'] .fc-menu > button.danger {
-    color: color-mix(in srgb, rgb(252, 165, 165) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(252, 165, 165) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-switch {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .fc-switch.on {
-    color: color-mix(in srgb, rgb(134, 239, 172) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(134, 239, 172) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-menu-confirm {
-    color: color-mix(in srgb, rgb(252, 165, 165) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(252, 165, 165) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-module {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.072);
     background: rgb(var(--nq-shade-rgb) / 0.045);
     color: var(--nq-ink)
 }
+html[data-ui-theme='nanquim'] .fc-module:hover {
+    border-color: var(--fc-deck, var(--fc-accent))
+}
 html[data-ui-theme='nanquim'] .fc-module.active {
+    border-color: var(--fc-deck, var(--fc-accent));
     background: color-mix(in srgb, var(--fc-deck, var(--fc-accent)) 14%, rgb(var(--nq-shade-rgb) / 0.045))
 }
 html[data-ui-theme='nanquim'] .fc-module-name small {
@@ -1942,7 +2120,7 @@ html[data-ui-theme='nanquim'] .fc-deck-ghost {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
     border: 2px solid var(--fc-deck, rgb(56, 189, 248));
     color: var(--nq-ink);
-    box-shadow: 0 18px 40px rgb(var(--nq-shade-rgb) / 0.158)
+    box-shadow: 0 18px 40px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.158)
 }
 html[data-ui-theme='nanquim'] .fc-select-bar {
     color: var(--nq-ink)
@@ -1963,7 +2141,7 @@ html[data-ui-theme='nanquim'] .fc-group-chip > .fc-group-x {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .fc-group-chip > .fc-group-x:hover {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fc-pick-title {
     color: var(--nq-ink)
@@ -1987,6 +2165,9 @@ html[data-ui-theme='nanquim'] .fc-pick-all small {
 html[data-ui-theme='nanquim'] .fc-intervals-open {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.072);
     background: rgb(var(--nq-shade-rgb) / 0.027)
+}
+html[data-ui-theme='nanquim'] .fc-intervals-open:hover {
+    border-color: var(--fc-accent)
 }
 html[data-ui-theme='nanquim'] .fc-intervals-title {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -2018,7 +2199,7 @@ html[data-ui-theme='nanquim'] .fc-iv-window {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
     border: 1px solid var(--theme-border, var(--nq-line-strong));
     color: var(--nq-ink);
-    box-shadow: 0 24px 60px rgb(var(--nq-shade-rgb) / 0.175)
+    box-shadow: 0 24px 60px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.175)
 }
 html[data-ui-theme='nanquim'] .fc-iv-head small {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -2029,6 +2210,9 @@ html[data-ui-theme='nanquim'] .fc-iv-help {
 html[data-ui-theme='nanquim'] .fc-iv-preset {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.072);
     background: rgb(var(--nq-shade-rgb) / 0.027)
+}
+html[data-ui-theme='nanquim'] .fc-iv-preset:hover {
+    border-color: var(--fc-accent)
 }
 html[data-ui-theme='nanquim'] .fc-iv-preset small {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -2078,7 +2262,7 @@ html[data-ui-theme='nanquim'] .fcm-tool:hover:not(:disabled) {
 }
 html[data-ui-theme='nanquim'] .fcm-tool.rec {
     border-color: rgb(239, 68, 68);
-    color: color-mix(in srgb, rgb(252, 165, 165) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(252, 165, 165) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fcm-voice select {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.126);
@@ -2095,13 +2279,13 @@ html[data-ui-theme='nanquim'] .fcm-chip {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.126)
 }
 html[data-ui-theme='nanquim'] .fcm-error {
-    color: color-mix(in srgb, rgb(252, 165, 165) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(252, 165, 165) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .fcm-row-thumb {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.108)
 }
 html[data-ui-theme='nanquim'] .fcm-study-img {
-    box-shadow: 0 6px 18px rgb(var(--nq-shade-rgb) / 0.088)
+    box-shadow: 0 6px 18px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.088)
 }
 html[data-ui-theme='nanquim'] .fcm-play {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.18);
@@ -2138,12 +2322,12 @@ html[data-ui-theme='nanquim'] .fcm-seq-card {
 }
 html[data-ui-theme='nanquim'] .fcm-rec-big.rec {
     border-color: rgb(239, 68, 68) !important;
-    color: color-mix(in srgb, rgb(254, 202, 202) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(254, 202, 202) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 
 /* ===== src/atualizacao2_0/Hero.css ===== */
 html[data-ui-theme='nanquim'] .vx-face {
-    box-shadow: inset 0 0 0 1px rgb(var(--nq-shade-rgb) / 0.077)
+    box-shadow: inset 0 0 0 1px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.077)
 }
 html[data-ui-theme='nanquim'] .vx-top {
     background: color-mix(in srgb, var(--vx) 82%, var(--nq-paper-2))
@@ -2161,21 +2345,21 @@ html[data-ui-theme='nanquim'] .vx-bottom {
     background: color-mix(in srgb, var(--vx) 55%, var(--nq-paper))
 }
 html[data-ui-theme='nanquim'] .vx-gem .vx-face {
-    box-shadow: inset 0 0 0 1px rgb(var(--nq-shade-rgb) / 0.122), 0 0 12px var(--vx)
+    box-shadow: inset 0 0 0 1px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.122), 0 0 12px var(--vx)
 }
 html[data-ui-theme='nanquim'] .vx-wing .vx-face {
-    box-shadow: inset 0 0 0 1px rgb(var(--nq-shade-rgb) / 0.158), 0 0 10px var(--vx)
+    box-shadow: inset 0 0 0 1px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.158), 0 0 10px var(--vx)
 }
 html[data-ui-theme='nanquim'] .vx-shadow {
     background: radial-gradient(ellipse, rgb(var(--nq-shade-rgb) / 0.099), transparent 70%)
 }
 html[data-ui-theme='nanquim'] .vx-sparkles span {
     background: var(--theme-accent, rgb(56, 189, 248));
-    box-shadow: 0 0 8px var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18))
+    box-shadow: 0 0 8px var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18))
 }
 html[data-ui-theme='nanquim'] .hero-thought-bubble {
     background: rgb(var(--nq-shade-rgb) / 0.22);
-    box-shadow: 0 4px 14px rgb(var(--nq-shade-rgb) / 0.122), 0 0 0 3px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18)) 35%, transparent)
+    box-shadow: 0 4px 14px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.122), 0 0 0 3px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)) 35%, transparent)
 }
 html[data-ui-theme='nanquim'] .hero-thought-dot {
     background: rgb(var(--nq-shade-rgb) / 0.22)
@@ -2189,6 +2373,9 @@ html[data-ui-theme='nanquim'] .hm-header p {
 html[data-ui-theme='nanquim'] .hm-preview {
     background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--hm-accent) 22%, transparent), transparent 60%),
     linear-gradient(180deg, rgb(var(--nq-shade-rgb) / 0.027), rgb(var(--nq-shade-rgb) / 0.081))
+}
+html[data-ui-theme='nanquim'] .hm-pedestal {
+    background: radial-gradient(ellipse, color-mix(in srgb, var(--hm-accent) 35%, transparent), transparent 70%)
 }
 html[data-ui-theme='nanquim'] .hm-preview-info {
     background: rgb(var(--nq-shade-rgb) / 0.063);
@@ -2207,13 +2394,17 @@ html[data-ui-theme='nanquim'] .hm-tabs button {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .hm-tabs button.active {
-    color: var(--theme-on-accent, var(--nq-ink))
+    background: var(--hm-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .hm-slot {
     border: 2px solid rgb(var(--nq-shade-rgb) / 0.072);
     background: linear-gradient(180deg, rgb(var(--nq-shade-rgb) / 0.045), rgb(var(--nq-shade-rgb) / 0.063)),
     rgb(var(--nq-shade-rgb) / 0.063);
-    box-shadow: inset 0 2px 0 rgb(var(--nq-shade-rgb) / 0.021), inset 0 -3px 0 rgb(var(--nq-shade-rgb) / 0.122)
+    box-shadow: inset 0 2px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.021), inset 0 -3px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.122)
+}
+html[data-ui-theme='nanquim'] .hm-slot.active {
+    border-color: var(--hm-accent)
 }
 html[data-ui-theme='nanquim'] .hm-slot-name {
     color: var(--nq-ink);
@@ -2231,11 +2422,11 @@ html[data-ui-theme='nanquim'] .hm-hint {
 }
 html[data-ui-theme='nanquim'] .hm-swatch {
     border: 2px solid rgb(var(--nq-shade-rgb) / 0.108);
-    box-shadow: inset 0 -4px 0 rgb(var(--nq-shade-rgb) / 0.088)
+    box-shadow: inset 0 -4px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.088)
 }
 html[data-ui-theme='nanquim'] .hm-swatch.active {
     border-color: var(--nq-line-strong);
-    box-shadow: 0 0 0 2px var(--hm-accent), inset 0 -4px 0 rgb(var(--nq-shade-rgb) / 0.088)
+    box-shadow: 0 0 0 2px var(--hm-accent), inset 0 -4px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.088)
 }
 html[data-ui-theme='nanquim'] .hm-swatch.theme {
     background: conic-gradient(from 0deg, var(--hm-accent), color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 50%), var(--hm-accent))
@@ -2252,6 +2443,7 @@ html[data-ui-theme='nanquim'] .hm-reset:hover {
     background: rgb(var(--nq-shade-rgb) / 0.09)
 }
 html[data-ui-theme='nanquim'] .hm-power {
+    border: 1px solid color-mix(in srgb, var(--hm-accent) 45%, transparent);
     background: linear-gradient(90deg, color-mix(in srgb, var(--hm-accent) 18%, transparent), rgb(var(--nq-shade-rgb) / 0.054))
 }
 html[data-ui-theme='nanquim'] .hm-power-label {
@@ -2266,12 +2458,12 @@ html[data-ui-theme='nanquim'] .hm-power-side {
 html[data-ui-theme='nanquim'] .hm-wallet {
     background: rgb(var(--nq-shade-rgb) / 0.063);
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.09);
-    color: color-mix(in srgb, rgb(125, 211, 252) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(125, 211, 252) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .hm-stat {
     background: linear-gradient(180deg, rgb(var(--nq-shade-rgb) / 0.036), rgb(var(--nq-shade-rgb) / 0.054));
     border: 2px solid rgb(var(--nq-shade-rgb) / 0.063);
-    box-shadow: inset 0 -3px 0 rgb(var(--nq-shade-rgb) / 0.105)
+    box-shadow: inset 0 -3px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.105)
 }
 html[data-ui-theme='nanquim'] .hm-stat.maxed {
     border-color: color-mix(in srgb, rgb(250, 204, 21) 55%, transparent)
@@ -2291,24 +2483,28 @@ html[data-ui-theme='nanquim'] .hm-stat-body small {
 html[data-ui-theme='nanquim'] .hm-pips span {
     background: rgb(var(--nq-shade-rgb) / 0.072)
 }
+html[data-ui-theme='nanquim'] .hm-pips span.on {
+    background: var(--hm-accent)
+}
 html[data-ui-theme='nanquim'] .hm-stat.maxed .hm-pips span.on {
     background: rgb(250, 204, 21);
-    box-shadow: 0 0 6px rgb(var(--nq-shade-rgb) / 0.18)
+    box-shadow: 0 0 6px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)
 }
 html[data-ui-theme='nanquim'] .hm-upgrade-btn {
-    color: var(--theme-on-accent, var(--nq-ink));
-    box-shadow: inset 0 -3px 0 rgb(var(--nq-shade-rgb) / 0.088)
+    background: var(--hm-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff));
+    box-shadow: inset 0 -3px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.088)
 }
 html[data-ui-theme='nanquim'] .hm-upgrade-btn:disabled {
     background: rgb(var(--nq-shade-rgb) / 0.063);
     color: var(--nq-muted)
 }
 html[data-ui-theme='nanquim'] .hm-stat.maxed .hm-upgrade-btn:disabled {
-    color: color-mix(in srgb, rgb(250, 204, 21) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(250, 204, 21) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .hm-slot-power {
     background: rgb(var(--nq-shade-rgb) / 0.09);
-    color: color-mix(in srgb, rgb(250, 204, 21) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(250, 204, 21) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .hm-gender {
     background: rgb(var(--nq-shade-rgb) / 0.054)
@@ -2323,17 +2519,19 @@ html[data-ui-theme='nanquim'] .hm-gender-toggle button {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .hm-gender-toggle button.active {
-    color: var(--theme-on-accent, var(--nq-ink))
+    background: var(--hm-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .up-node {
     background: color-mix(in srgb, var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%)) 82%, transparent);
-    box-shadow: 0 6px 16px rgb(var(--nq-shade-rgb) / 0.122)
+    box-shadow: 0 6px 16px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.122)
 }
 html[data-ui-theme='nanquim'] .up-node.maxed {
     border-color: rgb(250, 204, 21)
 }
 html[data-ui-theme='nanquim'] .up-node-icon {
-    background: color-mix(in srgb, var(--hm-accent) 20%, rgb(var(--nq-shade-rgb) / 0.054))
+    background: color-mix(in srgb, var(--hm-accent) 20%, rgb(var(--nq-shade-rgb) / 0.054));
+    border: 1px solid color-mix(in srgb, var(--hm-accent) 55%, transparent)
 }
 html[data-ui-theme='nanquim'] .up-node-name {
     color: var(--nq-ink)
@@ -2344,18 +2542,22 @@ html[data-ui-theme='nanquim'] .up-node-lvl {
 html[data-ui-theme='nanquim'] .up-pips span {
     background: rgb(var(--nq-shade-rgb) / 0.09)
 }
+html[data-ui-theme='nanquim'] .up-pips span.on {
+    background: var(--hm-accent)
+}
 html[data-ui-theme='nanquim'] .up-node.maxed .up-pips span.on {
     background: rgb(250, 204, 21)
 }
 html[data-ui-theme='nanquim'] .up-buy {
-    color: var(--theme-on-accent, var(--nq-ink))
+    background: var(--hm-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .up-buy:disabled {
     background: rgb(var(--nq-shade-rgb) / 0.072);
     color: var(--nq-muted)
 }
 html[data-ui-theme='nanquim'] .up-node.maxed .up-buy:disabled {
-    color: color-mix(in srgb, rgb(250, 204, 21) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(250, 204, 21) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .rp-sheet {
     background: rgb(var(--nq-shade-rgb) / 0.045);
@@ -2369,7 +2571,7 @@ html[data-ui-theme='nanquim'] .rp-head small {
 }
 html[data-ui-theme='nanquim'] .rp-purse {
     background: rgb(var(--nq-shade-rgb) / 0.063);
-    color: color-mix(in srgb, rgb(125, 211, 252) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(125, 211, 252) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .rp-radar-ring {
     stroke: rgb(var(--nq-shade-rgb) / 0.09)
@@ -2414,7 +2616,8 @@ html[data-ui-theme='nanquim'] .hm-chip:hover {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .hm-chip.active {
-    color: var(--theme-on-accent, var(--nq-ink))
+    background: var(--hm-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .vx-chain .vx-face {
     background-image: radial-gradient(circle at 50% 50%, transparent 1.2px, rgb(var(--nq-shade-rgb) / 0.05) 1.6px, transparent 2.2px)
@@ -2434,19 +2637,19 @@ html[data-ui-theme='nanquim'] .hm-slot-edit:hover {
     border-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .hm-slot-plus {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .ga-box {
     background: linear-gradient(180deg, rgb(var(--nq-shade-rgb) / 0.063), rgb(var(--nq-shade-rgb) / 0.045));
     border: 2px solid rgb(var(--nq-shade-rgb) / 0.108);
-    box-shadow: inset 0 -3px 0 rgb(var(--nq-shade-rgb) / 0.122)
+    box-shadow: inset 0 -3px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.122)
 }
 html[data-ui-theme='nanquim'] .ga-box strong {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
-    text-shadow: 0 2px 0 rgb(var(--nq-shade-rgb) / 0.158)
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
+    text-shadow: 0 2px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.158)
 }
 html[data-ui-theme='nanquim'] .ga-gems strong {
-    color: color-mix(in srgb, rgb(103, 232, 249) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(103, 232, 249) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .ga-xp-bar {
     background: rgb(var(--nq-shade-rgb) / 0.081);
@@ -2454,12 +2657,12 @@ html[data-ui-theme='nanquim'] .ga-xp-bar {
 }
 html[data-ui-theme='nanquim'] .ga-xp-bar span {
     background: repeating-linear-gradient(90deg, rgb(250, 204, 21) 0 10px, rgb(245, 158, 11) 10px 20px);
-    box-shadow: inset 0 2px 0 rgb(var(--nq-shade-rgb) / 0.122)
+    box-shadow: inset 0 2px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.122)
 }
 html[data-ui-theme='nanquim'] .ga-card {
     background: linear-gradient(90deg, color-mix(in srgb, var(--theme-accent, rgb(56, 189, 248)) 12%, rgb(var(--nq-shade-rgb) / 0.045)), rgb(var(--nq-shade-rgb) / 0.036));
     border: 2px solid rgb(var(--nq-shade-rgb) / 0.09);
-    box-shadow: inset 0 -3px 0 rgb(var(--nq-shade-rgb) / 0.105)
+    box-shadow: inset 0 -3px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.105)
 }
 html[data-ui-theme='nanquim'] .ga-card.maxed {
     background: linear-gradient(90deg, rgba(250, 204, 21, 0.16), rgb(var(--nq-shade-rgb) / 0.036))
@@ -2467,40 +2670,40 @@ html[data-ui-theme='nanquim'] .ga-card.maxed {
 html[data-ui-theme='nanquim'] .ga-badge {
     background: rgb(var(--nq-shade-rgb) / 0.063);
     border: 2px solid color-mix(in srgb, var(--theme-accent, rgb(56, 189, 248)) 55%, transparent);
-    box-shadow: inset 0 -3px 0 rgb(var(--nq-shade-rgb) / 0.14)
+    box-shadow: inset 0 -3px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.14)
 }
 html[data-ui-theme='nanquim'] .ga-val {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .ga-seg span {
     background: rgb(var(--nq-shade-rgb) / 0.09)
 }
 html[data-ui-theme='nanquim'] .ga-seg span.on {
     background: linear-gradient(180deg, rgb(134, 239, 172), rgb(34, 197, 94));
-    box-shadow: 0 0 6px rgb(var(--nq-shade-rgb) / 0.18)
+    box-shadow: 0 0 6px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)
 }
 html[data-ui-theme='nanquim'] .ga-card.maxed .ga-seg span.on {
     background: linear-gradient(180deg, rgb(253, 230, 138), rgb(250, 204, 21));
-    box-shadow: 0 0 6px rgb(var(--nq-shade-rgb) / 0.18)
+    box-shadow: 0 0 6px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)
 }
 html[data-ui-theme='nanquim'] .ga-buy {
     color: var(--nq-muted);
     background: linear-gradient(180deg, rgb(74, 222, 128), rgb(22, 163, 74));
-    box-shadow: inset 0 -3px 0 rgb(var(--nq-shade-rgb) / 0.105), 0 2px 0 rgb(var(--nq-shade-rgb) / 0.122)
+    box-shadow: inset 0 -3px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.105), 0 2px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.122)
 }
 html[data-ui-theme='nanquim'] .ga-buy:active:not(:disabled) {
-    box-shadow: inset 0 -1px 0 rgb(var(--nq-shade-rgb) / 0.105)
+    box-shadow: inset 0 -1px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.105)
 }
 html[data-ui-theme='nanquim'] .ga-buy:disabled {
     background: rgb(var(--nq-shade-rgb) / 0.09)
 }
 html[data-ui-theme='nanquim'] .ga-card.maxed .ga-buy:disabled {
     background: linear-gradient(180deg, rgb(253, 230, 138), rgb(250, 204, 21));
-    color: color-mix(in srgb, rgb(66, 32, 6) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(66, 32, 6) var(--nq-mix, 62%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .ga-pop {
-    color: color-mix(in srgb, rgb(250, 204, 21) 62%, var(--nq-ink));
-    text-shadow: 0 2px 0 rgb(var(--nq-shade-rgb) / 0.175)
+    color: color-mix(in srgb, rgb(250, 204, 21) var(--nq-mix-bright, 38%), var(--nq-ink));
+    text-shadow: 0 2px 0 rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.175)
 }
 html[data-ui-theme='nanquim'] .hm-pixel-box {
     border: 1px dashed color-mix(in srgb, var(--theme-accent, rgb(56, 189, 248)) 50%, transparent)
@@ -2515,13 +2718,34 @@ html[data-ui-theme='nanquim'] .mt-tab {
     border: 1px solid var(--theme-border, var(--nq-line-strong));
     background: rgb(var(--nq-shade-rgb) / 0.027)
 }
+html[data-ui-theme='nanquim'] .mt-tab::before {
+    background: var(--mt-accent)
+}
+html[data-ui-theme='nanquim'] .mt-tab:hover {
+    border-color: color-mix(in srgb, var(--mt-accent) 55%, transparent);
+    background: color-mix(in srgb, var(--mt-accent) 8%, transparent)
+}
+html[data-ui-theme='nanquim'] .mt-tab.on {
+    border-color: var(--mt-accent);
+    background: color-mix(in srgb, var(--mt-accent) 20%, transparent)
+}
+html[data-ui-theme='nanquim'] .mt-tab.editing {
+    border-color: var(--mt-accent);
+    background: color-mix(in srgb, var(--mt-accent) 12%, transparent)
+}
+html[data-ui-theme='nanquim'] .mt-add {
+    border: 1px dashed color-mix(in srgb, var(--mt-accent) 55%, transparent)
+}
+html[data-ui-theme='nanquim'] .mt-add:hover {
+    background: color-mix(in srgb, var(--mt-accent) 12%, transparent)
+}
 
 /* ===== src/atualizacao2_0/PixelEditor.css ===== */
 html[data-ui-theme='nanquim'] .px-name {
     background: rgb(var(--nq-shade-rgb) / 0.045)
 }
 html[data-ui-theme='nanquim'] .px-current > span {
-    box-shadow: inset 0 0 0 2px rgb(var(--nq-shade-rgb) / 0.122)
+    box-shadow: inset 0 0 0 2px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.122)
 }
 html[data-ui-theme='nanquim'] .px-palette button {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.162)
@@ -2533,7 +2757,7 @@ html[data-ui-theme='nanquim'] .px-btn.primary {
     color: var(--nq-muted)
 }
 html[data-ui-theme='nanquim'] .px-del {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 
 /* ===== src/atualizacao2_0/Settings.css ===== */
@@ -2570,6 +2794,8 @@ html[data-ui-theme='nanquim'] .st-lang:hover {
     background: rgb(var(--nq-shade-rgb) / 0.081)
 }
 html[data-ui-theme='nanquim'] .st-lang.active {
+    border-color: var(--st-accent);
+    background: color-mix(in srgb, var(--st-accent) 18%, transparent);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .st-row-text strong {
@@ -2587,7 +2813,9 @@ html[data-ui-theme='nanquim'] .st-btn:hover {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .st-btn.primary {
-    color: var(--nq-ink)
+    background: var(--st-accent);
+    border-color: var(--st-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .st-btn kbd, html[data-ui-theme='nanquim'] .cm-keys kbd {
     background: rgb(var(--nq-shade-rgb) / 0.063);
@@ -2601,7 +2829,8 @@ html[data-ui-theme='nanquim'] .st-segmented button {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .st-segmented button.active {
-    color: var(--nq-ink)
+    background: var(--st-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .st-switch {
     background: rgb(var(--nq-shade-rgb) / 0.108)
@@ -2609,11 +2838,15 @@ html[data-ui-theme='nanquim'] .st-switch {
 html[data-ui-theme='nanquim'] .st-switch::after {
     background: var(--nq-paper-2)
 }
+html[data-ui-theme='nanquim'] .st-toggle-row input:checked + .st-switch {
+    background: var(--st-accent);
+    border-color: var(--st-accent)
+}
 html[data-ui-theme='nanquim'] .st-toggle-row input:checked + .st-switch::after {
     background: var(--nq-paper-2)
 }
 html[data-ui-theme='nanquim'] .st-footer {
-    color: var(--nq-muted)
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .cm-item:hover {
     background: rgb(var(--nq-shade-rgb) / 0.036)
@@ -2633,19 +2866,90 @@ html[data-ui-theme='nanquim'] .cm-tabs button {
 }
 html[data-ui-theme='nanquim'] .cm-tabs button.active {
     background: var(--theme-accent, rgb(56, 189, 248));
-    color: var(--theme-on-accent, var(--nq-muted))
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .st-range {
     accent-color: var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .st-update-tag {
-    color: var(--nq-ink)
+    background: var(--st-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .st-download {
     background: rgb(var(--nq-shade-rgb) / 0.045)
 }
 html[data-ui-theme='nanquim'] .st-download:hover {
+    border-color: var(--st-accent);
     background: rgb(var(--nq-shade-rgb) / 0.09)
+}
+html[data-ui-theme='nanquim'] .st-download.mine {
+    border-color: var(--st-accent)
+}
+html[data-ui-theme='nanquim'] .cm-action {
+    border: 1px solid rgb(239, 68, 68);
+    color: color-mix(in srgb, rgb(239, 68, 68) var(--nq-mix, 62%), var(--nq-ink))
+}
+html[data-ui-theme='nanquim'] .st-backup {
+    border: 1px solid color-mix(in srgb, var(--st-accent) 55%, var(--st-border));
+    background: color-mix(in srgb, var(--st-accent) 9%, transparent)
+}
+html[data-ui-theme='nanquim'] .st-backup-ico {
+    background: rgb(var(--nq-shade-rgb) / 0.063)
+}
+html[data-ui-theme='nanquim'] .st-backup-text small {
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
+}
+html[data-ui-theme='nanquim'] .st-upd-card {
+    background: rgb(var(--nq-shade-rgb) / 0.027)
+}
+html[data-ui-theme='nanquim'] .st-upd-card.has-update {
+    border-color: var(--st-accent);
+    background: color-mix(in srgb, var(--st-accent) 12%, transparent)
+}
+html[data-ui-theme='nanquim'] .st-tile {
+    background: rgb(var(--nq-shade-rgb) / 0.027);
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .st-tile:hover {
+    background: rgb(var(--nq-shade-rgb) / 0.063);
+    border-color: color-mix(in srgb, var(--st-accent) 55%, var(--st-border))
+}
+html[data-ui-theme='nanquim'] .st-tile.active {
+    border-color: var(--st-accent)
+}
+html[data-ui-theme='nanquim'] .st-tile-ico {
+    background: rgb(var(--nq-shade-rgb) / 0.054)
+}
+html[data-ui-theme='nanquim'] .st-tile-text small {
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
+}
+html[data-ui-theme='nanquim'] .st-tile-go {
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
+}
+html[data-ui-theme='nanquim'] .st-tile.has-update {
+    border-color: rgb(245, 158, 11)
+}
+html[data-ui-theme='nanquim'] .st-tile.has-update small {
+    color: color-mix(in srgb, rgb(251, 191, 36) var(--nq-mix-bright, 38%), var(--nq-ink))
+}
+html[data-ui-theme='nanquim'] .st-sub-backdrop {
+    background: rgb(var(--nq-shade-rgb) / 0.063)
+}
+html[data-ui-theme='nanquim'] .st-back {
+    background: rgb(var(--nq-shade-rgb) / 0.054);
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .st-back:hover {
+    background: rgb(var(--nq-shade-rgb) / 0.108)
+}
+html[data-ui-theme='nanquim'] .st-accent span {
+    border: 1px solid rgb(var(--nq-shade-rgb) / 0.22)
+}
+html[data-ui-theme='nanquim'] .st-accent.active {
+    border-color: var(--st-accent)
+}
+html[data-ui-theme='nanquim'] .st-theme-name i {
+    box-shadow: 0 0 0 1px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.158)
 }
 
 /* ===== src/atualizacao2_0/SkillsManager.css ===== */
@@ -2655,20 +2959,34 @@ html[data-ui-theme='nanquim'] .sm-window {
 html[data-ui-theme='nanquim'] .sm-header p {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
+html[data-ui-theme='nanquim'] .sm-close:hover {
+    border-color: var(--sm-accent)
+}
 html[data-ui-theme='nanquim'] .sm-search {
     background: rgb(var(--nq-shade-rgb) / 0.099)
+}
+html[data-ui-theme='nanquim'] .sm-search:focus, html[data-ui-theme='nanquim'] .sm-select:focus {
+    border-color: var(--sm-accent)
 }
 html[data-ui-theme='nanquim'] .sm-tabs button {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .sm-tabs button.on {
+    background: color-mix(in srgb, var(--sm-accent) 22%, transparent);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .sm-select {
     background: rgb(var(--nq-shade-rgb) / 0.099)
 }
+html[data-ui-theme='nanquim'] .sm-batch.on {
+    border-color: var(--sm-accent);
+    background: color-mix(in srgb, var(--sm-accent) 10%, transparent)
+}
 html[data-ui-theme='nanquim'] .sm-batch > button {
     background: rgb(var(--nq-shade-rgb) / 0.09)
+}
+html[data-ui-theme='nanquim'] .sm-batch > button:hover {
+    border-color: var(--sm-accent)
 }
 html[data-ui-theme='nanquim'] .sm-batch > button.danger:hover, html[data-ui-theme='nanquim'] .sm-actions .danger:hover {
     border-color: rgb(248, 113, 113)
@@ -2695,7 +3013,7 @@ html[data-ui-theme='nanquim'] .sm-row.is-max {
     border-color: rgb(250, 204, 21)
 }
 html[data-ui-theme='nanquim'] .sm-row.is-lifted {
-    box-shadow: 0 10px 28px rgb(var(--nq-shade-rgb) / 0.175), 0 0 0 2px var(--sm-accent)
+    box-shadow: 0 10px 28px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.175), 0 0 0 2px var(--sm-accent)
 }
 html[data-ui-theme='nanquim'] .sm-handle {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -2712,7 +3030,7 @@ html[data-ui-theme='nanquim'] .sm-tag {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .sm-tag.gold {
-    color: color-mix(in srgb, rgb(250, 204, 21) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(250, 204, 21) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .sm-meta {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -2730,13 +3048,20 @@ html[data-ui-theme='nanquim'] .sm-move button {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .sm-move button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--sm-accent) 25%, transparent);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .sm-actions > button {
     background: rgb(var(--nq-shade-rgb) / 0.09)
 }
+html[data-ui-theme='nanquim'] .sm-actions > button:hover {
+    border-color: var(--sm-accent)
+}
 html[data-ui-theme='nanquim'] .sm-eye.off {
     border-color: rgb(245, 158, 11)
+}
+html[data-ui-theme='nanquim'] .sm-drop-line {
+    background: var(--sm-accent)
 }
 html[data-ui-theme='nanquim'] .sm-footer small {
     color: var(--nq-muted)
@@ -2760,7 +3085,9 @@ html[data-ui-theme='nanquim'] .ck-icon-btn.close:hover {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .ck-btn.primary {
-    color: var(--nq-ink)
+    background: var(--ck-accent);
+    border-color: var(--ck-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .ck-btn.ghost {
     background: rgb(var(--nq-shade-rgb) / 0.054);
@@ -2773,6 +3100,9 @@ html[data-ui-theme='nanquim'] .ck-btn.ghost:hover {
 html[data-ui-theme='nanquim'] .ck-input {
     background: rgb(var(--nq-shade-rgb) / 0.054);
     color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .ck-input:focus {
+    border-color: var(--ck-accent)
 }
 html[data-ui-theme='nanquim'] .ck-select {
     background: rgb(var(--nq-shade-rgb) / 0.054);
@@ -2792,13 +3122,24 @@ html[data-ui-theme='nanquim'] .ck-list-item:hover {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .ck-list-item.active {
+    background: color-mix(in srgb, var(--ck-accent) 16%, transparent);
     color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .ck-list-item.active::before {
+    background: var(--ck-accent)
 }
 html[data-ui-theme='nanquim'] .ck-count {
     background: rgb(var(--nq-shade-rgb) / 0.09)
 }
 html[data-ui-theme='nanquim'] .ck-list-item.active .ck-count {
-    color: var(--nq-ink)
+    background: var(--ck-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
+}
+html[data-ui-theme='nanquim'] .ck-list-bar {
+    background: var(--ck-accent)
+}
+html[data-ui-theme='nanquim'] .ck-add-list:hover {
+    border-color: var(--ck-accent)
 }
 html[data-ui-theme='nanquim'] .ck-list-title {
     color: var(--nq-ink)
@@ -2806,8 +3147,14 @@ html[data-ui-theme='nanquim'] .ck-list-title {
 html[data-ui-theme='nanquim'] .ck-progress-track {
     background: rgb(var(--nq-shade-rgb) / 0.063)
 }
+html[data-ui-theme='nanquim'] .ck-progress-fill {
+    background: var(--ck-accent)
+}
 html[data-ui-theme='nanquim'] .ck-quick-add {
     background: rgb(var(--nq-shade-rgb) / 0.054)
+}
+html[data-ui-theme='nanquim'] .ck-quick-add:focus-within {
+    border-color: var(--ck-accent)
 }
 html[data-ui-theme='nanquim'] .ck-quick-add input {
     color: var(--nq-ink)
@@ -2827,7 +3174,8 @@ html[data-ui-theme='nanquim'] .ck-segmented button:hover {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .ck-segmented button.active {
-    color: var(--nq-ink)
+    background: var(--ck-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .ck-task {
     background: rgb(var(--nq-shade-rgb) / 0.032)
@@ -2835,12 +3183,22 @@ html[data-ui-theme='nanquim'] .ck-task {
 html[data-ui-theme='nanquim'] .ck-task:hover {
     background: rgb(var(--nq-shade-rgb) / 0.054)
 }
+html[data-ui-theme='nanquim'] .ck-task.drag-over {
+    border-color: var(--ck-accent)
+}
 html[data-ui-theme='nanquim'] .ck-handle {
     color: var(--nq-muted)
 }
 html[data-ui-theme='nanquim'] .ck-check {
     border: 2px solid var(--nq-line-strong);
     color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .ck-check:hover {
+    border-color: var(--ck-accent)
+}
+html[data-ui-theme='nanquim'] .ck-check.checked {
+    background: var(--ck-accent);
+    border-color: var(--ck-accent)
 }
 html[data-ui-theme='nanquim'] .ck-check.partial {
     background: radial-gradient(circle, var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%)) 55%, transparent 56%),
@@ -2853,14 +3211,20 @@ html[data-ui-theme='nanquim'] .ck-chip {
     background: rgb(var(--nq-shade-rgb) / 0.063);
     color: var(--nq-ink)
 }
+html[data-ui-theme='nanquim'] .ck-chip.due.tomorrow {
+    background: color-mix(in srgb, var(--ck-accent) 16%, transparent)
+}
+html[data-ui-theme='nanquim'] .ck-chip.repeat {
+    background: color-mix(in srgb, var(--ck-accent) 12%, transparent)
+}
 html[data-ui-theme='nanquim'] .ck-chip.muted {
     color: var(--nq-muted)
 }
 html[data-ui-theme='nanquim'] .ck-chip.done-due.ontime {
-    color: color-mix(in srgb, rgb(52, 211, 153) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(52, 211, 153) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .ck-chip.done-due.late {
-    color: color-mix(in srgb, rgb(252, 165, 165) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(252, 165, 165) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .ck-chip.pick {
     background: rgb(var(--nq-shade-rgb) / 0.045)
@@ -2869,6 +3233,8 @@ html[data-ui-theme='nanquim'] .ck-chip.pick:hover {
     background: rgb(var(--nq-shade-rgb) / 0.09)
 }
 html[data-ui-theme='nanquim'] .ck-chip.pick.active {
+    border-color: var(--ck-accent);
+    background: color-mix(in srgb, var(--ck-accent) 18%, transparent);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .ck-completed {
@@ -2879,7 +3245,7 @@ html[data-ui-theme='nanquim'] .ck-completed-toggle:hover {
 }
 html[data-ui-theme='nanquim'] .ck-toast {
     background: color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 24%);
-    box-shadow: 0 10px 25px rgb(var(--nq-shade-rgb) / 0.21);
+    box-shadow: 0 10px 25px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.21);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .ck-field {
@@ -2900,10 +3266,13 @@ html[data-ui-theme='nanquim'] .ck-weekdays button, html[data-ui-theme='nanquim']
     background: rgb(var(--nq-shade-rgb) / 0.036)
 }
 html[data-ui-theme='nanquim'] .ck-weekdays button:hover, html[data-ui-theme='nanquim'] .ck-monthdays button:hover {
-    color: var(--nq-ink)
+    color: var(--nq-ink);
+    border-color: var(--ck-accent)
 }
 html[data-ui-theme='nanquim'] .ck-weekdays button.active, html[data-ui-theme='nanquim'] .ck-monthdays button.active {
-    color: var(--nq-ink)
+    background: var(--ck-accent);
+    border-color: var(--ck-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .ck-monthdays small {
     color: var(--nq-muted)
@@ -2916,7 +3285,8 @@ html[data-ui-theme='nanquim'] .ck-editor-footer {
 }
 html[data-ui-theme='nanquim'] .ck-alert {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
-    box-shadow: 0 8px 20px rgb(var(--nq-shade-rgb) / 0.158);
+    border-left: 3px solid var(--ck-accent);
+    box-shadow: 0 8px 20px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.158);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .ck-alert button:hover {
@@ -2931,7 +3301,12 @@ html[data-ui-theme='nanquim'] .subtle-mission-badge.ck-badge-overdue {
     }
 }
 html[data-ui-theme='nanquim'] .ck-list-item.task-drop {
+    background: color-mix(in srgb, var(--ck-accent) 28%, transparent);
     color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .ck-xp {
+    background: color-mix(in srgb, var(--ck-accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ck-accent) 35%, transparent)
 }
 
 /* ===== src/atualizacao2_0/Themes.css ===== */
@@ -2948,6 +3323,10 @@ html[data-ui-theme='nanquim'] .th-icon-btn {
 html[data-ui-theme='nanquim'] .th-icon-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.108)
 }
+html[data-ui-theme='nanquim'] .th-icon-btn.is-on {
+    border-color: var(--th-accent);
+    background: color-mix(in srgb, var(--th-accent) 18%, transparent)
+}
 html[data-ui-theme='nanquim'] .th-icon-btn.close:hover {
     background: rgb(239, 68, 68);
     border-color: rgb(248, 113, 113);
@@ -2962,13 +3341,18 @@ html[data-ui-theme='nanquim'] .th-tab:hover {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .th-tab.active {
-    color: var(--nq-ink)
+    border-color: var(--th-accent);
+    background: var(--th-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .th-tab em {
     background: rgb(var(--nq-shade-rgb) / 0.045)
 }
 html[data-ui-theme='nanquim'] .th-card {
     background: rgb(var(--nq-shade-rgb) / 0.045)
+}
+html[data-ui-theme='nanquim'] .th-card.active {
+    border-color: var(--th-accent)
 }
 html[data-ui-theme='nanquim'] .th-check, html[data-ui-theme='nanquim'] .th-edit-badge {
     background: rgb(var(--nq-shade-rgb) / 0.099);
@@ -2978,11 +3362,15 @@ html[data-ui-theme='nanquim'] .th-name {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .th-editor {
+    border: 1px dashed var(--th-accent);
     background: rgb(var(--nq-shade-rgb) / 0.045)
 }
 html[data-ui-theme='nanquim'] .th-input {
     background: rgb(var(--nq-shade-rgb) / 0.054);
     color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .th-input:focus {
+    border-color: var(--th-accent)
 }
 html[data-ui-theme='nanquim'] .th-color {
     background: rgb(var(--nq-shade-rgb) / 0.036);
@@ -2998,14 +3386,16 @@ html[data-ui-theme='nanquim'] .th-color small {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .th-btn.primary {
-    color: var(--nq-ink)
+    background: var(--th-accent);
+    border-color: var(--th-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .th-btn.ghost {
     background: rgb(var(--nq-shade-rgb) / 0.054);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .th-btn.danger {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .th-hint {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -3015,12 +3405,12 @@ html[data-ui-theme='nanquim'] .th-empty {
 }
 html[data-ui-theme='nanquim'] .mission-complete-btn {
     background: var(--theme-accent, rgb(37, 99, 235));
-    color: var(--theme-on-accent, var(--nq-ink))
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .mission-complete-btn.is-done {
     background: color-mix(in srgb, var(--theme-accent, rgb(16, 185, 129)) 18%, transparent);
-    color: var(--theme-accent, color-mix(in srgb, rgb(16, 185, 129) 62%, var(--nq-ink)));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-shade-rgb) / 0.18)) 55%, transparent)
+    color: var(--theme-accent, color-mix(in srgb, rgb(16, 185, 129) var(--nq-mix-bright, 38%), var(--nq-ink)));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-accent, rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)) 55%, transparent)
 }
 html[data-ui-theme='nanquim'] .mission-card-item.completed {
     border-color: var(--theme-accent, rgb(16, 185, 129));
@@ -3030,16 +3420,16 @@ html[data-ui-theme='nanquim'] .mission-skill-badge {
     background: color-mix(in srgb, var(--theme-accent, rgb(56, 189, 248)) 14%, transparent)
 }
 html[data-ui-theme='nanquim'] .mission-reward-badge {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)));
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)));
     border-color: color-mix(in srgb, var(--theme-accent, rgb(56, 189, 248)) 35%, transparent)
 }
 html[data-ui-theme='nanquim'] .bonus-claimed-text {
-    color: var(--theme-accent, color-mix(in srgb, rgb(52, 211, 153) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(52, 211, 153) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .th-fav-badge {
     background: rgb(var(--nq-shade-rgb) / 0.099);
-    color: color-mix(in srgb, rgb(250, 204, 21) 62%, var(--nq-ink));
-    text-shadow: 0 0 6px rgb(var(--nq-shade-rgb) / 0.18)
+    color: color-mix(in srgb, rgb(250, 204, 21) var(--nq-mix-bright, 38%), var(--nq-ink));
+    text-shadow: 0 0 6px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)
 }
 html[data-ui-theme='nanquim'] .th-empty small {
     color: var(--nq-muted)
@@ -3047,7 +3437,7 @@ html[data-ui-theme='nanquim'] .th-empty small {
 html[data-ui-theme='nanquim'] .th-menu {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    box-shadow: 0 12px 28px rgb(var(--nq-shade-rgb) / 0.21)
+    box-shadow: 0 12px 28px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.21)
 }
 html[data-ui-theme='nanquim'] .th-menu-title {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted));
@@ -3072,7 +3462,7 @@ html[data-ui-theme='nanquim'] .th-family-btn.active {
 }
 html[data-ui-theme='nanquim'] .th-family-btn em {
     background: var(--theme-accent, rgb(56, 189, 248));
-    color: var(--theme-on-accent, var(--nq-muted))
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .th-ink {
     border: 1px solid var(--theme-border, var(--nq-line-strong));
@@ -3083,14 +3473,61 @@ html[data-ui-theme='nanquim'] .th-ink-swatch {
 }
 html[data-ui-theme='nanquim'] .th-ink-dot {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.22);
-    box-shadow: 0 1px 3px rgb(var(--nq-shade-rgb) / 0.088)
+    box-shadow: 0 1px 3px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.088)
 }
 html[data-ui-theme='nanquim'] .th-ink-dot.active {
     outline: 2px solid var(--theme-accent, rgb(56, 189, 248))
 }
 html[data-ui-theme='nanquim'] .th-simple .th-swatch {
     border: 1px solid rgb(var(--nq-shade-rgb) / 0.162);
-    box-shadow: 0 2px 6px rgb(var(--nq-shade-rgb) / 0.105), inset 0 0 0 1px rgb(var(--nq-shade-rgb) / 0.053)
+    box-shadow: 0 2px 6px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.105), inset 0 0 0 1px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.053)
+}
+html[data-ui-theme='nanquim'] .th-style {
+    background: rgb(var(--nq-shade-rgb) / 0.036);
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .th-style:hover {
+    background: rgb(var(--nq-shade-rgb) / 0.072)
+}
+html[data-ui-theme='nanquim'] .th-style.active {
+    border-color: var(--th-accent);
+    background: color-mix(in srgb, var(--th-accent) 12%, transparent)
+}
+html[data-ui-theme='nanquim'] .th-style-text small {
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
+}
+html[data-ui-theme='nanquim'] .th-style-preview {
+    border: 1px solid rgb(var(--nq-shade-rgb) / 0.108)
+}
+html[data-ui-theme='nanquim'] .th-style-preview i {
+    background: rgb(var(--nq-shade-rgb) / 0.22)
+}
+html[data-ui-theme='nanquim'] .th-padrao-label {
+    color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
+}
+html[data-ui-theme='nanquim'] .th-seg {
+    background: rgb(var(--nq-shade-rgb) / 0.045)
+}
+html[data-ui-theme='nanquim'] .th-seg button {
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .th-seg button.active {
+    background: rgb(var(--nq-shade-rgb) / 0.108);
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .th-accent {
+    background: rgb(var(--nq-shade-rgb) / 0.036);
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .th-accent:hover {
+    background: rgb(var(--nq-shade-rgb) / 0.081)
+}
+html[data-ui-theme='nanquim'] .th-accent.active {
+    border-color: var(--th-accent);
+    color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .th-accent span {
+    border: 2px solid rgb(var(--nq-shade-rgb) / 0.22)
 }
 
 /* ===== src/atualizacao2_0/Update_2.css ===== */
@@ -3104,6 +3541,10 @@ html[data-ui-theme='nanquim'] .pomo-icon-btn {
 html[data-ui-theme='nanquim'] .pomo-icon-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.108);
     color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .pomo-icon-btn.is-on {
+    border-color: var(--pomo-accent);
+    background: color-mix(in srgb, var(--pomo-accent) 15%, transparent)
 }
 html[data-ui-theme='nanquim'] .pomo-icon-btn.close:hover {
     border-color: rgb(248, 113, 113);
@@ -3120,11 +3561,12 @@ html[data-ui-theme='nanquim'] .pomodoro-mode-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.054)
 }
 html[data-ui-theme='nanquim'] .pomodoro-mode-btn.active {
-    color: var(--nq-ink)
+    background: var(--pomo-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .pomo-mode-remove {
     color: var(--nq-ink);
-    box-shadow: 0 2px 5px rgb(var(--nq-shade-rgb) / 0.14)
+    box-shadow: 0 2px 5px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.14)
 }
 html[data-ui-theme='nanquim'] .pomo-mode-edit {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -3133,20 +3575,25 @@ html[data-ui-theme='nanquim'] .pomo-mode-edit:hover {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .pomo-manage {
-    background: rgb(var(--nq-shade-rgb) / 0.054)
+    background: rgb(var(--nq-shade-rgb) / 0.054);
+    border: 1px dashed var(--pomo-accent)
 }
 html[data-ui-theme='nanquim'] .pomo-input {
     background: rgb(var(--nq-shade-rgb) / 0.063);
     color: var(--nq-ink)
 }
+html[data-ui-theme='nanquim'] .pomo-input:focus {
+    border-color: var(--pomo-accent)
+}
 html[data-ui-theme='nanquim'] .pomo-hms {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .pomo-save-btn {
-    color: color-mix(in srgb, rgb(52, 211, 153) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(52, 211, 153) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .pomo-small-btn {
-    color: var(--nq-ink)
+    background: var(--pomo-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .pomo-ghost-btn {
     background: rgb(var(--nq-shade-rgb) / 0.054);
@@ -3167,6 +3614,8 @@ html[data-ui-theme='nanquim'] .pomo-chip:hover {
     background: rgb(var(--nq-shade-rgb) / 0.09)
 }
 html[data-ui-theme='nanquim'] .pomo-chip.active {
+    border-color: var(--pomo-accent);
+    background: color-mix(in srgb, var(--pomo-accent) 18%, transparent);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .pomo-chip.active small {
@@ -3182,17 +3631,18 @@ html[data-ui-theme='nanquim'] .timer-text.editable:hover {
     background: rgb(var(--nq-shade-rgb) / 0.054)
 }
 html[data-ui-theme='nanquim'] .timer-text.ringing {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .timer-status-tag {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .timer-status-tag.ringing {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .timer-edit-input {
     color: var(--nq-ink);
-    background: rgb(var(--nq-shade-rgb) / 0.072)
+    background: rgb(var(--nq-shade-rgb) / 0.072);
+    border: 2px solid var(--pomo-accent)
 }
 html[data-ui-theme='nanquim'] .timer-colon {
     color: var(--nq-ink)
@@ -3201,14 +3651,15 @@ html[data-ui-theme='nanquim'] .timer-edit-hint {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .pomo-primary {
-    color: var(--nq-ink)
+    background: var(--pomo-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .pomo-primary.pause {
     background: rgb(var(--nq-shade-rgb) / 0.09);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .pomo-primary.alarm {
-    box-shadow: 0 0 16px rgb(var(--nq-shade-rgb) / 0.18)
+    box-shadow: 0 0 16px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)
 }
 html[data-ui-theme='nanquim'] .pomo-secondary {
     background: rgb(var(--nq-shade-rgb) / 0.045);
@@ -3241,15 +3692,29 @@ html[data-ui-theme='nanquim'] .pomo-tab:hover {
 html[data-ui-theme='nanquim'] .pomo-tab.active {
     color: var(--nq-ink)
 }
+html[data-ui-theme='nanquim'] .pomo-tab.active::after {
+    background: var(--pomo-accent)
+}
+html[data-ui-theme='nanquim'] .pomo-tab-dot {
+    background: var(--pomo-accent)
+}
 html[data-ui-theme='nanquim'] .pomo-tab-badge {
     background: rgb(var(--nq-shade-rgb) / 0.09);
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .pomo-tab-badge.running {
-    color: var(--nq-ink)
+    background: var(--pomo-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .pomo-tab-badge.ringing {
     color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .pomo-add-timer {
+    border: 1px dashed var(--pomo-accent);
+    background: color-mix(in srgb, var(--pomo-accent) 8%, transparent)
+}
+html[data-ui-theme='nanquim'] .pomo-add-timer:hover {
+    background: color-mix(in srgb, var(--pomo-accent) 16%, transparent)
 }
 html[data-ui-theme='nanquim'] .pomo-timers-summary {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -3257,14 +3722,28 @@ html[data-ui-theme='nanquim'] .pomo-timers-summary {
 html[data-ui-theme='nanquim'] .pomo-card {
     background: rgb(var(--nq-shade-rgb) / 0.054)
 }
+html[data-ui-theme='nanquim'] .pomo-card.running {
+    border-color: var(--pomo-accent)
+}
 html[data-ui-theme='nanquim'] .pomo-card.ringing {
     border-color: rgb(248, 113, 113)
+}
+html[data-ui-theme='nanquim'] .pomo-emoji-btn {
+    border: 1px solid var(--pomo-accent);
+    background: color-mix(in srgb, var(--pomo-accent) 12%, transparent)
+}
+html[data-ui-theme='nanquim'] .pomo-emoji-btn:hover {
+    background: color-mix(in srgb, var(--pomo-accent) 22%, transparent)
 }
 html[data-ui-theme='nanquim'] .pomo-emoji-quick {
     background: rgb(var(--nq-shade-rgb) / 0.036)
 }
 html[data-ui-theme='nanquim'] .pomo-emoji-quick:hover {
     background: rgb(var(--nq-shade-rgb) / 0.09)
+}
+html[data-ui-theme='nanquim'] .pomo-emoji-quick.active {
+    border-color: var(--pomo-accent);
+    background: color-mix(in srgb, var(--pomo-accent) 18%, transparent)
 }
 html[data-ui-theme='nanquim'] .pomo-emoji-quick.more {
     color: var(--nq-ink)
@@ -3279,7 +3758,7 @@ html[data-ui-theme='nanquim'] .pomo-card-time {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .pomo-card.ringing .pomo-card-time {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .pomo-card-meta {
     color: var(--nq-muted)
@@ -3290,11 +3769,17 @@ html[data-ui-theme='nanquim'] .pomo-empty {
 html[data-ui-theme='nanquim'] .pomo-empty p {
     color: var(--nq-ink)
 }
+html[data-ui-theme='nanquim'] .pomo-float-badge {
+    background: color-mix(in srgb, var(--pomo-accent) 22%, transparent)
+}
 html[data-ui-theme='nanquim'] .pomo-float {
     --pomo-border: var(--theme-border, var(--nq-line-strong));
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
-    box-shadow: 0 8px 22px rgb(var(--nq-shade-rgb) / 0.193);
+    box-shadow: 0 8px 22px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.193);
     color: var(--nq-ink)
+}
+html[data-ui-theme='nanquim'] .pomo-float.running {
+    border-color: var(--pomo-accent)
 }
 html[data-ui-theme='nanquim'] .pomo-float.ringing {
     border-color: rgb(248, 113, 113)
@@ -3306,7 +3791,7 @@ html[data-ui-theme='nanquim'] .pomo-float-time {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .pomo-float.ringing .pomo-float-time {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
 }
 html[data-ui-theme='nanquim'] .pomo-mini-btn {
     background: rgb(var(--nq-shade-rgb) / 0.054);
@@ -3316,7 +3801,9 @@ html[data-ui-theme='nanquim'] .pomo-mini-btn:hover {
     background: rgb(var(--nq-shade-rgb) / 0.126)
 }
 html[data-ui-theme='nanquim'] .pomo-mini-btn.play {
-    color: var(--nq-ink)
+    background: var(--pomo-accent);
+    border-color: var(--pomo-accent);
+    color: var(--theme-on-accent, var(--g-on-accent, #fff))
 }
 html[data-ui-theme='nanquim'] .pomo-mini-btn.ghost {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
@@ -3325,7 +3812,10 @@ html[data-ui-theme='nanquim'] .pomo-mini-btn.ghost:hover {
     color: var(--nq-ink)
 }
 html[data-ui-theme='nanquim'] .pomo-mini-btn.ghost.danger:hover {
-    color: color-mix(in srgb, rgb(248, 113, 113) 62%, var(--nq-ink))
+    color: color-mix(in srgb, rgb(248, 113, 113) var(--nq-mix-bright, 38%), var(--nq-ink))
+}
+html[data-ui-theme='nanquim'] .pomo-float-bar {
+    background: var(--pomo-accent)
 }
 html[data-ui-theme='nanquim'] .pomo-float.ringing .pomo-float-bar {
     background: rgb(248, 113, 113)
@@ -3333,7 +3823,7 @@ html[data-ui-theme='nanquim'] .pomo-float.ringing .pomo-float-bar {
 html[data-ui-theme='nanquim'] .pomo-context-menu {
     background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%));
     border: 1px solid var(--theme-border, var(--nq-line-strong));
-    box-shadow: 0 10px 25px rgb(var(--nq-shade-rgb) / 0.21)
+    box-shadow: 0 10px 25px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.21)
 }
 html[data-ui-theme='nanquim'] .pomo-context-menu button {
     color: var(--nq-ink)
@@ -3349,6 +3839,10 @@ html[data-ui-theme='nanquim'] .pomo-switch-track {
 }
 html[data-ui-theme='nanquim'] .pomo-switch-track::after {
     background: var(--nq-paper-2)
+}
+html[data-ui-theme='nanquim'] .pomo-switch input:checked + .pomo-switch-track {
+    background: var(--pomo-accent);
+    border-color: var(--pomo-accent)
 }
 html[data-ui-theme='nanquim'] .pomo-switch input:checked + .pomo-switch-track::after {
     background: var(--nq-paper-2)
@@ -3371,7 +3865,7 @@ html[data-ui-theme='nanquim'] .up-idioma-card:hover {
 }
 html[data-ui-theme='nanquim'] .up-idioma-card.active {
     border-color: var(--theme-accent, rgb(59, 130, 246));
-    box-shadow: 0 0 14px rgb(var(--nq-shade-rgb) / 0.18)
+    box-shadow: 0 0 14px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.18)
 }
 html[data-ui-theme='nanquim'] .up-idioma-name {
     color: var(--nq-ink)
@@ -3380,9 +3874,9 @@ html[data-ui-theme='nanquim'] .up-idioma-code {
     color: color-mix(in srgb, var(--nq-ink) 9%, var(--nq-muted))
 }
 html[data-ui-theme='nanquim'] .up-idioma-active-badge {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink)))
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink)))
 }
 html[data-ui-theme='nanquim'] .up-idioma-settings-btn {
-    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) 62%, var(--nq-ink))) !important;
+    color: var(--theme-accent, color-mix(in srgb, rgb(56, 189, 248) var(--nq-mix-bright, 38%), var(--nq-ink))) !important;
     border: 1px solid var(--theme-border, rgb(56, 189, 248)) !important
 }
