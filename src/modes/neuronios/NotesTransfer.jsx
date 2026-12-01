@@ -82,7 +82,7 @@ function Field({ label, children }) {
   );
 }
 
-export default function NotesTransfer({ store, noteId, folderId, startTab = 'export', onClose, onOpenNote }) {
+export default function NotesTransfer({ store, noteId, pageId = null, folderId, startTab = 'export', onClose, onOpenNote }) {
   const [tab, setTab] = useState(startTab);
   const [s, setS] = useState(loadSettings);
   useEffect(() => {
@@ -109,17 +109,18 @@ export default function NotesTransfer({ store, noteId, folderId, startTab = 'exp
   const paths = useMemo(() => folderPaths(store.folders), [store.folders]);
 
   // ---------- Exportar ----------
-  const [scopeKind, setScopeKind] = useState(noteId ? 'note' : folderId ? 'folder' : 'all');
+  const openPage = noteId && pageId ? (store.byId.get(noteId)?.pages || {})[pageId] : null;
+  const [scopeKind, setScopeKind] = useState(openPage ? 'page' : noteId ? 'note' : folderId ? 'folder' : 'all');
   const [scopeFolder, setScopeFolder] = useState(folderId || (paths[0] && paths[0].id) || '');
   const [withSub, setWithSub] = useState(true);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { kind: 'ok'|'err', text }
-  const scope = scopeKind === 'note' ? { kind: 'note', id: noteId } : scopeKind === 'folder' ? { kind: 'folder', id: scopeFolder, sub: withSub } : { kind: 'all' };
-  const tree = useMemo(() => collectScope(store, scope), [store, scope.kind, scope.id, scope.sub]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scope = scopeKind === 'page' ? { kind: 'page', id: noteId, pageId } : scopeKind === 'note' ? { kind: 'note', id: noteId } : scopeKind === 'folder' ? { kind: 'folder', id: scopeFolder, sub: withSub } : { kind: 'all' };
+  const tree = useMemo(() => collectScope(store, scope), [store, scope.kind, scope.id, scope.sub, scope.pageId]); // eslint-disable-line react-hooks/exhaustive-deps
   const nNotes = countNotes(tree.nodes);
   const nFolders = countFolders(tree.nodes);
-  const multi = scopeKind !== 'note';
+  const multi = scopeKind !== 'note' && scopeKind !== 'page';
   const fmt = FORMATS[s.format];
   const docTitle = title.trim() || tree.title;
   const outName = s.mode === 'zip' && multi ? `${safeName(docTitle)} (${fmt.ext.toUpperCase()}).zip` : `${safeName(docTitle)}.${fmt.ext}`;
@@ -225,7 +226,7 @@ export default function NotesTransfer({ store, noteId, folderId, startTab = 'exp
               <Seg
                 value={scopeKind}
                 onChange={setScopeKind}
-                options={[...(noteId ? [['note', '📝 Esta nota']] : []), ...(paths.length ? [['folder', '📁 Uma pasta']] : []), ['all', '🗂 Todas as notas']]}
+                options={[...(openPage ? [['page', `📄 Só esta página (${openPage.title || 'Página'})`]] : []), ...(noteId ? [['note', '📝 Esta nota']] : []), ...(paths.length ? [['folder', '📁 Uma pasta']] : []), ['all', '🗂 Todas as notas']]}
               />
               {scopeKind === 'folder' && (
                 <div className="nt-row">

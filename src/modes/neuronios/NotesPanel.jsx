@@ -19,6 +19,8 @@ import { sfx } from '../arvore/lib/sound.js';
 import { putMedia, shrinkImage, useMediaUrl } from '../../shared/mediaStore.js';
 import { addNoteToBoard, describeNote, folderToKanban, noteToKanban } from './toKanban.js';
 import KanbanTarget from './KanbanTarget.jsx';
+import { isNewWindowClick, openNoteWindow } from '../../shared/noteWindows.js';
+import { currentOpenPage } from '../../shared/openPage.js';
 import NoteIcon from './NoteIcon.jsx';
 import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLocker, relockId, relockScope, useLocks } from '../../shared/locks.js';
 
@@ -571,8 +573,13 @@ export default function NotesPanel() {
       type="button"
       className={`np-row np-note ${n.id === activeId ? 'active' : ''} ${dropClass('note', n.id)} ${draggingId === n.id ? 'dragging' : ''}`}
       style={{ '--depth': depth }}
-      onClick={() => {
+      onClick={(e) => {
         sfx.play('tick');
+        // Shift + clique: abre numa janela a mais (a nota aberta continua)
+        if (isNewWindowClick(e)) {
+          openNoteWindow(n.id);
+          return;
+        }
         openNote(n.id);
         setSelectedFolder(folderOf(n));
       }}
@@ -832,7 +839,7 @@ export default function NotesPanel() {
           </button>
         )}
         {note && !noteBlocked && (
-          <button type="button" className="np-icon-btn" onClick={() => setTransfer({ tab: 'export', noteId: note.id })} title="Exportar esta nota (PDF, Word, EPUB, HTML, TXT)" aria-label="Exportar esta nota">
+          <button type="button" className="np-icon-btn" onClick={() => setTransfer({ tab: 'export', noteId: note.id, pageId: currentOpenPage(note.id) })} title="Exportar esta nota (PDF, Word, EPUB, HTML, TXT)" aria-label="Exportar esta nota">
             ⤓
           </button>
         )}
@@ -899,7 +906,7 @@ export default function NotesPanel() {
               <button
                 type="button"
                 className="np-io-btn"
-                onClick={() => setTransfer({ tab: 'export', noteId: note ? note.id : null })}
+                onClick={() => setTransfer({ tab: 'export', noteId: note ? note.id : null, pageId: note ? currentOpenPage(note.id) : null })}
                 title="Importar arquivos ou exportar notas em PDF, Word, EPUB, HTML ou TXT"
               >
                 ⇅ Importar / Exportar
@@ -1103,6 +1110,7 @@ export default function NotesPanel() {
           <NotesTransfer
             store={store}
             noteId={transfer.noteId}
+            pageId={transfer.pageId || null}
             folderId={selectedFolder && folderIds.has(selectedFolder) ? selectedFolder : note ? folderOf(note) : null}
             startTab={transfer.tab}
             onClose={() => setTransfer(null)}

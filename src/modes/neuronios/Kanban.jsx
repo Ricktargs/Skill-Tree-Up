@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import '../arvore/App.css';
 import '../arvore/ui.css';
 import './neuronios.css';
@@ -7,6 +8,8 @@ import { useNeuronios } from './store.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { setKanbanOpen } from '../../shared/kanbanPanel.js';
 import { openNoteInPanel, isNotesPanelOpen } from '../../shared/notesPanel.js';
+import { isNewWindowClick, openNoteWindow } from '../../shared/noteWindows.js';
+import { raiseWindow } from '../../shared/windowManager.js';
 import { putMedia, shrinkImage, useMediaUrl } from '../../shared/mediaStore.js';
 import { ask } from '../../shared/Dialog.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
@@ -49,6 +52,14 @@ const newBoard = (n, preset = null) => ({
   cards: []
 });
 
+// Dentro do Quadro Digital o Kanban fica com zoom: os menus dele abrem numa
+// camada de fora (sem zoom), senão sairiam do lugar e do tamanho
+export const KbLayerHost = createContext(null);
+function InLayer({ children }) {
+  const host = useContext(KbLayerHost);
+  return host ? createPortal(children, host) : children;
+}
+
 // Janelinha (menu) presa à tela, sem sair pelas bordas
 function Pop({ x, y, onClose, children, width = 230 }) {
   const ref = useRef(null);
@@ -77,9 +88,11 @@ function Pop({ x, y, onClose, children, width = 230 }) {
     };
   }, [onClose]);
   return (
-    <div ref={ref} className="kb-pop" style={{ ...pos, width }} role="menu">
-      {children}
-    </div>
+    <InLayer>
+      <div ref={ref} className="kb-pop" style={{ ...pos, width }} role="menu">
+        {children}
+      </div>
+    </InLayer>
   );
 }
 
@@ -301,6 +314,10 @@ function ListRow({ note, group, onOpen, onMenu, locked }) {
 }
 
 // ---------- Cartão ----------
+// Cor da porcentagem conforme avança: vermelho → amarelo → azul claro →
+// azul escuro → verde (100%). No 0 a barrinha fica vazia (escura).
+const pctColor = (p) => (p >= 100 ? '#2f9e44' : p >= 75 ? '#1f4fd1' : p >= 50 ? '#4dabf7' : p >= 25 ? '#f2c200' : '#e03131');
+
 // ％ Porcentagem no menu do cartão: liga, arrasta de 0 a 100% e tira
 function PctMenu({ note, onChange }) {
   const has = typeof note.progress === 'number';
@@ -383,7 +400,7 @@ function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, d
   const pct = !locked && typeof note.progress === 'number' ? Math.max(0, Math.min(100, Math.round(note.progress))) : null;
   const pctBadge = (where) =>
     pct === null ? null : (
-      <span className={`kb-pct ${where} ${pct === 100 ? 'done' : ''}`} style={{ '--pct': `${pct}%` }} title={`${pct}% feito`}>
+      <span className={`kb-pct ${where} ${pct === 100 ? 'done' : ''}`} style={{ '--pct': `${pct}%`, '--pct-c': pctColor(pct) }} title={`${pct}% feito`}>
         {pct}%
       </span>
     );
@@ -532,6 +549,7 @@ function LockedBoard({ board }) {
 }
 
 function OpenBoard({ board, store, index, total, boardFolders = [] }) {
+  const layerHost = useContext(KbLayerHost);
   const { byId } = store;
   const update = (fn) => store.setBoards((bs) => bs.map((b) => (b.id === board.id ? fn(b) : b)));
   const [query, setQuery] = useState('');
@@ -826,9 +844,11 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
       groupName: g && g.name,
       dragging: drag && drag.kind === 'card' && drag.id === c.noteId && (!kbDrag.current || kbDrag.current.boardId === board.id),
       dropClass: !gallery && dropAt && dropAt.beforeId === c.noteId && drag && drag.id !== c.noteId ? 'drop-before' : '',
-      onOpen: () => {
+      onOpen: (e) => {
         sfx.play('tick');
-        openNoteInPanel(c.noteId);
+        // Shift + clique: abre numa janela a mais (a nota aberta continua)
+        if (isNewWindowClick(e)) openNoteWindow(c.noteId);
+        else openNoteInPanel(c.noteId);
       },
       pinned: Boolean(c.pinned),
       onMenu: (x, y) => setMenu({ kind: 'card', id: c.noteId, x, y }),
@@ -1059,9 +1079,10 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
                 note={note}
                 locked={Boolean(noteLocker(note, store.folders || []))}
                 group={g}
-                onOpen={() => {
+                onOpen={(e) => {
                   sfx.play('tick');
-                  openNoteInPanel(c.noteId);
+                  if (isNewWindowClick(e)) openNoteWindow(c.noteId);
+                  else openNoteInPanel(c.noteId);
                 }}
                 onMenu={(x, y) => setMenu({ kind: 'card', id: c.noteId, x, y })}
               />
@@ -1299,7 +1320,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
           x={menu.x}
           y={menu.y}
           title="Ícone da nota"
-          hostEl={document.querySelector('.kb-root')}
+          hostEl={layerHost || document.querySelector('.kb-root')}
           value={byId.get(menu.id).emoji}
           onPick={(em) => {
             sfx.play('tick');
@@ -1354,6 +1375,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
         </Pop>
       )}
       {presetEdit && (
+        <InLayer>
         <PresetEditor
           key={presetEdit.id || 'new'}
           preset={presetEdit}
@@ -1373,6 +1395,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
             setPresetEdit(null);
           }}
         />
+        </InLayer>
       )}
       {menu && menu.kind === 'filters' && (
         <FilterPop
@@ -1521,6 +1544,8 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
 // arrastar pelo topo, mudar o tamanho pelos cantos. Em todos os modos.
 export default function Kanban() {
   const store = useNeuronios();
+  // abriu: vem para a frente das outras janelas
+  useEffect(() => raiseWindow('.kb-root'), []);
   const boards = store.boards;
   const dark = useUiTheme().dark;
   useLocks();
@@ -2145,3 +2170,6 @@ export default function Kanban() {
     </div>
   );
 }
+
+// Quadro Digital (Q): o mesmo quadro do Kanban dentro da tela infinita
+export { Board as KanbanBoard };

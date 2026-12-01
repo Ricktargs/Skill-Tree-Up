@@ -1,3 +1,10 @@
+// Quadro Digital (Q): com ele aberto, o teclado é só dele — o porteiro
+// precisa ser o primeiro a ouvir as teclas, então vem antes de tudo
+import { installQuadroKeyGate } from './shared/quadroPanel.js'
+installQuadroKeyGate()
+// arrastar imagens e textos do PC para qualquer lugar de escrever
+import { installDropAnywhere } from './shared/dropAnywhere.js'
+installDropAnywhere()
 // Primeiro de tudo: descobre se é a primeira vez (antes de qualquer coisa salvar)
 import './shared/firstRun.js'
 import { installGlobalUndo } from './atualizacao2_0/GlobalUndo.js'

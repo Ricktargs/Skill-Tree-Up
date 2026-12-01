@@ -25,6 +25,8 @@ import { DEFAULT_HERO } from './atualizacao2_0/HeroModels.js';
 import { useCustomThemes, getThemeById, onAccentColor, makePadraoTheme } from './atualizacao2_0/Themes.js';
 import { useProfileStoredState, applyBackupExtras, restoreFullStorage, lastRestoreError } from './atualizacao2_0/ProfileStorage.js';
 import { flushImageStore } from './shared/imageStore.js';
+import { togglePlanilha } from './shared/planilhaPanel.js';
+import { toggleQuadro } from './shared/quadroPanel.js';
 import { sfx } from './modes/arvore/lib/sound.js';
 import HackCoins from './shared/HackCoins.jsx';
 import { HackMenu } from './atualizacao2_0/HackMenu.jsx';
@@ -55,6 +57,41 @@ import { startLongPressReorder } from './shared/longPressReorder.js';
 const CLOSE_BUTTON_SELECTOR =
   '.close-modal-x-btn, .close-popup-btn, .st-close, .dh-close, .th-icon-btn.close, .ck-icon-btn.close, .pomo-icon-btn.close';
 
+// Janelas soltas (não são .modal-backdrop) que o Esc também fecha, cada uma
+// pelo próprio ✕: notas, janelas extras de nota, Kanban, Planilhas
+const PANEL_WINDOWS = [
+  ['.nw-win', '.nw-btn[aria-label="Fechar"]'],
+  ['.np-panel', '.np-head .nr-window-close, .nr-window-close'],
+  ['.kb-root', '.kb-top .nr-window-close'],
+  ['.pl-root', '.pl-top .nr-window-close']
+];
+const zOf = (el) => {
+  // a camada de verdade: o maior z-index entre ele e quem o contém
+  let z = 0;
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    const v = parseInt(getComputedStyle(n).zIndex, 10);
+    if (!Number.isNaN(v)) z = Math.max(z, v);
+  }
+  return z;
+};
+/** A janela que está na frente de todas (ou null) */
+function topmostWindow() {
+  const list = [];
+  document.querySelectorAll('.modal-backdrop').forEach((el) => list.push({ el, kind: 'modal' }));
+  PANEL_WINDOWS.forEach(([sel, close]) => document.querySelectorAll(sel).forEach((el) => list.push({ el, kind: sel, close })));
+  let top = null;
+  let topZ = -Infinity;
+  list.forEach((w) => {
+    const z = zOf(w.el);
+    // empate: a que vem depois no HTML aparece por cima
+    if (z > topZ || (z === topZ && top && top.el.compareDocumentPosition(w.el) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+      topZ = z;
+      top = w;
+    }
+  });
+  return top;
+}
+
 function closeTopmostWindow() {
   // Configurações: a janelinha da categoria fecha primeiro (volta para a principal)
   const subBack = document.querySelector('.st-sub-backdrop .st-back');
@@ -62,20 +99,15 @@ function closeTopmostWindow() {
     subBack.click();
     return true;
   }
-  const backdrops = [...document.querySelectorAll('.modal-backdrop')];
-  if (backdrops.length === 0) return false;
-  let top = null;
-  let topZ = -Infinity;
-  backdrops.forEach((b) => {
-    const z = parseInt(getComputedStyle(b).zIndex, 10) || 0;
-    // Empate: a que vem depois no HTML aparece por cima
-    if (z >= topZ) {
-      topZ = z;
-      top = b;
-    }
-  });
-  const closeBtn = [...top.querySelectorAll(CLOSE_BUTTON_SELECTOR)].find((el) => el.closest('.modal-backdrop') === top);
-  (closeBtn || top).click();
+  const top = topmostWindow();
+  if (!top) return false;
+  if (top.kind === 'modal') {
+    const closeBtn = [...top.el.querySelectorAll(CLOSE_BUTTON_SELECTOR)].find((el) => el.closest('.modal-backdrop') === top.el);
+    (closeBtn || top.el).click();
+    return true;
+  }
+  const btn = top.el.querySelector(top.close);
+  if (btn) btn.click();
   return true;
 }
 
@@ -864,16 +896,20 @@ const handleSaveMiniEdit = (idx, oldText) => {
           setGlobalContextMenu(null);
           return;
         }
-        // Depois, só a janela de cima (igual a clicar no ✕ dela)
+        // escrevendo num campo (nota, cartão, célula…): o Esc é do campo
+        const typingEl = document.activeElement;
+        if (typingEl && !typingEl.classList.contains('pl-ghost') && (typingEl.tagName === 'INPUT' || typingEl.tagName === 'TEXTAREA' || typingEl.isContentEditable)) return;
+        // Depois, só a janela de cima (igual a clicar no ✕ dela), uma por vez
         if (closeTopmostWindow()) {
           e.preventDefault();
+          e.stopImmediatePropagation(); // as janelas de trás não fecham junto
           playSound('click');
           return;
         }
         // Na Árvore e nos Neurônios o Esc fica para as janelas deles
         if (!inSkills) return;
         // Kanban aberto (ou o Esc já foi usado por outra janela): não abre as Configurações
-        if (e.defaultPrevented || document.querySelector('.kb-root')) return;
+        if (e.defaultPrevented || document.querySelector('.kb-root, .pl-root')) return;
         e.preventDefault();
         playSound('click');
         setIsSettingsModalOpen(true);
@@ -895,6 +931,16 @@ const handleSaveMiniEdit = (idx, oldText) => {
       // Antes o desfazer geral também rodava e tirava a imagem da nota.
       const ownUndo = document.querySelector('.is-backdrop, .px-head');
       if (isCtrlOrCmd && ownUndo && !e.altKey && (keyLower === 'z' || keyLower === 'y')) return;
+      // Planilha na frente: o desfazer é o dela
+      if (isCtrlOrCmd && !e.altKey && (keyLower === 'z' || keyLower === 'y') && !isEditingText) {
+        const top = topmostWindow();
+        if (top && top.kind === '.pl-root') {
+          e.preventDefault();
+          e.stopPropagation();
+          window.dispatchEvent(new CustomEvent(keyLower === 'y' || e.shiftKey ? 'pl-redo' : 'pl-undo'));
+          return;
+        }
+      }
       if (isCtrlOrCmd && (!isEditingText || inNotesEditor) && !e.altKey && (keyLower === 'z' || keyLower === 'y')) {
         e.preventDefault();
         e.stopPropagation();
@@ -919,6 +965,30 @@ const handleSaveMiniEdit = (idx, oldText) => {
         return;
       }
 
+      // Q: Quadro Digital, em qualquer modo
+      if (keyLower === 'q' && !isCtrlOrCmd && !e.altKey && !e.shiftKey && !isEditingText) {
+        e.preventDefault();
+        playSound('click');
+        toggleQuadro();
+        return;
+      }
+
+      // P: Planilhas, em qualquer modo
+      if (keyLower === 'p' && !isCtrlOrCmd && !e.altKey && !e.shiftKey && !isEditingText) {
+        e.preventDefault();
+        playSound('click');
+        togglePlanilha();
+        return;
+      }
+
+      // A: Perfil, em qualquer modo (menos no Santuário, onde A/D andam com o personagem)
+      if (keyLower === 'a' && !isCtrlOrCmd && !e.altKey && !e.shiftKey && !isEditingText && getMode() !== 'arvore') {
+        e.preventDefault();
+        playSound('click');
+        setIsProfileModalOpen((prev) => !prev);
+        return;
+      }
+
       // E: editor de notas (✒️), em qualquer modo
       // N (ou E): editor de notas em qualquer modo · Shift+N cria neurônio (nos Neurônios)
       if ((keyLower === 'e' || (keyLower === 'n' && !e.shiftKey)) && !isCtrlOrCmd && !e.altKey && !isEditingText) {
@@ -936,8 +1006,8 @@ const handleSaveMiniEdit = (idx, oldText) => {
         return;
       }
 
-      // Fora das Habilidades, só P (Perfil), M (Missões) e C (Tema) são atalhos daqui
-      if (!inSkills && !(['p', 'm', 'c'].includes(keyLower) && !isCtrlOrCmd && !e.altKey && !isEditingText)) return;
+      // Fora das Habilidades, só M (Missões) e C (Tema) são atalhos daqui
+      if (!inSkills && !(['m', 'c'].includes(keyLower) && !isCtrlOrCmd && !e.altKey && !isEditingText)) return;
 
       if (isCtrlOrCmd && e.code === 'Space') {
         e.preventDefault();
@@ -971,10 +1041,6 @@ const handleSaveMiniEdit = (idx, oldText) => {
         e.preventDefault();
         playSound('click');
         setIsThemeModalOpen((prev) => !prev);
-      } else if (keyLower === 'p') {
-        e.preventDefault();
-        playSound('click');
-        setIsProfileModalOpen((prev) => !prev);
       } else if (keyLower === 'g') {
         e.preventDefault();
         playSound('click');
@@ -983,10 +1049,6 @@ const handleSaveMiniEdit = (idx, oldText) => {
         e.preventDefault();
         playSound('click');
         setIsLayoutEditorOpen((prev) => !prev);
-      } else if (keyLower === 'a') {
-        e.preventDefault();
-        playSound('click');
-        setIsEmojiPickerOpen((prev) => !prev);
       } else if (keyLower === 'm') {
         e.preventDefault();
         playSound('click');
@@ -1858,7 +1920,7 @@ if (folderSortOrder === 'a-z') {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           <button
             className="top-icon-button"
-            title={tx("Alternar / Gerenciar Perfis (P)")}
+            title={tx("Alternar / Gerenciar Perfis (A)")}
             onClick={() => {
               playSound('click');
               setDeletingProfileId(null);
@@ -3608,7 +3670,7 @@ editingSkill.miniMissions.map((mm, idx) => {
         <div className="modal-backdrop" onClick={() => { playSound('click'); setDeletingProfileId(null); setTransferSourceId(null); setIsProfileModalOpen(false); }}>
           <div className="modal-window" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header-row">
-              <h3>{tx("👤 Troca e Gerenciamento de Perfis (P)")}</h3>
+              <h3>{tx("👤 Troca e Gerenciamento de Perfis (A)")}</h3>
               <button className="close-popup-btn" onClick={() => { playSound('click'); setDeletingProfileId(null); setTransferSourceId(null); setIsProfileModalOpen(false); }}>×</button>
             </div>
 

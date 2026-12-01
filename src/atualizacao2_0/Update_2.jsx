@@ -4,6 +4,25 @@ import EmojiPicker from '../shared/EmojiPickerPT.jsx';
 import './Update_2.css';
 import { ClockTab, useAlarmCount, useAlarmRinging } from './AlarmClock.jsx';
 import { usePomodoro, useDraggable, ALARM_SOUNDS, DEFAULT_TIMER_EMOJI } from './Update_2.js';
+import { FloatShell, FloatMenu, setFloatScale } from '../shared/FloatShell.jsx';
+import { canPopout, popOut, usePopped, usePoppedList, usePopoutFeed, themeColors } from '../shared/popouts.js';
+
+// Itens do botão direito das janelinhas: fixar fora do programa, tamanho normal…
+const floatMenuItems = (id, elRef, extra = []) => [
+  ...(canPopout()
+    ? [
+        {
+          label: `🖥 ${tx('Fixar fora do programa')}`,
+          onClick: () => {
+            const r = elRef.current ? elRef.current.getBoundingClientRect() : null;
+            popOut(id, r ? { width: Math.max(200, r.width + 40), height: Math.max(100, r.height + 30) } : null);
+          }
+        }
+      ]
+    : []),
+  ...extra,
+  { label: `↕ ${tx('Tamanho normal')}`, onClick: () => setFloatScale(id, 1) }
+];
 
 export { usePomodoro };
 
@@ -413,17 +432,11 @@ function TimerCard({ timer, pomodoro, click }) {
 
 // Janela flutuante TOCANDO: mesmo visual do alarme do Relógio, no lugar
 // onde a janela estava (dá para arrastar)
-function RingFloat({ elRef, position, zIndex, onPointerDown, title, onSnooze, onStop }) {
+function RingFloat({ elRef, position, zIndex, onPointerDown, title, onSnooze, onStop, scaleId, onContextMenu }) {
   const stop = (e) => e.stopPropagation();
   return (
-    <div
-      ref={elRef}
-      className="pomo-ring-float alc-ring-card"
-      style={{ left: `${position.x}px`, top: `${position.y}px`, zIndex }}
-      onPointerDown={onPointerDown}
-      role="alertdialog"
-      aria-label={tx('Alarme tocando')}
-    >
+    <FloatShell scaleId={scaleId} elRef={elRef} position={position} zIndex={zIndex} onPointerDown={onPointerDown} onContextMenu={onContextMenu}>
+    <div className="pomo-ring-float alc-ring-card" role="alertdialog" aria-label={tx('Alarme tocando')}>
       <span className="alc-ring-bell" aria-hidden="true">
         ⏰
       </span>
@@ -438,6 +451,7 @@ function RingFloat({ elRef, position, zIndex, onPointerDown, title, onSnooze, on
         {tx('Parar')}
       </button>
     </div>
+    </FloatShell>
   );
 }
 
@@ -447,6 +461,18 @@ function ExtraFloat({ timer, pomodoro, click }) {
   const { extraRemaining, startExtra, pauseExtra, resetExtra, setExtraOnScreen, updateExtraPomodoro, openTimersTab } = pomodoro;
   const position = timer.position || { x: 16, y: 16 };
   const { elRef, onPointerDown, movedRef } = useDraggable(position, (pos) => updateExtraPomodoro(timer.id, { position: pos }));
+  const floatId = `pomo-x-${timer.id}`;
+  const [menu, setMenu] = useState(null);
+  const onContextMenu = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: floatMenuItems(floatId, elRef, timer.onScreen ? [{ label: `✕ ${tx('Tirar da tela')}`, onClick: () => setExtraOnScreen(timer.id, false) }] : [])
+    });
+  };
+  const menuEl = <FloatMenu menu={menu} onClose={() => setMenu(null)} />;
 
   const isActive = timer.endAt != null;
   const ringing = timer.isAlarmRinging;
@@ -456,11 +482,15 @@ function ExtraFloat({ timer, pomodoro, click }) {
 
   if (ringing) {
     return (
+      <>
+      {menuEl}
       <RingFloat
         elRef={elRef}
         position={position}
         zIndex={101}
         onPointerDown={onPointerDown}
+        scaleId={floatId}
+        onContextMenu={onContextMenu}
         title={`${timer.emoji || DEFAULT_TIMER_EMOJI} ${timer.title}`}
         onSnooze={() => {
           click();
@@ -471,21 +501,21 @@ function ExtraFloat({ timer, pomodoro, click }) {
           resetExtra(timer.id);
         }}
       />
+      </>
     );
   }
 
   return (
+    <FloatShell scaleId={floatId} elRef={elRef} position={position} zIndex={101} onPointerDown={onPointerDown} onContextMenu={onContextMenu}>
+    {menuEl}
     <div
-      ref={elRef}
       className={`pomo-float ${state}`}
-      style={{ left: `${position.x}px`, top: `${position.y}px`, zIndex: 101 }}
-      onPointerDown={onPointerDown}
       onClick={() => {
         if (movedRef.current) return;
         click();
         openTimersTab();
       }}
-      title={tx("Clique para abrir · arraste para mover")}
+      title={tx("Clique para abrir · arraste para mover · botão direito: mais opções")}
     >
       <div className="pomo-float-head">
         <span className="pomo-float-title">{ringing ? '🔔' : timer.emoji || DEFAULT_TIMER_EMOJI} {timer.title}</span>
@@ -529,7 +559,38 @@ function ExtraFloat({ timer, pomodoro, click }) {
       </div>
       <div className="pomo-float-bar" style={{ width: `${(ringing ? 1 : progressOf(remaining, total)) * 100}%` }} />
     </div>
+    </FloatShell>
   );
+}
+
+// Estado de um timer extra para a janelinha solta no desktop
+function ExtraFeed({ timer, pomodoro }) {
+  const id = `pomo-x-${timer.id}`;
+  const popped = usePopped(id);
+  const ringing = Boolean(timer.isAlarmRinging);
+  usePopoutFeed(
+    id,
+    popped,
+    {
+      kind: 'timer',
+      title: timer.title,
+      emoji: timer.emoji || DEFAULT_TIMER_EMOJI,
+      state: ringing ? 'ringing' : timer.endAt != null ? 'running' : 'paused',
+      endAt: timer.endAt ?? null,
+      remaining: timer.endAt != null ? null : timer.totalSeconds,
+      total: timer.initialTotalSeconds || 1500,
+      ringText: tx('Acabou!'),
+      theme: themeColors()
+    },
+    (action) => {
+      if (action === 'play') pomodoro.startExtra(timer.id);
+      else if (action === 'pause') pomodoro.pauseExtra(timer.id);
+      else if (action === 'reset' || action === 'stop') pomodoro.resetExtra(timer.id);
+      else if (action === 'snooze') pomodoro.snoozeExtra(timer.id, 5);
+      else if (action === 'open') pomodoro.openTimersTab();
+    }
+  );
+  return null;
 }
 
 // 5. ABA "TIMERS"
@@ -646,8 +707,10 @@ export function PomodoroModal({ pomodoro, playSound }) {
   };
 
   const startEditing = () => {
+    // rodando: clicar no tempo não pausa nem muda nada (antes pausava e,
+    // ao fechar a janela, o tempo editado virava o tempo novo)
+    if (isActive) return;
     click();
-    pauseTimer();
     setInputMin(String(hours * 60 + minutes));
     setInputSec(String(seconds));
     setIsEditingTime(true);
@@ -655,6 +718,10 @@ export function PomodoroModal({ pomodoro, playSound }) {
 
   const handleSaveTime = () => {
     if (!isEditingTime) return;
+    if (isActive) {
+      setIsEditingTime(false);
+      return;
+    }
     const m = Math.max(0, parseInt(inputMin, 10) || 0);
     const s = Math.min(59, Math.max(0, parseInt(inputSec, 10) || 0));
     updateCustomTime(m, s);
@@ -704,6 +771,11 @@ export function PomodoroModal({ pomodoro, playSound }) {
     setModalTab(tab);
   };
 
+  // fechou por qualquer caminho (✕, Esc, fora): a edição do tempo não fica presa
+  useEffect(() => {
+    if (!isOpen) setIsEditingTime(false);
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const remaining = hours * 3600 + minutes * 60 + seconds;
@@ -713,7 +785,7 @@ export function PomodoroModal({ pomodoro, playSound }) {
   const runningExtras = extraTimers.filter((t) => t.endAt != null).length;
 
   return (
-    <div className="modal-backdrop high-z-backdrop" onClick={closeModal}>
+    <div className="modal-backdrop high-z-backdrop pomo-backdrop" onClick={closeModal}>
       <div className="modal-window pomodoro-modal-window high-z-window" onClick={(e) => e.stopPropagation()}>
         {/* Cabeçalho */}
         <div className="pomo-header">
@@ -922,7 +994,7 @@ export function PomodoroModal({ pomodoro, playSound }) {
                       type="button"
                       className={`timer-text editable ${isAlarmRinging ? 'ringing' : ''} ${timeLabel.length > 5 ? 'long' : ''}`}
                       onClick={startEditing}
-                      title={tx("Clique para editar o tempo")}
+                      title={isActive ? tx("Pause para editar o tempo") : tx("Clique para editar o tempo")}
                     >
                       {isAlarmRinging ? tx("Acabou!") : timeLabel}
                     </button>
@@ -1039,10 +1111,27 @@ export function PomodoroWidget({ pomodoro, playSound }) {
     widgetVisible,
     setWidgetVisible,
     widgetPosition: position,
-    setWidgetPosition
+    setWidgetPosition,
+    openTimersTab
   } = pomodoro;
 
   const { elRef, onPointerDown, movedRef } = useDraggable(position, setWidgetPosition);
+  const MAIN_ID = 'pomo-main';
+  const mainPopped = usePopped(MAIN_ID);
+  const poppedIds = usePoppedList();
+  const [menu, setMenu] = useState(null);
+  const onMainContextMenu = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: floatMenuItems(MAIN_ID, elRef, [
+        { label: tx('＋ Novo timer'), onClick: () => openTimersTab({ create: true }) },
+        { label: `✕ ${tx('Tirar da tela')}`, onClick: () => setWidgetVisible(false) }
+      ])
+    });
+  };
 
   const click = (type = 'click') => {
     if (playSound) playSound(type);
@@ -1055,16 +1144,50 @@ export function PomodoroWidget({ pomodoro, playSound }) {
   const hiddenRunningExtras = extraTimers.filter((t) => t.endAt != null && !t.onScreen).length;
   const stateClass = isAlarmRinging ? 'ringing' : isActive ? 'running' : 'paused';
   // Só aparece depois de iniciar um Pomodoro (ou, se foi fechado no ✕, enquanto o alarme toca)
-  const showMain = (widgetVisible || isAlarmRinging) && !isOpen;
-  const floatingExtras = isOpen ? [] : extraTimers.filter((t) => t.onScreen || t.isAlarmRinging);
+  const showMain = (widgetVisible || isAlarmRinging) && !isOpen && !mainPopped;
+  const floatingExtras = isOpen ? [] : extraTimers.filter((t) => (t.onScreen || t.isAlarmRinging) && !poppedIds.includes(`pomo-x-${t.id}`));
+
+  // Janelinha solta no desktop (app de PC)
+  usePopoutFeed(
+    MAIN_ID,
+    mainPopped,
+    {
+      kind: 'timer',
+      title: modeName,
+      emoji: '⏱️',
+      state: stateClass,
+      endAt: pomodoro.mainEndAt ?? null,
+      remaining: pomodoro.mainEndAt != null ? null : remaining,
+      total: targetTotalSeconds,
+      ringText: tx('Acabou!'),
+      theme: themeColors()
+    },
+    (action) => {
+      if (action === 'play') startTimer();
+      else if (action === 'pause') pauseTimer();
+      else if (action === 'reset') resetTimer();
+      else if (action === 'stop') stopAlarm();
+      else if (action === 'snooze') pomodoro.snoozeMain(5);
+      else if (action === 'open') {
+        setModalTab('main');
+        setIsOpen(true);
+      }
+    }
+  );
 
   return (
     <>
+      <FloatMenu menu={menu} onClose={() => setMenu(null)} />
+      {extraTimers.map((t) => (
+        <ExtraFeed key={t.id} timer={t} pomodoro={pomodoro} />
+      ))}
       {showMain && isAlarmRinging && (
         <RingFloat
           elRef={elRef}
           position={position}
           zIndex={100}
+          scaleId={MAIN_ID}
+          onContextMenu={onMainContextMenu}
           onPointerDown={onPointerDown}
           title={`⏱️ ${modeName}`}
           onSnooze={() => {
@@ -1078,12 +1201,9 @@ export function PomodoroWidget({ pomodoro, playSound }) {
         />
       )}
       {showMain && !isAlarmRinging && (
+        <FloatShell scaleId={MAIN_ID} elRef={elRef} position={position} zIndex={100} onPointerDown={onPointerDown} onContextMenu={onMainContextMenu}>
         <div
-          ref={elRef}
           className={`pomo-float ${stateClass}`}
-          style={{ left: `${position.x}px`, top: `${position.y}px`, zIndex: 100 }}
-          onPointerDown={onPointerDown}
-          onContextMenu={handleButtonContextMenu}
           onClick={() => {
             // Um clique (sem arrastar) abre o Pomodoro na aba certa
             if (movedRef.current) return;
@@ -1092,7 +1212,7 @@ export function PomodoroWidget({ pomodoro, playSound }) {
             setModalTab('main');
             setIsOpen(true);
           }}
-          title={tx("Clique para abrir · arraste para mover · botão direito para criar um timer")}
+          title={tx("Clique para abrir · arraste para mover · botão direito: mais opções")}
         >
           <div className="pomo-float-head">
             <span className="pomo-float-title">⏱️ {modeName}</span>
@@ -1171,6 +1291,7 @@ export function PomodoroWidget({ pomodoro, playSound }) {
           </div>
           <div className="pomo-float-bar" style={{ width: `${progress * 100}%` }} />
         </div>
+        </FloatShell>
       )}
 
       {/* Janelas dos timers extras que você ativou com 📌 */}

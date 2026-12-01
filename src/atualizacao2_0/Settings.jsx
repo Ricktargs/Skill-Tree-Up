@@ -723,7 +723,10 @@ const SHARED_GROUPS = [
     title: 'Em todos os modos',
     items: [
       { keys: ['Alt', '1'], alt: ['Alt', '3'], text: 'Troca entre Neurônios, Santuário e Habilidades.' },
-      { keys: ['P'], text: 'Perfis.' },
+      { keys: ['A'], text: 'Perfis (no Santuário o A anda com o personagem).' },
+      { keys: ['P'], text: 'Planilhas.' },
+      { keys: ['Q'], text: 'Quadro Digital (tela infinita).' },
+      { keys: ['K'], text: 'Kanban.' },
       { keys: ['M'], text: 'Missões diárias e diamantes.' },
       { keys: ['C'], text: 'Temas.' },
       { keys: ['T'], text: 'Checklists (tarefas).' },

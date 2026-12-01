@@ -1,0 +1,83 @@
+/* Janelinha solta no desktop: tudo cresce junto com a janela */
+/* o CSS do programa todo também vem junto no arquivo: aqui manda o da janelinha */
+html.pp-html,
+html.pp-html body,
+html.pp-html #root {
+  margin: 0 !important;
+  padding: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  background: #121927 !important;
+}
+.pp-root {
+  position: relative;
+  box-sizing: border-box;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5vh;
+  padding: 5vh 6vw 7vh;
+  background: var(--pp-bg, #121927);
+  color: #f8fafc;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  border: 1px solid var(--pp-border, #334155);
+  user-select: none;
+  -webkit-app-region: drag;
+  overflow: hidden;
+  container-type: size;
+}
+.pp-root.running { border-color: var(--pp-accent); }
+.pp-root.ringing { border-color: #f87171; animation: pp-pulse 0.8s infinite alternate; }
+@keyframes pp-pulse {
+  to { box-shadow: inset 0 0 0 3px rgba(248, 113, 113, 0.55); }
+}
+.pp-wait { align-items: center; font-size: 30px; }
+.pp-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: max(11px, min(9cqw, 16cqh));
+  font-weight: 700;
+  color: #94a3b8;
+}
+.pp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-time {
+  font-size: max(18px, min(26cqw, 42cqh));
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.pp-root.ringing .pp-time { color: #f87171; }
+.pp-sub { font-size: max(10px, min(7cqw, 12cqh)); color: #94a3b8; }
+.pp-actions { display: flex; gap: 2cqw; }
+.pp-actions:empty { display: none; }
+.pp-actions button,
+.pp-x {
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--pp-border, #334155);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  border-radius: 8px;
+  font: inherit;
+  font-size: max(11px, min(8cqw, 14cqh));
+  font-weight: 700;
+  padding: 0.3em 0.8em;
+  cursor: pointer;
+}
+.pp-actions button:hover,
+.pp-x:hover { background: rgba(255, 255, 255, 0.14); }
+.pp-actions button.primary { background: var(--pp-accent); border-color: var(--pp-accent); color: #0b0f1a; }
+.pp-x { padding: 0 0.45em; opacity: 0; transition: opacity 0.15s; }
+.pp-root:hover .pp-x { opacity: 0.85; }
+.pp-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: max(3px, 3cqh);
+  background: var(--pp-accent);
+  transition: width 0.25s linear;
+}
+.pp-root.ringing .pp-bar { background: #f87171; }

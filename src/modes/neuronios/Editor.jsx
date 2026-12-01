@@ -14,6 +14,9 @@ import BalloonLayer from './BalloonLayer.jsx';
 import NoteIcon from './NoteIcon.jsx';
 import { ImageMenu, ImageViewer } from './ImageViewer.jsx';
 import { askOpenVideo, isVideoUrl, linkifyVideos } from '../../shared/videoLinks.js';
+import { isNewWindowClick, openNoteWindow } from '../../shared/noteWindows.js';
+import { isImageFile } from '../../shared/dropAnywhere.js';
+import { popOpenPage, pushOpenPage } from '../../shared/openPage.js';
 import { askUnlock, noteLocker, useLocks } from '../../shared/locks.js';
 
 // Cores do marca-texto (a escolhida fica lembrada)
@@ -58,7 +61,7 @@ const loadHl = () => {
 const MAX_IMG_SIDE = 1100;
 const readImage = (file) =>
   new Promise((resolve, reject) => {
-    if (!file || !/^image\//.test(file.type)) return reject(new Error('não é imagem'));
+    if (!file || !isImageFile(file)) return reject(new Error('não é imagem'));
     const reader = new FileReader();
     reader.onerror = () => reject(reader.error);
     reader.onload = () => {
@@ -326,6 +329,12 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
   const pages = note.pages || {};
   const update = (fields) => (page ? store.updatePage(note.id, page.id, fields) : store.updateNote(note.id, fields));
   const [openPage, setOpenPage] = useState(null);
+  // avisa qual página está aberta na tela (o Exportar pode exportar só ela)
+  useEffect(() => {
+    if (!openPage) return undefined;
+    pushOpenPage(note.id, openPage);
+    return () => popOpenPage(note.id, openPage);
+  }, [note.id, openPage]);
   // rodapé compacto: qual lista está aberta (páginas / mencionado / liga para)
   const [footTab, setFootTab] = useState(null);
   const toggleFoot = (t) => {
@@ -696,7 +705,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
   };
 
   const insertImages = async (files) => {
-    const list = [...(files || [])].filter((f) => /^image\//.test(f.type));
+    const list = [...(files || [])].filter(isImageFile);
     if (!list.length) return;
     const el = editorRef.current;
     el?.focus();
@@ -1288,7 +1297,10 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
     const wl = e.target.closest('a.wikilink');
     if (wl) {
       e.preventDefault();
-      if (store.byId.has(wl.dataset.id)) onOpen(wl.dataset.id, e.ctrlKey || e.metaKey);
+      if (!store.byId.has(wl.dataset.id)) return;
+      // Shift + clique: abre numa janela a mais (esta nota continua aberta)
+      if (isNewWindowClick(e)) openNoteWindow(wl.dataset.id);
+      else onOpen(wl.dataset.id, e.ctrlKey || e.metaKey);
       return;
     }
     const a = e.target.closest('a[href]');
@@ -1990,7 +2002,8 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
               dragImgRef.current = null;
               return;
             }
-            const files = [...(e.dataTransfer.files || [])].filter((f) => /^image\//.test(f.type));
+            // imagem (mesmo as que o Windows manda sem tipo, ex.: .webp)
+            const files = [...(e.dataTransfer.files || [])].filter(isImageFile);
             if (!files.length) return;
             e.preventDefault();
             // coloca o cursor onde a imagem foi solta
@@ -2097,7 +2110,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
         {footTab === 'in' && incoming.length > 0 && (
           <div className="nr-links nr-foot-list">
             {incoming.map((id) => (
-              <button key={id} type="button" className="nr-link-chip" onClick={(e) => onOpen(id, e.ctrlKey || e.metaKey)}>
+              <button key={id} type="button" className="nr-link-chip" onClick={(e) => (isNewWindowClick(e) ? openNoteWindow(id) : onOpen(id, e.ctrlKey || e.metaKey))}>
                 ← {store.byId.get(id)?.title}
               </button>
             ))}
@@ -2106,7 +2119,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
         {footTab === 'out' && outgoing.length > 0 && (
           <div className="nr-links nr-foot-list">
             {outgoing.map((id) => (
-              <button key={id} type="button" className="nr-link-chip" onClick={(e) => onOpen(id, e.ctrlKey || e.metaKey)}>
+              <button key={id} type="button" className="nr-link-chip" onClick={(e) => (isNewWindowClick(e) ? openNoteWindow(id) : onOpen(id, e.ctrlKey || e.metaKey))}>
                 → {store.byId.get(id)?.title}
               </button>
             ))}

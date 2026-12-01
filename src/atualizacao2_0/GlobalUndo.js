@@ -27,7 +27,9 @@ const IGNORED = [
   // preferências de aparência dos Neurônios (forças do mapa, cor do lápis/marca-texto)
   /^nr-/,
   // boas-vindas / tutorial já vistos
-  /^orbe-welcome/
+  /^orbe-welcome/,
+  // Quadro Digital tem o próprio desfazer
+  /^orbe-quadro/
 ];
 
 // Timers extras: só a configuração conta (iniciar/pausar/tocar não entra no histórico)

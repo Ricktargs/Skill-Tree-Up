@@ -16,6 +16,36 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
     return () => ipcRenderer.removeListener('orbe:window-visibility', h);
   },
   getInfo: () => ipcRenderer.invoke('orbe:info'),
+  // Janelinhas soltas no desktop (Pomodoro, timers, alarmes)
+  popout: {
+    open: (id, opts) => ipcRenderer.invoke('orbe:popout-open', id, opts),
+    close: (id) => ipcRenderer.invoke('orbe:popout-close', id),
+    list: () => ipcRenderer.invoke('orbe:popout-list'),
+    send: (id, data) => ipcRenderer.send('orbe:popout-data', id, data),
+    onAction: (cb) => {
+      const h = (_e, id, action) => cb(id, action);
+      ipcRenderer.on('orbe:popout-action', h);
+      return () => ipcRenderer.removeListener('orbe:popout-action', h);
+    },
+    onClosed: (cb) => {
+      const h = (_e, id) => cb(id);
+      ipcRenderer.on('orbe:popout-closed', h);
+      return () => ipcRenderer.removeListener('orbe:popout-closed', h);
+    },
+    onReady: (cb) => {
+      const h = (_e, id) => cb(id);
+      ipcRenderer.on('orbe:popout-ready', h);
+      return () => ipcRenderer.removeListener('orbe:popout-ready', h);
+    },
+    // do lado da janelinha
+    onData: (cb) => {
+      const h = (_e, data) => cb(data);
+      ipcRenderer.on('orbe:popout-data', h);
+      return () => ipcRenderer.removeListener('orbe:popout-data', h);
+    },
+    act: (action) => ipcRenderer.send('orbe:popout-action', action),
+    ready: () => ipcRenderer.send('orbe:popout-ready')
+  },
   // Atualização (Windows: baixa e instala sozinho)
   checkUpdate: () => ipcRenderer.invoke('orbe:update-check'),
   installUpdate: () => ipcRenderer.invoke('orbe:update-install'),

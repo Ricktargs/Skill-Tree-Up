@@ -7,7 +7,9 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { tx } from '../i18n/index.jsx';
-import { ALARM_SOUNDS, getAlarmRepeatMs, playWebAudioAlarm } from './Update_2.js';
+import { ALARM_SOUNDS, getAlarmRepeatMs, playWebAudioAlarm, useDraggable } from './Update_2.js';
+import { FloatShell, FloatMenu, setFloatScale } from '../shared/FloatShell.jsx';
+import { canPopout, popOut, popIn, usePopped, usePopoutFeed, themeColors } from '../shared/popouts.js';
 import './AlarmClock.css';
 
 const KEY = 'orbe-alarms-v1';
@@ -59,6 +61,137 @@ if (typeof window !== 'undefined') {
   };
   window.addEventListener('storage', (e) => e.key === KEY && reload());
   window.addEventListener('rpg-undo-restore', reload);
+}
+
+// Quando o alarme vai tocar de novo (soneca conta primeiro). null = desligado
+export const nextFireAt = (a, now = new Date()) => {
+  if (a.snoozeUntil && a.snoozeUntil > now.getTime()) return a.snoozeUntil;
+  if (!a.enabled || !/^\d{2}:\d{2}$/.test(a.time || '')) return null;
+  const [h, m] = a.time.split(':').map(Number);
+  const days = Array.isArray(a.days) ? a.days : [];
+  for (let i = 0; i < 8; i += 1) {
+    const d = new Date(now);
+    d.setDate(d.getDate() + i);
+    d.setHours(h, m, 0, 0);
+    if (d <= now) continue;
+    if (days.length && !days.includes(d.getDay())) continue;
+    return d.getTime();
+  }
+  return null;
+};
+const fmtLeft = (ms) => {
+  const t = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = t % 60;
+  const p = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
+};
+const WEEK_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const wakeText = (at) => {
+  const d = new Date(at);
+  const today = new Date();
+  const tomorrow = new Date();
+  tomorrow.setDate(today.getDate() + 1);
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const day = d.toDateString() === today.toDateString() ? '' : d.toDateString() === tomorrow.toDateString() ? ` ${tx('amanhã')}` : ` · ${tx(WEEK_SHORT[d.getDay()])}`;
+  return `${tx('desperta às')} ${hm}${day}`;
+};
+
+// ---------- Janela na tela contando quanto falta para despertar ----------
+function AlarmFloat({ alarm, index, isRinging }) {
+  const floatId = `alarm-${alarm.id}`;
+  const position = alarm.pos || { x: Math.max(16, window.innerWidth - 230), y: 80 + index * 96 };
+  const { elRef, onPointerDown } = useDraggable(position, (pos) => setAlarms((l) => l.map((x) => (x.id === alarm.id ? { ...x, pos } : x))));
+  const [, setTick] = useState(0);
+  const [menu, setMenu] = useState(null);
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const at = nextFireAt(alarm);
+  if (!at && !isRinging) return null;
+  const hide = () => setAlarms((l) => l.map((x) => (x.id === alarm.id ? { ...x, onScreen: false } : x)));
+  return (
+    <FloatShell
+      scaleId={floatId}
+      elRef={elRef}
+      position={position}
+      zIndex={102}
+      onPointerDown={onPointerDown}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setMenu({
+          x: e.clientX,
+          y: e.clientY,
+          items: [
+            ...(canPopout()
+              ? [
+                  {
+                    label: `🖥 ${tx('Fixar fora do programa')}`,
+                    onClick: () => {
+                      const r = elRef.current ? elRef.current.getBoundingClientRect() : null;
+                      popOut(floatId, r ? { width: Math.max(220, r.width + 40), height: Math.max(110, r.height + 40) } : null);
+                    }
+                  }
+                ]
+              : []),
+            { label: `↕ ${tx('Tamanho normal')}`, onClick: () => setFloatScale(floatId, 1) },
+            { label: `✕ ${tx('Tirar da tela')}`, onClick: hide }
+          ]
+        });
+      }}
+    >
+      <FloatMenu menu={menu} onClose={() => setMenu(null)} />
+      <div className={`pomo-float alc-float ${isRinging ? 'ringing' : 'running'}`} title={tx('Arraste para mover · botão direito: mais opções')}>
+        <div className="pomo-float-head">
+          <span className="pomo-float-title">⏰ {alarm.label || tx('Alarme')}</span>
+          <button
+            type="button"
+            className="pomo-mini-btn ghost danger"
+            title={tx('Tirar da tela (o alarme continua ligado)')}
+            onClick={(e) => {
+              e.stopPropagation();
+              hide();
+            }}
+          >
+            ✕
+          </button>
+        </div>
+        <span className="pomo-float-time">{isRinging ? tx('🔔 Tocando!') : fmtLeft(at - Date.now())}</span>
+        {!isRinging && <small className="alc-float-sub">{wakeText(at)}</small>}
+      </div>
+    </FloatShell>
+  );
+}
+
+// Estado de um alarme para a janelinha solta no desktop
+function AlarmFeed({ alarm, isRinging }) {
+  const id = `alarm-${alarm.id}`;
+  const popped = usePopped(id);
+  const at = nextFireAt(alarm);
+  usePopoutFeed(
+    id,
+    popped,
+    {
+      kind: 'alarm',
+      title: alarm.label || tx('Alarme'),
+      emoji: '⏰',
+      state: isRinging ? 'ringing' : 'running',
+      endAt: at,
+      remaining: at ? null : 0,
+      total: 0,
+      sub: at ? wakeText(at) : tx('Desligado'),
+      ringText: tx('Tocando!'),
+      theme: themeColors()
+    },
+    (action) => {
+      if (action === 'stop') stopRinging(alarm.id);
+      else if (action === 'snooze') snooze(alarm.id);
+    }
+  );
+  return null;
 }
 
 const newId = () => `al_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -137,11 +270,47 @@ const startClock = () => {
 // =========================================================
 // Aviso flutuante (fica montado no App: toca em qualquer modo)
 // =========================================================
+// alarme apagado com a janelinha solta: fecha ela
+const poppedAlarmCleanup = (list) => {
+  try {
+    const ids = new Set(list.map((a) => `alarm-${a.id}`));
+    JSON.parse(localStorage.getItem('orbe-popouts-v1') || '[]')
+      .filter((id) => id.startsWith('alarm-') && !ids.has(id))
+      .forEach((id) => popIn(id));
+  } catch {
+    /* nada */
+  }
+};
+
+function AlarmFloatsLayer({ list, ringingIds }) {
+  const shown = list.filter((a) => a.onScreen);
+  return (
+    <>
+      {list.map((a) => (
+        <AlarmFeed key={`feed-${a.id}`} alarm={a} isRinging={ringingIds.has(a.id)} />
+      ))}
+      {shown.map((a, i) => (
+        <AlarmFloatSlot key={a.id} alarm={a} index={i} isRinging={ringingIds.has(a.id)} />
+      ))}
+    </>
+  );
+}
+function AlarmFloatSlot({ alarm, index, isRinging }) {
+  const popped = usePopped(`alarm-${alarm.id}`);
+  if (popped) return null;
+  return <AlarmFloat alarm={alarm} index={index} isRinging={isRinging} />;
+}
+
 export function AlarmClockHost() {
-  const { ringing: list } = useAlarms();
+  const { ringing: list, alarms: all } = useAlarms();
   useEffect(() => startClock(), []);
-  if (!list.length) return null;
-  return createPortal(
+  useEffect(() => poppedAlarmCleanup(all), [all]);
+  const floats = <AlarmFloatsLayer list={all} ringingIds={new Set(list.map((r) => r.id))} />;
+  if (!list.length) return floats;
+  return (
+    <>
+      {floats}
+      {createPortal(
     <div className="alc-ringing" role="alertdialog" aria-label={tx('Alarme tocando')}>
       {list.map((r) => (
         <div key={r.id} className="alc-ring-card">
@@ -162,6 +331,8 @@ export function AlarmClockHost() {
       ))}
     </div>,
     document.body
+      )}
+    </>
   );
 }
 
@@ -259,6 +430,10 @@ export function ClockTab({ click }) {
               ▶
             </button>
           </div>
+          <label className="alc-onscreen">
+            <input type="checkbox" checked={Boolean(draft.onScreen)} onChange={(e) => setDraft({ ...draft, onScreen: e.target.checked })} />
+            <span>📌 {tx('Mostrar na tela quanto falta para despertar')}</span>
+          </label>
           <div className="alc-editor-row end">
             <button type="button" className="alc-btn ghost" onClick={() => { click(); setDraft(null); }}>
               {tx('Cancelar')}
@@ -286,8 +461,20 @@ export function ClockTab({ click }) {
                 <small>
                   {daysText(a.days)}
                   {a.snoozeUntil ? ` · ${tx('soneca')} ${nowHM(new Date(a.snoozeUntil))}` : ''}
+                  {nextFireAt(a) ? ` · ${tx('falta')} ${fmtLeft(nextFireAt(a) - now.getTime())}` : ''}
                 </small>
               </span>
+            </button>
+            <button
+              type="button"
+              className={`alc-pin ${a.onScreen ? 'on' : ''}`}
+              title={a.onScreen ? tx('Tirar da tela') : tx('Mostrar na tela quanto falta para despertar')}
+              onClick={() => {
+                click();
+                setAlarms((l) => l.map((x) => (x.id === a.id ? { ...x, onScreen: !x.onScreen } : x)));
+              }}
+            >
+              📌
             </button>
             <label className="alc-switch" title={a.enabled ? tx('Desligar') : tx('Ligar')}>
               <input

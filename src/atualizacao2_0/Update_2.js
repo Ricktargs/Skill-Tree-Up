@@ -889,6 +889,7 @@ export function usePomodoro() {
     addPreset,
     removePreset,
     targetTotalSeconds: targetSeconds(targetTime),
+    mainEndAt: endAt, // para a janelinha solta contar sozinha
     widgetVisible,
     setWidgetVisible,
     isAddPanelOpen,

@@ -251,6 +251,14 @@ export function collectScope(store, scope) {
             : null
       )
       .filter((n) => n && (n.type === 'note' || n.children.length));
+  // só a página (+Pag) que está aberta na tela
+  if (scope.kind === 'page') {
+    const n = store.byId.get(scope.id);
+    const pg = n && n.pages && n.pages[scope.pageId];
+    if (!pg) return { title: 'Página', nodes: [] };
+    const asNote = { ...n, id: `${n.id}__${pg.id}`, title: pg.title || 'Página', content: pg.content || '', pages: null, cover: null };
+    return { title: pg.title || 'Página', nodes: [{ type: 'note', note: asNote }] };
+  }
   if (scope.kind === 'note') {
     const n = store.byId.get(scope.id);
     return { title: n ? n.title || 'Sem título' : 'Nota', nodes: n ? [{ type: 'note', note: n }] : [] };

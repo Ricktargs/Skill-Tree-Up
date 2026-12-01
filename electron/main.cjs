@@ -76,7 +76,9 @@ function createWindow(show = true) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      spellcheck: true
+      spellcheck: true,
+      // Pomodoro/alarmes continuam contando certinho com a janela na bandeja
+      backgroundThrottling: false
     }
   });
   Menu.setApplicationMenu(null);
@@ -120,7 +122,10 @@ function createWindow(show = true) {
     if (/^https?:/i.test(url)) {
       e.preventDefault();
       shell.openExternal(url);
+      return;
     }
+    // arquivo solto na janela (foto, texto…): nunca troca o programa pelo arquivo
+    if (/^file:/i.test(url) && url.split('#')[0] !== win.webContents.getURL().split('#')[0]) e.preventDefault();
   });
 
   // F11 = tela cheia · Ctrl+Shift+I = ferramentas (para investigar problemas)
@@ -137,9 +142,155 @@ function createWindow(show = true) {
 
   win.on('closed', () => {
     win = null;
+    // sem a janela principal as janelinhas soltas não têm quem as atualize
+    closeAllPopouts();
+    if (!settings.closeToTray) app.quit();
   });
   return win;
 }
+
+// ---------- Janelinhas soltas no desktop (Pomodoro, timers e alarmes) ----------
+// A página principal manda o estado de cada uma (ipc 'orbe:popout-data') e
+// recebe de volta os botões apertados nelas ('orbe:popout-action').
+const popouts = new Map(); // id -> BrowserWindow
+const POP_FILE = () => path.join(app.getPath('userData'), 'popouts.json');
+let popBounds = null;
+const readPopBounds = () => {
+  if (popBounds) return popBounds;
+  try {
+    popBounds = JSON.parse(fs.readFileSync(POP_FILE(), 'utf8')) || {};
+  } catch {
+    popBounds = {};
+  }
+  return popBounds;
+};
+let popSaveTimer = null;
+const savePopBounds = () => {
+  clearTimeout(popSaveTimer);
+  popSaveTimer = setTimeout(() => {
+    try {
+      fs.writeFileSync(POP_FILE(), JSON.stringify(popBounds || {}));
+    } catch {
+      /* só não lembra */
+    }
+  }, 400);
+};
+const validPopId = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(id);
+const popIdOf = (sender) => {
+  for (const [id, w] of popouts) if (!w.isDestroyed() && w.webContents === sender) return id;
+  return null;
+};
+const tellMain = (channel, ...args) => {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
+};
+let closingAllPopouts = false;
+function closeAllPopouts() {
+  closingAllPopouts = true;
+  for (const w of popouts.values()) if (!w.isDestroyed()) w.close();
+  popouts.clear();
+  closingAllPopouts = false;
+}
+function popoutMenu(id) {
+  const w = popouts.get(id);
+  return Menu.buildFromTemplate([
+    { label: 'Voltar para dentro do programa', click: () => tellMain('orbe:popout-action', id, 'back') },
+    { label: 'Abrir o ORBE-G', click: () => (showWindow(), tellMain('orbe:popout-action', id, 'open')) },
+    { type: 'separator' },
+    {
+      label: 'Sempre por cima',
+      type: 'checkbox',
+      checked: Boolean(w && !w.isDestroyed() && w.isAlwaysOnTop()),
+      click: (item) => {
+        if (w && !w.isDestroyed()) w.setAlwaysOnTop(item.checked, 'floating');
+      }
+    }
+  ]);
+}
+function openPopout(id, opts = {}) {
+  if (!validPopId(id)) return false;
+  const old = popouts.get(id);
+  if (old && !old.isDestroyed()) {
+    if (!opts.quiet) old.show();
+    return true;
+  }
+  const saved = readPopBounds()[id];
+  const width = Math.round(Math.min(900, Math.max(140, (saved && saved.width) || opts.width || 230)));
+  const height = Math.round(Math.min(700, Math.max(70, (saved && saved.height) || opts.height || 112)));
+  const w = new BrowserWindow({
+    width,
+    height,
+    ...(saved && Number.isFinite(saved.x) ? { x: saved.x, y: saved.y } : {}),
+    minWidth: 140,
+    minHeight: 70,
+    frame: false,
+    resizable: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    title: 'ORBE-G',
+    icon: ICON,
+    backgroundColor: '#121927',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false
+    }
+  });
+  w.setAlwaysOnTop(true, 'floating');
+  popouts.set(id, w);
+  w.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: `popout=${id}` });
+  w.once('ready-to-show', () => (opts.quiet ? w.showInactive() : w.show()));
+  const remember = () => {
+    if (w.isDestroyed()) return;
+    readPopBounds()[id] = w.getBounds();
+    savePopBounds();
+  };
+  w.on('moved', remember);
+  w.on('resized', remember);
+  // botão direito na área de arrastar: o menu é nosso (não o do Windows)
+  w.on('system-context-menu', (e) => {
+    e.preventDefault();
+    popoutMenu(id).popup({ window: w });
+  });
+  w.webContents.on('context-menu', () => popoutMenu(id).popup({ window: w }));
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', (e) => e.preventDefault());
+  w.on('closed', () => {
+    if (popouts.get(id) === w) popouts.delete(id);
+    // fechou por fora (Alt+F4): volta para dentro do programa
+    if (!quitting && !closingAllPopouts) tellMain('orbe:popout-closed', id);
+  });
+  return true;
+}
+ipcMain.handle('orbe:popout-open', (_e, id, opts) => openPopout(id, opts && typeof opts === 'object' ? opts : {}));
+ipcMain.handle('orbe:popout-close', (_e, id) => {
+  const w = popouts.get(id);
+  if (w) {
+    popouts.delete(id);
+    if (!w.isDestroyed()) w.close();
+  }
+  return true;
+});
+ipcMain.handle('orbe:popout-list', () => [...popouts.keys()]);
+ipcMain.on('orbe:popout-data', (_e, id, data) => {
+  const w = popouts.get(id);
+  if (w && !w.isDestroyed()) w.webContents.send('orbe:popout-data', data);
+});
+ipcMain.on('orbe:popout-action', (e, action) => {
+  const id = popIdOf(e.sender);
+  if (!id || typeof action !== 'string') return;
+  if (action === 'open') showWindow();
+  tellMain('orbe:popout-action', id, action);
+});
+ipcMain.on('orbe:popout-ready', (e) => {
+  const id = popIdOf(e.sender);
+  if (id) tellMain('orbe:popout-ready', id);
+});
 
 // ---------- Bandeja ----------
 function buildTrayMenu() {

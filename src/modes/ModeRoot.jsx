@@ -6,6 +6,10 @@ import { DialogHost } from '../shared/Dialog.jsx';
 import { useActiveProfileId } from '../shared/activeProfile.js';
 import { useNotesPanelOpen } from '../shared/notesPanel.js';
 import { toggleKanban, useKanbanOpen } from '../shared/kanbanPanel.js';
+import { toggleQuadro, useQuadroOpen } from '../shared/quadroPanel.js';
+import { togglePlanilha, usePlanilhaOpen } from '../shared/planilhaPanel.js';
+import { useNoteWindows } from '../shared/noteWindows.js';
+import { useQuadroRefs } from '../shared/quadroRefs.js';
 import { sfx } from './arvore/lib/sound.js';
 import { tx, useLanguage } from '../i18n/index.jsx';
 
@@ -16,6 +20,14 @@ const NeuroniosApp = lazy(() => import('./neuronios/Neuronios.jsx'));
 const NotesPanel = lazy(() => import('./neuronios/NotesPanel.jsx'));
 // Kanban (K): quadros com as notas, só no modo Neurônios
 const KanbanPage = lazy(() => import('./neuronios/Kanban.jsx'));
+// Quadro Digital (Q): tela infinita
+const QuadroDigital = lazy(() => import('./quadro/QuadroDigital.jsx'));
+// Planilhas (P): parecida com o Google Planilhas
+const Planilhas = lazy(() => import('./planilha/Planilhas.jsx'));
+// Janelas extras de nota (Shift + clique numa nota)
+const NoteWindows = lazy(() => import('./neuronios/NoteWindows.jsx'));
+// Referências do Quadro (R): flutuam por todo o programa
+const QuadroRefs = lazy(() => import('./quadro/References.jsx'));
 
 const isTyping = (el) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -25,6 +37,10 @@ export default function ModeRoot() {
   const profileId = useActiveProfileId();
   const notesOpen = useNotesPanelOpen();
   const kanbanOpen = useKanbanOpen();
+  const quadroOpen = useQuadroOpen();
+  const planilhaOpen = usePlanilhaOpen();
+  const noteWins = useNoteWindows();
+  const quadroRefs = useQuadroRefs();
 
   // Título da aba conforme o projeto aberto
   useEffect(() => {
@@ -84,6 +100,30 @@ export default function ModeRoot() {
         </Suspense>
       )}
 
+      {quadroRefs.length > 0 && (
+        <Suspense fallback={null}>
+          <QuadroRefs key={profileId} />
+        </Suspense>
+      )}
+
+      {noteWins.length > 0 && (
+        <Suspense fallback={null}>
+          <NoteWindows key={profileId} />
+        </Suspense>
+      )}
+
+      {planilhaOpen && (
+        <Suspense fallback={null}>
+          <Planilhas key={profileId} />
+        </Suspense>
+      )}
+
+      {quadroOpen && (
+        <Suspense fallback={null}>
+          <QuadroDigital key={profileId} />
+        </Suspense>
+      )}
+
       {notesOpen && (
         <Suspense fallback={null}>
           <NotesPanel key={profileId} />
@@ -113,6 +153,32 @@ function ModeSwitcher({ mode, kanbanOpen }) {
         aria-pressed={kanbanOpen}
       >
         K
+      </button>
+      {/* Q: Quadro Digital (tela infinita), saindo do canto do K */}
+      <button
+        type="button"
+        className="mode-quadro"
+        onClick={() => {
+          sfx.play('tick');
+          toggleQuadro();
+        }}
+        title={`${tx('Quadro Digital')} (Q)`}
+        aria-label={tx('Quadro Digital')}
+      >
+        Q
+      </button>
+      {/* P: Planilhas, saindo do canto de baixo do K */}
+      <button
+        type="button"
+        className="mode-planilha"
+        onClick={() => {
+          sfx.play('tick');
+          togglePlanilha();
+        }}
+        title={`${tx('Planilhas')} (P)`}
+        aria-label={tx('Planilhas')}
+      >
+        P
       </button>
       {MODES.map((m, i) => (
         <button

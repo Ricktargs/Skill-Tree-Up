@@ -1061,3 +1061,22 @@ html.is-touch .np-cover-actions { opacity: 1; }
 }
 .np-emoji-saved-item:hover .np-emoji-saved-x { display: block; }
 @media (hover: none) { .np-emoji-saved-x { display: block; } }
+
+/* ---------- presset: fotos iguais às das notas + páginas próprias ---------- */
+.np-rt { position: relative; }
+.np-rt-area figure.nr-fig { margin: 8px auto; max-width: 100%; }
+.np-rt-area figure.nr-fig[data-align='left'] { margin-left: 0; margin-right: auto; }
+.np-rt-area figure.nr-fig[data-align='right'] { margin-left: auto; margin-right: 0; }
+.np-rt-area figure.nr-fig[data-align='wrap-left'] { float: left; margin: 4px 14px 8px 0; }
+.np-rt-area figure.nr-fig[data-align='wrap-right'] { float: right; margin: 4px 0 8px 14px; }
+.np-rt-area figure.nr-fig img { display: block; width: 100%; height: auto; border-radius: 6px; cursor: pointer; }
+.np-rt-area::after { content: ''; display: block; clear: both; }
+.np-rt-figbar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 2px; margin: 4px 0; padding: 3px; width: max-content; max-width: 100%; }
+.np-pf-pages { display: flex; flex-direction: column; gap: 6px; }
+.np-pf-page { display: flex; align-items: center; gap: 6px; }
+.np-pf-page input { flex: 1; min-width: 0; }
+.np-pf-page button { width: 28px; height: 28px; border: none; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.np-pf-page button:hover { color: #e03131; background: var(--wash-strong, rgb(127 127 127 / 0.12)); }
+.np-pf-page-add { align-self: flex-start; height: 30px; padding: 0 12px; border: 1px dashed var(--line-strong); border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.np-pf-page-add:hover { border-color: var(--accent); color: var(--accent); }
+.np-pf-pages small { color: var(--muted); font-size: 11.5px; }

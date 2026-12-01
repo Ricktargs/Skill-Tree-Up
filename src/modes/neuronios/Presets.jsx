@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeHtml } from '../arvore/lib/html.js';
+import { pagelinkHtml } from './store.js';
 import { putMedia, shrinkImage, useMediaUrl } from '../../shared/mediaStore.js';
 import { askText } from '../../shared/Dialog.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
@@ -38,7 +39,8 @@ export const emptyPreset = () => ({
   asNeuron: false,
   dateOffset: 0, // dias a partir de hoje (1 = amanhã, -1 = ontem)
   time: '', // hora fixa "HH:MM" (vazio = hora de agora)
-  openAfter: true
+  openAfter: true,
+  pages: [] // páginas (+Pag) que já nascem com a nota: [{ title }]
 });
 
 // Data/hora que o presset usa
@@ -129,6 +131,12 @@ export function createFromPreset(store, preset) {
     presetId: preset.id,
     order: -Math.round(Date.now() / 1000) // entra no topo da pasta (a mais nova primeiro)
   });
+  // páginas próprias do presset: nascem dentro da nota, com link no fim do texto
+  const pages = (preset.pages || []).map((pg) => fillTokens(pg.title || '', preset, ctx).trim()).filter(Boolean);
+  if (pages.length && store.addPage) {
+    const links = pages.map((title) => `<p>📄 ${pagelinkHtml(store.addPage(note.id, { title }))}</p>`).join('');
+    store.updateNote(note.id, { content: `${note.content || ''}${links}` });
+  }
   return note;
 }
 
@@ -162,9 +170,47 @@ const BLOCK_OPTS = [
 const INK = ['#e5484d', '#f76b15', '#e2a336', '#30a46c', '#0090ff', '#8e4ec6', '#d6409f', '#8b8d98'];
 const MARK = ['#fde68a', '#bbf7d0', '#bfdbfe', '#fbcfe8', '#fed7aa', '#e9d5ff'];
 
+// foto entra no texto do presset do mesmo jeito que nas notas (moldura com tamanho)
+const isImgFile = (f) => Boolean(f) && (/^image\//.test(f.type || '') || /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(f.name || ''));
+const imageToDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(r.error);
+    r.onload = () => {
+      if (/gif/i.test(file.type) && file.size < 1.2 * 1024 * 1024) return resolve(r.result);
+      const img = new Image();
+      img.onerror = () => reject(new Error('imagem inválida'));
+      img.onload = () => {
+        const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k);
+        c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(/png|webp/i.test(file.type) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86));
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+
 function RichPresetText({ html, onChange }) {
   const ref = useRef(null);
+  const fileRef = useRef(null);
+  const savedRange = useRef(null);
+  const [fig, setFig] = useState(null); // foto escolhida: { el }
+  const [, setTick] = useState(0);
   const [pal, setPal] = useState(null); // 'ink' | 'mark'
+  // rolou a janela: os cantinhos da foto acompanham
+  useEffect(() => {
+    if (!fig) return undefined;
+    const on = () => setTick((n) => n + 1);
+    window.addEventListener('scroll', on, true);
+    window.addEventListener('resize', on);
+    return () => {
+      window.removeEventListener('scroll', on, true);
+      window.removeEventListener('resize', on);
+    };
+  }, [fig]);
   useEffect(() => {
     if (ref.current) ref.current.innerHTML = html || '';
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -176,6 +222,70 @@ function RichPresetText({ html, onChange }) {
     changed();
   };
   const insertHtml = (h) => cmd('insertHTML', h);
+  // ---------- fotos ----------
+  const keepCaret = () => {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && ref.current && ref.current.contains(sel.anchorNode)) savedRange.current = sel.getRangeAt(0).cloneRange();
+  };
+  const insertImages = async (files, at = null) => {
+    const list = [...(files || [])].filter(isImgFile);
+    if (!list.length) return;
+    ref.current?.focus();
+    const sel = window.getSelection();
+    const range = at || savedRange.current;
+    if (range && sel) {
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    for (const f of list) {
+      try {
+        const src = await imageToDataUrl(f);
+        document.execCommand('insertHTML', false, `<figure class="nr-fig" data-align="center" style="width: 70%"><img src="${src}" alt=""></figure><p><br></p>`);
+      } catch {
+        /* não deu para ler */
+      }
+    }
+    changed();
+  };
+  const figDo = (action, value) => {
+    const f = fig && fig.el;
+    if (!f || !f.isConnected) return;
+    if (action === 'align') f.dataset.align = value;
+    else if (action === 'grow') {
+      const now = parseInt(f.style.width, 10) || 70;
+      f.style.width = `${Math.max(15, Math.min(100, now + value))}%`;
+    } else if (action === 'delete') {
+      f.remove();
+      setFig(null);
+      changed();
+      return;
+    }
+    changed();
+    setTick((n) => n + 1);
+  };
+  // cantinho: arrasta para aumentar/diminuir (em % da largura do texto)
+  const startFigResize = (e, side) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const f = fig && fig.el;
+    if (!f) return;
+    const area = ref.current.getBoundingClientRect();
+    const start = f.getBoundingClientRect();
+    const sx = e.clientX;
+    const move = (ev) => {
+      const dx = (ev.clientX - sx) * (side === 'left' ? -1 : 1);
+      const pct = ((start.width + dx) / area.width) * 100;
+      f.style.width = `${Math.max(15, Math.min(100, Math.round(pct)))}%`;
+      setTick((n) => n + 1);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      changed();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
   const checklist = () => insertHtml('<ul class="checklist"><li data-checked="false">Tarefa</li></ul><p><br></p>');
   const link = async () => {
     const sel = window.getSelection();
@@ -254,6 +364,27 @@ function RichPresetText({ html, onChange }) {
         <B title="Linha" onClick={() => insertHtml('<hr><p><br></p>')}>
           ―
         </B>
+        <B
+          title="Imagem (ou cole com Ctrl+V / arraste do PC para o texto)"
+          onClick={() => {
+            keepCaret();
+            fileRef.current && fileRef.current.click();
+          }}
+        >
+          🖼
+        </B>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files || [])];
+            e.target.value = '';
+            insertImages(files);
+          }}
+        />
         <B title="Limpar formatação" onClick={() => (cmd('removeFormat'), cmd('formatBlock', 'p'))}>
           ⌫
         </B>
@@ -287,6 +418,48 @@ function RichPresetText({ html, onChange }) {
           </button>
         </div>
       )}
+      {fig && fig.el.isConnected && (
+        <div className="np-rt-figbar nr-fig-bar" onMouseDown={(e) => e.preventDefault()}>
+          {[
+            ['left', '⫷', 'Alinhar à esquerda'],
+            ['center', '≡', 'Centralizar'],
+            ['right', '⫸', 'Alinhar à direita'],
+            ['wrap-left', '▧≡', 'Texto ao lado (foto à esquerda)'],
+            ['wrap-right', '≡▨', 'Texto ao lado (foto à direita)']
+          ].map(([v, icon, label]) => (
+            <button key={v} type="button" title={label} className={fig.el.dataset.align === v ? 'on' : ''} onClick={() => figDo('align', v)}>
+              {icon}
+            </button>
+          ))}
+          <span className="nr-fig-sep" />
+          <button type="button" title="Diminuir" onClick={() => figDo('grow', -10)}>
+            −
+          </button>
+          <span className="nr-fig-size" title="Arraste os cantos da foto para mudar o tamanho">
+            {parseInt(fig.el.style.width, 10) || 70}%
+          </span>
+          <button type="button" title="Aumentar" onClick={() => figDo('grow', 10)}>
+            ＋
+          </button>
+          <span className="nr-fig-sep" />
+          <button type="button" title="Tirar a foto" className="danger" onClick={() => figDo('delete')}>
+            🗑
+          </button>
+        </div>
+      )}
+      {fig &&
+        fig.el.isConnected &&
+        (() => {
+          const img = fig.el.querySelector('img');
+          const ir = (img || fig.el).getBoundingClientRect();
+          return (
+            <>
+              <span className="nr-fig-handle" style={{ position: 'fixed', left: ir.right - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'right')} title="Arraste para mudar o tamanho" />
+              <span className="nr-fig-handle" style={{ position: 'fixed', left: ir.left - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'left')} title="Arraste para mudar o tamanho" />
+              <span className="nr-fig-outline" style={{ position: 'fixed', left: ir.left, top: ir.top, width: ir.width, height: ir.height }} />
+            </>
+          );
+        })()}
       <div
         ref={ref}
         className="np-rt-area"
@@ -295,8 +468,46 @@ function RichPresetText({ html, onChange }) {
         spellCheck
         data-placeholder="Escreva aqui como a nota vai nascer… use a barra acima para formatar"
         onInput={changed}
-        onBlur={changed}
+        onBlur={() => {
+          keepCaret();
+          changed();
+        }}
+        onKeyUp={keepCaret}
+        onMouseUp={keepCaret}
+        onPaste={(e) => {
+          const files = [...((e.clipboardData && e.clipboardData.files) || [])].filter(isImgFile);
+          if (!files.length) return;
+          e.preventDefault();
+          keepCaret();
+          insertImages(files);
+        }}
+        onDragOver={(e) => {
+          if ([...(e.dataTransfer.types || [])].includes('Files')) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          const files = [...(e.dataTransfer.files || [])].filter(isImgFile);
+          if (!files.length) return;
+          e.preventDefault();
+          const at = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
+          insertImages(files, at);
+        }}
         onClick={(e) => {
+          // clicou numa foto: aparecem as opções dela (iguais às das notas)
+          const img = e.target.closest && e.target.closest('img');
+          if (img && ref.current.contains(img)) {
+            let f = img.closest('figure');
+            if (!f) {
+              f = document.createElement('figure');
+              f.className = 'nr-fig';
+              f.dataset.align = 'center';
+              f.style.width = '70%';
+              img.replaceWith(f);
+              f.appendChild(img);
+            }
+            setFig({ el: f });
+            return;
+          }
+          setFig(null);
           // caixinha da tarefa: clique à esquerda marca/desmarca
           const li = e.target.closest && e.target.closest('ul.checklist > li');
           if (li && e.clientX - li.getBoundingClientRect().left < 24) {
@@ -549,6 +760,30 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
               </button>
             ))}
             <small>Clique para colocar no texto, onde está o cursor. Na hora de criar a nota, vira a data, a hora…</small>
+          </div>
+
+          <div className="np-pf">
+            <span>Páginas que já nascem com a nota (+Pag)</span>
+            <div className="np-pf-pages">
+              {(p.pages || []).map((pg, i) => (
+                <div key={i} className="np-pf-page">
+                  <span>📄</span>
+                  <input
+                    className="search-input"
+                    value={pg.title}
+                    placeholder="Nome da página (ex.: Tarefas de {dia-semana})"
+                    onChange={(e) => set({ pages: (p.pages || []).map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })}
+                  />
+                  <button type="button" title="Tirar esta página" onClick={() => set({ pages: (p.pages || []).filter((_, j) => j !== i) })}>
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <button type="button" className="np-pf-page-add" onClick={() => set({ pages: [...(p.pages || []), { title: '' }] })}>
+                ＋ Página com nome próprio
+              </button>
+              <small>Cada uma vira uma página dentro da nota, com o link no fim do texto. Dá para usar {'{data}'}, {'{n}'}… no nome.</small>
+            </div>
           </div>
 
           <label className="np-pf">

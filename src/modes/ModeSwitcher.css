@@ -195,7 +195,7 @@ body:has(.ui-dialog-backdrop) .mode-switcher {
    A base do Santuário/Neurônios não cria camada própria (z-index auto),
    senão as janelas de dentro ficariam presas embaixo dos botões.
    ========================================================= */
-.arvore-root:not(.np-panel):not(.kb-root) { z-index: auto; }
+.arvore-root:not(.np-panel):not(.kb-root):not(.pl-root):not(.nw-win) { z-index: auto; }
 
 /* =========================================================
    CENÁRIO ATÉ O TOPO (sem faixa entre o título e o cenário)
@@ -227,3 +227,53 @@ body:has(.ui-dialog-backdrop) .mode-switcher {
 #root .app-screen.shell-only .top-nav-buttons > div { pointer-events: none; }
 #root .app-screen.shell-only .top-left-nav-buttons button,
 #root .app-screen.shell-only .top-nav-buttons button { pointer-events: auto; }
+
+/* Q: Quadro Digital — botãozinho saindo do canto de cima à esquerda do K */
+.mode-switcher .mode-quadro {
+  position: absolute;
+  right: calc(100% + 41px);
+  top: calc(50% - 33px);
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.18));
+  background: var(--theme-modal-bg, #121927);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform 0.12s;
+}
+.mode-switcher .mode-quadro:hover { transform: scale(1.12); }
+
+/* P: Planilhas — botãozinho saindo do canto de baixo à esquerda do K */
+.mode-switcher .mode-planilha {
+  position: absolute;
+  right: calc(100% + 41px);
+  top: calc(50% + 11px);
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.18));
+  background: var(--theme-modal-bg, #121927);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform 0.12s;
+}
+.mode-switcher .mode-planilha:hover { transform: scale(1.12); }
