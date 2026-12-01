@@ -1,4 +1,7 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { getMediaUrl, putMedia } from '../../shared/mediaStore.js';
+// Estúdio de imagem (cortar, girar, grifar, texto…): só carrega quando é aberto
+const ImageStudio = lazy(() => import('./ImageStudio.jsx'));
 import { ask } from '../../shared/Dialog.jsx';
 import SkillLink from '../../shared/SkillLink.jsx';
 import { sfx } from '../arvore/lib/sound.js';
@@ -6,6 +9,7 @@ import { cleanHtml, escapeHtml, linksIn, noteLinks, normalizeTag, pagelinkHtml, 
 import LinkPicker from './LinkPicker.jsx';
 import { NBSP, insertHtmlAt, pasteHtmlFrom } from '../../shared/pasteText.js';
 import ColorPicker from './ColorPicker.jsx';
+import EmojiPicker from './EmojiPicker.jsx';
 import BalloonLayer from './BalloonLayer.jsx';
 
 // Cores do marca-texto (a escolhida fica lembrada)
@@ -255,12 +259,56 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
   );
 }
 
+// Barra de formatação escondida ou não (vale para todos os editores abertos).
+// Começa ESCONDIDA; a faixinha com a setinha pisca até a pessoa clicar
+// nela uma vez (só para mostrar que tem coisa ali).
+const TOOLBAR_KEY = 'nr-toolbar-hidden-v2';
+const TOOLBAR_SEEN_KEY = 'nr-toolbar-hint-seen';
+const toolbarHintSeen = () => {
+  try {
+    return localStorage.getItem(TOOLBAR_SEEN_KEY) === '1';
+  } catch {
+    return true;
+  }
+};
+function useToolbarHidden() {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(TOOLBAR_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    const on = (e) => setHidden(Boolean(e.detail));
+    window.addEventListener('nr-toolbar-hidden', on);
+    return () => window.removeEventListener('nr-toolbar-hidden', on);
+  }, []);
+  const set = (v) => {
+    try {
+      localStorage.setItem(TOOLBAR_KEY, v ? '1' : '0');
+    } catch {
+      /* só não lembra */
+    }
+    if (!v) {
+      try {
+        localStorage.setItem(TOOLBAR_SEEN_KEY, '1'); // já descobriu: para de piscar
+      } catch {
+        /* só não lembra */
+      }
+    }
+    window.dispatchEvent(new CustomEvent('nr-toolbar-hidden', { detail: v }));
+  };
+  return [hidden, set];
+}
+
 export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClosePage, depth = 0 }) {
   // Numa página (+Pag), o texto editado é o da página; o "dono" continua sendo o neurônio
   const doc = page || note;
   const pages = note.pages || {};
   const update = (fields) => (page ? store.updatePage(note.id, page.id, fields) : store.updateNote(note.id, fields));
   const [openPage, setOpenPage] = useState(null);
+  const [toolbarHidden, setToolbarHidden] = useToolbarHidden();
   const editorRef = useRef(null);
   const saveTimer = useRef(null);
   const [tagDraft, setTagDraft] = useState('');
@@ -275,7 +323,10 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
   const [textPick, setTextPick] = useState(null); // { x, y } — cor do lápis
   const [fig, setFig] = useState(null); // foto selecionada: { el, x, y, w }
   const figMovingRef = useRef(false); // rolagem feita pelo ↑ ↓ não fecha a barra
+  const [studio, setStudio] = useState(null); // { el: figure, src } — foto aberta no estúdio
+  const [figDrop, setFigDrop] = useState(null); // linha de onde a foto arrastada vai cair
   const [colorPick, setColorPick] = useState(null); // { kind: 'note' | 'tag', tag?, x, y }
+  const [emojiPick, setEmojiPick] = useState(null); // { x, y } — emoji da nota
   const imageInputRef = useRef(null);
   const savedRangeRef = useRef(null);
   const [, setTick] = useState(0);
@@ -1000,6 +1051,122 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
     const r = f.getBoundingClientRect();
     setFig({ el: f, x: r.left + r.width / 2, y: r.top, bottom: r.bottom });
   };
+  // ---------- Estúdio: salvar a foto editada (o original fica guardado) ----------
+  const dataUrlToBlob = async (url) => (await fetch(url)).blob();
+  const blobToDataUrl = (blob) =>
+    new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(blob);
+    });
+  const saveEdited = async (f, dataUrl) => {
+    const img = f && f.querySelector('img');
+    if (!img) return;
+    // primeira edição: guarda a foto original no depósito de mídia (vai no backup)
+    if (!f.dataset.orig) {
+      try {
+        f.dataset.orig = await putMedia(await dataUrlToBlob(img.src));
+      } catch {
+        /* sem depósito: só não dá para voltar ao original */
+      }
+    }
+    img.src = dataUrl;
+    sfx.play('grow');
+    save();
+    requestAnimationFrame(() => f.isConnected && placeFig(f));
+  };
+  const restoreOriginal = async (f) => {
+    const img = f.querySelector('img');
+    const id = f.dataset.orig;
+    if (!img || !id) return;
+    try {
+      const url = await getMediaUrl(id);
+      if (!url) return;
+      img.src = await blobToDataUrl(await dataUrlToBlob(url));
+      delete f.dataset.orig;
+      sfx.play('tick');
+      save();
+      requestAnimationFrame(() => f.isConnected && placeFig(f));
+    } catch {
+      /* original não encontrado */
+    }
+  };
+
+  // ---------- Mudar o tamanho arrastando o canto da foto ----------
+  const startFigResize = (e, side) => {
+    if (!fig) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const f = fig.el;
+    const parentW = (f.parentElement || editorRef.current).getBoundingClientRect().width || 1;
+    const startW = f.getBoundingClientRect().width;
+    const sx = e.clientX;
+    figMovingRef.current = true;
+    document.body.classList.add('fw-dragging');
+    const move = (ev) => {
+      const dx = (ev.clientX - sx) * (side === 'left' ? -1 : 1) * (f.dataset.align === 'center' ? 2 : 1);
+      const pct = Math.round(Math.max(10, Math.min(100, ((startW + dx) / parentW) * 100)));
+      f.style.width = `${pct}%`;
+      placeFig(f);
+    };
+    const up = () => {
+      document.body.classList.remove('fw-dragging');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      figMovingRef.current = false;
+      save();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  // ---------- Mover a foto arrastando (⠿) para outro ponto do texto ----------
+  const blockAt = (y) => {
+    const root = editorRef.current;
+    if (!root) return null;
+    const kids = [...root.children].filter((k) => k !== fig?.el);
+    if (!kids.length) return null;
+    for (const k of kids) {
+      const r = k.getBoundingClientRect();
+      if (y < r.top + r.height / 2) return { el: k, where: 'before', y: r.top };
+    }
+    const last = kids[kids.length - 1];
+    return { el: last, where: 'after', y: last.getBoundingClientRect().bottom };
+  };
+  const startFigMove = (e) => {
+    if (!fig) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const f = fig.el;
+    const box = editorRef.current.getBoundingClientRect();
+    figMovingRef.current = true;
+    f.classList.add('nr-fig-moving');
+    document.body.classList.add('fw-dragging');
+    let target = null;
+    const move = (ev) => {
+      target = blockAt(ev.clientY);
+      setFigDrop(target ? { y: target.y, left: box.left, width: box.width } : null);
+    };
+    const up = () => {
+      document.body.classList.remove('fw-dragging');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      f.classList.remove('nr-fig-moving');
+      setFigDrop(null);
+      figMovingRef.current = false;
+      if (target && target.el !== f) {
+        if (target.where === 'before') target.el.before(f);
+        else target.el.after(f);
+        sfx.play('drop');
+        save();
+      }
+      requestAnimationFrame(() => f.isConnected && placeFig(f));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
   const figAction = (action, value) => {
     if (!fig) return;
     const f = fig.el;
@@ -1034,6 +1201,13 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       setFig(null);
       sfx.play('delete');
       save();
+      return;
+    } else if (action === 'edit') {
+      const img = f.querySelector('img');
+      if (img) setStudio({ el: f, src: img.src });
+      return;
+    } else if (action === 'original') {
+      restoreOriginal(f);
       return;
     }
     sfx.play('tick');
@@ -1246,6 +1420,20 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             aria-label="Cor do neurônio"
           />
         )}
+        {!page && (
+          <button
+            type="button"
+            className={`nr-emoji-btn ${note.emoji ? 'has' : ''}`}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setEmojiPick({ x: r.left, y: r.bottom + 6 });
+            }}
+            title="Emoji da nota (aparece na lista, no Kanban e no mapa)"
+            aria-label="Escolher emoji da nota"
+          >
+            {note.emoji || '☺'}
+          </button>
+        )}
         <input
           className="title-input nr-title"
           value={doc.title}
@@ -1349,7 +1537,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       )}
 
       {/* Barra de formatação */}
-      <div className="editor-wrap nr-editor-wrap">
+      <div className={`editor-wrap nr-editor-wrap ${toolbarHidden ? 'nr-bar-hidden' : ''}`}>
         <div className="toolbar nr-toolbar" onMouseDown={(e) => e.target.closest('button') && e.preventDefault()}>
           <select className="tool" value={block} onChange={(e) => formatBlock(e.target.value)} title="Estilo do bloco">
             {BLOCKS.map(([v, label]) => (
@@ -1478,7 +1666,19 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
           <button type="button" className="tool" onClick={() => exec('removeFormat')} title="Limpar formatação">
             ⌫
           </button>
+          <button type="button" className="nr-bar-toggle" onClick={() => setToolbarHidden(true)} title="Esconder a barra de formatação" aria-label="Esconder a barra de formatação">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M3.5 10l4.5-4.5 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
         </div>
+        {toolbarHidden && (
+          <button type="button" className={`nr-bar-show ${toolbarHintSeen() ? "" : "nr-bar-blink"}`} onClick={() => setToolbarHidden(false)} title="Mostrar a barra de formatação" aria-label="Mostrar a barra de formatação">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M3.5 6l4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
 
         {hlPick && (
           <ColorPicker
@@ -1524,47 +1724,86 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
           />
         )}
         {fig && fig.el.isConnected && (
-          <div
-            className="nr-fig-bar"
-            style={{ left: Math.max(8, Math.min(fig.x - 200, window.innerWidth - 408)), top: Math.max(8, fig.y - 44) }}
-            onMouseDown={(e) => e.preventDefault()}
-          >
-            <button type="button" title="Alinhar à esquerda" className={fig.el.dataset.align === 'left' ? 'on' : ''} onClick={() => figAction('align', 'left')}>
-              ⫷
-            </button>
-            <button type="button" title="Centralizar" className={fig.el.dataset.align === 'center' ? 'on' : ''} onClick={() => figAction('align', 'center')}>
-              ≡
-            </button>
-            <button type="button" title="Alinhar à direita" className={fig.el.dataset.align === 'right' ? 'on' : ''} onClick={() => figAction('align', 'right')}>
-              ⫸
-            </button>
-            <span className="nr-fig-sep" />
-            <button type="button" title="Diminuir" onClick={() => figAction('grow', -10)}>
-              −
-            </button>
-            <span className="nr-fig-size">{parseInt(fig.el.style.width, 10) || 70}%</span>
-            <button type="button" title="Aumentar" onClick={() => figAction('grow', 10)}>
-              ＋
-            </button>
-            {[25, 50, 100].map((v) => (
-              <button key={v} type="button" title={`${v}% da largura`} onClick={() => figAction('size', v)}>
-                {v}%
+          <>
+            <div
+              className="nr-fig-bar"
+              style={{ left: Math.max(8, Math.min(fig.x - 260, window.innerWidth - 528)), top: Math.max(8, fig.y - 46) }}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <button type="button" className="nr-fig-grip" title="Arraste para mover a foto para outro lugar do texto" onPointerDown={startFigMove}>
+                ⠿
               </button>
-            ))}
-            <span className="nr-fig-sep" />
-            <button type="button" title="Legenda" className={fig.el.querySelector('figcaption') ? 'on' : ''} onClick={() => figAction('caption')}>
-              💬 Legenda
-            </button>
-            <button type="button" title="Mover para cima" onClick={() => figAction('up')}>
-              ↑
-            </button>
-            <button type="button" title="Mover para baixo" onClick={() => figAction('down')}>
-              ↓
-            </button>
-            <button type="button" title="Excluir a foto" className="danger" onClick={() => figAction('delete')}>
-              🗑
-            </button>
-          </div>
+              <span className="nr-fig-sep" />
+              <button type="button" title="Alinhar à esquerda" className={fig.el.dataset.align === 'left' ? 'on' : ''} onClick={() => figAction('align', 'left')}>
+                ⫷
+              </button>
+              <button type="button" title="Centralizar" className={fig.el.dataset.align === 'center' ? 'on' : ''} onClick={() => figAction('align', 'center')}>
+                ≡
+              </button>
+              <button type="button" title="Alinhar à direita" className={fig.el.dataset.align === 'right' ? 'on' : ''} onClick={() => figAction('align', 'right')}>
+                ⫸
+              </button>
+              <button type="button" title="Texto ao lado (foto à esquerda)" className={fig.el.dataset.align === 'wrap-left' ? 'on' : ''} onClick={() => figAction('align', 'wrap-left')}>
+                ▧≡
+              </button>
+              <button type="button" title="Texto ao lado (foto à direita)" className={fig.el.dataset.align === 'wrap-right' ? 'on' : ''} onClick={() => figAction('align', 'wrap-right')}>
+                ≡▨
+              </button>
+              <span className="nr-fig-sep" />
+              <button type="button" title="Diminuir" onClick={() => figAction('grow', -10)}>
+                −
+              </button>
+              <span className="nr-fig-size" title="Arraste os cantos da foto para mudar o tamanho">
+                {parseInt(fig.el.style.width, 10) || 70}%
+              </span>
+              <button type="button" title="Aumentar" onClick={() => figAction('grow', 10)}>
+                ＋
+              </button>
+              <span className="nr-fig-sep" />
+              <button type="button" title="Legenda" className={fig.el.querySelector('figcaption') ? 'on' : ''} onClick={() => figAction('caption')}>
+                💬
+              </button>
+              <button type="button" title="Editar: cortar, girar, grifar, escrever, ajustar cores" className="nr-fig-edit" onClick={() => figAction('edit')}>
+                ✎ Editar
+              </button>
+              {fig.el.dataset.orig && (
+                <button type="button" title="Voltar à foto original (desfaz as edições)" onClick={() => figAction('original')}>
+                  ↺
+                </button>
+              )}
+              <span className="nr-fig-sep" />
+              <button type="button" title="Excluir a foto" className="danger" onClick={() => figAction('delete')}>
+                🗑
+              </button>
+            </div>
+            {/* cantos para mudar o tamanho arrastando */}
+            {(() => {
+              const r = fig.el.getBoundingClientRect();
+              const img = fig.el.querySelector('img');
+              const ir = img ? img.getBoundingClientRect() : r;
+              return (
+                <>
+                  <span className="nr-fig-handle" style={{ left: ir.right - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'right')} title="Arraste para mudar o tamanho" />
+                  <span className="nr-fig-handle" style={{ left: ir.left - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'left')} title="Arraste para mudar o tamanho" />
+                  <span className="nr-fig-outline" style={{ left: ir.left, top: ir.top, width: ir.width, height: ir.height }} />
+                </>
+              );
+            })()}
+          </>
+        )}
+        {figDrop && <div className="nr-fig-drop" style={{ top: figDrop.y - 2, left: figDrop.left, width: figDrop.width }} />}
+        {studio && (
+          <Suspense fallback={null}>
+            <ImageStudio
+              src={studio.src}
+              onClose={() => setStudio(null)}
+              onSave={(url) => {
+                const f = studio.el;
+                setStudio(null);
+                if (f && f.isConnected) saveEdited(f, url);
+              }}
+            />
+          </Suspense>
         )}
         {colorPick && (
           <ColorPicker
@@ -1592,6 +1831,26 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             }
             resetLabel={colorPick.kind === 'tag' ? 'Cor automática' : 'Cor da tag'}
             onClose={() => setColorPick(null)}
+          />
+        )}
+        {emojiPick && (
+          <EmojiPicker
+            x={emojiPick.x}
+            y={emojiPick.y}
+            title="Emoji da nota"
+            value={note.emoji}
+            onPick={(em) => {
+              sfx.play('tick');
+              store.updateNote(note.id, { emoji: em });
+              setEmojiPick(null);
+            }}
+            onReset={() => {
+              sfx.play('tick');
+              store.updateNote(note.id, { emoji: null });
+              setEmojiPick(null);
+            }}
+            resetLabel="Sem emoji"
+            onClose={() => setEmojiPick(null)}
           />
         )}
 

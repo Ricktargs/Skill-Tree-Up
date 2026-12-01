@@ -1,7 +1,7 @@
 {
   "name": "skill-tree-rpg",
   "private": true,
-  "version": "2.0.36",
+  "version": "3.0.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -35,6 +35,8 @@
     "electron-builder": "^26.18.0",
     "emoji-picker-react": "^4.22.3",
     "hunspell-asm": "^4.0.2",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "oxlint": "^1.81.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

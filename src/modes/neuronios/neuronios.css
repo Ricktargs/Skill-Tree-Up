@@ -537,7 +537,7 @@
 .nr-suggest {
   position: absolute !important;
   right: auto !important;
-  z-index: 50;
+  z-index: 70; /* acima dos botões dos cantos */
   min-width: 220px;
   max-width: 320px;
 }
@@ -734,7 +734,7 @@
 .nr-page-window {
   position: absolute;
   inset: 26px 10px 10px 26px;
-  z-index: calc(30 + var(--depth, 1));
+  z-index: calc(70 + var(--depth, 1));
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -820,7 +820,7 @@
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 40;
+  z-index: 70;
 }
 .nr-forces-panel {
   width: 230px;
@@ -1010,7 +1010,7 @@
 /* ---------- Janela "Mapa dos neurônios" (botão de cima / L) ---------- */
 .nr-map-float {
   position: fixed;
-  top: 64px;
+  top: 140px; /* abaixo dos botões do canto de cima */
   right: 84px;
   z-index: 80;
   width: 260px;
@@ -1043,3 +1043,92 @@
   .nr-map-float { left: 8px; right: 8px; width: auto; }
   .nr-map-float-bar { cursor: default; }
 }
+
+/* ---------- Barra de formatação recolhível (setinha discreta) ---------- */
+.nr-editor-wrap { position: relative; }
+.nr-toolbar { position: relative; padding-right: 30px; }
+.nr-bar-toggle,
+.nr-bar-show {
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.35;
+  border-radius: 6px;
+  transition: opacity 0.15s, background 0.15s;
+}
+.nr-bar-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; }
+.nr-bar-toggle:hover, .nr-bar-show:hover { opacity: 1; background: var(--wash-strong); color: var(--text); }
+.nr-bar-hidden > .nr-toolbar { display: none; }
+.nr-bar-show { width: 100%; height: 14px; border-radius: 0; border-bottom: 1px solid var(--line); }
+.nr-bar-show:hover { height: 18px; }
+/* primeira vez: a faixinha pisca até o primeiro clique */
+.nr-bar-show.nr-bar-blink { animation: nr-bar-blink 1.2s ease-in-out infinite; color: var(--accent); }
+@keyframes nr-bar-blink {
+  0%, 100% { opacity: 0.35; background: transparent; }
+  50% { opacity: 1; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+}
+/* emoji da nota (ao lado do título) */
+.nr-emoji-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px dashed var(--line-strong);
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.nr-emoji-btn.has { border-color: transparent; font-size: 22px; }
+.nr-emoji-btn:hover { background: var(--wash-strong); border-color: var(--accent); }
+
+/* ---------- Fotos nas notas: texto ao lado, cantos, mover ---------- */
+.nr-editor [contenteditable] figure.nr-fig[data-align='wrap-left'] { float: left; margin: 4px 18px 10px 0; }
+.nr-editor [contenteditable] figure.nr-fig[data-align='wrap-right'] { float: right; margin: 4px 0 10px 18px; }
+.nr-editor [contenteditable] figure.nr-fig[data-align='wrap-left'] figcaption { text-align: left; }
+.nr-editor [contenteditable] figure.nr-fig[data-align='wrap-right'] figcaption { text-align: right; }
+/* o texto depois de uma lista/título não fica preso ao lado da foto */
+.nr-editor [contenteditable] :is(h1, h2, h3, ul, ol, blockquote, pre, hr) { clear: both; }
+.nr-editor [contenteditable] figure.nr-fig.nr-fig-moving { opacity: 0.35; }
+.nr-editor [contenteditable] figure.nr-fig img { transition: box-shadow 0.15s; }
+.nr-fig-bar { flex-wrap: wrap; max-width: calc(100vw - 16px); }
+.nr-fig-bar .nr-fig-grip { cursor: grab; font-size: 15px; letter-spacing: -1px; }
+.nr-fig-bar .nr-fig-grip:active { cursor: grabbing; }
+.nr-fig-bar .nr-fig-edit { font-weight: 700; color: var(--accent); }
+.nr-fig-handle {
+  position: fixed;
+  z-index: 2600;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--accent);
+  border: 2px solid var(--surface, #fff);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.35);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.nr-fig-handle + .nr-fig-handle { cursor: nesw-resize; }
+.nr-fig-outline {
+  position: fixed;
+  z-index: 2400;
+  pointer-events: none;
+  border-radius: 8px;
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.nr-fig-drop {
+  position: fixed;
+  z-index: 2600;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+  pointer-events: none;
+}
+.nr-editor [contenteditable] figcaption:empty::before { content: 'Escreva uma legenda'; opacity: 0.5; }

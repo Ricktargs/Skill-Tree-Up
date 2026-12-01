@@ -27,7 +27,7 @@
 /* horta */
 .pw-farm-top {
   position: absolute;
-  top: 58px;
+  top: calc(var(--pw-top, 0px) + 58px);
   left: 14px;
   z-index: 6;
   display: flex;
@@ -82,7 +82,7 @@
 .pw-toast {
   position: absolute;
   left: 50%;
-  top: 104px;
+  top: calc(var(--pw-top, 0px) + 104px);
   translate: -50% 0;
   z-index: 8;
   padding: 7px 14px;
@@ -229,9 +229,9 @@
 /* janela de cenário (L) */
 .pw-panel {
   position: absolute;
-  top: 14px;
+  top: calc(var(--pw-top, 0px) + 14px);
   right: 14px;
-  z-index: 7;
+  z-index: 70; /* janela: acima dos botões dos cantos */
   width: min(380px, calc(100% - 28px));
   max-height: calc(100% - 28px);
   overflow: auto;
@@ -303,12 +303,12 @@
 }
 .pw-wrap .pw-prompt { font-size: 12.5px !important; font-weight: 800 !important; background: #fff8e7 !important; }
 .pw-wrap .pw-prompt kbd { color: #fde68a !important; }
-.pw-wrap .pw-hint { bottom: auto; top: 58px; }
+.pw-wrap .pw-hint { bottom: auto; top: calc(var(--pw-top, 0px) + 58px); }
 
 /* zoom */
 .pw-zoom-badge {
   position: absolute;
-  top: 58px;
+  top: calc(var(--pw-top, 0px) + 58px);
   right: 16px;
   z-index: 6;
   padding: 5px 10px;
@@ -341,7 +341,7 @@
 .pw-wrap .pw-joy-toggle {
   position: absolute;
   right: 12px;
-  top: 58px;
+  top: calc(var(--pw-top, 0px) + 58px);
   z-index: 8;
   width: 44px;
   height: 44px;
@@ -408,7 +408,7 @@
 .pw-garden {
   position: absolute;
   inset: 0;
-  z-index: 9;
+  z-index: 70;
   display: grid;
   place-items: center;
   padding: 16px;
@@ -571,14 +571,14 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 }
 .pw-weather { margin: 0; font-size: 12.5px; font-weight: 700; }
 .pw-slot-count { position: absolute; top: 2px; right: 5px; font: 900 11px/1 ui-monospace, Consolas, monospace; color: #5a3820; }
-.pw-wrap .pw-bag-btn { top: 108px; }
+.pw-wrap .pw-bag-btn { top: calc(var(--pw-top, 0px) + 108px); }
 
 /* inventário e lojinha (madeira aconchegante) */
 .pw-inv,
 .pw-shop {
   position: absolute;
   inset: 0;
-  z-index: 9;
+  z-index: 70;
   display: grid;
   place-items: center;
   padding: 14px;
@@ -828,7 +828,7 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 
 /* números da barra (1 a 9 e 0 de cima) */
 .pw-hotbar .pw-slot .pw-slot-num { position: absolute; top: 1px; left: 3px; font: 900 9px/1 ui-monospace, Consolas, monospace; color: #8a5a2e; background: none; border: 0; padding: 0; }
-.pw-wrap .pw-bar-btn { top: 156px; }
+.pw-wrap .pw-bar-btn { top: calc(var(--pw-top, 0px) + 156px); }
 /* baú */
 .pw-chest-main { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
 .pw-chest-list { max-height: 300px; overflow-y: auto; }
@@ -951,4 +951,9 @@ html.pw-sanct-touch .pw-wrap * {
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* PC: a janela da direita abre abaixo dos botões do canto (⚙️ 🎨) */
+@media (min-width: 1101px) and (min-height: 521px) {
+  .pw-panel { top: calc(var(--pw-top, 0px) + 56px); max-height: calc(100% - 140px); overflow-y: auto; }
 }

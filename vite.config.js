@@ -108,8 +108,14 @@ const skinsPlugin = () => {
   }
 }
 
+// jsPDF: só usamos o desenho direto do PDF; as partes opcionais ficam de fora
+const EMPTY = fileURLToPath(new URL('./src/shared/stubs/empty.js', import.meta.url))
+
 export default defineConfig({
   base: './',
+  resolve: {
+    alias: { html2canvas: EMPTY, canvg: EMPTY, dompurify: EMPTY },
+  },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_ID__: JSON.stringify(BUILD_ID),

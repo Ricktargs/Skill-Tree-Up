@@ -4,7 +4,7 @@
 // Posição e tamanho ficam salvos; duplo clique na barra volta ao lugar.
 // No celular/tablet (disabled) não faz nada.
 // =========================================================
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export const MOBILE_MQ =
   '(max-width: 760px), (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px)';
@@ -82,5 +82,69 @@ export function useFloatingWindow(storageKey, { disabled = false, minW = 380, mi
   };
 
   const style = !disabled && win ? { ...clamp(win), bottom: 'auto', right: 'auto', maxWidth: 'none', position: 'fixed', margin: 0 } : undefined;
-  return { style, floating: Boolean(style), start, reset: () => setWin(null) };
+  return { style, floating: Boolean(style), start, reset: () => setWin(null), set: (w) => setWin(clamp(w)) };
+}
+
+// =========================================================
+// TAMANHOS DA JANELA: Pequena · Grande · Tela cheia
+// (editor de notas ✏️ e Kanban K usam o mesmo jeito)
+// Pequena e Grande são janelas soltas (arrastar pelo topo, mudar o
+// tamanho pelos cantos); Tela cheia ocupa tudo. O tamanho escolhido
+// fica salvo; Esc/botão na Tela cheia volta para o tamanho anterior.
+// =========================================================
+const readView = (key, fallback) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return ['small', 'large', 'full'].includes(v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+export function useWindowSizes({ windowKey, viewKey, isMobile, panelRef, defaultView = 'large', small = { width: 520, height: 700 } }) {
+  const fw = useFloatingWindow(windowKey, { disabled: isMobile });
+  const [view, setView] = useState(() => readView(viewKey, defaultView));
+  const lastWin = useRef(view === 'full' ? 'large' : view); // para onde a Tela cheia volta
+  useEffect(() => {
+    try {
+      localStorage.setItem(viewKey, JSON.stringify(view));
+    } catch {
+      /* só não lembra */
+    }
+  }, [viewKey, view]);
+
+  const sizeFor = (m) => {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    if (m === 'small') {
+      const width = Math.min(small.width, W - 32);
+      const height = Math.min(small.height, H - 32);
+      return { width, height, left: W - width - 24, top: H - height - 24 };
+    }
+    const left = Math.min(84, Math.round(W * 0.06));
+    // embaixo fica livre para a barra dos modos (K · Neurônios · Habilidades · Santuário)
+    return { left, top: 16, width: Math.min(1280, W - left - 24), height: H - 16 - 76 };
+  };
+  const changeView = (m) => {
+    if (m === 'full') {
+      if (view !== 'full') lastWin.current = view;
+    } else {
+      // voltando da Tela cheia para o mesmo tamanho: a janela fica onde estava
+      if (!(view === 'full' && m === lastWin.current) || !fw.floating) fw.set(sizeFor(m));
+      lastWin.current = m;
+    }
+    setView(m);
+  };
+  // Primeira vez (ou sem tamanho salvo): já abre no tamanho escolhido
+  useEffect(() => {
+    if (!isMobile && view !== 'full' && !fw.floating) fw.set(sizeFor(view));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
+  }, [isMobile]);
+
+  const winStyle = isMobile || view === 'full' ? undefined : fw.style;
+  const startWinDrag = (e, mode) => {
+    if (view === 'full') return;
+    fw.start(e, mode, panelRef.current);
+  };
+  return { view, changeView, lastWin, winStyle, startWinDrag, fw };
 }

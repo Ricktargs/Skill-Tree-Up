@@ -1,11 +1,13 @@
 /* =========================================================
-   EDITOR DE NOTAS (✏️) — metade esquerda da tela
+   EDITOR DE NOTAS (✏️) — janela limpa
+   Tamanhos no PC: Pequena · Grande (janelas soltas) · Tela cheia
+   Barra de cima: [pastas] 📁 Pasta / Título · 🧠 · tamanhos · ✕
+   A lista de pastas abre e fecha ao lado, deslizando.
 ========================================================= */
 .np-panel {
   position: fixed;
   top: 0;
   bottom: 0;
-  /* mesmo lugar e tamanho nos três modos (a coluna de ferramentas fica visível à esquerda) */
   left: 84px;
   width: max(480px, calc(46vw - 84px));
   max-width: calc(100vw - 84px);
@@ -19,47 +21,189 @@
   animation: np-in 0.18s ease-out;
 }
 @keyframes np-in {
-  from { transform: translateX(-24px); opacity: 0; }
+  from { transform: translateY(8px) scale(0.99); opacity: 0; }
 }
 
+/* ---------- Barra de cima ---------- */
 .np-head {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--line);
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--surface-2) 75%, transparent);
+  transition: opacity 0.25s ease;
 }
-.np-head h2 { margin: 0; font-family: var(--serif); font-size: 18px; color: var(--title, inherit); }
-.np-head small { color: var(--muted); font-size: 12px; }
-.np-head .nr-window-close { margin: 0 0 0 auto; }
+.np-head h2 { margin: 0; font-family: var(--serif); font-size: 16px; color: var(--title, inherit); white-space: nowrap; }
+.np-head small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.np-head .nr-window-close { margin: 0; flex-shrink: 0; }
 
-.np-body { flex: 1; min-height: 0; display: flex; }
-
-/* ---------- Lista com pastas ---------- */
-.np-side {
-  width: 190px;
+.np-icon-btn {
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.np-icon-btn:hover { background: var(--wash-strong); color: var(--text); }
+.np-icon-btn.on { color: var(--accent); }
+.np-icon-btn:disabled { opacity: 0.35; cursor: default; }
+
+.np-crumbs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.np-crumb-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 45%;
+  flex-shrink: 1;
+  padding: 0 0 0 6px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.np-crumb-folder:hover { background: var(--wash); }
+.np-crumb-sep { color: var(--muted); opacity: 0.5; }
+.np-crumb-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); }
+.np-move-select {
+  min-width: 0;
+  max-width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 2px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  outline: none;
+}
+.np-move-select:hover, .np-move-select:focus { color: var(--text); }
+.np-move-select option { background: var(--surface); color: var(--text); }
+
+.np-kind {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--line-strong);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.np-kind:hover { border-color: var(--accent); color: var(--text); }
+.np-kind.on { border-style: solid; border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); }
+
+.np-body { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; }
+
+/* ---------- Lista com pastas (desliza ao abrir/fechar) ---------- */
+.np-side {
+  position: relative;
+  flex-shrink: 0;
+  width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  border-right: 1px solid transparent;
+  transition: width 0.24s cubic-bezier(0.3, 0.7, 0.2, 1), border-color 0.24s;
+}
+.np-side.open { width: var(--side-w); border-right-color: var(--line); }
+.np-side-inner {
+  width: var(--side-w);
+  height: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 8px;
-  border-right: 1px solid var(--line);
-  background: var(--surface-2);
-  min-height: 0;
+  padding: 10px 8px 8px;
+  opacity: 0;
+  transform: translateX(-10px);
+  transition: opacity 0.2s ease, transform 0.24s ease;
 }
-.np-actions { display: flex; gap: 6px; }
-.np-actions .btn { flex: 1; }
-.np-search { width: 100%; box-sizing: border-box; }
+.np-side.open .np-side-inner { opacity: 1; transform: none; }
+.np-side-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  z-index: 4;
+  cursor: col-resize;
+}
+.np-side-resizer:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* janela pequena: a lista entra por cima da nota (gaveta) */
+.np-mode-small .np-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 6;
+  width: min(var(--side-w), 86%);
+  background: var(--surface) var(--grain);
+  border-right: 1px solid var(--line-strong);
+  transform: translateX(-102%);
+  transition: transform 0.24s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.np-mode-small .np-side.open { width: min(var(--side-w), 86%); transform: none; box-shadow: 12px 0 30px rgb(0 0 0 / 0.25); }
+.np-mode-small .np-side-inner { width: 100%; }
+.np-scrim { position: absolute; inset: 0; z-index: 5; background: rgb(0 0 0 / 0.18); animation: np-fade 0.18s ease-out; }
+
+.np-side-top { display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+.np-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+.np-search:focus-within { border-color: var(--accent); }
+.np-search input { flex: 1; min-width: 0; border: none; background: none; color: var(--text); font: inherit; font-size: 13px; outline: none; padding: 0; }
+.np-search button { border: none; background: none; color: inherit; font-size: 15px; cursor: pointer; padding: 0 2px; }
+.np-new { display: flex; gap: 6px; }
+.np-new-btn {
+  flex: 1;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.np-new-btn:hover { background: var(--wash-strong); }
+.np-new-btn.primary { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent); }
+.np-new-btn.primary:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .np-where {
   display: flex;
   align-items: center;
   gap: 4px;
+  padding: 3px 4px 3px 8px;
+  border-radius: 7px;
+  background: var(--wash);
   font-size: 11px;
   color: var(--muted);
 }
-.np-where b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.np-where span { white-space: nowrap; }
+.np-where b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .np-where button { border: none; background: none; color: inherit; cursor: pointer; font-size: 14px; padding: 0 4px; }
 
 .np-tree {
@@ -98,7 +242,7 @@
 .np-caret { width: 10px; font-size: 10px; color: var(--muted); }
 .np-ico { font-size: 13px; }
 .np-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 1px var(--line-strong); }
-.np-kind { font-size: 10px; opacity: 0.7; }
+.np-row .np-kind { font-size: 10px; opacity: 0.7; padding: 0; border: none; }
 .np-count { font-size: 10px; color: var(--muted); }
 .np-folder-actions { display: none; gap: 2px; }
 .np-folder:hover .np-folder-actions { display: inline-flex; }
@@ -116,7 +260,7 @@
 .np-rename { width: calc(100% - var(--depth, 0) * 14px); margin-left: calc(var(--depth, 0) * 14px); box-sizing: border-box; font-size: 13px; }
 .np-empty-folder { font-size: 11px; color: var(--muted); font-style: italic; padding: 4px 6px 4px calc(22px + var(--depth, 0) * 14px); }
 .np-tip { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
-.np-foot { display: flex; justify-content: flex-start; padding-top: 6px; flex-shrink: 0; }
+.np-stats { padding: 6px 6px 0; font-size: 10.5px; color: var(--muted); opacity: 0.8; }
 
 /* ---------- Editor ---------- */
 .np-editor {
@@ -127,26 +271,51 @@
   flex-direction: column;
   overflow: hidden;
 }
-.np-editor > .nr-editor { flex: 1; min-height: 0; padding: 10px 16px; }
-.np-neuron-bar {
-  flex-shrink: 0;
+.np-editor > .nr-editor {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 14px 22px 10px;
+}
+.np-empty {
+  flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 10px;
-  padding: 8px 16px;
-  font-size: 12.5px;
+  padding: 24px;
+  text-align: center;
   color: var(--muted);
-  border-bottom: 1px dashed var(--line-strong);
-  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
 }
-.np-neuron-bar.is-neuron { color: var(--text); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.np-empty-ico { font-size: 34px; opacity: 0.55; }
+.np-empty p { margin: 0; font-size: 14px; }
+.np-empty-actions { display: flex; gap: 8px; }
 
-@media (max-width: 760px) {
-  .np-panel { left: 76px; width: calc(100vw - 76px); max-width: none; }
-  .np-body { flex-direction: column; }
-  .np-side { width: auto; max-height: 38vh; border-right: none; border-bottom: 1px solid var(--line); }
+/* ---------- Tela cheia: só a nota ---------- */
+.np-panel.np-mode-full {
+  inset: 0;
+  left: 0;
+  width: auto;
+  max-width: none;
+  z-index: 9400;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }
+.np-mode-full .np-editor > .nr-editor { max-width: 860px; padding: 26px 32px 14px; }
+.np-mode-full .np-head { border-bottom-color: transparent; background: transparent; }
+/* a barra de cima quase some enquanto escreve e volta ao passar o mouse */
+.np-mode-full.np-side-off:has(.np-editor :focus) .np-head:not(:hover):not(:focus-within) { opacity: 0.12; }
+body:has(.np-mode-full) .mode-switcher,
+body:has(.np-mode-full) .notes-fab { visibility: hidden; }
+
+/* janela pequena: barra mais enxuta */
+.np-mode-small .np-head .np-kind { padding: 3px 8px; font-size: 11.5px; }
+.np-mode-small .np-editor > .nr-editor { padding: 10px 14px 8px; }
 
 .np-folder-svg { flex-shrink: 0; display: block; }
 .np-emoji-pop { width: 290px; }
@@ -671,6 +840,7 @@
   box-shadow: 0 18px 50px rgb(0 0 0 / 0.38);
 }
 .np-head { cursor: move; user-select: none; }
+.np-mode-full .np-head, .np-mode-phone .np-head { cursor: default; }
 .np-head button, .np-head input, .np-head select { cursor: pointer; }
 .np-resize {
   position: absolute;
@@ -727,3 +897,74 @@ body.np-win-dragging, body.np-win-dragging * { user-select: none !important; }
   .np-switch:disabled { opacity: 0.4; cursor: default; }
   .np-tip { display: none; }
 }
+
+/* Celular/tablet: a lista ocupa a tela (sem gaveta nem animação de largura) */
+.np-mode-phone .np-side { transition: none; background: var(--surface-2); }
+.np-mode-phone .np-side-inner { width: auto !important; opacity: 1 !important; transform: none !important; padding: 10px 12px; }
+.np-mode-phone .np-head .np-kind { padding: 4px 9px; }
+.np-mode-phone .np-editor > .nr-editor { max-width: none; padding: 8px 12px; }
+@media (max-width: 520px) {
+  .np-mode-phone .np-crumb-folder { max-width: 38%; }
+}
+
+/* Pressets: título e ＋ na mesma linha, no pé da lista */
+.np-presets { flex-shrink: 0; padding-top: 6px; border-top: 1px solid var(--line); }
+.np-presets-head { display: flex; align-items: center; gap: 4px; }
+.np-presets-head .np-presets-toggle { flex: 1; min-width: 0; border: none; background: none; padding: 4px 6px; }
+.np-presets-head .np-presets-toggle:hover { background: var(--wash); }
+.np-presets-add {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.np-presets-add:hover { background: var(--wash-strong); }
+/* janela pequena: o título já aparece na nota; a pasta ganha o espaço */
+.np-mode-small .np-crumb-sep, .np-mode-small .np-crumb-title,
+.np-mode-phone .np-crumb-sep, .np-mode-phone .np-crumb-title { display: none; }
+.np-mode-small .np-crumb-folder, .np-mode-phone .np-crumb-folder { max-width: 100% !important; }
+
+/* Foto de capa da nota (a mesma do cartão do Kanban) */
+.np-cover { position: relative; flex-shrink: 0; height: 150px; overflow: hidden; }
+.np-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.np-mode-full .np-cover { height: 210px; }
+.np-mode-small .np-cover { height: 110px; }
+.np-cover-actions { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; opacity: 0; transition: opacity 0.15s; }
+.np-cover:hover .np-cover-actions { opacity: 1; }
+.np-cover-actions button {
+  padding: 5px 10px;
+  border: none;
+  border-radius: 7px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.np-cover-actions button:hover { background: rgb(0 0 0 / 0.75); }
+.np-cover-btn { font-size: 15px; opacity: 0.6; }
+.np-cover-btn:hover { opacity: 1; }
+html.is-touch .np-cover-actions { opacity: 1; }
+
+/* Importar / Exportar (na lista de pastas) */
+.np-io-btn {
+  height: 28px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.np-io-btn:hover { background: var(--wash-strong); color: var(--text); border-color: var(--accent); border-style: solid; }

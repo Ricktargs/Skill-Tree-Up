@@ -1,5 +1,8 @@
-import { useFloatingWindow, useIsMobile } from '../../shared/useFloatingWindow.js';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useIsMobile, useWindowSizes } from '../../shared/useFloatingWindow.js';
+import WindowSizes from '../../shared/WindowSizes.jsx';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+// Importar / Exportar (PDF, DOCX, EPUB, HTML, TXT): só carrega quando é aberto
+const NotesTransfer = lazy(() => import('./NotesTransfer.jsx'));
 import '../arvore/App.css';
 import '../arvore/ui.css';
 import './neuronios.css';
@@ -13,6 +16,27 @@ import { useUiTheme } from '../../shared/uiTheme.js';
 import { setNotesPanelOpen } from '../../shared/notesPanel.js';
 import { ask } from '../../shared/Dialog.jsx';
 import { sfx } from '../arvore/lib/sound.js';
+import { putMedia, shrinkImage, useMediaUrl } from '../../shared/mediaStore.js';
+import { describeNote, folderToKanban, noteToKanban } from './toKanban.js';
+
+// Foto de capa da nota (a mesma que aparece no cartão do Kanban)
+function NoteCover({ id, pos, onChange, onRemove }) {
+  const url = useMediaUrl(id);
+  if (!url) return null;
+  return (
+    <div className="np-cover">
+      <img src={url} alt="" draggable={false} style={pos ? { objectPosition: `${pos.x}% ${pos.y}%` } : undefined} />
+      <div className="np-cover-actions">
+        <button type="button" onClick={onChange}>
+          🖼 Trocar capa
+        </button>
+        <button type="button" onClick={onRemove}>
+          ✕ Remover
+        </button>
+      </div>
+    </div>
+  );
+}
 
 // =========================================================
 // EDITOR DE NOTAS (✏️) — metade esquerda da tela, em qualquer modo
@@ -25,6 +49,9 @@ import { sfx } from '../arvore/lib/sound.js';
 const OPEN_KEY = 'nr-notes-open-folders';
 const ACTIVE_KEY = 'nr-notes-active';
 const PRESETS_OPEN_KEY = 'nr-notes-presets-open';
+const VIEW_KEY = 'nr-notes-view'; // 'small' | 'large' | 'full'
+const SIDE_KEY = 'nr-notes-side'; // lista de pastas aberta em cada tamanho
+const SIDE_W_KEY = 'nr-notes-side-w';
 const readJSON = (key, fallback) => {
   try {
     const v = JSON.parse(localStorage.getItem(key) || 'null');
@@ -76,6 +103,7 @@ export default function NotesPanel() {
   const [draggingId, setDraggingId] = useState(null);
   const [presetsOpen, setPresetsOpen] = useState(() => readJSON(PRESETS_OPEN_KEY, true));
   const [presetEdit, setPresetEdit] = useState(null); // presset aberto na janela
+  const [transfer, setTransfer] = useState(null); // { tab, noteId } — janela de importar/exportar
   const hoverOpenRef = useRef({ id: null, timer: null }); // abre a pasta ao segurar o arrasto em cima
   const [menu, setMenu] = useState(null); // botão direito: { kind: 'folder' | 'note', id, x, y }
   const dragRef = useRef(null); // { kind: 'note' | 'folder', id }
@@ -87,15 +115,55 @@ export default function NotesPanel() {
   // Celular: tela cheia; no retrato mostra a lista OU a nota (com "‹ Notas" para voltar)
   const [phoneView, setPhoneView] = useState(() => (readJSON(ACTIVE_KEY, null) ? 'note' : 'list'));
 
-  // ---------- Janela solta no PC (posição e tamanho que a pessoa quiser) ----------
+  // ---------- Janela no PC: Pequena, Grande ou Tela cheia ----------
+  // Pequena e Grande são janelas soltas (arrastar pelo topo, mudar o tamanho
+  // pelos cantos). Tela cheia: só a nota, centralizada, sem distração.
+  // A lista de pastas abre e fecha ao lado (lembrada para cada tamanho).
   const isMobile = useIsMobile();
   const panelRef = useRef(null);
-  const fw = useFloatingWindow('nr-notes-window', { disabled: isMobile });
-  const winStyle = fw.style;
-  const startWinDrag = (e, mode) => fw.start(e, mode === 'size' ? 'br' : mode, panelRef.current);
+  const win = useWindowSizes({ windowKey: 'nr-notes-window', viewKey: VIEW_KEY, isMobile, panelRef });
+  const { view, lastWin, winStyle, startWinDrag } = win;
+  const changeView = (m) => {
+    sfx.play('tick');
+    win.changeView(m);
+  };
+  const [sideOpen, setSideOpen] = useState(() => ({ small: false, large: true, full: false, ...readJSON(SIDE_KEY, {}) }));
+  const [sideW, setSideW] = useState(() => readJSON(SIDE_W_KEY, 250));
+  useEffect(() => writeJSON(SIDE_KEY, sideOpen), [sideOpen]);
+  useEffect(() => writeJSON(SIDE_W_KEY, sideW), [sideW]);
+
+  const sideShown = isMobile ? phoneView === 'list' : Boolean(sideOpen[view]);
+  const setSide = (open) => setSideOpen((s) => ({ ...s, [view]: typeof open === 'function' ? open(s[view]) : open }));
+  const toggleSide = () => {
+    if (isMobile) {
+      setPhoneView((v) => (v === 'note' ? 'list' : 'note'));
+      return;
+    }
+    sfx.play('tick');
+    setSide((v) => !v);
+  };
+  // Largura da lista: arrastando a borda dela
+  const startSideResize = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const sx = e.clientX;
+    const base = sideW;
+    document.body.classList.add('fw-dragging');
+    const move = (ev) => setSideW(Math.max(180, Math.min(460, base + ev.clientX - sx)));
+    const up = () => {
+      document.body.classList.remove('fw-dragging');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
   const openNote = (id) => {
     setActiveId(id);
     setPhoneView('note');
+    // janela pequena: a lista fica por cima da nota, então sai da frente
+    if (!isMobile && view === 'small') setSideOpen((s) => ({ ...s, small: false }));
   };
 
   // A busca dos Neurônios pode pedir para abrir uma nota aqui
@@ -113,16 +181,33 @@ export default function NotesPanel() {
   const folderIds = useMemo(() => new Set(folders.map((f) => f.id)), [folders]);
   const folderOf = (n) => (n.folderId && folderIds.has(n.folderId) ? n.folderId : null);
 
-  // Esc fora do texto fecha o painel
+  // Atalhos: Ctrl+\ abre/fecha a lista · Ctrl+Shift+F tela cheia
+  // Esc fora do texto: sai da tela cheia; senão fecha o painel
+  const keysRef = useRef(null);
+  keysRef.current = { view, isMobile, toggleSide, changeView, lastWin };
   useEffect(() => {
     const onKey = (e) => {
+      const k = keysRef.current;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.shiftKey && !e.altKey && e.key === '\\') {
+        e.preventDefault();
+        k.toggleSide();
+        return;
+      }
+      if (mod && e.shiftKey && !e.altKey && (e.key === 'F' || e.key === 'f') && !k.isMobile) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        k.changeView(k.view === 'full' ? k.lastWin.current : 'full');
+        return;
+      }
       if (e.key !== 'Escape') return;
       const el = document.activeElement;
       const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
       if (typing || document.querySelector('.ui-dialog-backdrop, .modal-backdrop, .nr-color-pop, .np-preset-backdrop')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      setNotesPanelOpen(false);
+      if (k.view === 'full' && !k.isMobile) k.changeView(k.lastWin.current);
+      else setNotesPanelOpen(false);
     };
     window.addEventListener('keydown', onKey, { capture: true });
     return () => window.removeEventListener('keydown', onKey, { capture: true });
@@ -188,6 +273,28 @@ export default function NotesPanel() {
   };
   const paths = useMemo(() => folderPaths(folders), [folders]);
   const pathOf = (id) => (paths.find((x) => x.id === id) || {}).label || '';
+
+  // ---------- Transformar em Kanban ----------
+  const kanbanFromFolder = (f) => {
+    sfx.play('grow');
+    folderToKanban(store, f.id);
+  };
+  const kanbanFromNote = async (n) => {
+    const d = describeNote(n, store);
+    const parts = [];
+    if (d.headings) parts.push(`${d.headings} título(s) → grupos`);
+    if (d.items) parts.push(`${d.items} item(ns) de lista → cartões (numa pasta “${n.title || 'Nota'} (Kanban)”)`);
+    if (d.links) parts.push(`${d.links} ligação(ões) [[ ]] → cartões das notas ligadas`);
+    const ok = await ask({
+      icon: '▦',
+      title: `Transformar “${n.title || 'Sem título'}” em Kanban?`,
+      message: parts.length ? `${parts.join('\n')}\n\nA nota continua como está.` : 'Ela não tem listas nem ligações: vira um quadro com ela mesma como primeiro cartão.',
+      yes: 'Criar quadro'
+    });
+    if (!ok) return;
+    sfx.play('grow');
+    noteToKanban(store, n.id);
+  };
 
   const newNote = () => {
     const n = store.addNote({ isNeuron: false, folderId: selectedFolder, title: 'Nova nota' });
@@ -458,6 +565,16 @@ export default function NotesPanel() {
             <span className="np-folder-actions">
               <button
                 type="button"
+                title="Transformar em Kanban (cada subpasta vira uma coluna)"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  kanbanFromFolder(f);
+                }}
+              >
+                ▦
+              </button>
+              <button
+                type="button"
                 title={f.neuronId ? 'Tirar a pasta do mapa' : 'Virar neurônio (a pasta aparece no mapa ligada às notas)'}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -514,11 +631,32 @@ export default function NotesPanel() {
   const presets = store.presets || [];
   const neuronCount = notes.filter(isNeuron).length;
 
+  const moveNoteTo = (target) => {
+    if (!note) return;
+    const list = mixedChildren(target)
+      .map((x) => ({ kind: x.kind, id: x.item.id }))
+      .filter((x) => !(x.kind === 'note' && x.id === note.id));
+    store.arrangeMixed('note', note.id, target, [{ kind: 'note', id: note.id }, ...list]);
+    if (target) openPath(target);
+    sfx.play('drop');
+  };
+  const coverInput = useRef(null);
+  const pickCover = () => coverInput.current?.click();
+  const setCoverFile = async (file) => {
+    if (!note || !file || !/^image\//.test(file.type)) return;
+    try {
+      const id = await putMedia(await shrinkImage(file, 1100));
+      store.updateNote(note.id, { cover: id });
+      sfx.play('grow');
+    } catch {
+      /* sem armazenamento de imagens */
+    }
+  };
   return (
     <aside
       ref={panelRef}
-      className={`arvore-root nr-root np-panel np-view-${note ? phoneView : 'list'} ${winStyle ? 'np-floating' : ''} ${dark ? 'dark-mode' : ''}`}
-      style={winStyle}
+      className={`arvore-root nr-root np-panel np-mode-${isMobile ? 'phone' : view} np-view-${note ? phoneView : 'list'} ${sideShown ? 'np-side-on' : 'np-side-off'} ${winStyle ? 'np-floating' : ''} ${dark ? 'dark-mode' : ''}`}
+      style={{ ...(winStyle || {}), '--side-w': `${sideW}px` }}
       aria-label="Editor de notas"
     >
       <div
@@ -526,141 +664,31 @@ export default function NotesPanel() {
         onPointerDown={(e) => startWinDrag(e, 'move')}
         onDoubleClick={(e) => {
           if (isMobile || e.target.closest('button, input, select, textarea')) return;
-          fw.reset(); // volta para o lugar de sempre
+          changeView(view === 'full' ? lastWin.current : 'full');
         }}
-        title={isMobile ? undefined : 'Arraste para mover · duplo clique volta ao lugar'}
+        title={isMobile || view === 'full' ? undefined : 'Arraste para mover · duplo clique: tela cheia'}
       >
-        {/* celular/tablet: uma parte por vez, este botão alterna */}
         <button
           type="button"
-          className="np-switch"
-          disabled={!note && phoneView !== 'note'}
-          onClick={() => setPhoneView((v) => (v === 'note' ? 'list' : 'note'))}
-          aria-label={phoneView === 'note' && note ? 'Mostrar a lista de notas' : 'Mostrar a nota aberta'}
+          className={`np-icon-btn np-side-btn ${sideShown ? 'on' : ''}`}
+          onClick={toggleSide}
+          disabled={isMobile && !note}
+          title={sideShown ? 'Esconder pastas (Ctrl+\\)' : 'Mostrar pastas (Ctrl+\\)'}
+          aria-label={sideShown ? 'Esconder pastas' : 'Mostrar pastas'}
         >
-          {phoneView === 'note' && note ? '☰ Lista' : '✎ Nota'}
+          <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+            <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M7.5 3.8v12.4" stroke="currentColor" strokeWidth="1.5" />
+            {sideShown && <rect x="3.3" y="4.3" width="3.6" height="11.4" rx="1.2" fill="currentColor" opacity="0.35" />}
+          </svg>
         </button>
-        <h2>✏️ Notas</h2>
-        <small>
-          {notes.length - neuronCount} nota(s) · {neuronCount} neurônio(s)
-        </small>
-        <button type="button" className="nr-window-close" onClick={() => setNotesPanelOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
-          ✕
-        </button>
-      </div>
 
-      <div className="np-body">
-        {/* Lista com pastas */}
-        <nav className="np-side">
-          <div className="np-actions">
-            <button type="button" className="btn small btn-primary" onClick={newNote} title="Nova nota (não aparece no mapa)">
-              ＋ Nota
-            </button>
-            <button type="button" className="btn small" onClick={newFolder} title="Nova pasta">
-              ＋ Pasta
-            </button>
-          </div>
-          <div className="np-presets">
-            <button type="button" className="np-presets-toggle" onClick={() => setPresetsOpen((v) => !v)} aria-expanded={presetsOpen}>
-              <span className="np-caret">{presetsOpen ? '▾' : '▸'}</span>
-              <span className="np-label">📋 Pressets</span>
-              <small className="np-count">{presets.length || ''}</small>
-            </button>
-            {presetsOpen && (
-              <div className="np-presets-list">
-                {presets.map((ps) => (
-                  <div className="np-preset-item" key={ps.id}>
-                    <button
-                      type="button"
-                      className="np-preset-use"
-                      onClick={() => applyPreset(ps)}
-                      title={`Criar nota “${ps.name}”${ps.folderId && pathOf(ps.folderId) ? ` em ${pathOf(ps.folderId)}` : ''}`}
-                    >
-                      <span className="np-ico">{ps.emoji || '📋'}</span>
-                      <span className="np-label">{ps.name}</span>
-                      {ps.folderId && pathOf(ps.folderId) && <small className="np-preset-dest">📁 {pathOf(ps.folderId).split(' / ').pop()}</small>}
-                    </button>
-                    <button type="button" className="np-preset-edit" onClick={() => setPresetEdit(ps)} title="Editar presset">
-                      ✎
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  className="np-preset-new"
-                  onClick={() => setPresetEdit({ ...emptyPreset(), folderId: selectedFolder && folderIds.has(selectedFolder) ? selectedFolder : null })}
-                >
-                  ＋ Novo presset
-                </button>
-              </div>
-            )}
-          </div>
-          <input className="search-input np-search" placeholder="Buscar notas…" value={query} onChange={(e) => setQuery(e.target.value)} />
-          {selectedFolder && folderIds.has(selectedFolder) && !q && (
-            <div className="np-where">
-              Novas vão para <b>{folders.find((f) => f.id === selectedFolder)?.name}</b>
-              <button type="button" onClick={() => setSelectedFolder(null)} title="Criar fora das pastas">
-                ×
-              </button>
-            </div>
-          )}
-          <div
-            className={`np-tree ${dropAt && dropAt.where === 'root' ? 'drop' : ''}`}
-            {...insideDropProps(null)}
-            onDragLeave={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) setDropAt(null);
-            }}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setSelectedFolder(null);
-            }}
-          >
-            {found ? (
-              found.length ? (
-                found.map((n) => renderNote(n, 0))
-              ) : (
-                <div className="np-empty-folder">Nada encontrado.</div>
-              )
-            ) : (
-              <>
-                {renderMixed(null, 0)}
-                {!rootFolders.length && !rootNotes.length && <div className="np-empty-folder">Nenhuma nota ainda.</div>}
-              </>
-            )}
-          </div>
-          {/* + Nota também embaixo, à mão quando a lista é comprida */}
-          <div className="np-foot">
-            <button type="button" className="btn small btn-primary" onClick={newNote} title="Nova nota (não aparece no mapa)">
-              ＋ Nota
-            </button>
-          </div>
-        </nav>
-
-        {/* Editor (o mesmo dos Neurônios) */}
-        {!isMobile && (
-          <>
-            <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title="Arraste para mudar o tamanho" aria-hidden="true" />
-            <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title="Arraste para mudar o tamanho" aria-hidden="true" />
-          </>
-        )}
-        <section className="np-editor">
+        <div className="np-crumbs">
           {note ? (
             <>
-              <div className="np-note-folder">
-                <span>📁</span>
-                <select
-                  className="np-move-select"
-                  value={folderOf(note) || ''}
-                  onChange={(e) => {
-                    const target = e.target.value || null;
-                    const list = mixedChildren(target)
-                      .map((x) => ({ kind: x.kind, id: x.item.id }))
-                      .filter((x) => !(x.kind === 'note' && x.id === note.id));
-                    store.arrangeMixed('note', note.id, target, [{ kind: 'note', id: note.id }, ...list]);
-                    if (target) openPath(target);
-                    sfx.play('drop');
-                  }}
-                  title="Mover esta nota para outra pasta"
-                >
+              <label className="np-crumb-folder" title="Mover esta nota para outra pasta">
+                <FolderIcon color={(folders.find((f) => f.id === folderOf(note)) || {}).color} />
+                <select className="np-move-select" value={folderOf(note) || ''} onChange={(e) => moveNoteTo(e.target.value || null)}>
                   <option value="">Sem pasta</option>
                   {paths.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -668,60 +696,265 @@ export default function NotesPanel() {
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className={`np-neuron-bar ${isNeuron(note) ? 'is-neuron' : ''}`}>
-                {isNeuron(note) ? (
-                  <>
-                    <span>🧠 É um neurônio — aparece no mapa</span>
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={() => {
-                        sfx.play('tick');
-                        store.setNeuron(note.id, false);
-                      }}
-                    >
-                      Deixar só como nota
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <span>📝 Só nota — ligue com [[ ]] ou transforme para ir ao mapa</span>
-                    <button
-                      type="button"
-                      className="btn small btn-primary"
-                      onClick={() => {
-                        sfx.play('grow');
-                        store.setNeuron(note.id, true);
-                      }}
-                    >
-                      🧠 Transformar em neurônio
-                    </button>
-                  </>
-                )}
-              </div>
-              <NeuronEditor
-                key={note.id}
-                note={note}
-                store={store}
-                onOpen={(id) => {
-                  sfx.play('open');
-                  openNote(id);
-                }}
-                onDelete={(n) => {
-                  sfx.play('delete');
-                  store.deleteNote(n.id);
-                  setActiveId(null);
-                  setPhoneView('list');
-                }}
-              />
+              </label>
+              <span className="np-crumb-sep">/</span>
+              <span className="np-crumb-title">{note.title || 'Sem título'}</span>
             </>
           ) : (
-            <div className="empty nr-empty">Escolha uma nota na lista ou crie uma nova.</div>
+            <>
+              <h2>✏️ Notas</h2>
+              <small>
+                {notes.length - neuronCount} nota(s) · {neuronCount} neurônio(s)
+              </small>
+            </>
+          )}
+        </div>
+
+        {note && (
+          <button type="button" className="np-icon-btn" onClick={() => kanbanFromNote(note)} title="Transformar em Kanban (títulos viram colunas, itens viram cartões)" aria-label="Transformar em Kanban">
+            ▦
+          </button>
+        )}
+        {note && (
+          <button type="button" className="np-icon-btn" onClick={() => setTransfer({ tab: 'export', noteId: note.id })} title="Exportar esta nota (PDF, Word, EPUB, HTML, TXT)" aria-label="Exportar esta nota">
+            ⤓
+          </button>
+        )}
+        {note && !note.cover && (
+          <button type="button" className="np-icon-btn np-cover-btn" onClick={pickCover} title="Adicionar foto de capa (aparece também no Kanban)" aria-label="Adicionar capa">
+            🖼
+          </button>
+        )}
+        {note && (
+          <button
+            type="button"
+            className={`np-kind ${isNeuron(note) ? 'on' : ''}`}
+            onClick={() => {
+              const to = !isNeuron(note);
+              sfx.play(to ? 'grow' : 'tick');
+              store.setNeuron(note.id, to);
+            }}
+            title={
+              isNeuron(note)
+                ? 'É um neurônio — aparece no mapa. Clique para deixar só como nota.'
+                : 'Só nota — não aparece no mapa. Clique para transformar em neurônio (ou ligue com [[ ]]).'
+            }
+          >
+            {isNeuron(note) ? '🧠 Neurônio' : '📝 Só nota'}
+          </button>
+        )}
+
+        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia — só a nota (Ctrl+Shift+F)" />}
+        <button type="button" className="nr-window-close" onClick={() => setNotesPanelOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
+          ✕
+        </button>
+      </div>
+
+      <div className="np-body">
+        {/* Lista com pastas (abre e fecha ao lado) */}
+        <nav className={`np-side ${sideShown ? 'open' : ''}`} aria-hidden={!sideShown}>
+          <div className="np-side-inner">
+            <div className="np-side-top">
+              <label className="np-search">
+                <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+                  <circle cx="8.5" cy="8.5" r="5.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                  <path d="M12.5 12.5 17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+                <input placeholder="Buscar notas…" value={query} onChange={(e) => setQuery(e.target.value)} />
+                {query && (
+                  <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca">
+                    ×
+                  </button>
+                )}
+              </label>
+              <div className="np-new">
+                <button type="button" className="np-new-btn primary" onClick={newNote} title="Nova nota (não aparece no mapa)">
+                  ＋ Nota
+                </button>
+                <button type="button" className="np-new-btn" onClick={newFolder} title="Nova pasta">
+                  ＋ Pasta
+                </button>
+              </div>
+              <button
+                type="button"
+                className="np-io-btn"
+                onClick={() => setTransfer({ tab: 'export', noteId: note ? note.id : null })}
+                title="Importar arquivos ou exportar notas em PDF, Word, EPUB, HTML ou TXT"
+              >
+                ⇅ Importar / Exportar
+              </button>
+              {selectedFolder && folderIds.has(selectedFolder) && !q && (
+                <div className="np-where">
+                  <span>Novas vão para</span>
+                  <b>{folders.find((f) => f.id === selectedFolder)?.name}</b>
+                  <button type="button" onClick={() => setSelectedFolder(null)} title="Criar fora das pastas">
+                    ×
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div
+              className={`np-tree ${dropAt && dropAt.where === 'root' ? 'drop' : ''}`}
+              {...insideDropProps(null)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setDropAt(null);
+              }}
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setSelectedFolder(null);
+              }}
+            >
+              {found ? (
+                found.length ? (
+                  found.map((n) => renderNote(n, 0))
+                ) : (
+                  <div className="np-empty-folder">Nada encontrado.</div>
+                )
+              ) : (
+                <>
+                  {renderMixed(null, 0)}
+                  {!rootFolders.length && !rootNotes.length && <div className="np-empty-folder">Nenhuma nota ainda.</div>}
+                </>
+              )}
+            </div>
+
+            <div className="np-presets">
+              <div className="np-presets-head">
+                <button type="button" className="np-presets-toggle" onClick={() => setPresetsOpen((v) => !v)} aria-expanded={presetsOpen}>
+                  <span className="np-caret">{presetsOpen ? '▾' : '▸'}</span>
+                  <span className="np-label">📋 Pressets</span>
+                  <small className="np-count">{presets.length || ''}</small>
+                </button>
+                <button
+                  type="button"
+                  className="np-presets-add"
+                  onClick={() => setPresetEdit({ ...emptyPreset(), folderId: selectedFolder && folderIds.has(selectedFolder) ? selectedFolder : null })}
+                  title="Novo presset"
+                  aria-label="Novo presset"
+                >
+                  ＋
+                </button>
+              </div>
+              {presetsOpen && (
+                <div className="np-presets-list">
+                  {presets.map((ps) => (
+                    <div className="np-preset-item" key={ps.id}>
+                      <button
+                        type="button"
+                        className="np-preset-use"
+                        onClick={() => applyPreset(ps)}
+                        title={`Criar nota “${ps.name}”${ps.folderId && pathOf(ps.folderId) ? ` em ${pathOf(ps.folderId)}` : ''}`}
+                      >
+                        <span className="np-ico">{ps.emoji || '📋'}</span>
+                        <span className="np-label">{ps.name}</span>
+                        {ps.folderId && pathOf(ps.folderId) && <small className="np-preset-dest">📁 {pathOf(ps.folderId).split(' / ').pop()}</small>}
+                      </button>
+                      <button type="button" className="np-preset-edit" onClick={() => setPresetEdit(ps)} title="Editar presset">
+                        ✎
+                      </button>
+                    </div>
+                  ))}
+                  {!presets.length && (
+                    <button
+                      type="button"
+                      className="np-preset-new"
+                      onClick={() => setPresetEdit({ ...emptyPreset(), folderId: selectedFolder && folderIds.has(selectedFolder) ? selectedFolder : null })}
+                    >
+                      ＋ Novo presset
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="np-stats">
+                {notes.length - neuronCount} nota(s) · {neuronCount} neurônio(s)
+              </div>
+            </div>
+          </div>
+          {!isMobile && view !== 'small' && <span className="np-side-resizer" onPointerDown={startSideResize} title="Arraste para mudar a largura" aria-hidden="true" />}
+        </nav>
+        {/* janela pequena: a lista fica por cima; clicar fora fecha */}
+        {!isMobile && view === 'small' && sideShown && <div className="np-scrim" onClick={() => setSide(false)} />}
+
+        {!isMobile && view !== 'full' && (
+          <>
+            <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title="Arraste para mudar o tamanho" aria-hidden="true" />
+            <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title="Arraste para mudar o tamanho" aria-hidden="true" />
+          </>
+        )}
+
+        {/* Editor (o mesmo dos Neurônios) */}
+        <section className="np-editor">
+          <input
+            ref={coverInput}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              setCoverFile(e.target.files && e.target.files[0]);
+              e.target.value = '';
+            }}
+          />
+          {note && note.cover && (
+            <NoteCover
+              id={note.cover}
+              pos={note.coverPos}
+              onChange={pickCover}
+              onRemove={() => {
+                sfx.play('tick');
+                store.updateNote(note.id, { cover: null });
+              }}
+            />
+          )}
+          {note ? (
+            <NeuronEditor
+              key={note.id}
+              note={note}
+              store={store}
+              onOpen={(id) => {
+                sfx.play('open');
+                openNote(id);
+              }}
+              onDelete={(n) => {
+                sfx.play('delete');
+                store.deleteNote(n.id);
+                setActiveId(null);
+                setPhoneView('list');
+              }}
+            />
+          ) : (
+            <div className="np-empty">
+              <div className="np-empty-ico">✏️</div>
+              <p>Escolha uma nota{sideShown ? ' na lista' : ''} ou crie uma nova.</p>
+              <div className="np-empty-actions">
+                <button type="button" className="btn small btn-primary" onClick={newNote}>
+                  ＋ Nova nota
+                </button>
+                {!sideShown && !isMobile && (
+                  <button type="button" className="btn small" onClick={toggleSide}>
+                    Abrir pastas
+                  </button>
+                )}
+              </div>
+            </div>
           )}
         </section>
       </div>
 
+      {transfer && (
+        <Suspense fallback={null}>
+          <NotesTransfer
+            store={store}
+            noteId={transfer.noteId}
+            folderId={selectedFolder && folderIds.has(selectedFolder) ? selectedFolder : note ? folderOf(note) : null}
+            startTab={transfer.tab}
+            onClose={() => setTransfer(null)}
+            onOpenNote={(id) => {
+              setTransfer(null);
+              openNote(id);
+            }}
+          />
+        </Suspense>
+      )}
       {presetEdit && (
         <PresetEditor
           key={presetEdit.id || 'new'}
@@ -758,6 +991,18 @@ export default function NotesPanel() {
             const f = folders.find((x) => x.id === menu.id);
             const on = Boolean(f && f.neuronId);
             return (
+              <>
+              <button
+                type="button"
+                className="np-folder-neuron-btn"
+                onClick={() => {
+                  setMenu(null);
+                  if (f) kanbanFromFolder(f);
+                }}
+                title="Cria um quadro com as notas da pasta (cada subpasta vira uma coluna)"
+              >
+                ▦ Transformar em Kanban
+              </button>
               <button
                 type="button"
                 className={`np-folder-neuron-btn ${on ? 'on' : ''}`}
@@ -771,6 +1016,7 @@ export default function NotesPanel() {
               >
                 {on ? 'Tirar a pasta do mapa' : '🧠 Virar neurônio'}
               </button>
+              </>
             );
           })()}
         />

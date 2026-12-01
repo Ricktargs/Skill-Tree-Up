@@ -117,6 +117,8 @@ const load = (pid) => {
       notes: Array.isArray(v.notes) ? v.notes.filter((n) => n && n.id) : [],
       folders: Array.isArray(v.folders) ? v.folders.filter((f) => f && f.id) : [],
       presets: Array.isArray(v.presets) ? v.presets.filter((p) => p && p.id) : [],
+      boards: Array.isArray(v.boards) ? v.boards.filter((b) => b && b.id) : [],
+      boardFolders: Array.isArray(v.boardFolders) ? v.boardFolders.filter((f) => f && f.id) : [],
       view: v.view && typeof v.view === 'object' ? v.view : {}
     };
   } catch (e) {
@@ -598,7 +600,14 @@ const actions = {
     });
     return p;
   },
-  deletePreset: (id) => setData((d) => ({ ...d, presets: (d.presets || []).filter((x) => x.id !== id) }))
+  deletePreset: (id) => setData((d) => ({ ...d, presets: (d.presets || []).filter((x) => x.id !== id) })),
+
+  // ---------- Kanban: quadros com grupos (colunas) e cartões (= notas) ----------
+  // boards: [{ id, title, layout: 'board' | 'gallery', groups: [{ id, name, color }],
+  //            cards: [{ noteId, groupId }] (a ordem da lista é a ordem na coluna) }]
+  setBoards: (fn) => setData((d) => ({ ...d, boards: fn(d.boards || []) })),
+  // Pastas de quadros (abas no topo do Kanban): [{ id, name }]; o quadro guarda folderId
+  setBoardFolders: (fn) => setData((d) => ({ ...d, boardFolders: fn(d.boardFolders || []) }))
 };
 
 // =========================================================
@@ -648,6 +657,8 @@ export function useNeuronios() {
     backlinks,
     folders: data.folders || [],
     presets: data.presets || [],
+    boards: data.boards || [],
+    boardFolders: data.boardFolders || [],
     view: data.view,
     rev: state.rev,
     saveError: state.saveError,

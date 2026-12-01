@@ -190,7 +190,7 @@ html #root .app-screen .top-icon-button.is-on {
   position: fixed;
   left: calc(20px + env(safe-area-inset-left, 0px));
   bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  z-index: 8100;
+  z-index: 59; /* camada dos botões: as janelas ficam por cima */
   display: grid;
   grid-template-columns: auto auto;
   grid-template-areas:
@@ -411,3 +411,41 @@ body.fw-dragging, body.fw-dragging * { user-select: none !important; }
 .nr-split.narrow .nr-tabs { cursor: default; }
 /* com a janela do neurônio solta, o mapa usa a tela toda */
 .nr-split.editor-floating .nr-graph { flex: 1 1 100% !important; }
+
+/* =========================================================
+   JANELA DA HABILIDADE (aberta pelas notas, Kanban ou Habilidades)
+   - sempre na frente: enquanto ela está aberta, a camada das
+     Habilidades sobe acima das notas, do Kanban e dos botões
+     (as janelinhas de dentro dela continuam por cima dela)
+   - arrastável pelo topo, cantos para o tamanho, e tela cheia
+   ========================================================= */
+body:has(.full-screen-edit) #root .app-screen { z-index: 9600 !important; }
+.modal-window.full-screen-edit { position: relative; }
+.modal-window.full-screen-edit > .skill-win-bar { cursor: move; user-select: none; }
+.modal-window.full-screen-edit > .skill-win-bar :is(button, input, select, textarea) { cursor: pointer; }
+.modal-window.full-screen-edit.skill-win-floating { max-width: none; margin: 0; }
+.modal-window.full-screen-edit.skill-win-full {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100vh !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+.modal-window.full-screen-edit.skill-win-full > .skill-win-bar { cursor: default; }
+.skill-size-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.18));
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.15s, background 0.15s;
+}
+.skill-size-btn:hover { opacity: 1; background: color-mix(in srgb, var(--theme-accent, #38bdf8) 18%, transparent); }

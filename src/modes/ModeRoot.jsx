@@ -5,6 +5,8 @@ import { MODES, setMode, useMode } from './modeState.js';
 import { DialogHost } from '../shared/Dialog.jsx';
 import { useActiveProfileId } from '../shared/activeProfile.js';
 import { useNotesPanelOpen } from '../shared/notesPanel.js';
+import { toggleKanban, useKanbanOpen } from '../shared/kanbanPanel.js';
+import { sfx } from './arvore/lib/sound.js';
 import { tx, useLanguage } from '../i18n/index.jsx';
 
 // A Árvore só carrega quando for aberta (e sai da memória ao trocar de modo)
@@ -12,6 +14,8 @@ const ArvoreApp = lazy(() => import('./arvore/App.jsx'));
 const NeuroniosApp = lazy(() => import('./neuronios/Neuronios.jsx'));
 // Editor de notas (✏️): só carrega quando é aberto
 const NotesPanel = lazy(() => import('./neuronios/NotesPanel.jsx'));
+// Kanban (K): quadros com as notas, só no modo Neurônios
+const KanbanPage = lazy(() => import('./neuronios/Kanban.jsx'));
 
 const isTyping = (el) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -20,6 +24,7 @@ export default function ModeRoot() {
   const mode = useMode();
   const profileId = useActiveProfileId();
   const notesOpen = useNotesPanelOpen();
+  const kanbanOpen = useKanbanOpen();
 
   // Título da aba conforme o projeto aberto
   useEffect(() => {
@@ -27,7 +32,7 @@ export default function ModeRoot() {
     if (m) document.title = `${m.title} · ORBE-G`;
   }, [mode]);
 
-  // Alt+1 / Alt+2 / Alt+3 trocam de modo (Neurônios, Árvore, Habilidades)
+  // Alt+1 / Alt+2 / Alt+3 trocam de modo (Neurônios, Habilidades, Santuário)
   useEffect(() => {
     const onKey = (e) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || isTyping(document.activeElement)) return;
@@ -60,22 +65,42 @@ export default function ModeRoot() {
         </Suspense>
       )}
 
+      {kanbanOpen && (
+        <Suspense fallback={<div className="mode-loading" />}>
+          <KanbanPage key={profileId} />
+        </Suspense>
+      )}
+
       {notesOpen && (
         <Suspense fallback={null}>
           <NotesPanel key={profileId} />
         </Suspense>
       )}
 
-      <ModeSwitcher mode={mode} />
+      <ModeSwitcher mode={mode} kanbanOpen={kanbanOpen} />
       <DialogHost />
     </>
   );
 }
 
-function ModeSwitcher({ mode }) {
+function ModeSwitcher({ mode, kanbanOpen }) {
   useLanguage();
   return (
     <nav className={`mode-switcher on-${mode}`} aria-label="Trocar de projeto">
+      {/* K: Kanban (em todos os modos), solto à esquerda da barra */}
+      <button
+        type="button"
+        className={`mode-btn mode-kanban ${kanbanOpen ? 'active' : ''}`}
+        onClick={() => {
+          sfx.play('tick');
+          toggleKanban();
+        }}
+        title={`${tx('Kanban')} (K)`}
+        aria-label={`${tx('Kanban')} (K)`}
+        aria-pressed={kanbanOpen}
+      >
+        K
+      </button>
       {MODES.map((m, i) => (
         <button
           key={m.id}

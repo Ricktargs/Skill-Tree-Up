@@ -6,7 +6,8 @@
   left: 50%;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  z-index: 90000;
+  /* camada dos botões: abaixo de QUALQUER janela (ver "CAMADAS" no fim) */
+  z-index: 59;
   display: flex;
   gap: 4px;
   padding: 4px;
@@ -157,3 +158,71 @@ body:has(.ui-dialog-backdrop) .mode-switcher {
   pointer-events: none;
   transform: translate(-50%, 12px);
 }
+
+/* K (Kanban): bolinha solta à esquerda da barra — a barra continua
+   centralizada, com Habilidades no meio. Usa a mesma cara da barra
+   (fundo, borda e sombra herdados) em qualquer tema. */
+.mode-switcher .mode-btn.mode-kanban {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  translate: 0 -50%;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+.mode-switcher .mode-btn.mode-kanban:not(.active):not(:hover) {
+  background: inherit;
+}
+.mode-switcher .mode-btn.mode-kanban {
+  border: inherit;
+  box-shadow: inherit;
+  backdrop-filter: inherit;
+  -webkit-backdrop-filter: inherit;
+}
+
+/* =========================================================
+   CAMADAS — janelas SEMPRE por cima dos botões dos cantos
+   - conteúdo dos modos (mapa, Santuário): até 50
+   - botões: casca dos cantos 60 · dock ✏️ e barra dos modos 59
+   - janelas e menus: 70 ou mais (notas 8000, Kanban 7800, diálogos…)
+   A base do Santuário/Neurônios não cria camada própria (z-index auto),
+   senão as janelas de dentro ficariam presas embaixo dos botões.
+   ========================================================= */
+.arvore-root:not(.np-panel):not(.kb-root) { z-index: auto; }
+
+/* =========================================================
+   CENÁRIO ATÉ O TOPO (sem faixa entre o título e o cenário)
+   O título (e os filtros dos Neurônios) flutuam por cima do cenário.
+   ========================================================= */
+/* Neurônios: o mapa ocupa a tela inteira */
+@media (min-width: 761px) {
+  .tree-page.nr-page { position: relative; }
+  .tree-page.nr-page > .top-bar { position: absolute; top: 0; left: 0; right: 0; pointer-events: none; }
+  .tree-page.nr-page > .nr-filters { position: absolute; top: 74px; left: 0; right: 0; pointer-events: none; }
+  .tree-page.nr-page > .nr-filters > *,
+  .tree-page.nr-page > .top-bar :is(button, a, input, select) { pointer-events: auto; }
+  /* o editor do neurônio aberto continua começando abaixo dos filtros */
+  .tree-page.nr-page .nr-split .nr-editor-pane { margin-top: 123px; }
+}
+/* Santuário (PC): o cenário sobe até o topo; o que fica no canto de cima
+   do cenário desce junto (--pw-top) para não ficar embaixo do título */
+@media (min-width: 1101px) and (min-height: 521px) {
+  .tree-page:has(> .workspace.is-pixel-sanctuary) > .top-bar { position: absolute; top: 0; left: 0; right: 0; pointer-events: none; }
+  .tree-page:has(> .workspace.is-pixel-sanctuary) > .top-bar :is(button, a, input, select) { pointer-events: auto; }
+  .workspace.is-pixel-sanctuary .pw-wrap { --pw-top: 84px; }
+}
+
+/* As caixas dos botões dos cantos não "roubam" o clique do que está ao lado
+   (ex.: a busca dos Neurônios) — só os botões em si são clicáveis */
+#root .app-screen.shell-only .top-left-nav-buttons,
+#root .app-screen.shell-only .top-left-nav-buttons > div,
+#root .app-screen.shell-only .top-nav-buttons,
+#root .app-screen.shell-only .top-nav-buttons > div { pointer-events: none; }
+#root .app-screen.shell-only .top-left-nav-buttons button,
+#root .app-screen.shell-only .top-nav-buttons button { pointer-events: auto; }

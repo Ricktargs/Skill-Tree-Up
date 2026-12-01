@@ -29,6 +29,9 @@ import HackCoins from './shared/HackCoins.jsx';
 import { HackMenu } from './atualizacao2_0/HackMenu.jsx';
 import { createPortal } from 'react-dom';
 import { setNotesPanelOpen, toggleNotesPanel, useNotesPanelOpen } from './shared/notesPanel.js';
+import { toggleKanban } from './shared/kanbanPanel.js';
+import { useFloatingWindow, useIsMobile } from './shared/useFloatingWindow.js';
+import { collectIndexedDb, restoreIndexedDb, collectDesktopSettings, restoreDesktopSettings } from './shared/fullBackup.js';
 import { hasUpdate, useUpdate } from './shared/updater.js';
 import { globalUndo, globalRedo } from './atualizacao2_0/GlobalUndo.js';
 import UndoToast from './atualizacao2_0/UndoToast.jsx';
@@ -274,21 +277,6 @@ export default function App() {
   useEffect(() => {
     skillsRef.current = skills;
   });
-  const skillsListKey = (skills || []).map((s) => `${s.id}:${s.title}:${s.color || ''}`).join('|');
-  useEffect(
-    () =>
-      registerModeActions('skills', {
-        list: (skillsRef.current || []).map((s) => ({ id: s.id, title: s.title || s.name || 'Habilidade', color: s.color || '#7d9bb8', category: s.category || '' })),
-        open: (id) => {
-          const skill = (skillsRef.current || []).find((s) => s.id === id);
-          if (!skill) return;
-          // abre só a janela da habilidade, sem trocar de modo
-          setEditingSkill({ ...skill });
-        }
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [skillsListKey]
-  );
   // Temas favoritos (botão direito num tema), salvos por perfil
   const [favoriteThemes, setFavoriteThemes] = useProfileStoredState('rpg_favorite_themes_v1', activeProfileId, []);
   // Personagem (classe e cores), salvo por perfil
@@ -498,6 +486,24 @@ const [tempMiniText, setTempMiniText] = useState('');
   const [newColor, setNewColor] = useState('#3b82f6');
 
   const [editingSkill, setEditingSkill] = useState(null);
+  // Janela da habilidade: arrastável (posição e tamanho salvos) e com 2 tamanhos
+  const skillWinRef = useRef(null);
+  const isMobileUi = useIsMobile();
+  const skillWin = useFloatingWindow('skill-edit-window', { disabled: isMobileUi, minW: 560, minH: 420 });
+  const [skillFull, setSkillFull] = useState(() => {
+    try {
+      return localStorage.getItem('skill-edit-full') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('skill-edit-full', skillFull ? '1' : '0');
+    } catch {
+      /* só não lembra */
+    }
+  }, [skillFull]);
   const [showImportOptions, setShowImportOptions] = useState(false);
 const [isWriteDataOpen, setIsWriteDataOpen] = useState(false);
 const [writtenDataText, setWrittenDataText] = useState('');
@@ -886,6 +892,14 @@ const handleSaveMiniEdit = (idx, oldText) => {
         if (keyLower === 'z' && !e.shiftKey) {
           if (globalUndo()) playSound('click');
         } else if (globalRedo()) playSound('click');
+        return;
+      }
+
+      // K: Kanban (quadros com as notas), em qualquer modo
+      if (keyLower === 'k' && !isCtrlOrCmd && !e.altKey && !e.shiftKey && !isEditingText) {
+        e.preventDefault();
+        playSound('click');
+        toggleKanban();
         return;
       }
 
@@ -1377,7 +1391,7 @@ const handleSaveEdit = (e) => {
     setIsCustomColorModalOpen(false);
   };
 
-  const handleExportData = () => {
+  const handleExportData = async () => {
     playSound('click');
     const baseExport = exportAllData();
 
@@ -1391,7 +1405,11 @@ const handleSaveEdit = (e) => {
       backupFormat: 4,
       ...extras,
       // cópia completa de tudo o que o programa guarda (é o que vale ao importar)
-      fullStorage: collectFullStorage()
+      fullStorage: collectFullStorage(),
+      // e o que fica fora do localStorage: fotos/áudios (flashcards, capas e
+      // imagens das notas), desenhos do Santuário, pontos de restauração da Árvore
+      indexedDb: await collectIndexedDb(),
+      desktopSettings: await collectDesktopSettings()
     };
 
     const now = new Date();
@@ -1440,6 +1458,8 @@ const handleSaveEdit = (e) => {
             });
             if (!ok) return;
             if (restoreFullStorage(parsedData.fullStorage)) {
+              await restoreIndexedDb(parsedData.indexedDb);
+              await restoreDesktopSettings(parsedData.desktopSettings);
               playSound('train');
               setIsSettingsModalOpen(false);
               window.location.reload();
@@ -1555,6 +1575,54 @@ const handleSaveEdit = (e) => {
       );
     });
   };
+
+  // Ponte com os outros modos: lista, abrir e a miniatura das habilidades
+  // muda quando algo que aparece no cartão em miniatura muda (nível, meta, módulo, cor…)
+  const skillsListKey = (skills || [])
+    .map((s) => `${s.id}:${s.title}:${s.color || ''}:${s.level}:${s.maxLevel}:${s.category || ''}:${s.activeModuleId || ''}:${(s.levelDescriptions || {})[s.level + 1] || ''}`)
+    .join('|');
+  useEffect(
+    () =>
+      registerModeActions('skills', {
+        list: (skillsRef.current || []).map((s) => ({ id: s.id, title: s.title || s.name || 'Habilidade', color: s.color || '#7d9bb8', category: s.category || '' })),
+        open: (id) => {
+          const skill = (skillsRef.current || []).find((s) => s.id === id);
+          if (!skill) return;
+          // abre só a janela da habilidade, sem trocar de modo
+          setEditingSkill({ ...skill });
+        },
+        // Cartão da habilidade em miniatura (a mesma "skin" do modo Habilidades,
+        // sem a engrenagem e sem o "+"), usado nas notas e nos galhos
+        renderMini: (id) => {
+          const skill = (skillsRef.current || []).find((s) => s.id === id);
+          if (!skill) return null;
+          const isMax = skill.level >= skill.maxLevel;
+          const color = skill.color || '#3b82f6';
+          const next = skill.level + 1;
+          const goal = isMax ? tx('Habilidade Dominada!') : skill.levelDescriptions?.[next] || tx('Meta do Nível {n}', { n: next });
+          const activeMod = (skill.modules || []).find((m) => m.id === skill.activeModuleId);
+          const modName = activeMod ? activeMod.name : skill.defaultModuleName && (skill.modules || []).length ? skill.defaultModuleName : null;
+          return (
+            <div className={`skill-card skill-mini-card ${isMax ? 'gold-maxed' : ''}`} style={{ ...getCardStyle(isMax, color), cursor: 'pointer' }}>
+              <div className="skill-details">
+                <div className="skill-name">{skill.title || skill.name}</div>
+                <div className="skill-category">{skill.category || tx('Geral')}</div>
+              </div>
+              <div className="segments-center-zone">
+                {modName && <span className="skill-mini-module">{modName}</span>}
+                <div className="current-goal-title">{goal}</div>
+                <div className="segments-bar">{renderSegmentBars(skill.level, skill.maxLevel, color, isMax)}</div>
+              </div>
+              <div className="level-text">
+                {tx('Lvl')} {skill.level}
+              </div>
+            </div>
+          );
+        }
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [skillsListKey, boxColorType, activeThemePreset && activeThemePreset.boxBg, activeThemePreset && activeThemePreset.border]
+  );
 
   const getOrderedSkills = (skillsList) => {
     if (!linkSkillsByCategory) return skillsList;
@@ -4110,8 +4178,24 @@ editingSkill.miniMissions.map((mm, idx) => {
       {/* MODAL DE EDIÇÃO DE HABILIDADE */}
       {editingSkill && (
         <div className="modal-backdrop" onClick={() => handleSaveEdit()}>
-          <form className="modal-window full-screen-edit" onSubmit={handleSaveEdit} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header-row">
+          <form
+            ref={skillWinRef}
+            className={`modal-window full-screen-edit ${skillFull && !isMobileUi ? 'skill-win-full' : ''} ${skillWin.style && !skillFull ? 'skill-win-floating' : ''}`}
+            style={skillFull ? undefined : skillWin.style}
+            onSubmit={handleSaveEdit}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="modal-header-row skill-win-bar"
+              onPointerDown={(e) => {
+                if (!skillFull) skillWin.start(e, 'move', skillWinRef.current);
+              }}
+              onDoubleClick={(e) => {
+                if (isMobileUi || e.target.closest('button, input, select, textarea')) return;
+                setSkillFull((v) => !v);
+              }}
+              title={isMobileUi ? undefined : skillFull ? 'Duplo clique: tamanho normal' : 'Arraste para mover · duplo clique: tela cheia'}
+            >
               <h2>{tx("Editar Habilidade:")}{' '}{editingSkill.title || editingSkill.name}</h2>
 <div className="header-action-row-right">
   <button
@@ -4126,6 +4210,24 @@ editingSkill.miniMissions.map((mm, idx) => {
     {tx("Excluir Habilidade")}
   </button>
 
+  {!isMobileUi && (
+    <button
+      type="button"
+      className="skill-size-btn"
+      onClick={() => {
+        playSound('click');
+        setSkillFull((v) => !v);
+      }}
+      title={skillFull ? tx('Tamanho normal') : tx('Tela cheia')}
+      aria-label={skillFull ? tx('Tamanho normal') : tx('Tela cheia')}
+    >
+      {skillFull ? (
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M7.5 3v4.5H3M12.5 3v4.5H17M7.5 17v-4.5H3M12.5 17v-4.5H17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      ) : (
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 7.5V3h4.5M17 7.5V3h-4.5M3 12.5V17h4.5M17 12.5V17h-4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      )}
+    </button>
+  )}
   <button
     type="button"
     className="close-modal-x-btn"
@@ -4635,6 +4737,13 @@ editingSkill.miniMissions.map((mm, idx) => {
   {tx("Salvar Alterações")}
 </button>
             </div>
+            {/* cantos para mudar o tamanho (como as outras janelas) */}
+            {!isMobileUi && !skillFull && (
+              <>
+                <span className="fw-resize br" onPointerDown={(e) => skillWin.start(e, 'br', skillWinRef.current)} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
+                <span className="fw-resize tr" onPointerDown={(e) => skillWin.start(e, 'tr', skillWinRef.current)} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
+              </>
+            )}
           </form>
         </div>
       )}

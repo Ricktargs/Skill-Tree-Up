@@ -54,6 +54,19 @@ export default function SkillLink({ value, onChange, className = '' }) {
   }, [open]);
 
   if (value) {
+    // Cartão da habilidade em miniatura (mesma aparência do modo Habilidades)
+    const mini = linked && skills && skills.renderMini ? skills.renderMini(linked.id) : null;
+    if (mini)
+      return (
+        <span className={`skill-link-mini ${className}`}>
+          <button type="button" className="skill-link-mini-open" onClick={() => skills.open(linked.id)} title={`Abrir “${linked.title}”`}>
+            {mini}
+          </button>
+          <button type="button" className="skill-link-mini-remove" onClick={() => onChange(null)} aria-label="Desfazer ligação com a habilidade" title="Desfazer ligação">
+            ×
+          </button>
+        </span>
+      );
     // Ligada a uma habilidade que não existe mais: mostra para poder desfazer
     const title = linked ? linked.title : 'Habilidade removida';
     return (

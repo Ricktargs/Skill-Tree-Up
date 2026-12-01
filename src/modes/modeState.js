@@ -1,5 +1,5 @@
 // =========================================================
-// MODO ATIVO DO PROGRAMA: Neurônios · Santuário · Habilidades
+// MODO ATIVO DO PROGRAMA: Neurônios · Habilidades · Santuário
 // Fora do React para que os atalhos de cada projeto possam
 // perguntar rapidamente "estou no meu modo?".
 // =========================================================
@@ -7,8 +7,9 @@ import { useSyncExternalStore } from 'react';
 
 export const MODES = [
   { id: 'neuronios', name: 'Neurônios', title: 'Neurônios' },
-  { id: 'arvore', name: 'Santuário', title: 'Santuário' }, // o id continua 'arvore' (dados salvos)
-  { id: 'skills', name: 'Habilidades', title: 'Habilidades' }
+  // Habilidades no meio da barra
+  { id: 'skills', name: 'Habilidades', title: 'Habilidades' },
+  { id: 'arvore', name: 'Santuário', title: 'Santuário' } // o id continua 'arvore' (dados salvos)
 ];
 
 const STORAGE_KEY = 'app_active_mode_v1';

@@ -88,3 +88,68 @@ export async function saveTextFile(fileName, text, { mime = 'application/json', 
     return false;
   }
 }
+
+// ---------- Arquivos binários (PDF, DOCX, EPUB, ZIP…) ----------
+const blobToBase64 = (blob) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',').pop());
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+
+/** Salva um arquivo qualquer (Blob). Mesmo jeito do saveTextFile: baixa no PC/site,
+ *  no celular pergunta se vai para Documentos/ORBE-G ou para o Drive/outro app. */
+export async function saveBlobFile(fileName, blob, { title = tx('Exportar notas'), question = tx('Onde salvar o arquivo?') } = {}) {
+  if (!isNativeApp()) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 8000);
+    return true;
+  }
+  const where = await choose({
+    title: question,
+    message: fileName,
+    options: [
+      { value: 'phone', label: `📁 ${tx('Arquivos do celular')}`, hint: tx('Na pasta Documentos/ORBE-G') },
+      { value: 'share', label: `☁️ ${tx('Google Drive ou outro app')}`, hint: tx('Escolha o Drive (ou outro lugar) na próxima tela') }
+    ]
+  });
+  if (!where) return false;
+  const data = await blobToBase64(blob);
+  const toCacheAndShare = async () => {
+    await Filesystem.writeFile({ path: fileName, data, directory: Directory.Cache });
+    const { uri } = await Filesystem.getUri({ path: fileName, directory: Directory.Cache });
+    await Share.share({ title, files: [uri], dialogTitle: tx('Salvar no Google Drive ou em outro app') });
+  };
+  try {
+    if (where === 'phone') {
+      try {
+        await Filesystem.requestPermissions();
+      } catch {
+        /* Android 11+ não precisa */
+      }
+      await Filesystem.writeFile({ path: `ORBE-G/${fileName}`, data, directory: Directory.Documents, recursive: true });
+      await inform({ title: tx('Arquivo salvo'), message: tx('Salvo em Documentos/ORBE-G/{f}', { f: fileName }) });
+    } else await toCacheAndShare();
+    return true;
+  } catch (err) {
+    const msg = String((err && err.message) || err || '');
+    if (/cancel/i.test(msg)) return false;
+    if (where === 'phone') {
+      try {
+        await toCacheAndShare();
+        return true;
+      } catch {
+        /* cai no aviso abaixo */
+      }
+    }
+    await inform({ title: tx('Não deu para salvar'), message: msg || tx('Tente a outra opção.') });
+    return false;
+  }
+}

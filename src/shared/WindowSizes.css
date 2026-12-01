@@ -1,0 +1,23 @@
+/* Botões de tamanho da janela (Pequena · Grande · Tela cheia) */
+.win-sizes {
+  flex-shrink: 0;
+  display: inline-flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--wash);
+}
+.win-size {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  border-radius: 7px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.win-size:hover { color: var(--text); }
+.win-size.on { background: var(--surface); color: var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
