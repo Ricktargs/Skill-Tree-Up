@@ -1833,7 +1833,11 @@ export default function QuadroDigital() {
   const hlSel = sel.length > 0 && sel.every((i) => i.type === 'pen' && i.hl);
   const arrowSel = sel.length > 0 && sel.every((i) => i.type === 'arrow');
   const editItem = editing ? items.find((i) => i.id === editing) : null;
-  const gs = 24 * view.z;
+  // espaço do pontilhado/grade: acompanha o zoom, mas fica sempre entre 18 e 36 px
+  // (dobra ou divide por 2 para não ficar gigante nem virar uma mancha)
+  let gs = 24 * view.z;
+  while (gs < 18) gs *= 2;
+  while (gs > 36) gs /= 2;
   const bgStyle =
     bg === 'plain'
       ? {}
