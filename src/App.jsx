@@ -63,7 +63,8 @@ const PANEL_WINDOWS = [
   ['.nw-win', '.nw-btn[aria-label="Fechar"]'],
   ['.np-panel', '.np-head .nr-window-close, .nr-window-close'],
   ['.kb-root', '.kb-top .nr-window-close'],
-  ['.pl-root', '.pl-top .nr-window-close']
+  ['.pl-root', '.pl-top .nr-window-close'],
+  ['.vg-root', '.vg-close']
 ];
 const zOf = (el) => {
   // a camada de verdade: o maior z-index entre ele e quem o contém

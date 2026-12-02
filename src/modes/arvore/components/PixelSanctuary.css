@@ -957,3 +957,137 @@ html.pw-sanct-touch .pw-wrap * {
 @media (min-width: 1101px) and (min-height: 521px) {
   .pw-panel { top: calc(var(--pw-top, 0px) + 56px); max-height: calc(100% - 140px); overflow-y: auto; }
 }
+
+/* ---------- inventário: barra e mochila são uma bolsa só ---------- */
+.pw-inv-bag { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pw-inv-cap { font-size: 11px; font-weight: 800; color: #3b2412; }
+.pw-inv-equip { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; }
+.pw-inv-equip small { font-size: 10px; font-weight: 800; color: #fff1c7; }
+.pw-inv-equip .pw-inv-slot { width: 46px; height: 46px; }
+.pw-wrap .pw-inv-slot.over { border-color: #16a34a; box-shadow: 0 0 0 2px #bbf7d0; }
+.pw-wrap .pw-inv-slot.held { outline: 3px solid #facc15; outline-offset: -1px; }
+.pw-wrap .pw-inv-slot[draggable="true"] { cursor: grab; }
+.pw-wrap .pw-inv-slot[draggable="true"]:active { cursor: grabbing; }
+.pw-inv-hotrow .pw-inv-slot.empty { border-style: dashed; }
+.pw-chest-bag .pw-inv-slot.bar { background: #f6e3b4; }
+/* ícones em pixel (itens que eram emoji) */
+.pw-px-icon { width: 30px; height: 30px; image-rendering: pixelated; display: block; }
+.pw-hotbar .pw-slot .pw-px-icon { width: 28px; height: 28px; }
+.pw-shop-icon .pw-px-icon { width: 26px; height: 26px; }
+@media (max-width: 600px) { .pw-hotbar .pw-slot .pw-px-icon { width: 20px; height: 20px; } }
+
+/* =========================================================
+   INVENTÁRIO E BAÚ (bolsa única) — tamanhos firmes, nada vaza
+   ========================================================= */
+.pw-inv-box { width: min(620px, 96vw) !important; }
+.pw-chest .pw-inv-box { width: min(900px, 96vw) !important; }
+.pw-inv-main { grid-template-columns: 124px minmax(0, 1fr); }
+.pw-bagslots { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pw-bagslots .pw-inv-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pw-wrap .pw-bagslots .pw-inv-slot,
+.pw-wrap .pw-chest-grid .pw-inv-slot {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pw-bagslots .pw-inv-slot > img,
+.pw-bagslots .pw-inv-slot > svg,
+.pw-bagslots .pw-inv-slot > .pw-slot-icon,
+.pw-chest-grid .pw-inv-slot > img,
+.pw-chest-grid .pw-inv-slot > svg { width: 64% !important; height: 64% !important; max-width: 34px; max-height: 34px; object-fit: contain; }
+.pw-bagslots .pw-slot-icon,
+.pw-chest-grid .pw-slot-icon { font-size: 20px; line-height: 1; }
+.pw-inv-hotbar { margin-top: 2px; padding: 6px; border-style: solid; }
+.pw-inv-hotrow { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.pw-inv-hotrow .pw-inv-slot.empty { border-style: dashed; }
+.pw-wrap .pw-inv-slot.on { border-color: #dc2626; box-shadow: 0 0 0 2px #fff1c7; outline: none; }
+.pw-inv-hotrow .pw-inv-n { font-size: 10px; right: 2px; }
+.pw-wrap .pw-inv-slot:not(.empty) { cursor: grab; }
+.pw-inv-cap { display: block; font-size: 11px; font-weight: 800; opacity: 0.85; }
+/* o item que segue o ponteiro enquanto arrasta */
+.pw-drag-ghost {
+  position: fixed;
+  z-index: 100000;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  margin: -22px 0 0 -22px;
+  border-radius: 8px;
+  border: 3px solid #5a3820;
+  background: #f3dfb4;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  transform: rotate(-6deg) scale(1.08);
+}
+.pw-drag-ghost > img, .pw-drag-ghost > svg { width: 30px !important; height: 30px !important; image-rendering: pixelated; }
+.pw-drag-ghost .pw-slot-icon { font-size: 22px; }
+/* baú */
+.pw-chest-main { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) !important; align-items: stretch; }
+.pw-chest-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pw-chest-grid {
+  flex: 1;
+  min-height: 200px;
+  max-height: 360px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-content: start;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #6b4423;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.3);
+  border: 2px dashed transparent;
+}
+.pw-chest-grid.over { border-color: #16a34a; background: #6f5a2a; }
+.pw-chest-empty { grid-column: 1 / -1; padding: 16px 6px; color: #fff1c7; text-align: center; }
+@media (max-width: 640px) {
+  .pw-chest-main { grid-template-columns: 1fr !important; }
+  .pw-inv-main { grid-template-columns: 1fr; }
+  .pw-inv-hotrow { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+/* ---------- de noite: madeira escura e luz de lua ---------- */
+.pw-wrap.is-night .pw-inv-box,
+.pw-wrap.is-night .pw-shop-box {
+  background: #2b2438;
+  border-color: #120d18;
+  box-shadow: 0 6px 0 #07050a, inset 0 0 0 3px #43375a;
+}
+.pw-wrap.is-night .pw-inv,
+.pw-wrap.is-night .pw-inv button,
+.pw-wrap.is-night .pw-shop,
+.pw-wrap.is-night .pw-shop button { color: #ede9fe !important; }
+.pw-wrap.is-night .pw-inv-grid,
+.pw-wrap.is-night .pw-inv-hero,
+.pw-wrap.is-night .pw-chest-grid { background: #1c1727; }
+.pw-wrap.is-night .pw-inv-hero-stage { background: radial-gradient(ellipse at 50% 80%, #4b3f66 0%, #241d33 75%); }
+.pw-wrap.is-night .pw-inv-slot { background: #3a3150; border-color: #120d18; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.3); }
+.pw-wrap.is-night .pw-inv-slot.on { border-color: #f472b6; box-shadow: 0 0 0 2px #fbcfe8; }
+.pw-wrap.is-night .pw-inv-slot.over { border-color: #4ade80; box-shadow: 0 0 0 2px #14532d; }
+.pw-wrap.is-night .pw-inv-hotbar { background: rgba(20, 15, 30, 0.5); border-color: #43375a; }
+.pw-wrap.is-night .pw-inv-n,
+.pw-wrap.is-night .pw-inv-hotnum { color: #fde68a; text-shadow: 0 1px 0 #000; }
+.pw-wrap.is-night .pw-inv-info,
+.pw-wrap.is-night .pw-shop-row { background: #1c1727; border-color: #43375a; }
+.pw-wrap.is-night .pw-inv-cap,
+.pw-wrap.is-night .pw-chest-cap { color: #c4b5fd; }
+.pw-wrap.is-night .pw-coins { background: #3b2f12; border-color: #120d18; color: #fde68a; }
+.pw-wrap.is-night .pw-shop-who p { color: #ede9fe; }
+.pw-wrap.is-night .pw-chest-grid.over { background: #233322; }
+.pw-wrap.is-night .pw-drag-ghost { background: #3a3150; border-color: #120d18; }
+.pw-wrap.is-night .pw-inv-info,
+.pw-wrap.is-night .pw-inv-info *,
+.pw-wrap.is-night .pw-inv-hero b,
+.pw-wrap.is-night .pw-shop-name,
+.pw-wrap.is-night .pw-shop-name * { color: #ede9fe !important; }
+.pw-wrap.is-night .pw-inv-info small { color: #c4b5fd !important; }
+.pw-inv-hotrow .pw-inv-slot > img,
+.pw-inv-hotrow .pw-inv-slot > svg { width: 76% !important; height: 76% !important; }
+.pw-wrap.is-night .pw-btn-wood { color: #2a1a0c !important; }

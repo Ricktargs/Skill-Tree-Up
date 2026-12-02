@@ -239,7 +239,14 @@ function drawFace(cv, look) {
   const lip = '#4a1010';
   const tongue = '#6b1717';
   const m = look.mouth || 'sorriso';
-  if (m === 'focinho') {
+  if (m === 'sapo') {
+    // bocão de sapo, de um lado ao outro do rosto
+    const dk = shade(look.skin || '#7cc05a', -0.45);
+    cv.rect(9, 19, 31, 19, dk, 'head');
+    cv.set(8, 18, dk, 'head');
+    cv.set(32, 18, dk, 'head');
+    cv.rect(12, 20, 28, 20, shade(look.skin || '#7cc05a', -0.18), 'head');
+  } else if (m === 'focinho') {
     // focinho de porco (para o vendedor da vila)
     const sn = shade(look.skin || '#f6a5b0', -0.16);
     cv.rect(15, 16, 26, 20, sn, 'head');
@@ -313,6 +320,21 @@ function drawBeard(cv, look, hair) {
 
 // ---------- orelhas de elfo (pontudas, para fora da cabeça) ----------
 function drawEars(cv, look) {
+  if (look.ears === 'sapo') {
+    // olhos saltados em cima da cabeça
+    const sk = look.skin || '#7cc05a';
+    const dk = shade(sk, -0.25);
+    [6, 25].forEach((a) => {
+      for (let r = -5; r <= 1; r++) {
+        const w = r <= -4 ? 6 : 8;
+        const c0 = a + (8 - w) / 2;
+        for (let c = c0; c < c0 + w; c++) cv.set(c, r, r === -5 || c === c0 || c === c0 + w - 1 ? dk : sk, 'head');
+      }
+      cv.rect(a + 2, -3, a + 5, 0, '#ffffff', 'head');
+      cv.rect(a + 3, -2, a + 4, 0, '#111111', 'head');
+    });
+    return;
+  }
   if (look.ears === 'porco') {
     // orelhinhas de porco caídas em cima da cabeça
     const sk = look.skin || '#f6a5b0';

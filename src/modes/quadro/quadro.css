@@ -452,7 +452,7 @@
 
 
 /* ---------- Kanban dentro do quadro (sem janela, zoom igual ao resto) ---------- */
-.qd-html { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; z-index: 2; }
+.qd-html { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
 .qd-embed.qd-kb {
   position: absolute;
   pointer-events: auto;
@@ -665,3 +665,199 @@
 .qd-root.qd-floating .qd-title button { cursor: pointer; }
 .qd-corner .win-sizes { margin-right: 4px; }
 .qd-root .fw-resize { z-index: 6; }
+
+
+/* ---------- barra de ferramentas no centro de baixo ---------- */
+@media (min-width: 761px) {
+  .qd-toolbar { top: auto; bottom: 14px; }
+  .qd-style { top: auto; bottom: 66px; }
+  .qd-k-menu { top: auto; bottom: calc(100% + 10px); }
+}
+
+/* ---------- linhas de ligação ---------- */
+.qd-link { cursor: pointer; }
+.qd-link-draft { stroke: var(--qd-accent); }
+.qd-link-btn { cursor: crosshair; }
+.qd-link-btn circle { fill: var(--qd-ui); stroke: var(--qd-accent); stroke-width: 1.5; }
+.qd-link-btn text { pointer-events: none; }
+.qd-link-bar {
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-color: color-mix(in srgb, var(--qd-accent) 60%, transparent);
+}
+.qd-link-bar small { color: var(--qd-muted); }
+
+
+/* ---------- personalizar: qualquer cor, preenchimento, letra ---------- */
+.qd-opt { display: flex; align-items: center; gap: 4px; }
+.qd-swatch-any { position: relative; overflow: hidden; background: var(--sw) !important; }
+.qd-swatch-any input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.qd-swatch-none { background: linear-gradient(135deg, transparent 45%, #e03131 45% 55%, transparent 55%) !important; }
+.qd-mini-color { position: relative; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--qd-ui-line); font-weight: 900; font-size: 13px; cursor: pointer; background: #fff; }
+.qd-mini-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.qd-font {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--qd-ui-line);
+  border-radius: 7px;
+  background: var(--qd-ui);
+  color: var(--qd-text);
+  font: inherit;
+  font-size: 12px;
+}
+.qd-style { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); }
+
+/* marcador de texto: mistura com o que está embaixo, como marca-texto de verdade */
+.qd-light .qd-hl { mix-blend-mode: multiply; }
+
+/* laço */
+.qd-lasso { fill: rgba(56, 132, 255, 0.08); }
+
+/* =========================================================
+   CAMADAS: botão no meio da lateral direita + painel
+   ========================================================= */
+.qd-layers-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 7px;
+  border: 1px solid var(--qd-ui-line);
+  border-right: none;
+  border-radius: 12px 0 0 12px;
+  background: var(--qd-ui);
+  color: var(--qd-text, #1e1e1e);
+  box-shadow: -2px 2px 12px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  font: inherit;
+}
+.qd-layers-btn span { font-size: 16px; line-height: 1; }
+.qd-layers-btn small { writing-mode: vertical-rl; rotate: 180deg; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+.qd-layers-btn:hover,
+.qd-layers-btn.on { background: var(--qd-on, rgba(56, 132, 255, 0.12)); }
+.qd-layers {
+  position: absolute;
+  right: 10px;
+  top: 60px;
+  bottom: 84px;
+  z-index: 6;
+  width: 264px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--qd-ui-line);
+  border-radius: 12px;
+  background: var(--qd-ui);
+  color: var(--qd-text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(10px);
+  font-size: 12.5px;
+  overflow: hidden;
+}
+.qd-layers-head { display: flex; align-items: center; gap: 8px; padding: 9px 8px 9px 12px; border-bottom: 1px solid var(--qd-ui-line); }
+.qd-layers-head b { font-size: 13px; }
+.qd-layers-head small { padding: 1px 7px; border-radius: 999px; background: var(--qd-hover); color: var(--qd-muted); font-size: 11px; font-weight: 700; }
+.qd-layers-x { margin-left: auto; width: 26px; height: 26px; border: none; border-radius: 7px; background: none; color: var(--qd-muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.qd-layers-x:hover { background: var(--qd-hover); color: var(--qd-text); }
+.qd-layers-list { flex: 1; min-height: 0; overflow: auto; list-style: none; margin: 0; padding: 4px 0; }
+.qd-layer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 8px 0 4px;
+  border-bottom: 1px solid var(--qd-ui-line);
+  cursor: pointer;
+}
+.qd-layer:hover { background: var(--qd-hover); }
+.qd-layer.on { background: color-mix(in srgb, var(--qd-accent) 22%, transparent); }
+.qd-layer.on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--qd-accent); }
+.qd-layer.off .qd-layer-thumb,
+.qd-layer.off .qd-layer-name { opacity: 0.4; }
+.qd-layer.dragging { opacity: 0.45; }
+.qd-layer.drop-above { box-shadow: inset 0 2px 0 var(--qd-accent); }
+.qd-layer.drop-below { box-shadow: inset 0 -2px 0 var(--qd-accent); }
+.qd-layer-eye,
+.qd-layer-lock {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--qd-text);
+  cursor: pointer;
+}
+.qd-layer-eye svg,
+.qd-layer-lock svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.qd-layer-eye:hover,
+.qd-layer-lock:hover { background: var(--qd-hover); }
+.qd-layer-eye.off { color: var(--qd-muted); }
+.qd-layer-lock { color: var(--qd-muted); opacity: 0; }
+.qd-layer:hover .qd-layer-lock,
+.qd-layer-lock.on { opacity: 1; }
+.qd-layer-lock.on { color: var(--qd-accent); }
+.qd-layer-thumb {
+  flex: none;
+  width: 48px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--qd-ui-line);
+  border-radius: 5px;
+  /* fundo claro quadriculado, como nos editores (o preto aparece no tema escuro) */
+  background: repeating-conic-gradient(#e9ecef 0 25%, #fff 0 50%) 0 0 / 10px 10px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.qd-layer-thumb svg { width: 100%; height: 100%; display: block; }
+.qd-lt-icon { font-size: 14px; font-weight: 900; color: var(--qd-muted); }
+.qd-layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qd-layer.on .qd-layer-name { font-weight: 700; }
+.qd-layer-name-input { flex: 1; min-width: 0; height: 24px; padding: 0 6px; border: 1px solid var(--qd-accent); border-radius: 5px; background: var(--qd-bg); color: var(--qd-text); font: inherit; outline: none; }
+.qd-layers-empty { padding: 18px 14px; color: var(--qd-muted); text-align: center; line-height: 1.4; }
+.qd-layers-foot { display: flex; align-items: center; gap: 2px; padding: 6px; border-top: 1px solid var(--qd-ui-line); }
+.qd-layers-foot span { flex: 1; }
+.qd-layers-foot button { width: 30px; height: 28px; border: none; border-radius: 7px; background: none; color: var(--qd-text); font-size: 15px; cursor: pointer; }
+.qd-layers-foot button:hover:not(:disabled) { background: var(--qd-hover); }
+.qd-layers-foot button:disabled { opacity: 0.3; cursor: default; }
+@media (max-width: 760px) {
+  .qd-layers { top: 56px; bottom: 140px; width: min(264px, calc(100vw - 20px)); }
+}
+
+/* Ctrl+T: caixa de transformar */
+.qd-xform-box { fill: color-mix(in srgb, var(--qd-accent) 6%, transparent); stroke: var(--qd-accent); cursor: move; }
+.qd-xform-h { fill: #fff; stroke: var(--qd-accent); }
+.qd-xform-h.xf-nw, .qd-xform-h.xf-se { cursor: nwse-resize; }
+.qd-xform-h.xf-ne, .qd-xform-h.xf-sw { cursor: nesw-resize; }
+
+/* alças da seta: começo, ponta e curva/meio */
+.qd-ahandle { fill: #fff; stroke: var(--qd-accent); cursor: grab; }
+.qd-ahandle.mid { fill: var(--qd-accent); stroke: #fff; }
+
+/* camadas por cima de um Kanban: o vazio deixa o clique passar para ele */
+.qd-svg.qd-chunk { pointer-events: none; }
+.qd-svg.qd-chunk > g { pointer-events: visiblePainted; }
+
+/* olho de cada camada: coluna própria, sempre à mostra (como nos editores) */
+.qd-layer { padding-left: 0; }
+.qd-layer-eye {
+  width: 34px;
+  height: 100%;
+  border-radius: 0;
+  border-right: 1px solid var(--qd-ui-line);
+}
+.qd-layer-eye svg { width: 18px; height: 18px; }
+.qd-layer-eye.off svg { opacity: 0.55; }

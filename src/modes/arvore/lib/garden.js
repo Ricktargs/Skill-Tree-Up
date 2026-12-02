@@ -17,7 +17,19 @@ export const BED_ROWS = 6;
 export const BED_COUNT = 2;
 export const TILES = BED_COLS * BED_ROWS * BED_COUNT;
 export const CAN_MAX = 30;
-export const INV_SIZE = 20;
+// bolsa: os 10 primeiros espaços são a barra de itens (1 a 0) e os outros 20 a mochila.
+// As ferramentas também são itens (tool:...): dá para mover, tirar da barra e guardar no baú.
+export const HOT_SIZE = 10;
+export const INV_SIZE = 30;
+export const TOOL_IDS = ["weapon", "pick", "axe", "can", "rod", "seed"];
+const TOOL_INFO = {
+  weapon: { name: "Arma", icon: "⚔️" },
+  pick: { name: "Picareta", icon: "⛏️" },
+  axe: { name: "Machado", icon: "🪓" },
+  can: { name: "Regador", icon: "🚿" },
+  rod: { name: "Vara de pesca", icon: "🎣" },
+  seed: { name: "Saco de sementes", icon: "🌱" }
+};
 const MIN = 60 * 1000;
 export const WET_MS = 15 * MIN; // quanto tempo a terra fica molhada depois de regar
 
@@ -135,6 +147,7 @@ export const STAGES = ["Semente", "Broto", "Crescendo", "Pronta para colher"];
 export function itemInfo(id) {
   if (id === "weapon") return { name: "Arma", icon: "⚔️", kind: "weapon" };
   const [kind, cid] = String(id).split(":");
+  if (kind === "tool" && TOOL_INFO[cid]) return { ...TOOL_INFO[cid], kind: "tool", tool: cid };
   if (kind === "fish" && FISH[cid]) return { name: FISH[cid].name, icon: FISH[cid].icon, fish: FISH[cid], kind: "fish" };
   if (id === "food:maca") return { name: APPLE.name, icon: APPLE.icon, kind: "food" };
   if (kind === "ore" && ORES[cid]) return { name: ORES[cid].name, icon: ORES[cid].icon, ore: ORES[cid], kind: "ore" };
@@ -148,23 +161,28 @@ export const countItem = (g, id) => g.inv.reduce((a, s) => a + (s && s.id === id
 
 const validItem = (id) => {
   const [kind, cid] = String(id).split(":");
-  return id === "food:maca" || (kind === "ore" && ORES[cid]) || (kind === "wood" && WOODS[cid]) || (kind === "fish" && FISH[cid]) || ((kind === "crop" || kind === "seed") && CROPS[cid]);
+  return (kind === "tool" && TOOL_INFO[cid]) || id === "food:maca" || (kind === "ore" && ORES[cid]) || (kind === "wood" && WOODS[cid]) || (kind === "fish" && FISH[cid]) || ((kind === "crop" || kind === "seed") && CROPS[cid]);
 };
 export function addItem(g, id, n = 1) {
   const inv = g.inv.slice();
   let left = n;
-  const stack = inv.findIndex((s) => s && s.id === id);
+  const isTool = String(id).startsWith("tool:");
+  const stack = isTool ? -1 : inv.findIndex((s) => s && s.id === id);
+  if (isTool && inv.some((s) => s && s.id === id)) return { g, ok: true };
+  if (isTool) left = 1;
   if (stack >= 0) {
     inv[stack] = { ...inv[stack], n: inv[stack].n + left };
     left = 0;
   } else {
-    const empty = inv.findIndex((s) => !s);
+    // primeiro na mochila; se ela estiver cheia, na barra
+    let empty = inv.findIndex((s, i) => i >= HOT_SIZE && !s);
+    if (empty < 0) empty = inv.findIndex((s) => !s);
     if (empty >= 0) {
       inv[empty] = { id, n: left };
       left = 0;
     }
   }
-  if (left > 0) return { g, ok: false, msg: "Inventário cheio (20 espaços)" };
+  if (left > 0) return { g, ok: false, msg: "Inventário cheio" };
   return { g: { ...g, inv }, ok: true };
 }
 export function removeItem(g, id, n = 1) {
@@ -183,7 +201,7 @@ export function moveSlot(g, from, to) {
   const inv = g.inv.slice();
   const a = inv[from];
   const b = inv[to];
-  if (a && b && a.id === b.id) {
+  if (a && b && a.id === b.id && !String(a.id).startsWith("tool:")) {
     inv[to] = { ...b, n: a.n + b.n };
     inv[from] = null;
   } else {
@@ -197,11 +215,12 @@ export function moveSlot(g, from, to) {
 const cleanTile = (b) => (b && CROPS[b.crop] ? { crop: b.crop, grown: +b.grown || 0, wetUntil: +b.wetUntil || 0, last: +b.last || Date.now() } : null);
 const starterInv = () => {
   const inv = Array.from({ length: INV_SIZE }, () => null);
-  inv[0] = { id: "seed:cenoura", n: 6 };
-  inv[1] = { id: "seed:trigo", n: 4 };
+  TOOL_IDS.forEach((t, i) => (inv[i] = { id: `tool:${t}`, n: 1 }));
+  inv[HOT_SIZE] = { id: "seed:cenoura", n: 6 };
+  inv[HOT_SIZE + 1] = { id: "seed:trigo", n: 4 };
   return inv;
 };
-const empty = () => ({ tiles: Array.from({ length: TILES }, () => null), inv: starterInv(), coins: 30, can: CAN_MAX, seed: "cenoura", orbs: {}, ring: null, apples: seedApples(), applesSeeded: true, appleAt: Date.now(), chest: {}, mine: { day: "", mined: [] }, woods: { trees: null }, tools: { pick: 0, axe: 0 } });
+const empty = () => ({ tiles: Array.from({ length: TILES }, () => null), inv: starterInv(), coins: 30, can: CAN_MAX, seed: "cenoura", orbs: {}, ring: null, apples: seedApples(), applesSeeded: true, appleAt: Date.now(), chest: {}, mine: { day: "", mined: [] }, woods: { trees: null }, tools: { pick: 0, axe: 0 }, tickets: 0, inv2: true });
 
 export function loadGarden() {
   const v = loadJSON(KEY, null);
@@ -213,10 +232,14 @@ export function loadGarden() {
   out.seed = CROPS[v.seed] ? v.seed : "cenoura";
   out.coins = Number.isFinite(+v.coins) ? Math.max(0, Math.floor(+v.coins)) : 30;
   if (Array.isArray(v.inv)) {
-    out.inv = Array.from({ length: INV_SIZE }, (_, i) => {
-      const s = v.inv[i];
-      return s && s.id && validItem(s.id) && s.n > 0 ? { id: s.id, n: Math.floor(s.n) } : null;
-    });
+    const clean = (s) => (s && s.id && validItem(s.id) && s.n > 0 ? { id: s.id, n: String(s.id).startsWith("tool:") ? 1 : Math.floor(s.n) } : null);
+    if (v.inv2) out.inv = Array.from({ length: INV_SIZE }, (_, i) => clean(v.inv[i]));
+    else {
+      // versão antiga (20 espaços, ferramentas fixas na barra): 1-6 = ferramentas,
+      // 7-0 = os 4 primeiros espaços de antes, o resto vai para a mochila
+      const old = Array.from({ length: 20 }, (_, i) => clean(v.inv[i]));
+      out.inv = [...TOOL_IDS.map((t) => ({ id: `tool:${t}`, n: 1 })), ...old.slice(0, 4), ...old.slice(4), ...Array.from({ length: 4 }, () => null)].slice(0, INV_SIZE);
+    }
   } else if (v.bag) {
     // versão antiga: o que foi colhido vai para o inventário
     Object.entries(v.bag).forEach(([cid, n]) => {
@@ -243,6 +266,16 @@ export function loadGarden() {
     });
   }
   out.fishLog = v.fishLog && typeof v.fishLog === "object" ? v.fishLog : {};
+  out.inv2 = true;
+  // nenhuma ferramenta some: se não está na bolsa nem no baú, volta para a bolsa
+  TOOL_IDS.forEach((t) => {
+    const id = `tool:${t}`;
+    if (out.inv.some((s) => s && s.id === id) || (out.chest && out.chest[id] > 0)) return;
+    const k = out.inv.findIndex((s) => !s);
+    if (k >= 0) out.inv[k] = { id, n: 1 };
+  });
+  // tickets do Videogame (o Alberto, o Anfíbio, troca por moedas)
+  out.tickets = Number.isFinite(+v.tickets) ? Math.max(0, Math.floor(+v.tickets)) : 0;
   return out;
 }
 export const saveGarden = (g) => saveJSON(KEY, g);
@@ -339,6 +372,24 @@ export function toChest(g, slot, n) {
   chest[s.id] = (chest[s.id] || 0) + take;
   return { g: { ...g, inv, chest }, ok: true, n: take };
 }
+/** Tira um item do baú direto para o espaço `slot` (o que estava lá vai para o baú). */
+export function chestToSlot(g, id, slot, n) {
+  const have = (g.chest || {})[id] || 0;
+  if (have <= 0 || slot < 0 || slot >= g.inv.length) return { g, ok: false };
+  const isTool = String(id).startsWith("tool:");
+  const take = isTool ? 1 : Math.min(n || have, have);
+  const inv = g.inv.slice();
+  const chest = { ...g.chest };
+  const cur = inv[slot];
+  if (cur && cur.id === id && !isTool) inv[slot] = { ...cur, n: cur.n + take };
+  else {
+    if (cur) chest[cur.id] = (chest[cur.id] || 0) + cur.n; // troca de lugar com o baú
+    inv[slot] = { id, n: take };
+  }
+  if (have - take > 0) chest[id] = have - take;
+  else delete chest[id];
+  return { g: { ...g, inv, chest }, ok: true };
+}
 /** Tira `n` de um item do baú para o inventário. */
 export function fromChest(g, id, n = 1) {
   const have = (g.chest || {})[id] || 0;
@@ -417,6 +468,17 @@ export function plantTree(g, i, n, now = Date.now()) {
   if (!r.ok) return { g, ok: false, msg: "Sem mudas: corte uma árvore adulta com o machado" };
   trees[i] = { at: now };
   return { g: { ...r.g, woods: { trees } }, ok: true };
+}
+
+/* ---------------- tickets do Videogame ---------------- */
+export const TICKETS_PER_COIN = 10;
+export const addTickets = (g, n) => ({ ...g, tickets: Math.max(0, (g.tickets || 0) + Math.floor(+n || 0)) });
+// troca tickets por moedas com o Alberto (10 tickets = 1 moeda)
+export function tradeTickets(g, coins) {
+  const n = Math.floor(+coins || 0);
+  const cost = n * TICKETS_PER_COIN;
+  if (n <= 0 || (g.tickets || 0) < cost) return { g, ok: false, msg: "Faltam tickets" };
+  return { g: { ...g, tickets: g.tickets - cost, coins: (g.coins || 0) + n }, ok: true };
 }
 
 export function setCoins(g, n) {

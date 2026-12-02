@@ -15,7 +15,7 @@ const floatMenuItems = (id, elRef, extra = []) => [
           label: `🖥 ${tx('Fixar fora do programa')}`,
           onClick: () => {
             const r = elRef.current ? elRef.current.getBoundingClientRect() : null;
-            popOut(id, r ? { width: Math.max(200, r.width + 40), height: Math.max(100, r.height + 30) } : null);
+            popOut(id, r ? { width: r.width, height: r.height } : null);
           }
         }
       ]

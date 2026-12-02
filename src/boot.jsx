@@ -1,5 +1,8 @@
 // Quadro Digital (Q): com ele aberto, o teclado é só dele — o porteiro
 // precisa ser o primeiro a ouvir as teclas, então vem antes de tudo
+// 🎮 Videogame: por cima de tudo, ouve as teclas antes até do Quadro
+import { installVideogameKeyGate } from './shared/videogamePanel.js'
+installVideogameKeyGate()
 import { installQuadroKeyGate } from './shared/quadroPanel.js'
 installQuadroKeyGate()
 // arrastar imagens e textos do PC para qualquer lugar de escrever

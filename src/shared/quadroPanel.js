@@ -44,6 +44,18 @@ export function installQuadroKeyGate() {
       if (e.altKey && !e.ctrlKey && /^[1-3]$/.test(e.key)) return;
       // digitando dentro do Kanban do quadro: a tecla segue normal
       if (e.target && e.target.closest && e.target.closest('.qd-embed, .qd-kb-layer')) return;
+      // editor de imagem (cortar) aberto: o teclado é dele
+      if (document.querySelector('.is-backdrop')) return;
+      // tecla numa janela de fora do quadro (nota aberta por cima, Kanban, Planilha…): segue normal
+      const t = e.target;
+      if (t && t !== document.body && t !== document.documentElement && t.closest && !t.closest('.qd-root')) return;
+      // Esc com outra janela por cima do quadro: fecha a de cima, não o quadro
+      if (e.key === 'Escape') {
+        const q = document.querySelector('.qd-root:not(.qd-ref)');
+        const zq = q ? parseInt(getComputedStyle(q).zIndex, 10) || 0 : 0;
+        const above = [...document.querySelectorAll('.np-panel, .nw-win, .pl-root, .kb-root, .modal-backdrop')].some((w) => (parseInt(getComputedStyle(w).zIndex, 10) || 0) > zq);
+        if (above) return;
+      }
       if (boardKeys(e) === false) return;
       e.stopImmediatePropagation();
     },

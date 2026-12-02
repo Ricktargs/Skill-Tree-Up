@@ -1,5 +1,10 @@
 /* =========================================================
-   VILA MEDIEVAL (no fim do mapa, à esquerda da casa)
+   VILA DENTRO DA ÁRVORE GIGANTE (no fim do mapa, à esquerda da casa)
+   Por dentro do tronco oco: o chão de raízes tem o poço, a feira e a
+   ferraria; nos galhos ficam as casas (e a lojinha), com escadas
+   ligando os andares. Pelos buracos do tronco dá para ver o céu.
+   (Antes era uma vila no chão — as peças de casa continuam as mesmas.)
+   ---------------------------------------------------------
    Casas de enxaimel, taverna, poço, feira, tochas e bandeirinhas.
    No meio, uma árvore com a lojinha do Seu Bartolomeu (o vendedor
    porco): ele compra a colheita e vende sementes.
@@ -16,9 +21,32 @@ export const SHOP_BOUNDS = [34, 168];
 export const GRID_VILLAGE = { cols: VILLAGE_W / TILE, rows: (PAD + VB) / TILE, oy: PAD };
 export const GRID_SHOP = { cols: IN_W / TILE, rows: VB / TILE, oy: 0 };
 
+// galhos (onde dá para andar): y = altura do piso
+export const BRANCH_A = 128; // galhos de baixo
+export const BRANCH_C = 64; // galho de cima, no meio
+export const BRANCHES = [
+  { x0: 64, x1: 600, y: BRANCH_A },
+  { x0: 540, x1: 910, y: BRANCH_C },
+  { x0: 975, x1: 1330, y: BRANCH_A }
+];
+// escadas: [x, de baixo, de cima]
+export const LADDERS = [
+  [244, GROUND, BRANCH_A],
+  [568, BRANCH_A, BRANCH_C],
+  [1000, GROUND, BRANCH_A]
+];
+export const SHOP_DOOR = { x: 448, y: BRANCH_A };
+
 export const VILLAGE_SPOTS = [
   { id: "home", where: "village", x: VILLAGE_W - 60, y: GROUND, w: 40, label: "Voltar para casa", act: "toHome" },
-  { id: "shopdoor", where: "village", x: SHOP_TREE_X, y: GROUND, w: 36, label: "Entrar na lojinha", act: "toShop" },
+  { id: "shopdoor", where: "village", x: SHOP_DOOR.x, y: SHOP_DOOR.y, w: 30, label: "Entrar na lojinha", act: "toShop" },
+  ...LADDERS.flatMap(([x, y0, y1], i) => [
+    { id: `lad${i}b`, where: "village", x, y: y0, w: 24, label: "Subir a escada", act: "ladder", to: `lad${i}t` },
+    { id: `lad${i}t`, where: "village", x, y: y1, w: 24, label: "Descer a escada", act: "ladder", to: `lad${i}b` }
+  ]),
+  { id: "house1", where: "village", x: 145, y: BRANCH_A, w: 22, label: "Casa do Velho Fubá", act: "soon", what: "A casa do Velho Fubá" },
+  { id: "house2", where: "village", x: 650, y: BRANCH_C, w: 22, label: "Casa da Velara", act: "soon", what: "A casa da Velara" },
+  { id: "tavern", where: "village", x: 1090, y: BRANCH_A, w: 22, label: "Taverna do Galho", act: "soon", what: "A Taverna do Galho" },
   { id: "shopexit", where: "shop", x: 50, y: FLOOR1, w: 32, label: "Sair da loja", act: "fromShop" },
   { id: "vendor", where: "shop", x: 160, y: FLOOR1, w: 30, label: "Falar com o Seu Bartolomeu", act: "trade" },
   { id: "forgedoor", where: "village", x: FORGE_X + 14, y: GROUND, w: 30, label: "Entrar na ferraria", act: "toForge" },
@@ -196,56 +224,248 @@ function bushRow(g, x, P, r) {
   if (P.flower.length) for (let k = 0; k < 6; k++) px(g, x + r() * 30, GROUND - 6 - r() * 8, P.flower[k % P.flower.length]);
 }
 
-/* ---------------- a vila ---------------- */
+/* ---------------- a vila (dentro da árvore gigante) ---------------- */
+const BARK_IN = ["#2a170b", "#3a2212", "#4a2c17", "#5a361c", "#6b4223"];
+// desenha algo feito para o chão (GROUND) em cima de um galho
+function onLevel(g, baseY, lights, fn) {
+  const dy = baseY - GROUND;
+  const n = lights.length;
+  g.save();
+  g.translate(0, dy);
+  fn();
+  g.restore();
+  for (let i = n; i < lights.length; i++) lights[i] = { ...lights[i], y: lights[i].y + dy };
+}
+// parede de dentro do tronco: veios de madeira, anéis e musgo
+function trunkWall(g, r, P) {
+  const top = -PAD;
+  for (let x = 0; x < VILLAGE_W; x++) {
+    const band = Math.floor((x + Math.sin(x * 0.02) * 14) / 9) % 5;
+    rect(g, x, top, 1, GROUND - top, [BARK_IN[2], BARK_IN[3], BARK_IN[2], BARK_IN[1], BARK_IN[3]][band]);
+  }
+  // veios compridos
+  for (let i = 0; i < 260; i++) {
+    const x = r() * VILLAGE_W;
+    const y = top + r() * (GROUND - top);
+    const len = 10 + r() * 40;
+    rect(g, x, y, 1, len, r() < 0.5 ? BARK_IN[0] : BARK_IN[4]);
+  }
+  // nós da madeira (anéis)
+  for (let i = 0; i < 14; i++) {
+    const x = 60 + r() * (VILLAGE_W - 120);
+    const y = top + 30 + r() * (GROUND - top - 80);
+    for (let k = 3; k >= 1; k--) disc(g, x, y, k * 3, k % 2 ? BARK_IN[1] : BARK_IN[3]);
+  }
+  // musgo e cogumelos que brilham perto do chão
+  for (let x = 0; x < VILLAGE_W; x += 2) if (r() < 0.5) rect(g, x, GROUND - 2 - Math.floor(r() * 5), 2, 2, P.leaf[0]);
+  // sombra nas pontas (a curva do tronco)
+  for (let k = 0; k < 40; k++) {
+    const a = 0.5 - k / 80;
+    g.fillStyle = `rgba(10,5,2,${a})`;
+    g.fillRect(k, top, 1, GROUND - top);
+    g.fillRect(VILLAGE_W - 1 - k, top, 1, GROUND - top);
+  }
+}
+// buracos no tronco (janelas para o céu): apaga a parede ali
+function knotHole(g, x, y, rx, ry) {
+  // moldura de casca
+  for (let k = 6; k >= 0; k--) {
+    const col = k > 3 ? BARK_IN[0] : BARK_IN[4];
+    for (let dy = -ry - k; dy <= ry + k; dy++) {
+      const w = Math.round((rx + k) * Math.sqrt(Math.max(0, 1 - (dy / (ry + k)) ** 2)));
+      rect(g, x - w, y + dy, w * 2 + 1, 1, col);
+    }
+  }
+  g.save();
+  g.globalCompositeOperation = "destination-out";
+  for (let dy = -ry; dy <= ry; dy++) {
+    const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / ry) ** 2)));
+    g.fillRect(x - w, y + dy, w * 2 + 1, 1);
+  }
+  g.restore();
+}
+// galho grosso (piso), com folhinhas e lanterna pendurada
+function branch(g, x0, x1, y, P, r, lights) {
+  for (let x = x0; x <= x1; x++) {
+    const t = (x - x0) / (x1 - x0);
+    const th = 10 + Math.round(Math.sin(t * Math.PI) * 3);
+    rect(g, x, y, 1, th, x % 11 === 0 ? BARK_IN[1] : BARK_IN[4]);
+    rect(g, x, y, 1, 2, "#8a5a2e");
+    rect(g, x, y + th - 2, 1, 2, BARK_IN[0]);
+  }
+  // pontas arredondadas
+  disc(g, x0, y + 5, 6, BARK_IN[3]);
+  disc(g, x1, y + 5, 6, BARK_IN[3]);
+  // folhinhas penduradas
+  for (let x = x0 + 8; x < x1 - 8; x += 10 + Math.floor(r() * 12)) {
+    disc(g, x, y + 13, 3, P.leaf[1]);
+    if (r() < 0.5) disc(g, x + 3, y + 16, 2, P.leaf[2]);
+  }
+  // lanterna embaixo do galho
+  for (let x = x0 + 40; x < x1 - 30; x += 140) {
+    rect(g, x, y + 12, 1, 10, "#1f2937");
+    rect(g, x - 3, y + 22, 7, 8, "#1f2937");
+    rect(g, x - 2, y + 23, 5, 6, "#fde68a");
+    lights.push({ x, y: y + 26, r: 2, glow: 30 });
+  }
+  // grade de corda na beirada (só desenho)
+  for (let x = x0 + 4; x < x1 - 4; x += 16) rect(g, x, y - 9, 2, 9, WOOD[1]);
+  for (let x = x0 + 4; x < x1 - 4; x++) px(g, x, y - 8 + Math.round(Math.sin(((x - x0) % 16) / 16 * Math.PI) * 2), "#c9a26b");
+}
+// escada de madeira
+function ladder(g, x, yTop, yBot) {
+  rect(g, x - 9, yTop - 6, 3, yBot - yTop + 6, WOOD[0]);
+  rect(g, x + 7, yTop - 6, 3, yBot - yTop + 6, WOOD[0]);
+  for (let y = yTop - 2; y < yBot; y += 8) {
+    rect(g, x - 7, y, 15, 2, WOOD[2]);
+    px(g, x - 7, y + 2, WOOD[0]);
+  }
+}
+// lojinha do Seu Bartolomeu: cabana redonda de feira, com teto de palha,
+// toldo listrado rosa, plaquinha de porquinho e caixotes de verdura
+function shopHut(g, x, P, lights) {
+  const W2 = 40; // meia largura
+  const H = 54;
+  const top = GROUND - H;
+  // paredes de tábuas (arredondadas em cima)
+  for (let y = top; y < GROUND - 4; y++) {
+    const dy = y - (top + W2 * 0.6);
+    const hw = dy < 0 ? Math.round(Math.sqrt(Math.max(0, W2 * W2 - dy * dy * 2.2))) : W2;
+    for (let k = -hw; k <= hw; k++) px(g, x + k, y, (k + 60) % 6 === 0 ? WOOD[0] : (k + 60) % 6 < 3 ? WOOD[2] : WOOD[1]);
+  }
+  // base de pedras
+  rect(g, x - W2 - 2, GROUND - 5, W2 * 2 + 5, 5, "#78716c");
+  for (let k = 0; k < W2 * 2 + 4; k += 6) rect(g, x - W2 - 1 + k, GROUND - 4, 4, 2, "#a8a29e");
+  // teto de palha em cúpula
+  for (let y = 0; y < 26; y++) {
+    const hw = Math.round(Math.sqrt(Math.max(0, 1 - ((26 - y) / 26) ** 2)) * (W2 + 8));
+    rect(g, x - hw, top - 16 + y, hw * 2 + 1, 1, y % 4 === 0 ? "#b7791f" : y % 4 === 2 ? "#e0b45c" : "#d69e2e");
+  }
+  for (let k = -W2 - 6; k <= W2 + 6; k += 3) px(g, x + k, top + 10, "#8a5a00");
+  // chaminé torta
+  rect(g, x + 16, top - 26, 7, 14, "#78716c");
+  rect(g, x + 15, top - 28, 9, 3, "#57534e");
+  // toldo listrado rosa e branco, com franjinha
+  for (let k = -W2 - 4; k <= W2 + 4; k++) {
+    const pink = Math.floor((k + 100) / 6) % 2 === 0;
+    rect(g, x + k, GROUND - 38, 1, 7, pink ? "#f472b6" : "#fff1f7");
+    if ((k + 100) % 6 < 3) px(g, x + k, GROUND - 31, pink ? "#db2777" : "#fbcfe8");
+  }
+  // porta redonda no meio
+  for (let y = GROUND - 28; y < GROUND - 4; y++) {
+    const w = y < GROUND - 20 ? Math.round(Math.sqrt(Math.max(0, 8 ** 2 - (GROUND - 20 - y) ** 2))) : 8;
+    rect(g, x - w, y, w * 2 + 1, 1, y % 4 ? "#6b3d1a" : "#4e2a10");
+  }
+  px(g, x + 5, GROUND - 15, "#facc15");
+  // janelas redondas acesas
+  [-26, 26].forEach((dx) => {
+    disc(g, x + dx, GROUND - 22, 6, WOOD[0]);
+    disc(g, x + dx, GROUND - 22, 4, "#fde68a");
+    rect(g, x + dx - 4, GROUND - 22, 9, 1, WOOD[0]);
+    lights.push({ x: x + dx - 3, y: GROUND - 25, w: 7, h: 7, glow: 16 });
+  });
+  // plaquinha: cara de porquinho + moeda
+  rect(g, x - 1, top - 2, 2, 8, "#374151");
+  rect(g, x - 14, top + 6, 28, 14, WOOD[1]);
+  rect(g, x - 13, top + 7, 26, 12, WOOD[3]);
+  disc(g, x - 4, top + 13, 5, "#f9a8d4");
+  rect(g, x - 6, top + 13, 5, 3, "#f472b6");
+  px(g, x - 5, top + 14, "#9d174d");
+  px(g, x - 3, top + 14, "#9d174d");
+  px(g, x - 7, top + 11, "#111827");
+  px(g, x - 1, top + 11, "#111827");
+  disc(g, x + 7, top + 13, 4, "#facc15");
+  px(g, x + 7, top + 13, "#fde68a");
+  // caixotes de verdura dos lados
+  [[-W2 - 16, "#f97316"], [W2 + 4, "#dc2626"]].forEach(([dx, col]) => {
+    rect(g, x + dx, GROUND - 10, 14, 10, WOOD[1]);
+    rect(g, x + dx, GROUND - 7, 14, 1, WOOD[0]);
+    for (let k = 0; k < 4; k++) disc(g, x + dx + 2 + k * 3, GROUND - 11, 2, col);
+  });
+  disc(g, x - W2 - 6, GROUND - 13, 2, P.leaf[2]);
+}
+
 export function buildVillage(season) {
   const P = PAL[season];
   const { c, g } = mk(VILLAGE_W, PAD + VB);
   g.translate(0, PAD);
   const r = rng(808);
   const lights = [];
-  // chão: grama, terra e calçada de pedra
+  // o tronco oco por dentro, com buracos para o céu
+  trunkWall(g, r, P);
+  knotHole(g, 330, -60, 70, 46);
+  knotHole(g, 760, -110, 50, 34);
+  knotHole(g, 1210, -50, 80, 50);
+  knotHole(g, 1500, 70, 34, 44);
+  // chão: raízes e terra
   for (let x = 0; x < VILLAGE_W; x++) {
-    rect(g, x, GROUND, 1, VB - GROUND, "#7a4b26");
-    rect(g, x, GROUND, 1, 3, P.grass[0]);
-    if (r() < 0.3) px(g, x, GROUND - 1, P.grass[0]);
-    for (let y = GROUND + 8; y < VB; y += 3) if (r() < 0.06) px(g, x, y, r() < 0.5 ? "#5e3a1d" : "#93603a");
+    rect(g, x, GROUND, 1, VB - GROUND, "#4a2c17");
+    rect(g, x, GROUND, 1, 3, P.leaf[0]);
+    for (let y = GROUND + 6; y < VB; y += 3) if (r() < 0.07) px(g, x, y, r() < 0.5 ? "#2a170b" : "#6b4223");
   }
-  cobble(g, 90, VILLAGE_W - 90, r);
-  // floresta nas pontas
-  [20, 60, VILLAGE_W - 30].forEach((x) => {
-    rect(g, x - 5, GROUND - 60, 10, 60, "#4e2f17");
-    disc(g, x, GROUND - 74, 26, P.leaf[1]);
-    disc(g, x - 6, GROUND - 82, 16, P.leaf[2]);
+  // raízes grossas saindo do chão
+  for (let i = 0; i < 10; i++) {
+    const x = 40 + i * 160 + r() * 60;
+    for (let k = 0; k < 40; k++) rect(g, x + k, GROUND - Math.round(Math.sin((k / 40) * Math.PI) * 7), 1, Math.round(Math.sin((k / 40) * Math.PI) * 7) + 2, BARK_IN[3]);
+  }
+  cobble(g, 120, VILLAGE_W - 120, r);
+  // galhos (pisos) e escadas
+  BRANCHES.forEach((B) => branch(g, B.x0, B.x1, B.y, P, r, lights));
+  LADDERS.forEach(([x, y0, y1]) => ladder(g, x, y1, y0));
+  // casas nos galhos de baixo (esquerda)
+  onLevel(g, BRANCH_A, lights, () => {
+    house(g, 100, 90, 70, "#9a3412", lights, r, { chimney: true, flowers: true, doorX: 136 });
+    house(g, 290, 84, 64, "#7c2d12", lights, r, { flowers: true });
+    shopHut(g, SHOP_DOOR.x, P, lights);
   });
-  // casas
-  house(g, 130, 96, 78, "#9a3412", lights, r, { chimney: true, flowers: true });
-  house(g, 300, 84, 96, "#7c2d12", lights, r, { flowers: true });
-  shopTree(g, SHOP_TREE_X, P, lights);
+  // galho de cima (meio)
+  onLevel(g, BRANCH_C, lights, () => {
+    house(g, 610, 80, 56, "#1e40af", lights, r, { flowers: true, doorX: 641 });
+    house(g, 760, 96, 60, "#854d0e", lights, r, { chimney: true });
+  });
+  // galhos de baixo (direita): a taverna
+  onLevel(g, BRANCH_A, lights, () => {
+    house(g, 1030, 120, 76, "#7f1d1d", lights, r, { chimney: true, flowers: true, doorX: 1081 });
+    rect(g, 1150, GROUND - 60, 2, 14, "#374151");
+    rect(g, 1140, GROUND - 48, 24, 16, WOOD[1]);
+    rect(g, 1145, GROUND - 45, 9, 10, "#facc15");
+    rect(g, 1154, GROUND - 43, 3, 5, "#facc15");
+    house(g, 1190, 96, 64, "#854d0e", lights, r, {});
+  });
+  // no chão: poço, feira e ferraria
   well(g, 760);
-  stall(g, 870, P);
-  house(g, 960, 110, 90, "#854d0e", lights, r, { chimney: true });
-  // taverna (placa com caneca)
-  const tav = house(g, 1150, 130, 104, "#7f1d1d", lights, r, { chimney: true, flowers: true });
-  rect(g, 1148, GROUND - 70, 2, 14, "#374151");
-  rect(g, 1136, GROUND - 58, 26, 18, WOOD[1]);
-  rect(g, 1137, GROUND - 57, 24, 16, WOOD[2]);
-  rect(g, 1143, GROUND - 54, 9, 10, "#facc15");
-  rect(g, 1152, GROUND - 52, 3, 5, "#facc15");
-  rect(g, 1143, GROUND - 55, 9, 2, "#fffbeb");
-  void tav;
+  stall(g, 880, P);
   forgeHouse(g, FORGE_X, P, lights);
-  // tochas e bandeirinhas
-  [250, 460, 700, 1080, 1320, 1480].forEach((x) => torchPost(g, x, lights));
-  bunting(g, 226, 300, GROUND - 120, r);
-  bunting(g, 1070, 1150, GROUND - 130, r);
-  bushRow(g, 240, P, r);
-  bushRow(g, 1460, P, r);
+  [140, 420, 700, 1180, 1480].forEach((x) => torchPost(g, x, lights));
+  bunting(g, 600, 900, GROUND - 92, r);
+  bushRow(g, 300, P, r);
+  bushRow(g, 1450, P, r);
+  // cogumelos que brilham
+  for (let i = 0; i < 18; i++) {
+    const x = 30 + r() * (VILLAGE_W - 60);
+    rect(g, x, GROUND - 4, 1, 4, "#e5e7eb");
+    rect(g, x - 2, GROUND - 6, 5, 2, "#38bdf8");
+    lights.push({ x, y: GROUND - 5, r: 1, glow: 10 });
+  }
+  // saída para casa: um arco de luz no fim do tronco
+  const ex = VILLAGE_W - 60;
+  g.save();
+  g.globalCompositeOperation = "destination-out";
+  for (let y = GROUND - 56; y < GROUND; y++) {
+    const w = y < GROUND - 36 ? Math.round(Math.sqrt(Math.max(0, 22 ** 2 - (GROUND - 36 - y) ** 2))) : 22;
+    g.fillRect(ex - w, y, w * 2 + 1, 1);
+  }
+  g.restore();
+  for (let y = GROUND - 60; y < GROUND; y++) {
+    const w = y < GROUND - 36 ? Math.round(Math.sqrt(Math.max(0, 26 ** 2 - (GROUND - 36 - y) ** 2))) : 26;
+    px(g, ex - w, y, BARK_IN[0]);
+    px(g, ex + w, y, BARK_IN[0]);
+  }
   // placa "→ casa"
-  const sx = VILLAGE_W - 90;
+  const sx = VILLAGE_W - 110;
   rect(g, sx, GROUND - 26, 3, 26, WOOD[0]);
   rect(g, sx - 10, GROUND - 34, 26, 10, WOOD[2]);
   for (let k = 0; k < 4; k++) px(g, sx + 16 + k, GROUND - 30 + (k > 1 ? 3 - k : k) - 1, WOOD[2]);
-  // casinha de árvore pintada na placa
   disc(g, sx + 2, GROUND - 30, 3, "#166534");
   if (P.snow) for (let x = 0; x < VILLAGE_W; x += 2) px(g, x, GROUND, "#ffffff");
   return { c, lights };
@@ -316,6 +536,10 @@ export function villageSolid() {
   const grid = new Uint8Array(G.cols * G.rows);
   const row = (y) => Math.floor((y + G.oy) / TILE);
   for (let r = row(GROUND); r < G.rows; r++) for (let c = 0; c < G.cols; c++) grid[r * G.cols + c] = 1;
+  // os galhos são piso
+  BRANCHES.forEach((B) => {
+    for (let r = row(B.y); r < row(B.y + 8); r++) for (let c = Math.floor(B.x0 / TILE); c <= Math.floor(B.x1 / TILE); c++) grid[r * G.cols + c] = 1;
+  });
   return grid;
 }
 
@@ -556,6 +780,34 @@ export const NPCS = [
     lines: ["Tudo em ordem na vila!", "Cuidado com os patos do lago.", "Passe bem, viajante."]
   }
 ];
+// Alberto, o Anfíbio: o Homem Sapo que troca os tickets do Videogame por moedas
+export const FROG = {
+  id: "alberto",
+  name: "Alberto, o Anfíbio",
+  hero: npcHero("wizard", {
+    skin: "#7cc05a",
+    hat: null,
+    headgear: false,
+    item: false,
+    ears: "sapo",
+    mouth: "sapo",
+    eyes: "pequeno",
+    hairStyle: "careca",
+    beard: "nenhuma",
+    outfit: "#6d28d9",
+    outfit2: "#4c1d95",
+    shirt: "#fef3c7",
+    pants: "#365314",
+    shoes: "#3f6212",
+    trim: "#facc15",
+    blush: false
+  }),
+  x0: 510,
+  x1: 680,
+  speed: 10,
+  lines: ["Croac! Trouxe tickets do Videogame?", "10 tickets, 1 moeda. Negócio limpo, croac!", "Eu sou Alberto, o Anfíbio. Pulo de alegria com tickets!"]
+};
+NPCS.push(FROG);
 // José, o ferreiro mineiro (humano, um pouco menor)
 export const SMITH = {
   id: "jose",

@@ -34,6 +34,8 @@ import { ORES, TOOL_LEVELS, WOODS, chopTree, mineOre, minedToday, oreHits, plant
 import { FORGE_X, SMITH, buildForge, buildForgeFront } from "./villageWorld.js";
 import { IN as ZIN, ORE_SPOTS, TREE_SPOTS, ZH, ZONE_EXIT_Y, ZONE_START, ZW, buildMine, buildWoods, drawOre, drawTorchFlames, drawWoodTree, isZoneGate, oreAt, treeAt, zoneSolid } from "./zonesWorld.js";
 import { heldDrawing } from "./heldItems.jsx";
+import { HOT_SIZE, TICKETS_PER_COIN, chestToSlot, tradeTickets } from "../lib/garden.js";
+import { PixelIcon, hasPixelIcon } from "./pixelIcons.jsx";
 import { CAN_MAX, CROPS, CROP_IDS, FISH, FISH_IDS, INV_SIZE, ORBS, ORB_IDS, addFish, buySeed, equipRing, giveOrb, pickFish, sellItem, countItem, harvestAt, isWet, itemInfo, loadGarden, moveSlot, nextSeed, plantAt, refillCan, saveGarden, sell, stageOf, tickGarden, waterAt } from "../lib/garden.js";
 import { WEATHER_TEXT, weatherAt } from "../lib/weather.js";
 import { classFor } from "../../../atualizacao2_0/HeroModels.js";
@@ -46,6 +48,8 @@ import {
   SHOP_BOUNDS,
   SHOP_TREE_X,
   VENDOR,
+  FROG,
+  SHOP_DOOR,
   VILLAGE_BOUNDS,
   VILLAGE_SPOTS,
   VILLAGE_W,
@@ -233,9 +237,9 @@ const FARM_REACH = 3; // o mouse alcança até 3 quadradinhos do personagem
 const farmInReach = (c, r, p) => Math.abs((c + 0.5) * 32 - p.fx) <= (FARM_REACH + 0.6) * 32 && Math.abs((r + 0.5) * 32 - (p.fy - 4)) <= (FARM_REACH + 0.6) * 32;
 // barra de itens (roda do mouse ou clique): 5 fixos + a 1ª fileira do inventário
 // 1 = interagir · 2 = usar o que está na mão · 3 = comer / consumir
-const HOT_FIXED = ["weapon", "pick", "axe", "can", "rod", "seed"];
-const HOT_SEED = HOT_FIXED.indexOf("seed");
-const HOT_LEN = HOT_FIXED.length + 4;
+// barra de itens = os 10 primeiros espaços da bolsa (ferramentas também são itens)
+const HOT_LEN = HOT_SIZE;
+const seedSlotOf = (g) => g.inv.findIndex((s) => s && s.id === "tool:seed");
 const HOT_KEY = "pw-hotbar";
 const HOT_ON_KEY = "pw-hotbar-on";
 const HIT_EVERY = 430; // segurando: um golpe a cada 0,43 s
@@ -243,13 +247,18 @@ const RUN = 1.5; // toque duplo na direção: corre 1,5x
 const DOUBLE_TAP = 300;
 // ataque de cada classe (Num 2)
 const ATTACK = { wizard: "spell", archer: "arrow", warrior: "sword", elf: "leaves" };
-const heldAt = (i, g, where) => {
-  // na madeireira, o espaço da semente vira a muda de árvore
-  if (where === "woods" && HOT_FIXED[i] === "seed") return { id: "item", item: { id: "wood:muda", n: countItem(g, "wood:muda") }, info: itemInfo("wood:muda") };
-  if (i < HOT_FIXED.length) return { id: HOT_FIXED[i] };
-  const s = g.inv[i - HOT_FIXED.length];
-  return s ? { id: "item", item: s, info: itemInfo(s.id) } : { id: "empty" };
+// o que um espaço da bolsa vira na mão
+const heldOf = (s, where, g) => {
+  if (!s) return { id: "empty" };
+  if (String(s.id).startsWith("tool:")) {
+    const t = s.id.slice(5);
+    // na madeireira, o saco de sementes vira a muda de árvore
+    if (where === "woods" && t === "seed") return { id: "item", item: { id: "wood:muda", n: countItem(g, "wood:muda") }, info: itemInfo("wood:muda") };
+    return { id: t };
+  }
+  return { id: "item", item: s, info: itemInfo(s.id) };
 };
+const heldAt = (i, g, where) => heldOf(g.inv[i], where, g);
 
 export default function PixelSanctuary({ prefs }) {
   useLanguage();
@@ -343,6 +352,7 @@ export default function PixelSanctuary({ prefs }) {
   // inventário (4), loja e conversas
   const [invOpen, setInvOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  const [ticketOpen, setTicketOpen] = useState(false); // balcão do Alberto, o Anfíbio
   const [bubble, setBubble] = useState(null); // { npc, text }
   const bubbleRef = useRef(null);
   const npcRefs = useRef({});
@@ -954,10 +964,15 @@ export default function PixelSanctuary({ prefs }) {
     farmUse(h.tool === "seed" || h.tool === "can" ? h.tool : "hand", c, r);
   };
   const hotStepRef = useRef(() => {});
-  hotStepRef.current = (d) => hotPickRef.current(hotRef.current + d);
+  hotStepRef.current = (d) => hotOnRef.current && hotPickRef.current(hotRef.current + d);
   // escolheu um espaço (1 a 9 e 0 de cima, roda ou clique); com a barra escondida, mostra o nome
   const hotPickRef = useRef(() => {});
   hotPickRef.current = (i) => {
+    // só troca de ferramenta com a barra de itens aberta (Num8)
+    if (!hotOnRef.current) {
+      say(tx("Abra a barra de itens (Num8) para trocar de ferramenta"));
+      return;
+    }
     setHot(i);
     sfx.play("tick");
     if (!hotOnRef.current) say(hotLabelRef.current(heldAt(((i % HOT_LEN) + HOT_LEN) % HOT_LEN, gardenRef.current, st.current.where)));
@@ -1098,8 +1113,8 @@ export default function PixelSanctuary({ prefs }) {
           sfx.play("door");
           transition((q) => {
             q.where = "village";
-            q.x = SHOP_TREE_X;
-            q.y = GROUND;
+            q.x = SHOP_DOOR.x;
+            q.y = SHOP_DOOR.y;
             q.face = 1;
           });
           break;
@@ -1136,6 +1151,12 @@ export default function PixelSanctuary({ prefs }) {
         case "talk": {
           const n = s.npc;
           sfx.play("tick");
+          if (n.id === FROG.id) {
+            keys.current.clear();
+            setBubble({ npc: n.id, text: n.lines[Math.floor(Math.random() * n.lines.length)], until: Date.now() + 3200 });
+            setTicketOpen(true);
+            break;
+          }
           if (n.id === "nilson") {
             const g = gardenRef.current;
             if (!g.orbs || !g.orbs.casa) {
@@ -1193,6 +1214,17 @@ export default function PixelSanctuary({ prefs }) {
             q.fdir = "up";
           });
           break;
+        case "ladder": {
+          // escadas da vila: sobe/desce até a outra ponta
+          sfx.play("branch");
+          const other = artRef.current.spots.find((q) => q.id === s.to);
+          if (!other) break;
+          p.x = s.x;
+          p.vx = 0;
+          p.vy = 0;
+          p.climb = { y0: p.y, y1: other.y, t: 0 };
+          break;
+        }
         case "up":
         case "down": {
           sfx.play("branch");
@@ -1412,7 +1444,7 @@ export default function PixelSanctuary({ prefs }) {
   };
   const useOrbRef = useRef(useOrb);
   useOrbRef.current = useOrb;
-  const UPISH = ["up", "enter", "exit", "deckIn", "deckOut", "farm", "toCanopy", "toMine", "toWoods"];
+  const UPISH = ["up", "ladder", "enter", "exit", "deckIn", "deckOut", "farm", "toCanopy", "toMine", "toWoods"];
   const jump = () => {
     st.current.buffer = BUFFER;
   };
@@ -1546,7 +1578,8 @@ export default function PixelSanctuary({ prefs }) {
           if (!e.repeat) {
             const res = updateGarden((g) => ({ g: nextSeed(g), ok: true }));
             sfx.play("tick");
-            setHot(HOT_SEED);
+            const k = seedSlotOf(res.g);
+            if (hotOnRef.current && k >= 0 && k < HOT_LEN) setHot(k);
             say(`${CROPS[res.g.seed].icon} ${tx("Semente")}: ${tx(CROPS[res.g.seed].name)}`);
           }
           return;
@@ -1986,6 +2019,8 @@ export default function PixelSanctuary({ prefs }) {
     const rainTint = (g, cw, ch) => {
       if (!weatherRef.current.rain) return;
       g.save();
+      // a tela toda (mesmo quando o desenho está deslocado para baixo): sem faixa clara em cima
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalCompositeOperation = "multiply";
       g.fillStyle = "#b4bccb";
       g.fillRect(-1, -1, cw + 2, ch + 2);
@@ -2850,13 +2885,13 @@ export default function PixelSanctuary({ prefs }) {
               <button
                 key={i}
                 type="button"
-                className={`pw-slot ${hot === i ? "on" : ""} ${i === HOT_FIXED.length ? "first-inv" : ""}`}
+                className={`pw-slot ${hot === i ? "on" : ""}`}
                 onClick={() => {
-                  if (i === HOT_SEED && hot === HOT_SEED) updateGarden((g) => ({ g: nextSeed(g), ok: true }));
+                  if (h.id === "seed" && hot === i) updateGarden((g) => ({ g: nextSeed(g), ok: true }));
                   setHot(i);
                   sfx.play("tick");
                 }}
-                title={i === HOT_SEED ? `${hotLabel(h)} · ${tx("clique de novo para trocar a semente")}` : hotLabel(h)}
+                title={h.id === "seed" ? `${hotLabel(h)} · ${tx("clique de novo para trocar a semente")}` : hotLabel(h)}
               >
                 <kbd className="pw-slot-num">{i === 9 ? 0 : i + 1}</kbd>
                 {hotIcon(h)}
@@ -2933,7 +2968,7 @@ export default function PixelSanctuary({ prefs }) {
       )}
       {toast && <div className="pw-toast">{toast}</div>}
       {invOpen && (
-        <InventoryPanel
+        <InventoryPanel hotOn={hotOn}
           garden={garden}
           hero={hero}
           update={updateGarden}
@@ -2949,8 +2984,9 @@ export default function PixelSanctuary({ prefs }) {
         />
       )}
       {forgeOpen && <ForgePanel garden={garden} update={updateGarden} onClose={() => setForgeOpen(false)} />}
-      {chestOpen && <ChestPanel garden={garden} update={updateGarden} onClose={() => setChestOpen(false)} />}
+      {chestOpen && <ChestPanel hero={hero} where={where} hotIcon={hotIcon} hotLabel={hotLabel} garden={garden} update={updateGarden} onClose={() => setChestOpen(false)} />}
       {shopOpen && <ShopPanel garden={garden} update={updateGarden} onClose={() => setShopOpen(false)} />}
+      {ticketOpen && <TicketPanel garden={garden} update={updateGarden} onClose={() => setTicketOpen(false)} />}
       {zoomBadge !== null && <div className="pw-zoom-badge">{zoomBadge}%</div>}
 
       <div className={`pw-fade ${fade ? "on" : ""}`} />
@@ -3104,6 +3140,7 @@ export default function PixelSanctuary({ prefs }) {
 function ItemIcon({ id, cls, fallback, className = "" }) {
   const path = itemSkinPath(id, cls);
   if (hasSkin(path)) return <img className={`pw-item-img ${className}`} src={skinUrl(path)} alt="" draggable={false} />;
+  if (hasPixelIcon(id)) return <PixelIcon id={id} className={className} />;
   return fallback;
 }
 
@@ -3140,34 +3177,122 @@ function usePanelKeys(keysToClose, onClose) {
   }, []);
 }
 
-function InventoryPanel({ garden, hero, update, onClose, hot, where, hotIcon, hotLabel, onPickHot }) {
+/* ---------- arrastar itens com mouse ou dedo (inventário e baú) ----------
+   Segura num item e solta em qualquer espaço (data-drop="slot:N") ou no baú
+   (data-drop="chest"). Um item "fantasma" segue o ponteiro. */
+function usePwDrag(onDrop) {
+  const [ghost, setGhost] = useState(null);
+  const [over, setOver] = useState(null);
+  const dropRef = useRef(onDrop);
+  dropRef.current = onDrop;
+  const dragged = useRef(false);
+  const start = (e, payload, icon) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let on = false;
+    dragged.current = false;
+    const target = (ev) => {
+      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      const d = el && el.closest && el.closest("[data-drop]");
+      return d ? d.getAttribute("data-drop") : null;
+    };
+    const move = (ev) => {
+      if (!on && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      on = true;
+      dragged.current = true;
+      if (ev.cancelable) ev.preventDefault();
+      setOver(target(ev));
+      setGhost({ x: ev.clientX, y: ev.clientY, icon });
+    };
+    const up = (ev) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      setGhost(null);
+      setOver(null);
+      if (!on || ev.type === "pointercancel") return;
+      const t = target(ev);
+      if (t) dropRef.current(payload, t);
+      // o clique que vem logo depois de soltar não conta
+      setTimeout(() => (dragged.current = false), 0);
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+  const ghostEl = ghost
+    ? createPortal(
+        <div className="pw-drag-ghost" style={{ left: ghost.x, top: ghost.y }}>
+          {ghost.icon}
+        </div>,
+        document.body
+      )
+    : null;
+  return { start, over, ghostEl, wasDrag: () => dragged.current };
+}
+
+// a bolsa (barra 1–0 + mochila), igual no inventário e no baú
+function BagSlots({ garden, where, hotIcon, hotLabel, drag, sel, hot, hotOn, onSlotClick, caption }) {
+  const slot = (i, bar) => {
+    const s0 = garden.inv[i];
+    const h = heldOf(s0, where, garden);
+    const icon = s0 ? hotIcon(h) : null;
+    const key = `slot:${i}`;
+    return (
+      <button
+        key={i}
+        type="button"
+        data-drop={key}
+        className={`pw-inv-slot ${bar ? "bar" : ""} ${sel === i ? "on" : ""} ${bar && hotOn && hot === i ? "held" : ""} ${drag.over === key ? "over" : ""} ${s0 ? "" : "empty"}`}
+        onPointerDown={(e) => s0 && drag.start(e, { from: "slot", i }, icon)}
+        onClick={() => !drag.wasDrag() && onSlotClick(i, bar)}
+        title={s0 ? hotLabel(h) : ""}
+      >
+        {bar && <span className="pw-inv-hotnum">{i === 9 ? 0 : i + 1}</span>}
+        {icon}
+        {h.id === "item" && h.info.kind === "fish" && <span className="pw-inv-rarity" style={{ background: h.info.fish.color }} />}
+        {h.id === "item" && h.item.n > 1 && <span className="pw-inv-n">{h.item.n}</span>}
+        {h.id === "seed" && <span className="pw-inv-n">{countItem(garden, `seed:${garden.seed}`)}</span>}
+      </button>
+    );
+  };
+  return (
+    <div className="pw-bagslots">
+      <small className="pw-inv-cap">{tx("Mochila")}</small>
+      <div className="pw-inv-grid">{Array.from({ length: INV_SIZE - HOT_SIZE }, (_, k) => slot(HOT_SIZE + k, false))}</div>
+      <div className="pw-inv-hotbar">
+        <small className="pw-inv-cap">{caption}</small>
+        <div className="pw-inv-hotrow">{Array.from({ length: HOT_SIZE }, (_, i) => slot(i, true))}</div>
+      </div>
+    </div>
+  );
+}
+
+function InventoryPanel({ garden, hero, update, onClose, hot, hotOn, where, hotIcon, hotLabel, onPickHot }) {
   useLanguage();
   usePanelKeys(["4", "i"], onClose);
-  const [sel, setSel] = useState("tool:weapon");
-  const dragFrom = useRef(null);
+  const [sel, setSel] = useState(0);
+  const drag = usePwDrag((p, to) => {
+    if (p.from !== "slot" || !to.startsWith("slot:")) return;
+    const j = +to.slice(5);
+    if (j === p.i) return;
+    update((g) => ({ g: moveSlot(g, p.i, j), ok: true }));
+    sfx.play("drop");
+    setSel(j);
+  });
   const heroClass = classFor(hero, hero.cls);
   const ringOrb = garden.ring ? ORBS[garden.ring] : null;
-  // espaços fixos: arma da classe, regador, vara de pesca e anel (com orbe)
-  const TOOLS_FIXED = [
-    { id: "weapon", name: heroClass.itemName || "Arma", icon: <ItemIcon id="weapon" cls={hero.cls} fallback={<span className="pw-inv-icon">{WEAPON_ICON[hero.cls] || "🗡️"}</span>} /> },
-    { id: "can", name: "Regador", icon: <ItemIcon id="can" fallback={<CanIcon />} />, n: `${garden.can}/${CAN_MAX}` },
-    { id: "rod", name: "Vara de pesca", icon: <ItemIcon id="rod" fallback={<span className="pw-inv-icon">🎣</span>} /> },
-    { id: "pick", name: "Picareta", icon: <ItemIcon id="pick" fallback={<span className="pw-inv-icon">⛏️</span>} /> },
-    { id: "axe", name: "Machado", icon: <ItemIcon id="axe" fallback={<span className="pw-inv-icon">🪓</span>} /> },
-    {
-      id: "ring",
-      name: "Anel",
-      icon: <ItemIcon id={ringOrb ? `orb:${ringOrb.id}` : "ring"} fallback={<span className="pw-inv-icon">{ringOrb ? ringOrb.icon : "💍"}</span>} />
-    }
-  ];
-  const isTool = String(sel).startsWith("tool:");
-  const toolId = isTool ? sel.slice(5) : null;
-  const slot = isTool ? null : garden.inv[sel];
-  const info = slot ? itemInfo(slot.id) : null;
+  const isRing = sel === "ring";
+  const slot = isRing ? null : garden.inv[sel];
+  const isTool = isRing || Boolean(slot && String(slot.id).startsWith("tool:"));
+  const toolId = isRing ? "ring" : isTool ? slot.id.slice(5) : null;
+  const info = slot && !isTool ? itemInfo(slot.id) : null;
 
   return (
     <div className="pw-inv" onPointerDown={(e) => e.stopPropagation()}>
       <div className="pw-inv-box">
+        {drag.ghostEl}
         <div className="pw-panel-head">
           <strong>{tx("Inventário")}</strong>
           <span className="pw-coins">🪙 {garden.coins}</span>
@@ -3181,88 +3306,39 @@ function InventoryPanel({ garden, hero, update, onClose, hot, where, hotIcon, ho
               <HeroModel hero={hero} cls={hero.cls} />
             </div>
             <b>{tx(heroClass.name)}</b>
-            <div className="pw-inv-tools">
-              {TOOLS_FIXED.map((t) => (
-                <button key={t.id} type="button" className={`pw-inv-slot tool ${sel === `tool:${t.id}` ? "on" : ""}`} title={tx(t.name)} onClick={() => setSel(`tool:${t.id}`)}>
-                  {t.icon}
-                </button>
-              ))}
+            <div className="pw-inv-equip">
+              <small>{tx("Anel")}</small>
+              <button type="button" className={`pw-inv-slot tool ${isRing ? "on" : ""}`} title={tx("Anel")} onClick={() => setSel("ring")}>
+                <ItemIcon id={ringOrb ? `orb:${ringOrb.id}` : "ring"} fallback={<span className="pw-inv-icon">{ringOrb ? ringOrb.icon : "💍"}</span>} />
+              </button>
             </div>
           </div>
-          <div className="pw-inv-grid">
-            {garden.inv.slice(0, INV_SIZE).map((s, i) => {
-              const it = s ? itemInfo(s.id) : null;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  className={`pw-inv-slot ${sel === i ? "on" : ""}`}
-                  draggable={Boolean(it)}
-                  onDragStart={() => (dragFrom.current = i)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => {
-                    const from = dragFrom.current;
-                    dragFrom.current = null;
-                    if (from === null || from === i) return;
-                    update((g) => ({ g: moveSlot(g, from, i), ok: true }));
-                    setSel(i);
-                  }}
-                  onClick={() => setSel(i)}
-                  title={it ? tx(it.name) : ""}
-                >
-                  {it && (
-                    <ItemIcon
-                      id={s.id}
-                      cls={hero.cls}
-                      fallback={
-                        <>
-                          <span className="pw-inv-icon">{it.icon}</span>
-                          {it.kind === "seed" && <span className="pw-inv-badge">{it.crop.icon}</span>}
-                        </>
-                      }
-                    />
-                  )}
-                  {it && it.kind === "fish" && <span className="pw-inv-rarity" style={{ background: it.fish.color }} />}
-                  {s && s.n > 1 && <span className="pw-inv-n">{s.n}</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {/* barra de itens: clique para escolher; arraste itens do inventário para os 4 espaços da direita */}
-        <div className="pw-inv-hotbar">
-          <small>{tx("Barra de itens")}</small>
-          <div className="pw-inv-hotrow">
-            {Array.from({ length: HOT_LEN }, (_, i) => {
-              const h = heldAt(i, garden, where);
-              const invIdx = i >= HOT_FIXED.length ? i - HOT_FIXED.length : -1;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  className={`pw-inv-slot ${hot === i ? "on" : ""} ${invIdx >= 0 ? "inv" : ""}`}
-                  title={hotLabel(h)}
-                  draggable={invIdx >= 0 && Boolean(garden.inv[invIdx])}
-                  onDragStart={() => (dragFrom.current = invIdx)}
-                  onDragOver={(e) => invIdx >= 0 && e.preventDefault()}
-                  onDrop={() => {
-                    const from = dragFrom.current;
-                    dragFrom.current = null;
-                    if (invIdx < 0 || from === null || from === invIdx) return;
-                    update((g) => ({ g: moveSlot(g, from, invIdx), ok: true }));
-                    sfx.play("drop");
-                  }}
-                  onClick={() => onPickHot(i)}
-                >
-                  <span className="pw-inv-hotnum">{i === 9 ? 0 : i + 1}</span>
-                  {hotIcon(h)}
-                  {h.id === "item" && h.item.n > 1 && <span className="pw-inv-n">{h.item.n}</span>}
-                </button>
-              );
-            })}
-          </div>
+          <BagSlots
+            garden={garden}
+            where={where}
+            hotIcon={hotIcon}
+            hotLabel={hotLabel}
+            drag={drag}
+            sel={sel}
+            hot={hot}
+            hotOn={hotOn}
+            caption={`${tx("Barra de itens")} · ${hotOn ? tx("clique para pôr na mão") : tx("abra a barra (Num8) para trocar")}`}
+            onSlotClick={(i, bar) => {
+              setSel(i);
+              // trocar o que está na mão: só com a barra de itens aberta
+              if (bar && hotOn) onPickHot(i);
+            }}
+          />
         </div>
         <div className="pw-inv-info">
+          {isTool && toolId === "seed" && (
+            <>
+              <b>{tx("Saco de sementes")}</b>
+              <small>
+                {tx("Planta a semente escolhida")}: {tx(CROPS[garden.seed].name)} ({countItem(garden, `seed:${garden.seed}`)}). {tx("Na horta, Q troca a semente. Na madeireira vira a muda de árvore.")}
+              </small>
+            </>
+          )}
           {isTool && toolId === "weapon" && (
             <>
               <b>{tx(heroClass.itemName || "Arma")}</b>
@@ -3332,7 +3408,7 @@ function InventoryPanel({ garden, hero, update, onClose, hot, where, hotIcon, ho
               </div>
             </>
           )}
-          {!isTool &&
+          {!isTool && !isRing &&
             (info ? (
               <>
                 <b>
@@ -3382,7 +3458,7 @@ function InventoryPanel({ garden, hero, update, onClose, hot, where, hotIcon, ho
                 )}
               </>
             ) : (
-              <small>{tx("Espaço vazio. Arraste os itens para organizar.")}</small>
+              <small>{tx("Espaço vazio. Arraste qualquer item (ferramentas também) para cá.")}</small>
             ))}
         </div>
       </div>
@@ -3391,7 +3467,7 @@ function InventoryPanel({ garden, hero, update, onClose, hot, where, hotIcon, ho
 }
 
 /* ---------- baú da casa: guarda até 5 mil itens ---------- */
-function ChestPanel({ garden, update, onClose }) {
+function ChestPanel({ garden, update, onClose, hero, where, hotIcon, hotLabel }) {
   useLanguage();
   usePanelKeys([], onClose);
   const total = chestTotal(garden);
@@ -3404,8 +3480,22 @@ function ChestPanel({ garden, update, onClose }) {
     const r = update((g) => fromChest(g, id, n));
     sfx.play(r.ok ? "pop" : "tick");
   };
+  const drag = usePwDrag((p, to) => {
+    if (p.from === "slot" && to === "chest") return store(p.i);
+    if (p.from === "slot" && to.startsWith("slot:")) {
+      const j = +to.slice(5);
+      if (j !== p.i) update((g) => ({ g: moveSlot(g, p.i, j), ok: true }));
+      sfx.play("drop");
+      return;
+    }
+    if (p.from === "chest" && to.startsWith("slot:")) {
+      const r = update((g) => chestToSlot(g, p.id, +to.slice(5)));
+      sfx.play(r.ok ? "pop" : "tick");
+    }
+  });
   return (
     <div className="pw-inv pw-chest" onPointerDown={(e) => e.stopPropagation()}>
+      {drag.ghostEl}
       <div className="pw-inv-box">
         <div className="pw-panel-head">
           <strong>{tx("Baú")}</strong>
@@ -3418,18 +3508,18 @@ function ChestPanel({ garden, update, onClose }) {
         </div>
         <div className="pw-chest-main">
           <div>
-            <small className="pw-chest-cap">{tx("Inventário: clique para guardar no baú")}</small>
-            <div className="pw-inv-grid">
-              {garden.inv.slice(0, INV_SIZE).map((s, i) => {
-                const it = s ? itemInfo(s.id) : null;
-                return (
-                  <button key={i} type="button" className="pw-inv-slot" disabled={!it} onClick={() => store(i)} title={it ? tx(it.name) : ""}>
-                    {it && <ItemIcon id={s.id} fallback={<span className="pw-inv-icon">{it.icon}</span>} />}
-                    {s && s.n > 1 && <span className="pw-inv-n">{s.n}</span>}
-                  </button>
-                );
-              })}
-            </div>
+            <BagSlots
+              garden={garden}
+              where={where}
+              hotIcon={hotIcon}
+              hotLabel={hotLabel}
+              drag={drag}
+              sel={null}
+              hot={-1}
+              hotOn={false}
+              caption={tx("Barra de itens")}
+              onSlotClick={(i) => garden.inv[i] && store(i)}
+            />
             <div className="pw-chest-btns">
               <button
                 type="button"
@@ -3438,7 +3528,8 @@ function ChestPanel({ garden, update, onClose }) {
                   update((g) => {
                     let cur = g;
                     cur.inv.forEach((s, i) => {
-                      if (s) cur = toChest(cur, i).g;
+                      // "guardar tudo" deixa as ferramentas (dá para guardar uma por uma)
+                      if (s && !String(s.id).startsWith("tool:")) cur = toChest(cur, i).g;
                     });
                     return { g: cur, ok: true };
                   });
@@ -3459,29 +3550,29 @@ function ChestPanel({ garden, update, onClose }) {
               </button>
             </div>
           </div>
-          <div className="pw-shop-list pw-chest-list">
-            {!ids.length && <small className="pw-chest-cap">{tx("O baú está vazio.")}</small>}
-            {ids.map((id) => {
-              const it = itemInfo(id);
-              const n = garden.chest[id];
-              return (
-                <div key={id} className="pw-shop-row">
-                  <span className="pw-shop-icon">
-                    <ItemIcon id={id} fallback={it.icon} />
-                  </span>
-                  <span className="pw-shop-name">
-                    <b>{tx(it.name)}</b>
-                    <small>× {n}</small>
-                  </span>
-                  <button type="button" onClick={() => take(id, 1)}>
-                    {tx("Pegar 1")}
+          <div className="pw-chest-side">
+            <small className="pw-inv-cap">{tx("Baú · arraste daqui para qualquer espaço, ou de lá para cá")}</small>
+            <div className={`pw-chest-grid ${drag.over === "chest" ? "over" : ""}`} data-drop="chest">
+              {!ids.length && <small className="pw-chest-empty">{tx("O baú está vazio. Arraste itens para cá.")}</small>}
+              {ids.map((id) => {
+                const n = garden.chest[id];
+                const h = heldOf({ id, n }, where, garden);
+                const icon = hotIcon(h);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className="pw-inv-slot"
+                    title={`${tx(itemInfo(id).name)} × ${n} · ${tx("clique: pegar tudo")}`}
+                    onPointerDown={(e) => drag.start(e, { from: "chest", id }, icon)}
+                    onClick={() => !drag.wasDrag() && take(id, n)}
+                  >
+                    {icon}
+                    <span className="pw-inv-n">{n > 999 ? "999+" : n}</span>
                   </button>
-                  <button type="button" onClick={() => take(id, n)}>
-                    {tx("Tudo")}
-                  </button>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -3585,6 +3676,72 @@ function ForgePanel({ garden, update, onClose }) {
                 </div>
               );
             })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Alberto, o Anfíbio: troca os tickets do 🎮 Videogame por moedas (10 = 1)
+function TicketPanel({ garden, update, onClose }) {
+  useLanguage();
+  usePanelKeys(["1"], onClose);
+  const [msg, setMsg] = useState(null);
+  const tickets = garden.tickets || 0;
+  const can = Math.floor(tickets / TICKETS_PER_COIN);
+  const trade = (n) => {
+    const r = update((g) => tradeTickets(g, n));
+    if (r.ok) {
+      sfx.play("coin");
+      setMsg(`+🪙 ${n}! ${tx("Croac! Volte sempre!")}`);
+    } else setMsg(tx("Croac... faltam tickets. Jogue mais no Videogame!"));
+  };
+  return (
+    <div className="pw-shop" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="pw-shop-box">
+        <div className="pw-panel-head">
+          <strong>🐸 {tx("Alberto, o Anfíbio")}</strong>
+          <span className="pw-coins">🎟️ {tickets} · 🪙 {garden.coins}</span>
+          <button type="button" onClick={onClose} title={tx("Fechar (Esc)")}>
+            ✕
+          </button>
+        </div>
+        <div className="pw-shop-who">
+          <div className="pw-shop-portrait">
+            <HeroModel hero={FROG.hero} cls={FROG.hero.cls} skinPath={npcSkinPath(FROG.id)} size={0.6} />
+          </div>
+          <p>{msg || tx("Croac! Os tickets que você ganha no Videogame valem moedas comigo: 10 tickets, 1 moeda.")}</p>
+        </div>
+        <div className="pw-shop-list">
+          {[1, 5].map((n) => (
+            <div key={n} className={`pw-shop-row ${can < n ? "dim" : ""}`}>
+              <span className="pw-shop-icon">🎟️</span>
+              <span className="pw-shop-name">
+                <b>
+                  {n * TICKETS_PER_COIN} {tx("tickets")} → 🪙 {n}
+                </b>
+                <small>
+                  {tx("Você tem")} {tickets} {tx("tickets")}
+                </small>
+              </span>
+              <button type="button" disabled={can < n} onClick={() => trade(n)}>
+                {tx("Trocar")}
+              </button>
+            </div>
+          ))}
+          <div className={`pw-shop-row ${can < 1 ? "dim" : ""}`}>
+            <span className="pw-shop-icon">💰</span>
+            <span className="pw-shop-name">
+              <b>{tx("Trocar tudo")}</b>
+              <small>
+                {can * TICKETS_PER_COIN} {tx("tickets")} → 🪙 {can}
+                {tickets % TICKETS_PER_COIN ? ` · ${tx("sobram")} ${tickets % TICKETS_PER_COIN}` : ""}
+              </small>
+            </span>
+            <button type="button" disabled={can < 1} onClick={() => trade(can)}>
+              {tx("Tudo")}
+            </button>
+          </div>
         </div>
       </div>
     </div>

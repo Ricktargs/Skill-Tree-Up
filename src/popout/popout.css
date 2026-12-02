@@ -1,4 +1,8 @@
-/* Janelinha solta no desktop: tudo cresce junto com a janela */
+/* =========================================================
+   Janelinha solta no desktop: a mesma cara da de dentro do programa
+   (cabeçalho pequeno, tempo grande, botõezinhos e a barrinha embaixo).
+   Tudo cresce junto com a janela (zoom calculado no PopoutApp).
+   ========================================================= */
 /* o CSS do programa todo também vem junto no arquivo: aqui manda o da janelinha */
 html.pp-html,
 html.pp-html body,
@@ -10,74 +14,106 @@ html.pp-html #root {
   overflow: hidden !important;
   background: #121927 !important;
 }
-.pp-root {
+html.pp-html body { font-family: 'Segoe UI', system-ui, sans-serif; }
+
+.pp-wait { display: grid; place-items: center; height: 100vh; color: #94a3b8; font-size: 22px; }
+
+.pp-float {
   position: relative;
   box-sizing: border-box;
-  height: 100vh;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 1.5vh;
-  padding: 5vh 6vw 7vh;
-  background: var(--pp-bg, #121927);
-  color: #f8fafc;
-  font-family: 'Segoe UI', system-ui, sans-serif;
-  border: 1px solid var(--pp-border, #334155);
-  user-select: none;
-  -webkit-app-region: drag;
+  gap: 6px;
+  padding: 8px 10px 9px;
+  background: var(--pp-bg);
+  color: #fff;
+  border: 1px solid var(--pp-border);
   overflow: hidden;
-  container-type: size;
+  user-select: none;
+  -webkit-app-region: drag; /* arrasta por qualquer lugar */
 }
-.pp-root.running { border-color: var(--pp-accent); }
-.pp-root.ringing { border-color: #f87171; animation: pp-pulse 0.8s infinite alternate; }
+.pp-float.running { border-color: var(--pp-accent); }
+.pp-float.ringing { border-color: #f87171; animation: pp-pulse 0.8s infinite alternate; }
 @keyframes pp-pulse {
-  to { box-shadow: inset 0 0 0 3px rgba(248, 113, 113, 0.55); }
+  to { box-shadow: inset 0 0 0 2px rgba(248, 113, 113, 0.6); }
 }
-.pp-wait { align-items: center; font-size: 30px; }
+
 .pp-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
-  font-size: max(11px, min(9cqw, 16cqh));
+  font-size: 11.5px;
   font-weight: 700;
   color: #94a3b8;
 }
-.pp-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-body { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pp-time {
-  font-size: max(18px, min(26cqw, 42cqh));
+  font-size: 21.6px;
   font-weight: 900;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  color: #f8fafc;
 }
-.pp-root.ringing .pp-time { color: #f87171; }
-.pp-sub { font-size: max(10px, min(7cqw, 12cqh)); color: #94a3b8; }
-.pp-actions { display: flex; gap: 2cqw; }
-.pp-actions:empty { display: none; }
-.pp-actions button,
-.pp-x {
+.pp-controls { display: flex; gap: 4px; }
+.pp-sub { margin-top: -2px; color: #94a3b8; font-size: 10.5px; font-weight: 600; }
+
+.pp-mini {
   -webkit-app-region: no-drag;
-  border: 1px solid var(--pp-border, #334155);
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--pp-border);
   background: rgba(255, 255, 255, 0.06);
-  color: inherit;
-  border-radius: 8px;
+  color: #e2e8f0;
   font: inherit;
-  font-size: max(11px, min(8cqw, 14cqh));
-  font-weight: 700;
-  padding: 0.3em 0.8em;
+  font-size: 11.5px;
   cursor: pointer;
 }
-.pp-actions button:hover,
-.pp-x:hover { background: rgba(255, 255, 255, 0.14); }
-.pp-actions button.primary { background: var(--pp-accent); border-color: var(--pp-accent); color: #0b0f1a; }
-.pp-x { padding: 0 0.45em; opacity: 0; transition: opacity 0.15s; }
-.pp-root:hover .pp-x { opacity: 0.85; }
+.pp-mini:hover { background: rgba(255, 255, 255, 0.14); }
+.pp-mini.play { background: var(--pp-accent); border-color: var(--pp-accent); color: #fff; }
+.pp-mini.ghost { width: 20px; height: 20px; border: none; background: none; color: #94a3b8; opacity: 0; transition: opacity 0.15s; }
+.pp-float:hover .pp-mini.ghost { opacity: 1; }
+.pp-mini.ghost:hover { color: #fff; }
+
 .pp-bar {
   position: absolute;
   left: 0;
   bottom: 0;
-  height: max(3px, 3cqh);
+  height: 3px;
   background: var(--pp-accent);
-  transition: width 0.25s linear;
+  transition: width 0.3s linear;
 }
-.pp-root.ringing .pp-bar { background: #f87171; }
+
+/* tocando */
+.pp-ring { display: flex; align-items: center; gap: 8px; }
+.pp-bell { font-size: 20px; animation: pp-shake 0.6s infinite; }
+@keyframes pp-shake {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-14deg); }
+  75% { transform: rotate(14deg); }
+}
+.pp-ring-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.pp-ring-text b { color: #f87171; font-size: 14px; }
+.pp-ring-text span { color: #94a3b8; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-btn {
+  -webkit-app-region: no-drag;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--pp-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pp-btn.primary { background: #f87171; border-color: #f87171; color: #fff; }

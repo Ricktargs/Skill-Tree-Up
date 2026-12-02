@@ -132,7 +132,7 @@ function AlarmFloat({ alarm, index, isRinging }) {
                     label: `🖥 ${tx('Fixar fora do programa')}`,
                     onClick: () => {
                       const r = elRef.current ? elRef.current.getBoundingClientRect() : null;
-                      popOut(floatId, r ? { width: Math.max(220, r.width + 40), height: Math.max(110, r.height + 40) } : null);
+                      popOut(floatId, r ? { width: r.width, height: r.height } : null);
                     }
                   }
                 ]

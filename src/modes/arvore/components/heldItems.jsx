@@ -38,7 +38,42 @@ function toolParts(id) {
   out.push([c + 7, r - 9, 3, 2, "#ef4444"]);
   return out;
 }
+// picareta deitada: cabo de madeira saindo da mão para a frente e a cabeça
+// de aço curvada na ponta (uma letra = um quadradinho)
+const PICK_ROWS = [
+  "...................DD.",
+  "..................DLSD",
+  ".................DLSSD",
+  ".................DLSD.",
+  "................DLSSD.",
+  "................DLSD..",
+  "...............DLSSD..",
+  "..............DKKKKD..",
+  "WwwwwwwwwwwwwwwKBBKD..",
+  "WWwwWwwwwWwwwwwKBBKD..",
+  "..............DKKKKD..",
+  "...............DSSSD..",
+  "................DSSD..",
+  "................DSSSD.",
+  ".................DSSD.",
+  ".................DSSSD",
+  "..................DSSD",
+  "...................DD."
+];
+const PICK_COL = { S: "#9ca3af", L: "#f1f5f9", D: "#334155", K: "#475569", B: "#94a3b8", W: "#5a3820", w: "#a0703d" };
+function pickRects() {
+  const x0 = HAND.c - 4;
+  const y0 = HAND.r - 9;
+  const px = [];
+  PICK_ROWS.forEach((row, y) => [...row].forEach((ch, x) => PICK_COL[ch] && px.push([x0 + x, y0 + y, PICK_COL[ch]])));
+  return [
+    ...px.map(([x, y], i) => <rect key={`o${i}`} x={x - 0.5} y={y - 0.5} width={2} height={2} fill={K} />),
+    ...px.map(([x, y, col], i) => <rect key={`f${i}`} x={x} y={y} width={1.02} height={1.02} fill={col} />)
+  ];
+}
+
 function toolRects(id) {
+  if (id === "pick") return pickRects();
   const parts = toolParts(id);
   return [
     ...parts.map(([x, y, w, h], i) => <rect key={`o${i}`} x={x - 0.6} y={y - 0.6} width={w + 1.2} height={h + 1.2} fill={K} />),

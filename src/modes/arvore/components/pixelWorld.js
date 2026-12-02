@@ -334,6 +334,34 @@ function forestRow(g, W, baseY, h, cols, r, P, opt = {}) {
   }
 }
 
+/* ---------------- montanhas lá longe ---------------- */
+// cordilheira em pixel: picos altos, lado da luz mais claro e neve no topo
+function mountainRange(g, W, baseY, peak, cols, r, opt = {}) {
+  const { snow = 0.78, seed = 0 } = opt;
+  const ph = [r() * 6, r() * 6, r() * 6];
+  const hAt = (x) => {
+    const v = 0.5 + 0.28 * Math.sin(x * 0.0061 + ph[0] + seed) + 0.16 * Math.sin(x * 0.0157 + ph[1]) + 0.08 * Math.sin(x * 0.041 + ph[2]);
+    // cristas pontudas
+    const ridge = 1 - Math.abs(Math.sin(x * 0.0093 + seed * 2));
+    return Math.max(0.34, v * 0.7 + ridge * 0.38);
+  };
+  let prev = hAt(-1);
+  for (let x = 0; x < W; x++) {
+    const k = hAt(x);
+    const top = Math.round(baseY - peak * k);
+    const lit = k > prev; // subindo para a direita = lado da luz
+    prev = k;
+    rect(g, x, top, 1, baseY - top + 2, lit ? cols[1] : cols[0]);
+    // risquinhos de rocha
+    if (r() < 0.08) rect(g, x, top + 4 + Math.floor(r() * peak * 0.4), 1, 3, cols[2]);
+    // neve nos picos altos
+    if (k > snow) {
+      const cap = Math.round((k - snow) * peak * 0.9) + 2;
+      rect(g, x, top, 1, cap, lit ? '#f8fafc' : '#dbe4ef');
+    }
+  }
+}
+
 /* ---------------- cidade lá longe (fundo, à esquerda) ---------------- */
 function farCity(g, cx, baseY, P) {
   const wall = '#a9b8cc';
@@ -384,15 +412,14 @@ export function buildFar(kind, season) {
     // floresta lá no fundo, em camadas (mais clara = mais longe)
     const far1 = [shade(P.leaf[1], 0.45), shade(P.leaf[1], 0.38), shade(P.leaf[2], 0.45)];
     const far2 = [shade(P.leaf[1], 0.22), shade(P.leaf[1], 0.18), shade(P.leaf[2], 0.25)];
-    // morro lá longe com a cidade em cima (aparece por cima da floresta)
-    for (let x = 880; x < 1250; x++) {
-      const t = (x - 1065) / 185;
-      const h = Math.round(96 - 22 * Math.sqrt(Math.max(0, 1 - t * t)));
-      rect(g, x, h, 1, 140 - h, shade(P.hill[1], 0.3));
-    }
-    farCity(g, 1065, 86, P);
-    forestRow(g, W, 128, 70, far1, r, P);
-    forestRow(g, W, 150, 64, far2, r, P);
+    // montanhas lá no fundo (duas cordilheiras) e florestas enormes e densas na frente
+    mountainRange(g, W, 165, 150, ['#7f93ad', '#9fb1c8', '#6b7f99'], r, { snow: P.snow ? 0.55 : 0.78, seed: 1 });
+    mountainRange(g, W, 172, 104, ['#62788f', '#7d93ab', '#53677d'], r, { snow: P.snow ? 0.6 : 0.9, seed: 4 });
+    // a árvore gigante da vila aparece atrás da placa "← vila"
+    giantVillageTree(g, Math.round(1050 + FAR * villageSignX(kind)), P);
+    forestRow(g, W, 150, 50, far1, r, P);
+    forestRow(g, W, 166, 58, [shade(P.leaf[1], 0.3), shade(P.leaf[1], 0.26), shade(P.leaf[2], 0.34)], r, P);
+    forestRow(g, W, 182, 64, far2, r, P);
   } else if (kind === 'ilha') {
     for (let i = 0; i < 12; i++) {
       floatIsland(g, 60 + i * (W / 12) + r() * 80, 70 + r() * 90, 26 + r() * 46, P, 0.35);
@@ -407,13 +434,10 @@ export function buildFar(kind, season) {
     for (let y = 152; y < VB; y += 5) {
       for (let x = Math.floor(r() * 12); x < W; x += 14 + Math.floor(r() * 18)) rect(g, x, y, 3 + Math.floor(r() * 5), 1, '#5aa5dc');
     }
-    // a cidade, na terra à esquerda
-    for (let x = 860; x < 1290; x++) {
-      const t = (x - 1075) / 215;
-      const h = Math.round(150 - 12 * Math.sqrt(Math.max(0, 1 - t * t)));
-      rect(g, x, h, 1, 152 - h, shade(P.hill[1], -0.1));
-    }
-    farCity(g, 1075, 140, P);
+    // do outro lado do mar: montanhas e uma floresta enorme e densa
+    mountainRange(g, W, 150, 132, ['#7f93ad', '#9fb1c8', '#6b7f99'], r, { snow: P.snow ? 0.55 : 0.8, seed: 2 });
+    giantVillageTree(g, Math.round(1050 + FAR * villageSignX(kind)), P);
+    forestRow(g, W, 151, 46, [shade(P.leaf[1], 0.3), shade(P.leaf[1], 0.24), shade(P.leaf[2], 0.32)], r, P, { fill: false });
     // ilhota lá longe
     for (let i = 0; i < 4; i++) {
       const x = 200 + i * 520 + r() * 100;
@@ -1191,6 +1215,8 @@ export function buildWorld(kind, season) {
       if (P.snow) rect(g, x - 20, GROUND - 114, 34, 3, '#ffffff');
     });
   }
+  // caminho de terra saindo da placa "← vila" (a árvore gigante fica lá no fundo)
+  villagePath(g, villageSignX(kind));
   signpost(g, TX + 150);
   if (hasWorks(kind)) {
     drawMill(g, P, lights);
@@ -1215,6 +1241,118 @@ export function buildWorld(kind, season) {
   if (LK) drawLake(g, LK, P, r);
   drawTree(g, P, lights);
   return { c, lights };
+}
+
+/* ---------------- caminho até a vila ---------------- */
+function villagePath(g, vx) {
+  for (let x = vx - 120; x < vx + 26; x++) {
+    const fade = Math.min(1, (x - (vx - 120)) / 60);
+    if (((x * 13) % 7) / 7 > fade) continue;
+    rect(g, x, GROUND, 1, 4, '#c9a26b');
+    if ((x * 7) % 11 === 0) px(g, x, GROUND + 1, '#e4c38f');
+    if ((x * 5) % 13 === 0) px(g, x, GROUND + 3, '#a8814e');
+  }
+}
+
+/* ---------------- a árvore gigante da vila, lá no fundo (atrás das florestas) ---------------- */
+// Fica na paisagem de longe, atrás da placa "← vila": enorme, azulada pela distância,
+// com galhos cheios de casinhas acesas, escadas e lanternas.
+function giantVillageTree(g, cx, P) {
+  const haze = (c, k = 0.3) => {
+    // mistura com o azul do céu (parece longe)
+    const n = parseInt(c.slice(1), 16);
+    const mix = (v, t) => Math.round(v + (t - v) * k);
+    const r = mix((n >> 16) & 255, 150);
+    const gg = mix((n >> 8) & 255, 185);
+    const b = mix(n & 255, 215);
+    return `#${((1 << 24) | (r << 16) | (gg << 8) | b).toString(16).slice(1)}`;
+  };
+  const bark = ["#3d2412", "#4e2f17", "#6b4423", "#7d5130", "#946238"].map((c) => haze(c, 0.3));
+  const leaf = [P.leaf[0], P.leaf[1], P.leaf[2]].map((c) => haze(c, 0.36));
+  const base = 172;
+  const top = -110;
+  // raízes enormes
+  for (let k = -1; k <= 1; k += 2) {
+    for (let i = 0; i < 70; i++) {
+      const x = cx + k * (46 + i);
+      const h = Math.round(34 * (1 - i / 70) ** 1.6);
+      rect(g, x, base - h, 1, h + 4, i % 9 === 0 ? bark[0] : bark[2]);
+    }
+  }
+  // tronco (mais largo embaixo), com sombra de um lado e luz do outro
+  for (let y = top; y < base; y++) {
+    const t = (y - top) / (base - top);
+    const hw = Math.round(44 + t * t * 26);
+    for (let k = -hw; k <= hw; k++) {
+      const u = (k + hw) / (2 * hw);
+      const stripe = Math.floor((k + Math.sin(y * 0.05) * 3) / 5) % 3 === 0;
+      px(g, cx + k, y, u < 0.14 ? bark[0] : u < 0.32 ? bark[1] : u > 0.78 ? bark[3] : stripe ? bark[1] : bark[2]);
+    }
+  }
+  // galhos grandes saindo para os lados, com casinhas
+  const branchList = [
+    [-1, 120, 130],
+    [1, 96, 140],
+    [-1, 56, 118],
+    [1, 26, 120],
+    [-1, -14, 96],
+    [1, -50, 92]
+  ];
+  branchList.forEach(([dir, y, len], bi) => {
+    const x0 = cx + dir * 40;
+    for (let k = 0; k < len; k++) {
+      const th = Math.max(3, Math.round(9 - k * 0.05));
+      const yy = y - Math.round(Math.sin((k / len) * 1.2) * 14);
+      rect(g, x0 + dir * k, yy, 1, th, k % 7 === 0 ? bark[1] : bark[3]);
+    }
+    // casinhas (2 por galho)
+    [0.45, 0.85].forEach((f, hi) => {
+      const k = Math.round(len * f);
+      const hx = x0 + dir * k - 9;
+      const hy = y - Math.round(Math.sin(f * 1.2) * 14);
+      const w = 16 + ((bi + hi) % 2) * 4;
+      rect(g, hx, hy - 13, w, 13, haze('#efe4c8', 0.25));
+      const roof = ['#9a3412', '#1e40af', '#15803d', '#854d0e'][(bi + hi) % 4];
+      for (let r2 = 0; r2 < 8; r2++) rect(g, hx - 2 + r2, hy - 13 - r2, w + 4 - r2 * 2, 1, haze(roof, 0.3));
+      rect(g, hx + 3, hy - 10, 3, 3, '#fde68a');
+      rect(g, hx + w - 7, hy - 10, 3, 3, '#fde68a');
+      rect(g, hx + Math.round(w / 2) - 1, hy - 7, 3, 7, haze('#5a3820', 0.3));
+    });
+    // escada até o galho de baixo
+    const lx = x0 + dir * 22;
+    for (let yy = y + 8; yy < y + 34 && yy < base; yy++) {
+      px(g, lx, yy, bark[0]);
+      px(g, lx + 4, yy, bark[0]);
+      if (yy % 4 === 0) rect(g, lx, yy, 5, 1, bark[4]);
+    }
+    // lanterna
+    rect(g, x0 + dir * (len - 10), y + 9, 1, 5, bark[0]);
+    rect(g, x0 + dir * (len - 10) - 1, y + 14, 3, 3, '#fde68a');
+  });
+  // portas e janelinhas no próprio tronco
+  for (let y = base - 34; y < base; y++) {
+    const w = y < base - 22 ? Math.round(Math.sqrt(Math.max(0, 12 ** 2 - (base - 22 - y) ** 2))) : 12;
+    rect(g, cx - w, y, w * 2 + 1, 1, '#f5c56a');
+  }
+  [[-20, 90], [16, 60], [-8, 20], [22, -20], [-18, -60]].forEach(([dx, y]) => {
+    rect(g, cx + dx - 3, y - 3, 7, 7, bark[0]);
+    rect(g, cx + dx - 2, y - 2, 5, 5, '#fde68a');
+  });
+  // copa gigantesca
+  const crown = [];
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI;
+    crown.push([cx + Math.cos(a) * 230 * (0.75 + ((i * 37) % 10) / 40), top + 10 - Math.sin(a) * 120 * (0.8 + ((i * 53) % 10) / 50), 44 + ((i * 17) % 20)]);
+  }
+  crown.forEach(([x, y, r]) => disc(g, x, y, r, leaf[0]));
+  crown.forEach(([x, y, r]) => disc(g, x - 6, y - 8, r * 0.75, leaf[1]));
+  crown.forEach(([x, y, r], i) => i % 2 === 0 && disc(g, x - 12, y - 16, r * 0.42, leaf[2]));
+  disc(g, cx, top - 40, 120, leaf[0]);
+  disc(g, cx - 10, top - 52, 96, leaf[1]);
+  for (let i = 0; i < 9; i++) disc(g, cx - 160 + i * 40, top - 90 + ((i * 7) % 3) * 12, 30, leaf[2]);
+  if (P.snow) for (let i = 0; i < 12; i++) rect(g, cx - 220 + i * 38, top - 130 + ((i * 7) % 4) * 14, 30, 3, '#ffffff');
+  // vaga-lumes / luzinhas na copa
+  for (let i = 0; i < 30; i++) px(g, cx - 200 + ((i * 97) % 400), top - 120 + ((i * 53) % 150), '#fff3b0');
 }
 
 /* ---------------- peças medievais ---------------- */

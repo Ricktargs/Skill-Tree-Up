@@ -214,14 +214,16 @@ function openPopout(id, opts = {}) {
     return true;
   }
   const saved = readPopBounds()[id];
-  const width = Math.round(Math.min(900, Math.max(140, (saved && saved.width) || opts.width || 230)));
-  const height = Math.round(Math.min(700, Math.max(70, (saved && saved.height) || opts.height || 112)));
+  // fixou agora pelo menu: abre do tamanho da janelinha de dentro do programa
+  const fresh = !opts.quiet && opts.width;
+  const width = Math.round(Math.min(900, Math.max(120, (fresh ? opts.width : saved && saved.width) || opts.width || 172)));
+  const height = Math.round(Math.min(700, Math.max(60, (fresh ? opts.height : saved && saved.height) || opts.height || 74)));
   const w = new BrowserWindow({
     width,
     height,
     ...(saved && Number.isFinite(saved.x) ? { x: saved.x, y: saved.y } : {}),
-    minWidth: 140,
-    minHeight: 70,
+    minWidth: 120,
+    minHeight: 60,
     frame: false,
     resizable: true,
     minimizable: false,

@@ -8,6 +8,7 @@ import { useNotesPanelOpen } from '../shared/notesPanel.js';
 import { toggleKanban, useKanbanOpen } from '../shared/kanbanPanel.js';
 import { toggleQuadro, useQuadroOpen } from '../shared/quadroPanel.js';
 import { togglePlanilha, usePlanilhaOpen } from '../shared/planilhaPanel.js';
+import { toggleVideogame, useVideogameOpen } from '../shared/videogamePanel.js';
 import { useNoteWindows } from '../shared/noteWindows.js';
 import { useQuadroRefs } from '../shared/quadroRefs.js';
 import { sfx } from './arvore/lib/sound.js';
@@ -24,6 +25,8 @@ const KanbanPage = lazy(() => import('./neuronios/Kanban.jsx'));
 const QuadroDigital = lazy(() => import('./quadro/QuadroDigital.jsx'));
 // Planilhas (P): parecida com o Google Planilhas
 const Planilhas = lazy(() => import('./planilha/Planilhas.jsx'));
+// Videogame (🎮): joguinhos medievais com o seu personagem
+const Videogame = lazy(() => import('./jogos/Videogame.jsx'));
 // Janelas extras de nota (Shift + clique numa nota)
 const NoteWindows = lazy(() => import('./neuronios/NoteWindows.jsx'));
 // Referências do Quadro (R): flutuam por todo o programa
@@ -39,6 +42,7 @@ export default function ModeRoot() {
   const kanbanOpen = useKanbanOpen();
   const quadroOpen = useQuadroOpen();
   const planilhaOpen = usePlanilhaOpen();
+  const videogameOpen = useVideogameOpen();
   const noteWins = useNoteWindows();
   const quadroRefs = useQuadroRefs();
 
@@ -130,56 +134,47 @@ export default function ModeRoot() {
         </Suspense>
       )}
 
-      <ModeSwitcher mode={mode} kanbanOpen={kanbanOpen} />
+      {videogameOpen && (
+        <Suspense fallback={null}>
+          <Videogame key={profileId} />
+        </Suspense>
+      )}
+
+      <ModeSwitcher mode={mode} kanbanOpen={kanbanOpen} quadroOpen={quadroOpen} planilhaOpen={planilhaOpen} videogameOpen={videogameOpen} />
       <DialogHost />
     </>
   );
 }
 
-function ModeSwitcher({ mode, kanbanOpen }) {
+function ModeSwitcher({ mode, kanbanOpen, quadroOpen, planilhaOpen, videogameOpen }) {
   useLanguage();
   return (
     <nav className={`mode-switcher on-${mode}`} aria-label="Trocar de projeto">
-      {/* K: Kanban (em todos os modos), solto à esquerda da barra */}
-      <button
-        type="button"
-        className={`mode-btn mode-kanban ${kanbanOpen ? 'active' : ''}`}
-        onClick={() => {
-          sfx.play('tick');
-          toggleKanban();
-        }}
-        title={`${tx('Kanban')} (K)`}
-        aria-label={`${tx('Kanban')} (K)`}
-        aria-pressed={kanbanOpen}
-      >
-        K
-      </button>
-      {/* Q: Quadro Digital (tela infinita), saindo do canto do K */}
-      <button
-        type="button"
-        className="mode-quadro"
-        onClick={() => {
-          sfx.play('tick');
-          toggleQuadro();
-        }}
-        title={`${tx('Quadro Digital')} (Q)`}
-        aria-label={tx('Quadro Digital')}
-      >
-        Q
-      </button>
-      {/* P: Planilhas, saindo do canto de baixo do K */}
-      <button
-        type="button"
-        className="mode-planilha"
-        onClick={() => {
-          sfx.play('tick');
-          togglePlanilha();
-        }}
-        title={`${tx('Planilhas')} (P)`}
-        aria-label={tx('Planilhas')}
-      >
-        P
-      </button>
+      {/* Ferramentas (em todos os modos): P Planilhas · K Kanban · Q Quadro Digital.
+          Um grupo próprio à esquerda da barra, com a mesma cara dela;
+          a que estiver aberta fica acesa. */}
+      <div className="mode-tools" role="group" aria-label={tx('Ferramentas')}>
+        {[
+          ['P', 'Planilhas', planilhaOpen, togglePlanilha, 'mode-planilha'],
+          ['K', 'Kanban', kanbanOpen, toggleKanban, 'mode-kanban'],
+          ['Q', 'Quadro Digital', quadroOpen, toggleQuadro, 'mode-quadro']
+        ].map(([key, name, on, toggle, cls]) => (
+          <button
+            key={key}
+            type="button"
+            className={`mode-tool ${cls} ${on ? 'active' : ''}`}
+            onClick={() => {
+              sfx.play('tick');
+              toggle();
+            }}
+            title={`${tx(name)} (${key})`}
+            aria-label={`${tx(name)} (${key})`}
+            aria-pressed={on}
+          >
+            {key}
+          </button>
+        ))}
+      </div>
       {MODES.map((m, i) => (
         <button
           key={m.id}
@@ -192,6 +187,27 @@ function ModeSwitcher({ mode, kanbanOpen }) {
           {tx(m.name)}
         </button>
       ))}
+      {/* Do outro lado, ao lado do Santuário: 🎮 Videogame + dois lugares para o que vier */}
+      <div className="mode-tools mode-tools-right" role="group" aria-label={tx('Diversão')}>
+        <button
+          type="button"
+          className={`mode-tool mode-videogame ${videogameOpen ? 'active' : ''}`}
+          onClick={() => {
+            sfx.play('tick');
+            toggleVideogame();
+          }}
+          title={tx('Videogame: joguinhos com o seu personagem')}
+          aria-label={tx('Videogame')}
+          aria-pressed={videogameOpen}
+        >
+          🎮
+        </button>
+        {[0, 1].map((i) => (
+          <button key={i} type="button" className="mode-tool mode-soon" disabled title={tx('Em breve')} aria-label={tx('Em breve')}>
+            <span aria-hidden="true" />
+          </button>
+        ))}
+      </div>
     </nav>
   );
 }

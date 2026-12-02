@@ -160,33 +160,6 @@ body:has(.ui-dialog-backdrop) .mode-switcher {
   transform: translate(-50%, 12px);
 }
 
-/* K (Kanban): bolinha solta à esquerda da barra — a barra continua
-   centralizada, com Habilidades no meio. Usa a mesma cara da barra
-   (fundo, borda e sombra herdados) em qualquer tema. */
-.mode-switcher .mode-btn.mode-kanban {
-  position: absolute;
-  right: calc(100% + 10px);
-  top: 50%;
-  translate: 0 -50%;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  justify-content: center;
-  border-radius: 50%;
-  font-size: 16px;
-  font-weight: 900;
-  letter-spacing: 0;
-}
-.mode-switcher .mode-btn.mode-kanban:not(.active):not(:hover) {
-  background: inherit;
-}
-.mode-switcher .mode-btn.mode-kanban {
-  border: inherit;
-  box-shadow: inherit;
-  backdrop-filter: inherit;
-  -webkit-backdrop-filter: inherit;
-}
-
 /* =========================================================
    CAMADAS — janelas SEMPRE por cima dos botões dos cantos
    - conteúdo dos modos (mapa, Santuário): até 50
@@ -228,52 +201,75 @@ body:has(.ui-dialog-backdrop) .mode-switcher {
 #root .app-screen.shell-only .top-left-nav-buttons button,
 #root .app-screen.shell-only .top-nav-buttons button { pointer-events: auto; }
 
-/* Q: Quadro Digital — botãozinho saindo do canto de cima à esquerda do K */
-.mode-switcher .mode-quadro {
-  position: absolute;
-  right: calc(100% + 41px);
-  top: calc(50% - 33px);
-  z-index: 1;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.18));
-  background: var(--theme-modal-bg, #121927);
-  color: inherit;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-  transition: transform 0.12s;
-}
-.mode-switcher .mode-quadro:hover { transform: scale(1.12); }
 
-/* P: Planilhas — botãozinho saindo do canto de baixo à esquerda do K */
-.mode-switcher .mode-planilha {
+
+
+
+/* =========================================================
+   FERRAMENTAS: P · K · Q à esquerda da barra, e 🎮 (+ dois lugares
+   para o que vier) à direita, ao lado do Santuário. Os dois grupos têm
+   a mesma cara da barra (fundo, borda, desfoque); a barra continua
+   no meio. No celular os grupos ficam logo acima dela.
+   ========================================================= */
+.mode-switcher .mode-tools {
   position: absolute;
-  right: calc(100% + 41px);
-  top: calc(50% + 11px);
-  z-index: 1;
-  width: 22px;
-  height: 22px;
-  padding: 0;
+  right: calc(100% + 8px);
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: inherit;
+  border: inherit;
+  box-shadow: inherit;
+  backdrop-filter: inherit;
+  -webkit-backdrop-filter: inherit;
+}
+.mode-switcher .mode-tools-right { right: auto; left: calc(100% + 8px); }
+.mode-tool {
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
+  padding: 0;
+  border: none;
   border-radius: 50%;
-  border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.18));
-  background: var(--theme-modal-bg, #121927);
-  color: inherit;
+  background: transparent;
+  color: #cbd5e1;
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 900;
-  line-height: 1;
+  letter-spacing: 0;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-  transition: transform 0.12s;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.1s ease;
 }
-.mode-switcher .mode-planilha:hover { transform: scale(1.12); }
+.mode-tool.mode-videogame { font-size: 15px; }
+/* lugares ainda sem uso: um pontinho apagado */
+.mode-tool.mode-soon { cursor: default; }
+.mode-tool.mode-soon span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.35; }
+.mode-switcher.on-arvore .mode-tool,
+.mode-switcher.on-neuronios .mode-tool { color: #5b5346; }
+.mode-tool:not(:disabled):hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.mode-switcher.on-arvore .mode-tool:not(:disabled):hover,
+.mode-switcher.on-neuronios .mode-tool:not(:disabled):hover { background: rgba(60, 45, 20, 0.08); color: #231f19; }
+.mode-tool:not(:disabled):active { transform: scale(0.94); }
+.mode-tool.active {
+  background: var(--theme-accent, #38bdf8);
+  color: #0b1220;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.mode-switcher.on-arvore .mode-tool.active,
+.mode-switcher.on-neuronios .mode-tool.active { background: #2e6f8e; color: #fbf8f0; }
+/* celular: a barra ocupa quase toda a largura — os dois grupos ficam logo acima dela, lado a lado no meio */
+@media (max-width: 600px) {
+  .mode-switcher .mode-tools {
+    top: auto;
+    right: auto;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    translate: calc(-100% - 4px) 0;
+  }
+  .mode-switcher .mode-tools-right { left: 50%; right: auto; translate: 4px 0; }
+  .mode-tool { width: 30px; height: 30px; font-size: 13px; }
+}
