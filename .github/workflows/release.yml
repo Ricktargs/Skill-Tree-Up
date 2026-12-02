@@ -71,14 +71,24 @@ jobs:
         run: |
           chmod +x gradlew
           set +e
-          ./gradlew assembleRelease --no-daemon -PorbeVersionCode=${{ github.run_number }} -PorbeVersionName=${{ steps.ver.outputs.name }} 2>&1 | tee gradle.log
-          status=${PIPESTATUS[0]}
+          # até 3 tentativas: às vezes o download do Gradle/dependências falha por instabilidade da rede
+          for tentativa in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon -PorbeVersionCode=${{ github.run_number }} -PorbeVersionName=${{ steps.ver.outputs.name }} 2>&1 | tee gradle.log
+            status=${PIPESTATUS[0]}
+            [ "$status" -eq 0 ] && break
+            echo "::warning::Gradle falhou (tentativa $tentativa de 3)"
+            sleep 20
+          done
           set -e
           if [ "$status" -ne 0 ]; then
             echo "=== ERRO GRADLE (últimas 100 linhas) ==="
             tail -100 gradle.log
-            # mostra o motivo nas anotações do GitHub
-            grep -A12 "What went wrong" gradle.log | head -14 | while IFS= read -r l; do echo "::error::$l"; done
+            # mostra o motivo nas anotações do GitHub (ou as últimas linhas, se não tiver o "What went wrong")
+            if grep -q "What went wrong" gradle.log; then
+              grep -A12 "What went wrong" gradle.log | head -14 | while IFS= read -r l; do echo "::error::$l"; done
+            else
+              tail -15 gradle.log | while IFS= read -r l; do echo "::error::$l"; done
+            fi
             exit "$status"
           fi
           cp app/build/outputs/apk/release/app-release.apk ../ORBE-G-Android.apk
