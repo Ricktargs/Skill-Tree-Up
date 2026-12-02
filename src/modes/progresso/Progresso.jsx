@@ -1,0 +1,486 @@
+// =========================================================
+// 🏆 CONQUISTAS e 📈 ESTATÍSTICAS
+// Conquistas: medalhas com meta, progresso e prêmio em 🎟️ tickets.
+// Estatísticas: foco, Pomodoros, tarefas, níveis, flashcards e XP por dia,
+// sequência de dias, mapa de atividade e XP por categoria.
+// =========================================================
+import React, { useEffect, useMemo, useState } from 'react';
+import './progresso.css';
+import { useProgressPanel, setProgressPanel } from '../../shared/progressPanel.js';
+import { GROUPS, ROMAN, TOTAL_TIERS, achievementsState, checkAchievements, tierColor } from './achievements.js';
+import { dayKey, lifetime, readProfile } from '../../shared/activity.js';
+import { ENERGY_MAX, useEnergy } from '../../shared/rewards.js';
+import { loadGarden } from '../arvore/lib/garden.js';
+import { sfx } from '../arvore/lib/sound.js';
+
+const fmtMin = (m) => {
+  const h = Math.floor(m / 60);
+  const r = Math.round(m % 60);
+  return h ? `${h}h${r ? ` ${r}min` : ''}` : `${r}min`;
+};
+const fmtNum = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)} mil` : String(Math.round(n)));
+const click = () => {
+  try {
+    sfx.play('tick');
+  } catch {
+    /* sem som */
+  }
+};
+
+// atualiza quando algo muda (atividade, Santuário)
+function useTick() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const on = () => setN((x) => x + 1);
+    window.addEventListener('orbe-activity-changed', on);
+    window.addEventListener('orbe-garden-changed', on);
+    return () => {
+      window.removeEventListener('orbe-activity-changed', on);
+      window.removeEventListener('orbe-garden-changed', on);
+    };
+  }, []);
+  return n;
+}
+
+// dica que segue o mouse (gráficos e mapa)
+function useTip() {
+  const [tip, setTip] = useState(null);
+  const bind = (text) => ({
+    onMouseEnter: (e) => setTip({ x: e.clientX, y: e.clientY, text }),
+    onMouseMove: (e) => setTip({ x: e.clientX, y: e.clientY, text }),
+    onMouseLeave: () => setTip(null),
+    onFocus: (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      setTip({ x: r.left + r.width / 2, y: r.top, text });
+    },
+    onBlur: () => setTip(null),
+    tabIndex: 0,
+    'aria-label': text
+  });
+  const el = tip ? (
+    <div className="pg-tip" style={{ left: tip.x, top: tip.y }}>
+      {tip.text}
+    </div>
+  ) : null;
+  return [bind, el];
+}
+
+/* ====================== 🏆 CONQUISTAS ====================== */
+// estrelas do nível: ★ alcançado, ☆ falta
+function Stars({ a }) {
+  return (
+    <span className="pg-stars" aria-label={`nível ${a.reached} de ${a.tiers.length}`}>
+      {a.tiers.map((t) => (
+        <i key={t.i} className={t.at ? 'on' : ''} title={`${ROMAN[t.i]} · ${t.at ? 'desbloqueado' : 'falta'} · 🎟️ +${t.tickets}`}>
+          {t.at ? '★' : '☆'}
+        </i>
+      ))}
+    </span>
+  );
+}
+function Medal({ a, small }) {
+  const tier = tierColor(a.reached, a.tiers.length);
+  return (
+    <span className={`pg-medal tier-${tier} ${a.reached ? 'on' : ''} ${small ? 'small' : ''}`} aria-hidden="true">
+      <span>{a.icon}</span>
+      {a.reached > 0 ? <em>{ROMAN[a.reached - 1]}</em> : <i>🔒</i>}
+    </span>
+  );
+}
+function Conquistas() {
+  const tick = useTick();
+  const [filter, setFilter] = useState('todas');
+  useEffect(() => {
+    checkAchievements();
+  }, []);
+  const { list } = useMemo(() => achievementsState(), [tick]);
+  const tiersDone = list.reduce((n, a) => n + a.reached, 0);
+  const earned = list.reduce((n, a) => n + a.tiers.filter((t) => t.at).reduce((m, t) => m + t.tickets, 0), 0);
+  const complete = list.filter((a) => a.complete).length;
+  const almost = list
+    .filter((a) => a.next && a.pct > 0)
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, 3);
+  const shown = list.filter((a) => (filter === 'todas' ? true : filter === 'feitas' ? a.reached > 0 : filter === 'faltam' ? !a.complete : a.group === filter));
+  return (
+    <>
+      <div className="pg-summary">
+        <div className="pg-summary-main">
+          <b>
+            {tiersDone} <small>de {TOTAL_TIERS} níveis</small>
+          </b>
+          <span>
+            {complete} de {list.length} conquistas completas
+          </span>
+          <div className="pg-bar big">
+            <div style={{ width: `${(tiersDone / TOTAL_TIERS) * 100}%` }} />
+          </div>
+        </div>
+        <div className="pg-summary-side">
+          <span>🎟️ {fmtNum(earned)}</span>
+          <small>tickets ganhos com conquistas</small>
+        </div>
+      </div>
+
+      {almost.length > 0 && (
+        <section className="pg-section">
+          <h4>✨ Quase lá</h4>
+          <div className="pg-almost">
+            {almost.map((a) => (
+              <div key={a.id} className="pg-almost-item">
+                <Medal a={a} small />
+                <div>
+                  <b>
+                    {a.name} {ROMAN[a.next.i]}
+                  </b>
+                  <small>{a.nextDesc}</small>
+                  <div className="pg-bar">
+                    <div style={{ width: `${a.pct * 100}%` }} />
+                  </div>
+                  <small className="pg-val">
+                    {a.progressText} · 🎟️ +{a.next.tickets}
+                  </small>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="pg-chips" role="tablist">
+        {[['todas', '', 'Todas'], ['feitas', '🏅', 'Com nível'], ['faltam', '🔒', 'Faltam'], ...GROUPS].map(([id, icon, name]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={filter === id}
+            className={`pg-chip ${filter === id ? 'on' : ''}`}
+            onClick={() => {
+              click();
+              setFilter(id);
+            }}
+          >
+            {icon} {name}
+          </button>
+        ))}
+      </div>
+
+      <div className="pg-grid">
+        {shown.map((a) => (
+          <div key={a.id} className={`pg-ach ${a.reached ? 'on' : ''} ${a.complete ? 'complete' : ''} tier-${tierColor(a.reached, a.tiers.length)}`}>
+            <Medal a={a} />
+            <b>
+              {a.name}
+              {a.reached > 0 ? ` ${ROMAN[a.reached - 1]}` : ''}
+            </b>
+            <Stars a={a} />
+            <small>{a.complete ? `Completa! ${a.nextDesc}` : `Próximo (${ROMAN[a.next.i]}): ${a.nextDesc}`}</small>
+            {a.complete ? (
+              <span className="pg-ach-done">🏅 {new Date(a.lastAt).toLocaleDateString()}</span>
+            ) : (
+              <>
+                <div className="pg-bar">
+                  <div style={{ width: `${a.pct * 100}%` }} />
+                </div>
+                <span className="pg-val">{a.progressText}</span>
+              </>
+            )}
+            {!a.complete && <span className="pg-ach-prize">🎟️ +{a.next.tickets}</span>}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/* ====================== 📈 ESTATÍSTICAS ====================== */
+const PERIODS = [
+  [7, '7 dias'],
+  [14, '14 dias'],
+  [30, '30 dias'],
+  [90, '90 dias'],
+  [182, '182 dias'],
+  ['all', 'Tudo']
+];
+function lastDays(n, from = new Date()) {
+  const out = [];
+  const d = new Date(from);
+  d.setHours(12, 0, 0, 0);
+  for (let i = n - 1; i >= 0; i--) {
+    const x = new Date(d);
+    x.setDate(d.getDate() - i);
+    out.push(x);
+  }
+  return out;
+}
+const sumOver = (days, list, f) => list.reduce((n, d) => n + ((days[dayKey(d)] || {})[f] || 0), 0);
+const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+
+function Bars({ days, list, field, title, unit, bind }) {
+  // períodos longos: soma por semana (mais de 60 dias) ou por mês (mais de 400)
+  const size = list.length > 400 ? 30 : list.length > 60 ? 7 : 1;
+  const buckets = [];
+  for (let end = list.length; end > 0; end -= size) buckets.unshift(list.slice(Math.max(0, end - size), end));
+  const vals = buckets.map((b) => b.reduce((n, d) => n + ((days[dayKey(d)] || {})[field] || 0), 0));
+  const max = Math.max(1, ...vals);
+  const total = vals.reduce((a, b) => a + b, 0);
+  const labelEvery = buckets.length > 14 ? Math.ceil(buckets.length / 7) : 1;
+  const per = size === 30 ? 'por mês' : size === 7 ? 'por semana' : 'por dia';
+  const short = (d) => (size === 30 ? d.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }) : `${d.getDate()}/${d.getMonth() + 1}`);
+  return (
+    <section className="pg-card pg-chart">
+      <header>
+        <h4>{title.replace('por dia', per)}</h4>
+        <span>{unit === 'min' ? fmtMin(total) : `${fmtNum(total)} ${unit}`} no período</span>
+      </header>
+      <div className="pg-bars" role="img" aria-label={`${title}: ${total} ${unit}`}>
+        {buckets.map((b, i) => {
+          const v = vals[i];
+          const d = b[0];
+          const when =
+            size === 1
+              ? d.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: '2-digit' })
+              : `${d.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })} – ${b[b.length - 1].toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })}`;
+          const text = `${when} · ${unit === 'min' ? fmtMin(v) : `${v} ${unit}`}`;
+          return (
+            <div key={i} className="pg-bar-col" {...bind(text)}>
+              <div className={`pg-bar-v ${v ? '' : 'zero'}`} style={{ height: `${v ? Math.max(4, (v / max) * 100) : 0}%` }} />
+              <small>{i % labelEvery === 0 || i === buckets.length - 1 ? (size === 1 && buckets.length <= 7 ? WEEK[d.getDay()] : short(d)) : ''}</small>
+            </div>
+          );
+        })}
+      </div>
+      <div className="pg-axis">
+        <span>máx. {unit === 'min' ? fmtMin(max) : max}</span>
+      </div>
+    </section>
+  );
+}
+
+function Heatmap({ days, bind }) {
+  // últimas 17 semanas, colunas = semanas, linhas = dias (dom → sáb)
+  const end = new Date();
+  end.setHours(12, 0, 0, 0);
+  const start = new Date(end);
+  start.setDate(end.getDate() - 7 * 16 - end.getDay());
+  const cols = [];
+  for (let w = 0; w < 17; w++) {
+    const col = [];
+    for (let k = 0; k < 7; k++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + w * 7 + k);
+      col.push(d);
+    }
+    cols.push(col);
+  }
+  const score = (o) => (o ? (o.focus || 0) / 25 + (o.tasks || 0) + (o.levels || 0) * 2 + (o.flash || 0) + (o.lists || 0) : 0);
+  const step = (s) => (s <= 0 ? 0 : s < 2 ? 1 : s < 4 ? 2 : s < 7 ? 3 : 4);
+  return (
+    <section className="pg-card">
+      <header>
+        <h4>🗓️ Mapa de atividade</h4>
+        <span>últimas 17 semanas</span>
+      </header>
+      <div className="pg-heat">
+        <div className="pg-heat-days">
+          {['', 'seg', '', 'qua', '', 'sex', ''].map((t, i) => (
+            <small key={i}>{t}</small>
+          ))}
+        </div>
+        {cols.map((col, w) => (
+          <div key={w} className="pg-heat-col">
+            {col.map((d) => {
+              const future = d > end;
+              const o = days[dayKey(d)];
+              const lv = step(score(o));
+              const text = `${d.toLocaleDateString()} · ${o ? [o.focus ? fmtMin(o.focus) + ' de foco' : '', o.tasks ? `${o.tasks} tarefa(s)` : '', o.levels ? `${o.levels} nível(is)` : '', o.flash ? `${o.flash} flashcards` : ''].filter(Boolean).join(' · ') || 'nada' : 'nada'}`;
+              return <i key={dayKey(d)} className={`pg-heat-cell l${lv} ${future ? 'future' : ''}`} {...(future ? {} : bind(text))} />;
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="pg-heat-legend">
+        <small>menos</small>
+        {[0, 1, 2, 3, 4].map((l) => (
+          <i key={l} className={`pg-heat-cell l${l}`} />
+        ))}
+        <small>mais</small>
+      </div>
+    </section>
+  );
+}
+
+function Estatisticas() {
+  const tick = useTick();
+  const [period, setPeriod] = useState(7);
+  const [bind, tipEl] = useTip();
+  const energy = useEnergy();
+  const life = useMemo(() => lifetime(), [tick]);
+  const g = useMemo(() => loadGarden(), [tick]);
+  const days = life.days;
+  // "Tudo": do primeiro dia com algo registrado até hoje
+  const firstKey = Object.keys(days).sort()[0];
+  const allN = firstKey ? Math.max(7, Math.round((Date.now() - new Date(`${firstKey}T12:00:00`)) / 86400000) + 1) : 7;
+  const n = period === 'all' ? allN : period;
+  const list = lastDays(n);
+  const prev = period === 'all' ? [] : lastDays(n, new Date(Date.now() - n * 86400000));
+  const KPIS = [
+    ['focus', '⏱️', 'Foco', (v) => fmtMin(v)],
+    ['pomos', '🍅', 'Pomodoros', fmtNum],
+    ['tasks', '✅', 'Tarefas', fmtNum],
+    ['levels', '⬆️', 'Níveis', fmtNum],
+    ['flash', '🎴', 'Flashcards', fmtNum],
+    ['xp', '✨', 'XP ganho', fmtNum],
+    ['diamonds', '💎', 'Diamantes', fmtNum]
+  ];
+  // XP por categoria no período
+  const cats = {};
+  list.forEach((d) => {
+    const o = days[dayKey(d)];
+    if (o && o.cat) Object.entries(o.cat).forEach(([c, v]) => (cats[c] = (cats[c] || 0) + v));
+  });
+  const catList = Object.entries(cats)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8);
+  const catMax = Math.max(1, ...catList.map((c) => c[1]));
+  const empty = !Object.keys(days).length;
+  return (
+    <>
+      {tipEl}
+      <div className="pg-chips" role="tablist">
+        {PERIODS.map(([n, name]) => (
+          <button
+            key={n}
+            type="button"
+            role="tab"
+            aria-selected={period === n}
+            className={`pg-chip ${period === n ? 'on' : ''}`}
+            onClick={() => {
+              click();
+              setPeriod(n);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {empty && <p className="pg-empty">Os números aparecem conforme você usa: termine Pomodoros, tarefas, níveis e flashcards.</p>}
+
+      <div className="pg-kpis">
+        {KPIS.map(([f, icon, name, fmt]) => {
+          const v = sumOver(days, list, f);
+          const p = sumOver(days, prev, f);
+          const diff = p ? Math.round(((v - p) / p) * 100) : null;
+          return (
+            <div key={f} className="pg-kpi">
+              <small>
+                {icon} {name}
+              </small>
+              <b>{fmt(v)}</b>
+              <span className={`pg-delta ${diff === null ? '' : diff >= 0 ? 'up' : 'down'}`}>
+                {period === 'all' ? (v ? 'desde o começo' : '—') : diff === null ? (v ? 'novo no período' : '—') : `${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}% vs. antes`}
+              </span>
+            </div>
+          );
+        })}
+        <div className="pg-kpi streak">
+          <small>🔥 Sequência</small>
+          <b>
+            {life.current} {life.current === 1 ? 'dia' : 'dias'}
+          </b>
+          <span className="pg-delta">melhor: {life.best} · {life.activeDays} dias ativos</span>
+        </div>
+      </div>
+
+      <div className="pg-two">
+        <Bars days={days} list={list} field="focus" title="⏱️ Minutos de foco por dia" unit="min" bind={bind} />
+        <Bars days={days} list={list} field="tasks" title="✅ Tarefas por dia" unit="tarefas" bind={bind} />
+      </div>
+
+      <Heatmap days={days} bind={bind} />
+
+      <div className="pg-two">
+        <section className="pg-card">
+          <header>
+            <h4>✨ XP por categoria</h4>
+            <span>no período</span>
+          </header>
+          {!catList.length && <p className="pg-empty small">Sem XP neste período.</p>}
+          <div className="pg-hbars">
+            {catList.map(([c, v]) => (
+              <div key={c} className="pg-hbar" {...bind(`${c} · ${fmtNum(v)} XP`)}>
+                <span className="pg-hbar-name">{c}</span>
+                <div className="pg-hbar-track">
+                  <div style={{ width: `${(v / catMax) * 100}%` }} />
+                </div>
+                <span className="pg-hbar-val">{fmtNum(v)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="pg-card">
+          <header>
+            <h4>🎒 Agora</h4>
+            <span>sua bolsa</span>
+          </header>
+          <div className="pg-now">
+            <div>
+              <small>⚡ Energia</small>
+              <b>
+                {energy} / {ENERGY_MAX}
+              </b>
+              <div className="pg-bar energy">
+                <div style={{ width: `${(energy / ENERGY_MAX) * 100}%` }} />
+              </div>
+            </div>
+            <div>
+              <small>🎟️ Tickets</small>
+              <b>{fmtNum(g.tickets || 0)}</b>
+            </div>
+            <div>
+              <small>🪙 Moedas</small>
+              <b>{fmtNum(g.coins || 0)}</b>
+            </div>
+            <div>
+              <small>💎 Diamantes</small>
+              <b>{fmtNum(Number(readProfile().diamonds) || 0)}</b>
+              <span className="pg-delta">{fmtNum(life.totals.diamonds)} ganhos · {fmtNum(life.totals.diamondsSpent)} gastos</span>
+            </div>
+            <div>
+              <small>🎮 Partidas</small>
+              <b>{fmtNum(life.totals.games)}</b>
+            </div>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+/* ====================== janela ====================== */
+export default function Progresso() {
+  const kind = useProgressPanel();
+  if (!kind) return null;
+  const isAch = kind === 'conquistas';
+  return (
+    <div className="pg-root" role="dialog" aria-label={isAch ? 'Conquistas' : 'Estatísticas'} onPointerDown={(e) => e.target === e.currentTarget && setProgressPanel(null)}>
+      <div className="pg-win">
+        <header className="pg-top">
+          <span className="pg-title">{isAch ? '🏆 Conquistas' : '📈 Estatísticas'}</span>
+          <div className="pg-switch">
+            <button type="button" className={isAch ? 'on' : ''} onClick={() => (click(), setProgressPanel('conquistas'))}>
+              🏆 Conquistas
+            </button>
+            <button type="button" className={!isAch ? 'on' : ''} onClick={() => (click(), setProgressPanel('estatisticas'))}>
+              📈 Estatísticas
+            </button>
+          </div>
+          <button type="button" className="pg-close nr-window-close" title="Fechar (Esc)" aria-label="Fechar" onClick={() => setProgressPanel(null)}>
+            ✕
+          </button>
+        </header>
+        <div className="pg-body">{isAch ? <Conquistas /> : <Estatisticas />}</div>
+      </div>
+    </div>
+  );
+}

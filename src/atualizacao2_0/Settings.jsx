@@ -8,6 +8,7 @@ import { useSoundSettings, setSoundSettings, sfx } from '../modes/arvore/lib/sou
 import { isDesktopApp, useDesktopSettings } from '../shared/desktop.js';
 import { APP_VERSION, DOWNLOADS, IS_IOS_HOME, PLATFORM, PLATFORM_LABEL, RELEASES_PAGE, checkForUpdate, downloadFor, hasUpdate, installUpdate, openDownload, useUpdate, visitorSystem } from '../shared/updater.js';
 import { startTutorial } from '../shared/tutorial.js';
+import { autoSnapshot, daysSince, hasDesktopFolder, lastAutoAt, lastBackupAt, listSnapshots, openDesktopFolder, readSnapshot } from '../shared/autoBackup.js';
 import { useNeuronios } from '../modes/neuronios/store.js';
 
 // Interruptor no padrão das Configurações
@@ -59,6 +60,101 @@ const SECTIONS = [
 // Clicar numa categoria abre uma janela menor por cima, com as opções.
 // Todas as categorias aparecem em qualquer modo.
 // =========================================================
+// cópias automáticas (uma por dia, sozinhas) + quando foi o último backup em arquivo
+function AutoBackupRow({ onRestore, click }) {
+  const [list, setList] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [show, setShow] = useState(false);
+  const load = () => listSnapshots().then(setList);
+  useEffect(() => {
+    load();
+  }, []);
+  const ago = (t) => {
+    const d = daysSince(t);
+    if (d === null) return tx('nunca');
+    if (d === 0) return tx('hoje');
+    if (d === 1) return tx('ontem');
+    return tx('há {n} dias', { n: d });
+  };
+  const fmt = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+  return (
+    <div className="st-autobk">
+      <div className="st-autobk-head">
+        <span aria-hidden="true">🛟</span>
+        <div>
+          <strong>{tx('Cópias automáticas')}</strong>
+          <small>
+            {tx('Uma por dia, sozinhas')}
+            {hasDesktopFolder() ? ` · ${tx('também em Documentos/ORBE-G')}` : ''} · {tx('última')}: {ago(lastAutoAt())} · {tx('backup em arquivo')}: {ago(lastBackupAt())}
+          </small>
+        </div>
+        <button
+          type="button"
+          className="st-btn"
+          disabled={busy}
+          onClick={async () => {
+            click();
+            setBusy(true);
+            try {
+              await autoSnapshot({ force: true });
+              await load();
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? '⏳' : `➕ ${tx('Fazer cópia agora')}`}
+        </button>
+        <button
+          type="button"
+          className="st-btn"
+          onClick={() => {
+            click();
+            setShow((v) => !v);
+          }}
+        >
+          {show ? tx('Esconder') : `${tx('Ver cópias')} (${list.length})`}
+        </button>
+        {hasDesktopFolder() && (
+          <button
+            type="button"
+            className="st-btn"
+            onClick={() => {
+              click();
+              openDesktopFolder();
+            }}
+          >
+            📂 {tx('Abrir pasta')}
+          </button>
+        )}
+      </div>
+      {show && (
+        <div className="st-autobk-list">
+          {!list.length && <small>{tx('Ainda não tem cópia automática. A primeira é feita uns segundos depois de abrir o programa.')}</small>}
+          {list.map((c) => (
+            <div key={c.key} className="st-autobk-item">
+              <span>
+                {c.date.toLocaleString()} · {fmt(c.size)}
+              </span>
+              <button
+                type="button"
+                className="st-btn"
+                onClick={async () => {
+                  click();
+                  const bytes = await readSnapshot(c.key);
+                  if (bytes && onRestore) onRestore(bytes, c.date.toLocaleString());
+                }}
+              >
+                ↩ {tx('Restaurar')}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SettingsModal({
   isOpen,
   onClose,
@@ -75,6 +171,7 @@ export function SettingsModal({
   onOpenCommands,
   onExport,
   onImport,
+  onRestoreBytes,
   backupBusy = false
 }) {
   const { lang, setLanguage } = useLanguage();
@@ -651,6 +748,7 @@ export function SettingsModal({
             </button>
           </div>
         </div>
+        <AutoBackupRow onRestore={onRestoreBytes} click={click} />
 
         <div className="st-tiles">
           {SECTIONS.map(([id, icon, name]) => (

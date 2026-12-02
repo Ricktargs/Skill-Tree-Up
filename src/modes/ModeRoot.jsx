@@ -9,6 +9,7 @@ import { toggleKanban, useKanbanOpen } from '../shared/kanbanPanel.js';
 import { toggleQuadro, useQuadroOpen } from '../shared/quadroPanel.js';
 import { togglePlanilha, usePlanilhaOpen } from '../shared/planilhaPanel.js';
 import { toggleVideogame, useVideogameOpen } from '../shared/videogamePanel.js';
+import { toggleProgressPanel, useProgressPanel } from '../shared/progressPanel.js';
 import { useNoteWindows } from '../shared/noteWindows.js';
 import { useQuadroRefs } from '../shared/quadroRefs.js';
 import { sfx } from './arvore/lib/sound.js';
@@ -27,6 +28,8 @@ const QuadroDigital = lazy(() => import('./quadro/QuadroDigital.jsx'));
 const Planilhas = lazy(() => import('./planilha/Planilhas.jsx'));
 // Videogame (🎮): joguinhos medievais com o seu personagem
 const Videogame = lazy(() => import('./jogos/Videogame.jsx'));
+// 🏆 Conquistas e 📈 Estatísticas
+const Progresso = lazy(() => import('./progresso/Progresso.jsx'));
 // Janelas extras de nota (Shift + clique numa nota)
 const NoteWindows = lazy(() => import('./neuronios/NoteWindows.jsx'));
 // Referências do Quadro (R): flutuam por todo o programa
@@ -43,6 +46,7 @@ export default function ModeRoot() {
   const quadroOpen = useQuadroOpen();
   const planilhaOpen = usePlanilhaOpen();
   const videogameOpen = useVideogameOpen();
+  const progressPanel = useProgressPanel();
   const noteWins = useNoteWindows();
   const quadroRefs = useQuadroRefs();
 
@@ -62,6 +66,11 @@ export default function ModeRoot() {
       );
     }, 1500);
     return () => clearTimeout(t);
+  }, []);
+
+  // 🏆 conquistas: confere sozinho quando algo muda (desbloqueia e dá tickets)
+  useEffect(() => {
+    import('./progresso/achievements.js').then((m) => m.installAchievementWatcher()).catch(() => {});
   }, []);
 
   // Alt+1 / Alt+2 / Alt+3 trocam de modo (Neurônios, Habilidades, Santuário)
@@ -140,13 +149,19 @@ export default function ModeRoot() {
         </Suspense>
       )}
 
-      <ModeSwitcher mode={mode} kanbanOpen={kanbanOpen} quadroOpen={quadroOpen} planilhaOpen={planilhaOpen} videogameOpen={videogameOpen} />
+      {progressPanel && (
+        <Suspense fallback={null}>
+          <Progresso key={profileId} />
+        </Suspense>
+      )}
+
+      <ModeSwitcher mode={mode} kanbanOpen={kanbanOpen} quadroOpen={quadroOpen} planilhaOpen={planilhaOpen} videogameOpen={videogameOpen} progressPanel={progressPanel} />
       <DialogHost />
     </>
   );
 }
 
-function ModeSwitcher({ mode, kanbanOpen, quadroOpen, planilhaOpen, videogameOpen }) {
+function ModeSwitcher({ mode, kanbanOpen, quadroOpen, planilhaOpen, videogameOpen, progressPanel }) {
   useLanguage();
   return (
     <nav className={`mode-switcher on-${mode}`} aria-label="Trocar de projeto">
@@ -202,9 +217,23 @@ function ModeSwitcher({ mode, kanbanOpen, quadroOpen, planilhaOpen, videogameOpe
         >
           🎮
         </button>
-        {[0, 1].map((i) => (
-          <button key={i} type="button" className="mode-tool mode-soon" disabled title={tx('Em breve')} aria-label={tx('Em breve')}>
-            <span aria-hidden="true" />
+        {[
+          ['conquistas', '🏆', 'Conquistas'],
+          ['estatisticas', '📈', 'Estatísticas']
+        ].map(([id, icon, name]) => (
+          <button
+            key={id}
+            type="button"
+            className={`mode-tool mode-progress ${progressPanel === id ? 'active' : ''}`}
+            onClick={() => {
+              sfx.play('tick');
+              toggleProgressPanel(id);
+            }}
+            title={tx(name)}
+            aria-label={tx(name)}
+            aria-pressed={progressPanel === id}
+          >
+            {icon}
           </button>
         ))}
       </div>

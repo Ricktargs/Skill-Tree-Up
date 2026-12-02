@@ -1,23 +1,40 @@
-/* Botões de tamanho da janela (Pequena · Grande · Tela cheia) */
+/* Botões de tamanho da janela (Pequena · Grande · Tela cheia)
+   Usados no Kanban, notas, Planilhas e Quadro. Cada janela tem suas
+   próprias cores; quando uma não define, valem as do tema (sem o botão
+   "cru" do navegador, com contorno branco). */
 .win-sizes {
   flex-shrink: 0;
   display: inline-flex;
   gap: 1px;
   padding: 2px;
+  border: 0;
   border-radius: 9px;
-  background: var(--wash);
+  background: var(--wash, color-mix(in srgb, currentColor 9%, transparent));
 }
-.win-size {
+.win-sizes .win-size {
+  -webkit-appearance: none;
+  appearance: none;
   display: grid;
   place-items: center;
   width: 28px;
   height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
   border-radius: 7px;
-  border: none;
+  outline: none;
   background: none;
-  color: var(--muted);
+  box-shadow: none;
+  color: var(--muted, color-mix(in srgb, currentColor 60%, transparent));
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.win-size:hover { color: var(--text); }
-.win-size.on { background: var(--surface); color: var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.win-sizes .win-size:hover { color: var(--text, currentColor); background: color-mix(in srgb, currentColor 8%, transparent); }
+.win-sizes .win-size:focus-visible { box-shadow: 0 0 0 2px var(--accent, var(--theme-accent, #38bdf8)); }
+.win-sizes .win-size.on {
+  background: var(--surface, color-mix(in srgb, currentColor 16%, transparent));
+  color: var(--accent, var(--theme-accent, #38bdf8));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+/* Quadro: usa as cores dele */
+.qd-root .win-sizes { --wash: var(--qd-hover); --surface: var(--qd-on); --muted: var(--qd-muted); --text: var(--qd-text); --accent: var(--qd-accent); }

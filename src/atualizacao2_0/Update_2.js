@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { rewardPomodoro } from '../shared/rewards.js';
 import { useUndoRestore } from './GlobalUndo.js';
 
 const STORAGE_KEY_TIME = 'pomodoro_saved_target_time';
@@ -418,6 +419,11 @@ export function usePomodoro() {
   const alarmIntervalRef = useRef(null);
   const soundOptionRef = useRef(soundOption);
   const targetTimeRef = useRef(targetTime);
+  // para a recompensa do Pomodoro saber qual modo terminou
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const modePresetsRef = useRef(modePresets);
+  modePresetsRef.current = modePresets;
   useEffect(() => {
     soundOptionRef.current = soundOption;
     targetTimeRef.current = targetTime;
@@ -756,6 +762,9 @@ export function usePomodoro() {
       setEndAt(null);
       setTotalSeconds(targetSeconds(targetTimeRef.current));
       startAlarm();
+      // foco concluído: 🎟️ tickets e ⚡ energia para o Videogame (pausas não contam)
+      const preset = modePresetsRef.current.find((p) => p.id === modeRef.current);
+      rewardPomodoro(targetSeconds(targetTimeRef.current), preset ? preset.name : modeRef.current);
     } else {
       setTotalSeconds(left);
     }

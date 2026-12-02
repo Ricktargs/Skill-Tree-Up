@@ -244,7 +244,8 @@ body:has(.ui-dialog-backdrop) .mode-switcher {
   cursor: pointer;
   transition: background 0.2s ease, color 0.2s ease, transform 0.1s ease;
 }
-.mode-tool.mode-videogame { font-size: 15px; }
+.mode-tool.mode-videogame,
+.mode-tool.mode-progress { font-size: 15px; }
 /* lugares ainda sem uso: um pontinho apagado */
 .mode-tool.mode-soon { cursor: default; }
 .mode-tool.mode-soon span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.35; }

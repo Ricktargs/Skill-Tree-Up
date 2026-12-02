@@ -106,6 +106,15 @@ const ICONS = {
       <path className="app-ic-ink" d="M7.6 17.6l-3 3a.9.9 0 0 1-1.3-1.3l3-3z" />
     </>
   ),
+  // loja dos diamantes: sacola com um diamante
+  shop: (
+    <>
+      <Wash n={0} />
+      <path className="app-ic-ink" d="M8 8.2V7a4 4 0 0 1 8 0v1.2h-1.7V7a2.3 2.3 0 0 0-4.6 0v1.2z" />
+      <path className="app-ic-ink" d="M5.3 8.2h13.4c.5 0 .9.4.8.9l-.9 10.4a1.9 1.9 0 0 1-1.9 1.7H7.3a1.9 1.9 0 0 1-1.9-1.7L4.5 9.1c-.1-.5.3-.9.8-.9z" />
+      <path className="app-ic-sand" d="M12 11.1l2.3 2.2-2.3 3-2.3-3z" />
+    </>
+  ),
   flashcards: (
     <>
       <Wash n={1} />

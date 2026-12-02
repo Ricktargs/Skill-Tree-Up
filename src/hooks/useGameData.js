@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { rewardLevel } from '../shared/rewards.js';
 import { STARTER_FOLDERS, seedStarterProfile, starterSkills } from '../shared/starterProfile.js';
 import { publishActiveProfile } from '../shared/activeProfile.js';
 import { useUndoRestore } from '../atualizacao2_0/GlobalUndo.js';
@@ -793,12 +794,14 @@ export function useGameData() {
     setDiamondLog((prev) => [makeLogEntry(1, 'task', { label: listTitle }), ...prev]);
   };
 
-  // Gasta diamantes (ex.: upgrades do personagem). Devolve false se não houver saldo.
-  const spendDiamonds = (amount, label) => {
+  // Gasta diamantes. `source`: 'upgrade' (personagem), 'reward' (🎁 recompensa pessoal),
+  // 'streak' (🛡️ proteger a sequência) ou 'energy' (⚡ encher a energia).
+  // Devolve false se não houver saldo.
+  const spendDiamonds = (amount, label, source = 'upgrade', extra = {}) => {
     const cost = Math.round(Number(amount) || 0);
     if (cost <= 0 || cost > diamonds) return false;
     setDiamonds((d) => Math.max(0, d - cost));
-    setDiamondLog((prev) => [makeLogEntry(-cost, 'upgrade', { label }), ...prev]);
+    setDiamondLog((prev) => [makeLogEntry(-cost, source, { label, ...extra }), ...prev]);
     return true;
   };
 
@@ -884,6 +887,7 @@ export function useGameData() {
 
 const trainSkill = (skillId) => {
     let isMaxed = false;
+    let leveled = null; // { moduleId } quando subiu de nível de verdade
     let gainedSkillTitle = '';
     let gainedCategory = 'Geral';
     let gainedXpAmount = 10;
@@ -904,6 +908,7 @@ const trainSkill = (skillId) => {
             const maxLvl = Number(m.maxLevel) || 10;
             if (currentLvl < maxLvl) {
               newLvl = currentLvl + 1;
+              leveled = { moduleId: activeId };
               if (newLvl >= maxLvl) {
                 isMaxed = true;
                 gainedXpAmount = 50;
@@ -927,6 +932,7 @@ const trainSkill = (skillId) => {
         const maxLvl = Number(s.maxLevel) || 10;
         if (currentLvl < maxLvl) {
           newLvl = currentLvl + 1;
+          leveled = { moduleId: 'default' };
           if (newLvl >= maxLvl) {
             isMaxed = true;
             gainedXpAmount = 50;
@@ -954,6 +960,7 @@ const trainSkill = (skillId) => {
     }
 
     recordState(updated);
+    if (leveled) rewardLevel(skillId, leveled.moduleId, newLvl, gainedSkillTitle);
     return isMaxed;
   };
 

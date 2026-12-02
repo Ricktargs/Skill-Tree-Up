@@ -276,6 +276,10 @@ export function loadGarden() {
   });
   // tickets do Videogame (o Alberto, o Anfíbio, troca por moedas)
   out.tickets = Number.isFinite(+v.tickets) ? Math.max(0, Math.floor(+v.tickets)) : 0;
+  // ⚡ energia dos jogos (ganha sendo produtivo) e recompensas já dadas
+  out.energy = Number.isFinite(+v.energy) ? Math.max(0, Math.min(20, Math.floor(+v.energy))) : 3;
+  out.energyDay = typeof v.energyDay === "string" ? v.energyDay : "";
+  out.rewarded = v.rewarded && typeof v.rewarded === "object" ? v.rewarded : {};
   return out;
 }
 export const saveGarden = (g) => saveJSON(KEY, g);

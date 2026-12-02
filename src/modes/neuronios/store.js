@@ -49,6 +49,8 @@ export const linksIn = (html) => {
 export const plainText = (html) => {
   const div = document.createElement('div');
   div.innerHTML = html || '';
+  // gráfico (📊): só um marcador, sem os números do desenho
+  div.querySelectorAll('svg').forEach((s) => s.replaceWith(' 📊 '));
   return (div.textContent || '').replace(/\s+/g, ' ').trim();
 };
 

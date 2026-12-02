@@ -13,6 +13,11 @@ import './SetMobilePequeno.css';
 import { EditMissionsModal } from './EditMissionsModal.jsx';
 import { usePomodoro, PomodoroModal, PomodoroWidget } from './atualizacao2_0/Update_2.jsx';
 import { useTaskUpdate } from './atualizacao2_0/TaskUpdate.js';
+import { ENERGY_MAX, rewardFlashcards, rewardList, rewardTask, useEnergy } from './shared/rewards.js';
+import { daysSince, installAutoBackup, lastBackupAt, markBackupDone, needsReminder, snoozeReminder } from './shared/autoBackup.js';
+import { setVideogameOpen } from './shared/videogamePanel.js';
+import XpPanel from './shared/XpPanel.jsx';
+import LevelsPanel from './shared/LevelsPanel.jsx';
 import { useLanguage } from './atualizacao2_0/UpIdioma.jsx';
 import { SettingsModal, CommandsModal } from './atualizacao2_0/Settings.jsx';
 import SkillsManager from './atualizacao2_0/SkillsManager.jsx';
@@ -64,7 +69,8 @@ const PANEL_WINDOWS = [
   ['.np-panel', '.np-head .nr-window-close, .nr-window-close'],
   ['.kb-root', '.kb-top .nr-window-close'],
   ['.pl-root', '.pl-top .nr-window-close'],
-  ['.vg-root', '.vg-close']
+  ['.vg-root', '.vg-close'],
+  ['.pg-root', '.pg-close']
 ];
 const zOf = (el) => {
   // a camada de verdade: o maior z-index entre ele e quem o contém
@@ -300,9 +306,13 @@ export default function App() {
   const notesPanelOpen = useNotesPanelOpen();
   const updateAvailable = hasUpdate(useUpdate());
   const taskState = useTaskUpdate(activeProfileId, {
-    onTaskXp: (xp, title) => grantBonusXp(xp, `✅ Tarefa: ${title}`, 'Tarefas'),
+    onTaskXp: (xp, title) => {
+      grantBonusXp(xp, `✅ Tarefa: ${title}`, 'Tarefas');
+      rewardTask(title);
+    },
     onListComplete: (listTitle) => {
       grantTaskDiamond(listTitle);
+      rewardList(listTitle);
       sfx.play('grow');
     }
   });
@@ -311,7 +321,10 @@ export default function App() {
   const inSkills = mode === 'skills';
   const uiTheme = useUiTheme();
   const flashcards = useFlashcards(activeProfileId, {
-    onReward: (xp, deckName, skill) => grantBonusXp(xp, `🎴 Flashcards: ${deckName}`, skill?.category || 'Flashcards')
+    onReward: (xp, deckName, skill) => {
+      grantBonusXp(xp, `🎴 Flashcards: ${deckName}`, skill?.category || 'Flashcards');
+      rewardFlashcards(deckName);
+    }
   });
   // Neurônios e galhos da Árvore podem se ligar a uma habilidade
   const skillsRef = useRef(skills);
@@ -1478,7 +1491,15 @@ const handleSaveEdit = (e) => {
   // Backup completo (formato 5): um .zip compacto com TUDO (perfis, habilidades,
   // tarefas, flashcards com fotos/áudios, Neurônios, notas, Kanban, Santuário,
   // Pomodoro, temas…). Ver src/shared/backupFile.js
+  const energy = useEnergy();
   const [backupBusy, setBackupBusy] = useState(false);
+  // backup automático (uma cópia por dia) + lembrete de backup em arquivo depois de 7 dias
+  const [backupReminder, setBackupReminder] = useState(false);
+  useEffect(() => {
+    installAutoBackup(APP_VERSION);
+    const t = setTimeout(() => setBackupReminder(needsReminder()), 60000);
+    return () => clearTimeout(t);
+  }, []);
   const handleExportData = async () => {
     if (backupBusy) return;
     playSound('click');
@@ -1487,6 +1508,8 @@ const handleSaveEdit = (e) => {
       const { blob } = await buildBackupZip({ appVersion: APP_VERSION, platform: isNativeApp() ? 'android' : navigator.userAgent.includes('Electron') ? 'desktop' : 'web' });
       // PC/site: baixa; celular: pergunta se vai para os arquivos ou para o Drive
       await saveBlobFile(backupFileName(), blob, { title: tx('Backup do ORBE-G'), question: tx('Onde salvar o backup?') });
+      markBackupDone();
+      setBackupReminder(false);
     } catch (err) {
       playSound('error');
       inform({ title: tx('Não deu para fazer o backup'), message: String((err && err.message) || err || '') });
@@ -2148,21 +2171,13 @@ if (folderSortOrder === 'a-z') {
 
           <div className="level-badge-row">
             <span className="hero-level-title">{tx("Nível")} {playerLevel}</span>
-            <button
-              type="button"
-              className="inspect-level-btn"
-              onClick={() => { playSound('click'); setIsLevelInfoModalOpen(true); }}
-              title={tx("Ver tabela de patentes e pontuação")}
-            >
-              📊 {tx("Ver Níveis")}
-            </button>
           </div>
           <span className="hero-rank">{tx(getRankTitle(playerLevel))}</span>
 
           <div
             className="xp-box clickable-xp-history-box"
             onClick={() => { playSound('click'); setIsXpHistoryModalOpen(true); }}
-            title={tx("Clique para ver o Histórico de XP completo")}
+            title={tx("XP Geral: nível, histórico e tabela de níveis")}
             style={{ cursor: 'pointer' }}
           >
             <div className="xp-labels">
@@ -2174,6 +2189,34 @@ if (folderSortOrder === 'a-z') {
                 className="xp-fill"
                 style={{ width: `${Math.min(100, (currentXpProgress / xpNeededForNext) * 100)}%` }}
               />
+            </div>
+          </div>
+
+          <div
+            className="xp-box energy-box"
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              playSound('click');
+              setVideogameOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setVideogameOpen(true);
+              }
+            }}
+            title={tx('Energia dos jogos: cada partida do 🎮 Videogame gasta 1. Ganhe terminando Pomodoros, tarefas, níveis e flashcards.')}
+            style={{ cursor: 'pointer' }}
+          >
+            <div className="xp-labels">
+              <span>⚡ {tx('Energia')}</span>
+              <span>
+                {energy} / {ENERGY_MAX}
+              </span>
+            </div>
+            <div className="xp-track energy-track">
+              <div className="xp-fill energy-fill" style={{ width: `${Math.min(100, (energy / ENERGY_MAX) * 100)}%` }} />
             </div>
           </div>
 
@@ -2194,6 +2237,15 @@ if (folderSortOrder === 'a-z') {
             <span className="diamonds-icon">💎</span>
             <span className="diamonds-count">{diamonds || 0}{' '}{tx("Diamantes")}</span>
           </div>
+          <button
+            type="button"
+            className="top-icon-button shop-mini-btn"
+            onClick={() => { playSound('click'); setIsDiamondHistoryOpen(true); }}
+            title={tx("Loja: suas recompensas, proteger a sequência e energia")}
+            aria-label={tx("Loja")}
+          >
+            <AppIcon name="shop" size={20} />
+          </button>
         </aside>
 
         <main className="skills-panel">
@@ -2370,8 +2422,34 @@ if (folderSortOrder === 'a-z') {
         onOpenCommands={() => setIsCommandsModalOpen(true)}
         onExport={handleExportData}
         onImport={handleImportClick}
+        onRestoreBytes={(bytes, label) => importBackupBytes(bytes, label)}
         backupBusy={backupBusy}
       />
+
+      {backupReminder && (
+        <div className="orbe-backup-remind" role="status">
+          <span className="obr-ico" aria-hidden="true">💾</span>
+          <div className="obr-text">
+            <b>{lastBackupAt() ? tx('Faz {n} dias sem backup em arquivo', { n: daysSince(lastBackupAt()) }) : tx('Que tal fazer o primeiro backup?')}</b>
+            <small>{tx('O ORBE-G já guarda cópias automáticas no aparelho, mas um arquivo no Drive, no PC ou num pen drive protege se o aparelho der problema.')}</small>
+          </div>
+          <div className="obr-btns">
+            <button type="button" className="obr-btn primary" onClick={handleExportData} disabled={backupBusy}>
+              {backupBusy ? `⏳ ${tx('Gerando…')}` : `⬇️ ${tx('Fazer backup agora')}`}
+            </button>
+            <button
+              type="button"
+              className="obr-btn"
+              onClick={() => {
+                snoozeReminder(3);
+                setBackupReminder(false);
+              }}
+            >
+              {tx('Lembrar depois')}
+            </button>
+          </div>
+        </div>
+      )}
 
       <UndoToast />
       <HeroMenu
@@ -3541,62 +3619,21 @@ editingSkill.miniMissions.map((mm, idx) => {
         </>
       )}
 
-      {isXpHistoryModalOpen && (
-        <div className="modal-backdrop high-z-backdrop" onClick={() => { playSound('click'); setIsXpHistoryModalOpen(false); }}>
-          <div className="modal-window high-z-window" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header-row">
-              <h3>{tx("📜 Histórico de XP do Perfil")}</h3>
-              <button className="close-popup-btn" onClick={() => { playSound('click'); setIsXpHistoryModalOpen(false); }}>×</button>
-            </div>
-
-            <div className="level-stats-summary" style={{ margin: '0.8rem 0 1.2rem 0' }}>
-              <div className="stat-box">
-                <span>{tx("XP Total da Conta")}</span>
-                <strong>{totalXp}{' '}{tx("XP")}</strong>
-              </div>
-              <div className="stat-box">
-                <span>{tx("Nível Atual")}</span>
-                <strong>{tx("Lvl")}{' '}{playerLevel}</strong>
-              </div>
-            </div>
-
-            <span className="card-section-label">{tx("REGISTROS DE XP GANHO E TRANSFERIDO:")}</span>
-
-            {(!xpHistory || xpHistory.length === 0) ? (
-              <p className="no-colors-msg" style={{ margin: '1.5rem 0' }}>
-                {tx("Nenhum histórico de XP registrado ainda. Evolua habilidades para gerar pontos!")}
-              </p>
-            ) : (
-              <div className="levels-table-container" style={{ maxHeight: '350px', overflowY: 'auto' }}>
-                {xpHistory.map((item) => (
-                  <div
-                    key={item.id}
-                    className="level-row-item"
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem 0.8rem' }}
-                  >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
-                      <strong style={{ fontSize: '0.9rem', color: '#f8fafc' }}>{item.title}</strong>
-                      <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                        {item.category || tx("Geral")} • {item.date}
-                      </span>
-                    </div>
-
-                    <span style={{ fontWeight: 'bold', color: '#34d399', fontSize: '1rem' }}>
-                      +{item.amount}{' '}{tx("XP")}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="modal-actions-bar">
-              <button className="confirm-button" onClick={() => { playSound('click'); setIsXpHistoryModalOpen(false); }}>
-                {tx("Fechar")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <XpPanel
+        open={isXpHistoryModalOpen}
+        onClose={() => setIsXpHistoryModalOpen(false)}
+        playSound={playSound}
+        xpHistory={xpHistory}
+        totalXp={totalXp}
+        playerLevel={playerLevel}
+        rank={getRankTitle(playerLevel)}
+        progress={currentXpProgress}
+        needed={xpNeededForNext}
+        onOpenLevels={() => {
+          setIsXpHistoryModalOpen(false);
+          setIsLevelInfoModalOpen(true);
+        }}
+      />
 
       {isMailModalOpen && (
         <div className="modal-backdrop high-z-backdrop" onClick={() => { playSound('click'); setIsMailModalOpen(false); }}>
@@ -3980,57 +4017,15 @@ editingSkill.miniMissions.map((mm, idx) => {
         playSound={playSound}
       />
 
-      {isLevelInfoModalOpen && (
-        <div className="modal-backdrop" onClick={() => { playSound('click'); setIsLevelInfoModalOpen(false); }}>
-          <div className="modal-window level-info-modal-window" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header-row">
-              <h3>{tx("Progressão de Patentes e Níveis")}</h3>
-              <button className="close-popup-btn" onClick={() => { playSound('click'); setIsLevelInfoModalOpen(false); }}>×</button>
-            </div>
-
-            <div className="level-stats-summary">
-              <div className="stat-box">
-                <span>{tx("Nível Atual")}</span>
-                <strong>{tx("Lvl")}{' '}{playerLevel}</strong>
-              </div>
-              <div className="stat-box">
-                <span>{tx("Patente Atual")}</span>
-                <strong>{tx(getRankTitle(playerLevel))}</strong>
-              </div>
-              <div className="stat-box">
-                <span>{tx("Para Próximo Nível")}</span>
-                <strong>{xpNeededForNext - currentXpProgress}{' '}{tx("XP")}</strong>
-              </div>
-            </div>
-
-            <span className="card-section-label">{tx("Marcos de Patente (a cada 40 níveis):")}</span>
-
-            <div className="levels-table-container">
-              {RANK_MILESTONES.map((m) => {
-                let cumulativeXp = 0;
-                for (let i = 1; i < m.level; i++) {
-                  cumulativeXp += getXpNeededForLevel(i);
-                }
-                const isCurrentRank = getRankTitle(playerLevel) === m.rank.replace(' (Máximo)', '');
-
-                return (
-                  <div key={m.level} className={`level-row-item ${isCurrentRank ? 'current' : ''}`}>
-                    <span className="level-row-num">{tx("Nível")}{' '}{m.level}</span>
-                    <span className="level-row-xp">{cumulativeXp.toLocaleString()}{' '}{tx("XP acumulado")}</span>
-                    <span className="level-row-rank">{tx(m.rank)}</span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="modal-actions-bar">
-              <button className="confirm-button" onClick={() => { playSound('click'); setIsLevelInfoModalOpen(false); }}>
-                {tx("Fechar")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <LevelsPanel
+        open={isLevelInfoModalOpen}
+        onClose={() => setIsLevelInfoModalOpen(false)}
+        playSound={playSound}
+        playerLevel={playerLevel}
+        progress={currentXpProgress}
+        needed={xpNeededForNext}
+        xpFor={getXpNeededForLevel}
+      />
 
       {/* MENU CONTEXTUAL DE HABILIDADE (CLIQUE DIREITO) */}
       {contextMenu && (
@@ -4947,6 +4942,8 @@ editingSkill.miniMissions.map((mm, idx) => {
         diamondLog={diamondLog}
         diamonds={diamonds}
         playSound={playSound}
+        onSpend={spendDiamonds}
+        profileId={activeProfileId}
       />
       {/* ============================================================ */}
 {/* JANELA POPUP DE INFO / DESCRITIVO DO NÍVEL */}

@@ -16,6 +16,7 @@ import { getActiveProfileId } from '../../shared/activeProfile.js';
 import { addTickets, loadGarden, saveGarden } from '../arvore/lib/garden.js';
 import { sfx } from '../arvore/lib/sound.js';
 import { setVideogameKeyHandler, setVideogameOpen } from '../../shared/videogamePanel.js';
+import { ENERGY_DAILY, ENERGY_MAX, readEnergy, spendEnergy } from '../../shared/rewards.js';
 
 // tela em pixels de verdade (aumentada sem borrar, igual ao Santuário)
 const W = 480;
@@ -35,6 +36,16 @@ const play = (s) => {
 const readHero = () => normalizeHero(readProfileValue('rpg_hero_v1', getActiveProfileId(), DEFAULT_HERO));
 
 // 🎟️ tickets (guardados junto do Santuário, entram no backup)
+// ⚡ energia: cada partida gasta 1 (ganha fazendo Pomodoro, tarefas, níveis e flashcards)
+const useEnergy = () => {
+  const [n, setN] = useState(readEnergy);
+  useEffect(() => {
+    const on = () => setN(readEnergy());
+    window.addEventListener('orbe-garden-changed', on);
+    return () => window.removeEventListener('orbe-garden-changed', on);
+  }, []);
+  return n;
+};
 const useTickets = () => {
   const [n, setN] = useState(() => loadGarden().tickets || 0);
   useEffect(() => {
@@ -799,11 +810,26 @@ function GameStage({ id, hero, onExit }) {
   const keys = useRef({});
   const [hud, setHud] = useState({});
   const [phase, setPhase] = useState('ready'); // ready | play | pause | over
+  const [noEnergy, setNoEnergy] = useState(false);
+  const energy = useEnergy();
+  const begin = () => {
+    if (phaseRef.current === 'pause') return setPhase('play');
+    if (phaseRef.current !== 'ready') return;
+    if (!spendEnergy(1)) {
+      setNoEnergy(true);
+      play('fail');
+      return;
+    }
+    setNoEnergy(false);
+    setPhase('play');
+  };
   const [result, setResult] = useState(null);
   const [scale, setScale] = useState(1);
   const [pose, setPose] = useState({ walk: false, left: false, air: false, duck: false });
+  const beginRef = useRef(() => {});
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  beginRef.current = begin;
   const game = GAMES.find((g) => g.id === id);
   const fns = GAME_FNS[id];
 
@@ -846,7 +872,7 @@ function GameStage({ id, hero, onExit }) {
       }
       if ((phaseRef.current === 'ready' || phaseRef.current === 'pause') && (k === ' ' || k === 'Enter')) {
         e.preventDefault();
-        setPhase('play');
+        beginRef.current();
         return true;
       }
       if (phaseRef.current === 'over' && (k === ' ' || k === 'Enter')) {
@@ -980,7 +1006,7 @@ function GameStage({ id, hero, onExit }) {
   };
   const onDown = (e) => {
     if (phase === 'ready' || phase === 'pause') {
-      setPhase('play');
+      begin();
       return;
     }
     if (phase !== 'play') return;
@@ -1046,10 +1072,19 @@ function GameStage({ id, hero, onExit }) {
               <h3>{game.name}</h3>
               <p>{game.desc}</p>
               <p className="vg-how">🎮 {game.how}</p>
-              <button type="button" className="vg-btn primary" onClick={() => setPhase('play')}>
-                Começar
-              </button>
-              <small>ou aperte Espaço</small>
+              {noEnergy ? (
+                <div className="vg-noenergy">
+                  <b>⚡ Sem energia</b>
+                  <span>Ganhe energia sendo produtivo: termine um Pomodoro (+2 ⚡), uma tarefa (+1 ⚡), suba uma habilidade de nível ou estude flashcards (+1 ⚡). Amanhã você ganha {ENERGY_DAILY} ⚡ de novo.</span>
+                </div>
+              ) : (
+                <>
+                  <button type="button" className="vg-btn primary" onClick={begin} disabled={energy < 1}>
+                    Começar · ⚡ 1
+                  </button>
+                  <small>ou aperte Espaço · você tem ⚡ {energy}</small>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -1097,6 +1132,7 @@ export default function Videogame() {
   const [hero, setHero] = useState(readHero);
   const [playing, setPlaying] = useState(null);
   const tickets = useTickets();
+  const energy = useEnergy();
   const [best, setBest] = useState(readBest);
 
   useEffect(() => {
@@ -1116,7 +1152,10 @@ export default function Videogame() {
       <div className="vg-win">
         <header className="vg-top">
           <span className="vg-title">🎮 Videogame do Reino</span>
-          <span className="vg-purse" title="Seus tickets — troque com o Alberto, o Anfíbio, na vila do Santuário">
+          <span className="vg-purse vg-energy" title={`Energia: cada partida gasta 1 ⚡ (máximo ${ENERGY_MAX}). Ganhe com Pomodoro, tarefas, níveis e flashcards. Todo dia você começa com ${ENERGY_DAILY}.`}>
+            ⚡ {energy}
+          </span>
+          <span className="vg-purse vg-tickets" title="Seus tickets — troque com o Alberto, o Anfíbio, na vila do Santuário">
             🎟️ {tickets}
           </span>
           <button type="button" className="vg-close nr-window-close" title="Fechar (Esc)" aria-label="Fechar" onClick={() => setVideogameOpen(false)}>
@@ -1133,6 +1172,8 @@ export default function Videogame() {
               </div>
               <p>
                 Escolha um desafio, aventureiro! Cada jogo dá <b>🎟️ tickets</b>. Na vila do <b>Santuário</b>, o <b>Alberto, o Anfíbio</b> troca 10 tickets por 1 🪙 moeda.
+                <br />
+                Cada partida gasta <b>⚡ 1 de energia</b>: ganhe energia (e mais tickets) terminando Pomodoros, tarefas, níveis de habilidade e flashcards.
               </p>
             </div>
             <div className="vg-list">

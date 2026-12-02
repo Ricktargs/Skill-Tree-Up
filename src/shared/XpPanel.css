@@ -1,0 +1,83 @@
+/* ✨ janela do XP Geral — mesmo estilo da janela dos diamantes, em verde */
+.xpp-backdrop { padding: 16px; }
+.xpp-window {
+  --xp-a: #34d399;
+  --xp-b: #22d3ee;
+  position: relative;
+  width: min(900px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid var(--theme-border, #334155);
+  border-radius: 20px;
+  background:
+    radial-gradient(800px 280px at 10% -10%, color-mix(in srgb, var(--xp-a) 15%, transparent), transparent 60%),
+    radial-gradient(600px 260px at 100% 0%, color-mix(in srgb, var(--xp-b) 12%, transparent), transparent 60%),
+    var(--theme-modal-bg, #0f1522);
+  color: var(--tx1);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 color-mix(in srgb, var(--tx1) 6%, transparent);
+  animation: xpp-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes xpp-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+.xpp-close { position: absolute; top: 14px; right: 14px; z-index: 2; }
+.xpp-hero {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 16px 20px;
+  padding: 18px 22px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--xp-a) 35%, var(--theme-border, #334155));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--xp-a) 14%, transparent), color-mix(in srgb, var(--xp-b) 9%, transparent) 60%, transparent);
+}
+.xpp-orb { position: relative; width: 78px; height: 78px; display: grid; place-items: center; }
+.xpp-orb::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--xp-a), var(--xp-b), #a7f3d0, var(--xp-a)); filter: blur(16px); opacity: 0.55; animation: xpp-spin 6s linear infinite; }
+.xpp-orb span { position: relative; font-size: 46px; animation: xpp-float 3s ease-in-out infinite; }
+@keyframes xpp-spin { to { transform: rotate(360deg); } }
+@keyframes xpp-float { 50% { transform: translateY(-5px) rotate(6deg); } }
+.xpp-level { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.xpp-level small { color: var(--tx3); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.xpp-level b { font-size: 44px; line-height: 1; font-weight: 900; background: linear-gradient(90deg, #ecfdf5, var(--xp-a), var(--xp-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.xpp-level span { color: var(--tx2); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; }
+.xpp-tiles { display: flex; gap: 8px; margin-right: 36px; }
+.xpp-tile { min-width: 66px; padding: 8px 10px; border-radius: 12px; background: var(--sunk, rgba(0, 0, 0, 0.25)); border: 1px solid color-mix(in srgb, var(--tx1) 6%, transparent); text-align: center; }
+.xpp-tile b { display: block; font-size: 17px; color: var(--tx1); font-variant-numeric: tabular-nums; }
+.xpp-tile small { color: var(--tx3); font-size: 11px; }
+.xpp-tile-btn { font: inherit; color: inherit; cursor: pointer; transition: border-color 0.15s, transform 0.1s; }
+.xpp-tile-btn:hover { border-color: var(--xp-a); }
+.xpp-tile-btn:active { transform: scale(0.96); }
+.xpp-progress { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; }
+.xpp-progress-labels { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--tx2); }
+.xpp-progress-labels b { color: var(--xp-a); }
+.xpp-progress small { color: var(--tx3); font-size: 11.5px; }
+.xpp-bar { height: 12px; border-radius: 99px; background: var(--sunk, rgba(0, 0, 0, 0.35)); overflow: hidden; }
+.xpp-bar > div { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--xp-a), var(--xp-b)); box-shadow: 0 0 14px color-mix(in srgb, var(--xp-a) 50%, transparent); transition: width 0.4s ease; }
+.xpp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.xpp-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--theme-border, #334155); border-radius: 16px; background: color-mix(in srgb, var(--tx1) 3%, transparent); min-width: 0; }
+.xpp-card header { display: flex; align-items: center; justify-content: space-between; }
+.xpp-card h4 { margin: 0; font-size: 14px; color: var(--tx1); }
+.xpp-link { border: none; background: none; color: var(--xp-a); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.xpp-empty { margin: 0; color: var(--tx3); font-size: 12.5px; }
+.xpp-cats { display: flex; flex-direction: column; gap: 8px; }
+.xpp-cat { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+.xpp-cat span { font-size: 12.5px; color: var(--tx2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xpp-cat b { font-size: 12.5px; color: var(--xp-a); }
+.xpp-cat i { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--tx1) 6%, transparent); overflow: hidden; }
+.xpp-cat em { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--xp-a), var(--xp-b)); }
+.xpp-recent { display: flex; flex-direction: column; gap: 2px; }
+.xpp-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 9px; }
+.xpp-row:hover { background: color-mix(in srgb, var(--tx1) 4%, transparent); }
+.xpp-row-ico { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--tx1) 5%, transparent); font-size: 14px; }
+.xpp-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.xpp-row-text b { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xpp-row-text small { color: var(--tx4); font-size: 11px; }
+.xpp-amt { color: var(--xp-a); font-weight: 800; font-size: 12.5px; }
+@media (max-width: 760px) {
+  .xpp-hero { grid-template-columns: auto 1fr; }
+  .xpp-tiles { grid-column: 1 / -1; margin-right: 0; flex-wrap: wrap; }
+  .xpp-tile { flex: 1; }
+  .xpp-grid { grid-template-columns: 1fr; }
+}

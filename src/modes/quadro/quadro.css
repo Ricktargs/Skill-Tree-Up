@@ -861,3 +861,7 @@
 }
 .qd-layer-eye svg { width: 18px; height: 18px; }
 .qd-layer-eye.off svg { opacity: 0.55; }
+
+/* 📊 gráfico no quadro: cartão + o desenho (cores do texto do quadro) */
+.qd-chart-card { fill: var(--qd-ui); stroke: var(--qd-ui-line); stroke-width: 1; }
+.qd-chart { color: var(--qd-text); overflow: visible; pointer-events: none; }

@@ -16,6 +16,11 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
     return () => ipcRenderer.removeListener('orbe:window-visibility', h);
   },
   getInfo: () => ipcRenderer.invoke('orbe:info'),
+  // backup automático em Documentos/ORBE-G/Backups automáticos
+  autoBackup: {
+    save: (name, bytes) => ipcRenderer.invoke('orbe:autobackup-save', name, bytes),
+    openFolder: () => ipcRenderer.invoke('orbe:autobackup-open')
+  },
   // Janelinhas soltas no desktop (Pomodoro, timers, alarmes)
   popout: {
     open: (id, opts) => ipcRenderer.invoke('orbe:popout-open', id, opts),

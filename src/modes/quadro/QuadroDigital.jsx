@@ -11,6 +11,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveProfileId } from '../../shared/activeProfile.js';
 import WindowSizes from '../../shared/WindowSizes.jsx';
+import { newChart, renderChart } from '../../shared/charts/chartCore.js';
+const ChartEditor = lazy(() => import('../../shared/charts/ChartEditor.jsx'));
 import { useIsMobile, useWindowSizes } from '../../shared/useFloatingWindow.js';
 import { useUiTheme, toggleDark } from '../../shared/uiTheme.js';
 import { setQuadroOpen, setQuadroKeyHandler } from '../../shared/quadroPanel.js';
@@ -151,7 +153,7 @@ const inPoly = (x, y, poly) => {
   return inside;
 };
 // nome de cada coisa na lista de camadas
-const LAYER_NAMES = { pen: '✎ Desenho', rect: '▭ Forma', ellipse: '◯ Elipse', arrow: '↗ Seta', text: 'T Texto', sticky: '▤ Notinha', image: '🖼 Imagem', kanban: 'K Kanban', link: '🔗 Ligação' };
+const LAYER_NAMES = { pen: '✎ Desenho', rect: '▭ Forma', ellipse: '◯ Elipse', arrow: '↗ Seta', text: 'T Texto', sticky: '▤ Notinha', image: '🖼 Imagem', kanban: 'K Kanban', link: '🔗 Ligação', chart: '📊 Gráfico' };
 const layerName = (it) => {
   if (it.name) return it.name;
   if (it.type === 'pen' && it.hl) return '🖍 Marcador';
@@ -218,7 +220,7 @@ export function LinkLine({ link, byId }) {
     </g>
   );
 }
-const LINKABLE = ['image', 'sticky', 'rect', 'ellipse', 'text'];
+const LINKABLE = ['image', 'sticky', 'rect', 'ellipse', 'text', 'chart'];
 
 export const bbox = (it) => {
   if (it.type === 'link') {
@@ -623,6 +625,25 @@ export function Item({ it, editing }) {
       </g>
     );
   }
+  if (it.type === 'chart') {
+    const c = renderChart(it.chart);
+    const pad = Math.min(it.w, it.h) * 0.03;
+    return (
+      <g data-id={it.id}>
+        <rect x={it.x} y={it.y} width={it.w} height={it.h} rx={Math.min(18, it.w * 0.03)} className="qd-chart-card" />
+        <svg
+          x={it.x + pad}
+          y={it.y + pad}
+          width={Math.max(1, it.w - pad * 2)}
+          height={Math.max(1, it.h - pad * 2)}
+          viewBox={`0 0 ${c.w} ${c.h}`}
+          preserveAspectRatio="xMidYMid meet"
+          className="qd-chart"
+          dangerouslySetInnerHTML={{ __html: c.inner }}
+        />
+      </g>
+    );
+  }
   if (it.type === 'image') {
     // corte redondo: pontas levemente arredondadas
     const r = it.round ? Math.min(Math.abs(it.w), Math.abs(it.h)) * 0.12 : 0;
@@ -912,6 +933,7 @@ export default function QuadroDigital() {
   const [ctx, setCtx] = useState(null); // menu do botão direito: { x, y }
   const [linking, setLinking] = useState(null); // ligando: { from, x, y } (x,y = onde está o mouse)
   const [studio, setStudio] = useState(null); // cortando a imagem: { id, src }
+  const [chartEdit, setChartEdit] = useState(null); // 📊 { id (ou null = novo), model }
   const [layerHost, setLayerHost] = useState(null); // camada sem zoom para os menus do Kanban
   const allRefs = useQuadroRefs(); // referências abertas (para "Mandar para a referência")
   const [spaceDown, setSpaceDown] = useState(false);
@@ -1546,8 +1568,8 @@ export default function QuadroDigital() {
             const b = bbox(s);
             return { ...i, fs: clamp(Math.round((s.fs || 24) * ((b.w + dx) / b.w)), 8, 400) };
           }
-          if (s.type === 'image') {
-            const w = Math.max(20, s.w + dx);
+          if (s.type === 'image' || s.type === 'chart') {
+            const w = Math.max(s.type === 'chart' ? 120 : 20, s.w + dx);
             return { ...i, w, h: (w * s.h) / s.w };
           }
           return { ...i, w: Math.max(20, s.w + dx), h: Math.max(20, s.h + dy) };
@@ -1796,6 +1818,12 @@ export default function QuadroDigital() {
       setEditing(id);
       return;
     }
+    if (it && it.type === 'chart') {
+      setSelected([id]);
+      sfx.play('open');
+      setChartEdit({ id, model: it.chart });
+      return;
+    }
     if (!id && tool === 'select') {
       // duplo clique no vazio: escrever ali
       const [wx, wy] = toWorld(e.clientX, e.clientY);
@@ -1827,7 +1855,7 @@ export default function QuadroDigital() {
         { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity }
       )
     : null;
-  const canResize = sel.length === 1 && ['rect', 'ellipse', 'sticky', 'image', 'text'].includes(sel[0].type);
+  const canResize = sel.length === 1 && ['rect', 'ellipse', 'sticky', 'image', 'text', 'chart'].includes(sel[0].type);
   const penSel = sel.length > 0 && sel.every((i) => i.type === 'pen' && !i.hl);
   const penKindNow = penSel ? sel[0].kind || 'pen' : pen.kind || 'pen';
   const hlSel = sel.length > 0 && sel.every((i) => i.type === 'pen' && i.hl);
@@ -1851,9 +1879,9 @@ export default function QuadroDigital() {
   const markTip = hlSel ? sel[0].tip || 'round' : mark.tip || 'round';
   const setSelColor = (c) => {
     setColor(c);
-    if (sel.length) commit(items.map((i) => (selected.includes(i.id) && !['image', 'sticky', 'kanban'].includes(i.type) ? { ...i, color: c } : i)));
+    if (sel.length) commit(items.map((i) => (selected.includes(i.id) && !['image', 'sticky', 'kanban', 'chart'].includes(i.type) ? { ...i, color: c } : i)));
   };
-  const showStyle = ['pen', 'rect', 'ellipse', 'arrow', 'text'].includes(tool) || sel.some((i) => !['image', 'sticky', 'kanban'].includes(i.type) && !i.hl);
+  const showStyle = ['pen', 'rect', 'ellipse', 'arrow', 'text'].includes(tool) || sel.some((i) => !['image', 'sticky', 'kanban', 'chart'].includes(i.type) && !i.hl);
   const showMark = tool === 'marker' || hlSel;
   const setMarkOpt = (patch) => {
     setMark((m) => ({ ...m, ...patch }));
@@ -2061,6 +2089,15 @@ export default function QuadroDigital() {
           <span className="qd-ctx-sep" />
           {(() => {
             const one = selected.length === 1 ? items.find((i) => i.id === selected[0]) : null;
+            if (one && one.type === 'chart')
+              return (
+                <>
+                  <button type="button" onClick={() => (setChartEdit({ id: one.id, model: one.chart }), setCtx(null))}>
+                    📊 Editar gráfico
+                  </button>
+                  <span className="qd-ctx-sep" />
+                </>
+              );
             if (!one || !['image', 'sticky'].includes(one.type)) return null;
             const b = bbox(one);
             return (
@@ -2119,6 +2156,43 @@ export default function QuadroDigital() {
         <div className="qd-ui qd-link-bar">
           🔗 Clique na outra imagem ou notinha para ligar <small>(Esc cancela)</small>
         </div>
+      )}
+      {chartEdit && (
+        <Suspense fallback={null}>
+          <ChartEditor
+            initial={chartEdit.model}
+            playSound={(n) => sfx.play(n === 'click' ? 'tick' : n)}
+            onCancel={() => setChartEdit(null)}
+            onDelete={
+              chartEdit.id
+                ? () => {
+                    commit(itemsRef.current.filter((i) => i.id !== chartEdit.id && !(i.type === 'link' && (i.from === chartEdit.id || i.to === chartEdit.id))));
+                    setSelected([]);
+                    setChartEdit(null);
+                    sfx.play('delete');
+                  }
+                : null
+            }
+            onSave={(model) => {
+              const c = renderChart(model);
+              if (chartEdit.id) {
+                // mantém a largura; a altura acompanha o formato novo
+                commit(itemsRef.current.map((i) => (i.id === chartEdit.id ? { ...i, chart: model, h: (i.w * c.h) / c.w } : i)));
+              } else {
+                const r = rootRef.current.getBoundingClientRect();
+                const [wx, wy] = toWorld(r.left + r.width / 2, r.top + r.height / 2);
+                const w = 560 / viewRef.current.z;
+                const h = (w * c.h) / c.w;
+                const it = { id: uid(), type: 'chart', x: wx - w / 2, y: wy - h / 2, w, h, chart: model };
+                addItems([it], false);
+                setSelected([it.id]);
+                setTool('select');
+              }
+              setChartEdit(null);
+              sfx.play('drop');
+            }}
+          />
+        </Suspense>
       )}
       {studio && (
         <Suspense fallback={null}>
@@ -2226,6 +2300,18 @@ export default function QuadroDigital() {
         <span className="qd-sep" />
         <button type="button" className="qd-tool" title="Imagem do PC (ou Ctrl+V / arrastar para o quadro)" aria-label="Imagem" onClick={() => fileRef.current && fileRef.current.click()}>
           🖼
+        </button>
+        <button
+          type="button"
+          className="qd-tool"
+          title="Gráfico (pizza, colunas ou barras) · duplo clique no gráfico para editar"
+          aria-label="Gráfico"
+          onClick={() => {
+            sfx.play('open');
+            setChartEdit({ id: null, model: null });
+          }}
+        >
+          📊
         </button>
         <button
           type="button"

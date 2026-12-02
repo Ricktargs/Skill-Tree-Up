@@ -11,6 +11,9 @@ import { NBSP, insertHtmlAt, pasteHtmlFrom } from '../../shared/pasteText.js';
 import ColorPicker from './ColorPicker.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import BalloonLayer from './BalloonLayer.jsx';
+import { chartFigureHtml, decodeChart } from '../../shared/charts/chartCore.js';
+import '../../shared/charts/charts.css';
+const ChartEditor = lazy(() => import('../../shared/charts/ChartEditor.jsx'));
 import NoteIcon from './NoteIcon.jsx';
 import { ImageMenu, ImageViewer } from './ImageViewer.jsx';
 import { askOpenVideo, isVideoUrl, linkifyVideos } from '../../shared/videoLinks.js';
@@ -375,6 +378,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
   const [imgView, setImgView] = useState(null); // { src, alt } — foto aberta maior
   const [imgMenu, setImgMenu] = useState(null); // { x, y, src, alt } — botão direito na foto
   const savedRangeRef = useRef(null);
+  const [chartEdit, setChartEdit] = useState(null); // 📊 { el: figura (ou null = novo), model }
   const [, setTick] = useState(0);
 
   // Carrega o texto uma vez por neurônio (preserva o cursor ao digitar)
@@ -391,6 +395,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
     });
     syncPagelinks(el);
     linkifyVideos(el, { force: true }); // endereço de vídeo vira link
+    el.querySelectorAll('.nr-chart').forEach((f) => f.setAttribute('contenteditable', 'false'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.id, store.rev]);
 
@@ -408,6 +413,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       a.classList.toggle('broken', !target);
     });
     linkifyVideos(el, { force: true });
+    el.querySelectorAll('.nr-chart').forEach((f) => f.setAttribute('contenteditable', 'false'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.content]);
 
@@ -1278,6 +1284,14 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
   };
 
   const onEditorClick = (e) => {
+    const chart = e.target.closest && e.target.closest('.nr-chart');
+    if (chart && editorRef.current?.contains(chart)) {
+      e.preventDefault();
+      setFig(null);
+      sfx.play('open');
+      setChartEdit({ el: chart, model: decodeChart(chart.getAttribute('data-chart')) });
+      return;
+    }
     const img = e.target.closest('img');
     if (img && editorRef.current?.contains(img)) {
       const f = figOf(img);
@@ -1716,6 +1730,18 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
               e.target.value = '';
             }}
           />
+          <button
+            type="button"
+            className="tool"
+            onClick={() => {
+              rememberRange();
+              sfx.play('open');
+              setChartEdit({ el: null, model: null });
+            }}
+            title="Gráfico (pizza, colunas ou barras)"
+          >
+            📊
+          </button>
           <button type="button" className="tool" onClick={() => exec('insertHorizontalRule')} title="Linha divisória">
             ―
           </button>
@@ -1743,6 +1769,65 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
           </button>
         )}
 
+        {chartEdit && (
+          <Suspense fallback={null}>
+            <ChartEditor
+              initial={chartEdit.model}
+              playSound={(n) => sfx.play(n === 'click' ? 'tick' : n)}
+              onCancel={() => setChartEdit(null)}
+              onDelete={
+                chartEdit.el
+                  ? () => {
+                      const f = chartEdit.el;
+                      const next = f.nextSibling;
+                      f.remove();
+                      // tira o parágrafo vazio que ficou depois dele
+                      if (next && next.nodeType === 1 && next.tagName === 'P' && !next.textContent.trim() && !next.querySelector('img, a, svg')) next.remove();
+                      setChartEdit(null);
+                      sfx.play('delete');
+                      save();
+                    }
+                  : null
+              }
+              onSave={(model) => {
+                const html = chartFigureHtml(model);
+                const tpl = document.createElement('template');
+                if (chartEdit.el && chartEdit.el.isConnected) {
+                  tpl.innerHTML = html;
+                  chartEdit.el.replaceWith(tpl.content.firstChild);
+                } else {
+                  // novo: onde o cursor estava (ou no fim da nota)
+                  const el = editorRef.current;
+                  tpl.innerHTML = `${html}<p><br></p>`;
+                  const frag = tpl.content;
+                  const last = frag.lastChild;
+                  let range = savedRangeRef.current;
+                  if (!range || !el.contains(range.startContainer)) {
+                    range = document.createRange();
+                    range.selectNodeContents(el);
+                    range.collapse(false);
+                  }
+                  // não deixa o gráfico dentro de um parágrafo: vai logo depois do bloco
+                  let block = range.startContainer;
+                  while (block && block.parentNode && block.parentNode !== el) block = block.parentNode;
+                  if (block && block !== el && block.parentNode === el) {
+                    el.insertBefore(frag, block.nextSibling);
+                  } else range.insertNode(frag);
+                  const sel = window.getSelection();
+                  const r2 = document.createRange();
+                  r2.setStart(last, 0);
+                  r2.collapse(true);
+                  sel.removeAllRanges();
+                  sel.addRange(r2);
+                  savedRangeRef.current = null;
+                }
+                setChartEdit(null);
+                sfx.play('drop');
+                save();
+              }}
+            />
+          </Suspense>
+        )}
         {hlPick && (
           <ColorPicker
             x={hlPick.x}

@@ -393,6 +393,31 @@ function setupUpdater() {
   setTimeout(check, 8000);
   setInterval(check, 6 * 60 * 60 * 1000);
 }
+// ---------- backup automático: cópias .zip em Documentos/ORBE-G/Backups automáticos ----------
+const AUTO_DIR = () => path.join(app.getPath('documents'), 'ORBE-G', 'Backups automáticos');
+ipcMain.handle('orbe:autobackup-save', (_e, name, bytes) => {
+  try {
+    const dir = AUTO_DIR();
+    fs.mkdirSync(dir, { recursive: true });
+    const safe = String(name || 'ORBE-G-auto.zip').replace(/[^\w.\- ]+/g, '_');
+    fs.writeFileSync(path.join(dir, safe), Buffer.from(bytes));
+    // guarda só as 10 mais novas
+    const files = fs
+      .readdirSync(dir)
+      .filter((f) => /^ORBE-G-auto-.*\.zip$/.test(f))
+      .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+      .sort((a, b) => b.t - a.t);
+    files.slice(10).forEach(({ f }) => fs.unlinkSync(path.join(dir, f)));
+    return { ok: true, dir };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message) };
+  }
+});
+ipcMain.handle('orbe:autobackup-open', () => {
+  const dir = AUTO_DIR();
+  fs.mkdirSync(dir, { recursive: true });
+  return shell.openPath(dir);
+});
 ipcMain.handle('orbe:info', () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged, selfUpdate: canSelfUpdate() }));
 ipcMain.handle('orbe:update-check', async () => {
   if (!updater) return { status: 'unsupported' };

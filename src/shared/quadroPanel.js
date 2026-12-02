@@ -45,7 +45,7 @@ export function installQuadroKeyGate() {
       // digitando dentro do Kanban do quadro: a tecla segue normal
       if (e.target && e.target.closest && e.target.closest('.qd-embed, .qd-kb-layer')) return;
       // editor de imagem (cortar) aberto: o teclado é dele
-      if (document.querySelector('.is-backdrop')) return;
+      if (document.querySelector('.is-backdrop, .ch-backdrop')) return; // editor de imagem ou de gráfico aberto: o teclado é dele
       // tecla numa janela de fora do quadro (nota aberta por cima, Kanban, Planilha…): segue normal
       const t = e.target;
       if (t && t !== document.body && t !== document.documentElement && t.closest && !t.closest('.qd-root')) return;

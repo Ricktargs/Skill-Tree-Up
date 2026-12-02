@@ -11,7 +11,7 @@
   padding: 16px;
   background: rgba(2, 6, 14, 0.7);
   backdrop-filter: blur(6px);
-  color: #e2e8f0;
+  color: var(--tx1);
   font-family: 'Segoe UI', system-ui, sans-serif;
   animation: vg-in 0.18s ease-out;
 }
@@ -52,8 +52,8 @@
 .vg-menu { padding: 18px; overflow: auto; }
 .vg-intro { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .vg-intro-hero { position: relative; flex: none; width: 90px; height: 100px; }
-.vg-intro p { margin: 0; font-size: 14.5px; line-height: 1.5; color: #cbd5e1; }
-.vg-intro b { color: #f8fafc; }
+.vg-intro p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--tx2); }
+.vg-intro b { color: var(--tx1); }
 .vg-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .vg-game-card {
   display: flex;
@@ -63,7 +63,7 @@
   padding: 14px;
   border: 1px solid var(--theme-border, #334155);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--tx1) 3%, transparent);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -81,10 +81,10 @@
   background: color-mix(in srgb, var(--theme-accent, #38bdf8) 16%, transparent);
   font-size: 24px;
 }
-.vg-game-card b { font-size: 16px; color: #f8fafc; }
-.vg-game-desc { flex: 1; font-size: 13px; line-height: 1.45; color: #94a3b8; }
+.vg-game-card b { font-size: 16px; color: var(--tx1); }
+.vg-game-desc { flex: 1; font-size: 13px; line-height: 1.45; color: var(--tx3); }
 .vg-game-pay { font-size: 12px; font-weight: 700; color: var(--theme-accent, #38bdf8); }
-.vg-game-best { font-size: 12px; color: #94a3b8; }
+.vg-game-best { font-size: 12px; color: var(--tx3); }
 .vg-game-go {
   align-self: stretch;
   margin-top: 4px;
@@ -101,7 +101,7 @@
 .vg-hud { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--theme-border, #334155); }
 .vg-hud-name { font-size: 14.5px; }
 .vg-hud-stats { margin-left: auto; display: flex; align-items: center; gap: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.vg-meters { font-family: Consolas, 'Courier New', monospace; letter-spacing: 0.06em; color: #cbd5e1; }
+.vg-meters { font-family: Consolas, 'Courier New', monospace; letter-spacing: 0.06em; color: var(--tx2); }
 .vg-earn { color: var(--theme-accent, #38bdf8); }
 .vg-stage {
   position: relative;
@@ -145,9 +145,9 @@
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
 }
 .vg-card-icon { font-size: 34px; line-height: 1; }
-.vg-card h3 { margin: 0; font-size: 19px; color: #f8fafc; }
-.vg-card p { margin: 0; font-size: 13.5px; line-height: 1.45; color: #cbd5e1; }
-.vg-card small { color: #94a3b8; font-size: 12px; line-height: 1.4; }
+.vg-card h3 { margin: 0; font-size: 19px; color: var(--tx1); }
+.vg-card p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--tx2); }
+.vg-card small { color: var(--tx3); font-size: 12px; line-height: 1.4; }
 .vg-how { font-weight: 700; color: var(--theme-accent, #38bdf8) !important; }
 .vg-prize { font-size: 40px; font-weight: 900; color: var(--theme-accent, #38bdf8); }
 .vg-btn {
@@ -155,17 +155,17 @@
   padding: 8px 16px;
   border: 1px solid var(--theme-border, #334155);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #e2e8f0;
+  background: color-mix(in srgb, var(--tx1) 5%, transparent);
+  color: var(--tx1);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
-.vg-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.vg-btn:hover { background: color-mix(in srgb, var(--tx1) 10%, transparent); }
 .vg-btn.primary { background: var(--theme-accent, #38bdf8); border-color: var(--theme-accent, #38bdf8); color: var(--theme-on-accent, #0b1220); }
 .vg-btn.primary:hover { filter: brightness(1.08); }
 .vg-btn.ghost { min-width: 0; padding: 5px 10px; background: transparent; }
-.vg-btn.ghost:hover { background: rgba(255, 255, 255, 0.08); }
+.vg-btn.ghost:hover { background: color-mix(in srgb, var(--tx1) 8%, transparent); }
 
 @media (max-width: 760px) {
   .vg-root { padding: 6px; }
@@ -176,3 +176,11 @@
   .vg-hud-name { display: none; }
   .vg-hud-stats { gap: 8px; font-size: 12.5px; }
 }
+
+/* ⚡ energia */
+.vg-energy { margin-left: auto; color: #facc15; border-color: rgba(250, 204, 21, 0.45); background: rgba(250, 204, 21, 0.12); }
+.vg-tickets { margin-left: 0; }
+.vg-noenergy { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(250, 204, 21, 0.4); background: rgba(250, 204, 21, 0.08); }
+.vg-noenergy b { color: #facc15; font-size: 15px; }
+.vg-noenergy span { color: var(--tx2); font-size: 12.5px; line-height: 1.45; }
+.vg-btn:disabled { opacity: 0.45; cursor: default; filter: none; }

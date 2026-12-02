@@ -35,6 +35,8 @@ export function stripHtml(text) {
   if (!looksLikeHtml(text)) return text;
   return decodeEntities(
     text
+      // gráfico (📊): só um marcador, sem os números do desenho
+      .replace(/<svg[\s\S]*?<\/svg>/gi, " 📊 ")
       .replace(/<(br|\/p|\/div|\/li|\/h\d)[^>]*>/gi, "\n")
       .replace(/<[^>]*>/g, "")
   ).replace(/\n{3,}/g, "\n\n").trim();

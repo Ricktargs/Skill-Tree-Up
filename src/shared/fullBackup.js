@@ -10,7 +10,7 @@
 
 // Só cache (baixa de novo sozinho): não precisa ir no backup
 // orbe-ls-images: as fotos do localStorage já vão no backup junto com o texto
-const SKIP_DBS = new Set(['orbe-spell-v1', 'orbe-ls-images']);
+const SKIP_DBS = new Set(['orbe-spell-v1', 'orbe-ls-images', 'orbe-autobackup']); // autobackup: as cópias automáticas não entram no backup (seria cópia dentro de cópia)
 // Se o navegador não souber listar os bancos, estes são os do programa
 const KNOWN_DBS = ['orbe-media', 'orbe-sanctuary-dev', 'eu-sou-arvore'];
 
