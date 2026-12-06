@@ -31,7 +31,6 @@ import WeekView from './WeekView.jsx';
 import MonthView, { YearView } from './MonthView.jsx';
 import RoutineView from './RoutineView.jsx';
 import MoneyView from './MoneyView.jsx';
-import CashFlowView from './CashFlowView.jsx';
 import StoreView from './StoreView.jsx';
 import Planilhas from '../planilha/Planilhas.jsx';
 import { COLORS, DEFAULT_PREFS, MONTHS, WD_SHORT, addDays, addMonths, startOfWeek, todayKey, uid, useOrganizer, useTaskLists } from './store.js';
@@ -41,7 +40,7 @@ const TABS = [
   ['month', '🗓️', 'Mês'],
   ['routine', '📝', 'Hábitos'],
   ['money', '💰', 'Dinheiro'],
-  ['cash', '📈', 'Fluxo de caixa'],
+  ['cash', '🏪', 'Loja e caixa'],
   ['sheets', '📊', 'Planilhas']
 ];
 const readTab = () => {
@@ -88,22 +87,6 @@ export default function Organizador() {
   const [sel, setSel] = useState(todayKey);
   // calendário: mês (padrão) ou o ano inteiro (12 meses, qualquer ano)
   const [calMode, setCalMode] = useState('month');
-  // Fluxo de caixa: 📈 fluxo · 🛍️ loja
-  const [cashSub, setCashSubRaw] = useState(() => {
-    try {
-      return localStorage.getItem('og-cash-sub') === 'loja' ? 'loja' : 'fluxo';
-    } catch {
-      return 'fluxo';
-    }
-  });
-  const setCashSub = (v) => {
-    setCashSubRaw(v);
-    try {
-      localStorage.setItem('og-cash-sub', v);
-    } catch {
-      /* ok */
-    }
-  };
   const yearMode = tab === 'month' && calMode === 'year';
   const [pop, setPop] = useState(null); // { kind, anchor, ... }
   const [toast, setToast] = useState(null);
@@ -384,20 +367,7 @@ export default function Organizador() {
         )}
         {tab === 'routine' && <RoutineView data={data} update={update} cursor={cursor} flash={flash} pid={pid} />}
         {tab === 'money' && <MoneyView data={data} update={update} cursor={cursor} flash={flash} isMobile={isMobile} />}
-        {tab === 'cash' && (
-          <div className="og-cash-wrap">
-            <div className="og-msubtabs og-cash-switch">
-              <button type="button" className={cashSub === 'fluxo' ? 'on' : ''} onClick={() => setCashSub('fluxo')}>
-                📈 Fluxo de caixa
-              </button>
-              <button type="button" className={cashSub === 'loja' ? 'on' : ''} onClick={() => setCashSub('loja')}>
-                🛍️ Loja
-                {data.money.store.products.length > 0 && <em className="og-tag-n">{data.money.store.products.length}</em>}
-              </button>
-            </div>
-            {cashSub === 'loja' ? <StoreView data={data} update={update} cursor={cursor} flash={flash} /> : <CashFlowView data={data} cursor={cursor} isMobile={isMobile} />}
-          </div>
-        )}
+        {tab === 'cash' && <StoreView data={data} update={update} cursor={cursor} flash={flash} isMobile={isMobile} />}
         {tab === 'sheets' && <Planilhas embedded />}
       </div>
 

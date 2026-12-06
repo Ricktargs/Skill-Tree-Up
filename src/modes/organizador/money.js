@@ -35,7 +35,8 @@ export const DEFAULT_MONEY = {
     mk('m_presente', 'Presente', '🎁', '#e64980', 'in'),
     mk('m_rend', 'Rendimentos', '📈', '#20c997', 'in'),
     mk('m_vendas', 'Vendas da loja', '🛍️', '#7950f2', 'in'),
-    mk('m_estoque', 'Estoque da loja', '📦', '#fd7e14', 'out')
+    mk('m_estoque', 'Estoque da loja', '📦', '#fd7e14', 'out'),
+    mk('m_loja', 'Despesas da loja', '🏪', '#f06595', 'out')
   ],
   cards: [],
   txs: [],
@@ -46,18 +47,23 @@ export const DEFAULT_MONEY = {
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 // a loja (Fluxo de caixa → Loja) usa estas duas categorias: entram se faltarem
-const STORE_CATS = ['m_vendas', 'm_estoque'];
+const STORE_CATS = ['m_vendas', 'm_estoque', 'm_loja'];
 const withStoreCats = (cats) => {
   const miss = DEFAULT_MONEY.cats.filter((c) => STORE_CATS.includes(c.id) && !cats.some((x) => x.id === c.id));
   return miss.length ? [...cats, ...miss] : cats;
 };
-// 🛍️ LOJA: produtos (catálogo), vendas e entradas de estoque
+// 🛍️ LOJA: produtos (catálogo), vendas, entradas de estoque, despesas e clientes
+export const STORE_EXPENSE_CATS = ['Embalagem', 'Frete / envio', 'Taxas e tarifas', 'Marketing', 'Aluguel', 'Contas', 'Salários', 'Equipamentos', 'Outros'];
 const normalizeStore = (st) => {
   const r = st && typeof st === 'object' ? st : {};
+  const set = r.settings && typeof r.settings === 'object' ? r.settings : {};
   return {
     products: arr(r.products),
     sales: arr(r.sales),
     restocks: arr(r.restocks),
+    expenses: arr(r.expenses),
+    customers: arr(r.customers),
+    settings: { name: 'Minha loja', emoji: '🏪', accountId: null, goal: 0, ...set, expenseCats: arr(set.expenseCats).length ? set.expenseCats : STORE_EXPENSE_CATS },
     categories: arr(r.categories).length ? r.categories : ['Geral'],
     channels: arr(r.channels).length ? r.channels : ['Loja física', 'Instagram', 'WhatsApp', 'Site', 'Feira', 'Outro']
   };
@@ -69,6 +75,7 @@ export const normalizeMoney = (m) => {
     cats: withStoreCats(Array.isArray(r.cats) ? r.cats : DEFAULT_MONEY.cats),
     store: normalizeStore(r.store),
     cards: arr(r.cards),
+    debts: arr(r.debts),
     txs: arr(r.txs),
     bills: arr(r.bills),
     goals: arr(r.goals),
@@ -168,15 +175,18 @@ export const invoicesDueIn = (money, ym) => {
   return out.sort((a, b) => a.due.localeCompare(b.due));
 };
 /** Quanto do limite está em uso (compras ainda não pagas) */
-export const cardUsed = (money, card) => {
+/** Quanto do limite está em uso pelas compras lançadas (sem o ajuste manual) */
+export const cardUsedRaw = (money, card) => {
   let v = 0;
   money.txs.forEach((t) => {
     if (t.cardId !== card.id) return;
     if (t.type === 'out') v += t.amount;
     else if (t.type === 'cardpay') v -= t.amount;
   });
-  return Math.max(0, v);
+  return v;
 };
+/** Consumido do limite: compras não pagas + ajuste que você ditou no cartão (usedAdj) */
+export const cardUsed = (money, card) => Math.max(0, cardUsedRaw(money, card) + (Number(card.usedAdj) || 0));
 export const invoicesOn = (money, dk) => invoicesDueIn(money, dk.slice(0, 7)).filter((x) => x.due === dk);
 /** "a:<conta>" ou "c:<cartão>" → { accountId, cardId } (o que paga a compra) */
 export const decodeSource = (money, v) => {
@@ -193,7 +203,7 @@ export const monthTotals = (money, ym) => {
   let inc = 0;
   let out = 0;
   money.txs.forEach((t) => {
-    if (!inMonth(t.date, ym)) return;
+    if (!inMonth(t.date, ym) || t.adj) return; // ajuste de saldo não é entrada/gasto do mês
     if (t.type === 'in') inc += t.amount;
     else if (t.type === 'out') out += t.amount;
   });
@@ -202,7 +212,7 @@ export const monthTotals = (money, ym) => {
 export const spendByCat = (money, ym, type = 'out') => {
   const per = {};
   money.txs.forEach((t) => {
-    if (t.type !== type || !inMonth(t.date, ym)) return;
+    if (t.type !== type || !inMonth(t.date, ym) || t.adj) return;
     const k = t.catId || '_';
     per[k] = (per[k] || 0) + t.amount;
   });
@@ -238,7 +248,7 @@ export const csvOfMonth = (money, ym) => {
     .forEach((t) =>
       rows.push([
         parseDateKey(t.date).toLocaleDateString('pt-BR'),
-        { in: 'Entrada', out: t.cardId ? 'Saída (cartão)' : 'Saída', move: 'Transferência', cardpay: 'Pagamento de fatura' }[t.type],
+        { in: 'Entrada', out: t.cardId ? 'Saída (cartão)' : 'Saída', move: 'Transferência', cardpay: 'Pagamento de fatura', piggy: t.dir === 'out' ? 'Resgate do cofrinho' : 'Guardado no cofrinho' }[t.type],
         t.note || '',
         cat(t.catId),
         `${acc(t.accountId)}${t.cardId ? ` · ${(money.cards.find((c) => c.id === t.cardId) || {}).name || ''}` : ''}`,
@@ -277,8 +287,9 @@ export function cashEvents(money, fromDk, toDk, { projected = true, accountId = 
   const accOk = (id) => !accountId || id === accountId;
   money.txs.forEach((t) => {
     if (!inRange(t.date)) return;
-    if (t.type === 'in' && accOk(t.accountId)) ev.push({ date: t.date, amount: t.amount, label: t.note, catId: t.catId, kind: 'real', tx: t });
-    else if (t.type === 'out' && !isCreditTx(money, t) && accOk(t.accountId)) ev.push({ date: t.date, amount: -t.amount, label: t.note, catId: t.catId, kind: 'real', tx: t });
+    const store = Boolean(t.saleId || t.restockId || t.expenseId);
+    if (t.type === 'in' && accOk(t.accountId)) ev.push({ date: t.date, amount: t.amount, label: t.note, catId: t.catId, kind: 'real', tx: t, store });
+    else if (t.type === 'out' && !isCreditTx(money, t) && accOk(t.accountId)) ev.push({ date: t.date, amount: -t.amount, label: t.note, catId: t.catId, kind: 'real', tx: t, store });
     else if (t.type === 'cardpay' && accOk(t.accountId)) ev.push({ date: t.date, amount: -t.amount, label: t.note || 'Pagamento de fatura', kind: 'real', tx: t, card: true });
     else if (t.type === 'move' && accountId) {
       if (t.accountId === accountId) ev.push({ date: t.date, amount: -t.amount, label: t.note || 'Transferência', kind: 'real', tx: t, move: true });
@@ -286,12 +297,27 @@ export function cashEvents(money, fromDk, toDk, { projected = true, accountId = 
     }
   });
   if (projected && today) {
+    // dívidas / contas a pagar ainda não pagas
+    (money.debts || []).forEach((d) => {
+      if (d.paidTxId || !accOk(d.accountId)) return;
+      const dk = d.due < today ? today : d.due;
+      if (!inRange(dk)) return;
+      ev.push({ date: dk, amount: -d.amount, label: d.title, catId: d.catId, kind: 'prev', late: d.due < today });
+    });
     // vendas a receber (fiado, boleto, crédito parcelado…): entram no dia combinado
     (money.store ? money.store.sales : []).forEach((sale) => {
       if (sale.status !== 'pendente' || !accOk(sale.accountId)) return;
       const dk = (sale.dueDate || sale.date) < today ? today : sale.dueDate || sale.date;
       if (!inRange(dk)) return;
-      ev.push({ date: dk, amount: saleTotal(sale), label: `Venda a receber${sale.customer ? ` · ${sale.customer}` : ''}`, catId: 'm_vendas', kind: 'prev', late: (sale.dueDate || sale.date) < today });
+      ev.push({ date: dk, amount: saleTotal(sale), label: `Venda #${sale.n} a receber${sale.customer ? ` · ${sale.customer}` : ''}`, catId: 'm_vendas', kind: 'prev', late: (sale.dueDate || sale.date) < today, store: true });
+    });
+    // despesas da loja ainda não pagas
+    (money.store ? money.store.expenses : []).forEach((x) => {
+      if (x.status !== 'pendente' || !accOk(x.accountId)) return;
+      const due = x.dueDate || x.date;
+      const dk = due < today ? today : due;
+      if (!inRange(dk)) return;
+      ev.push({ date: dk, amount: -(Number(x.amount) || 0), label: `${x.desc || 'Despesa da loja'} (a pagar)`, catId: 'm_loja', kind: 'prev', late: due < today, store: true });
     });
     const place = (due) => (due < today ? today : due);
     monthsBetween(fromDk, toDk).forEach((ym) => {
@@ -371,10 +397,71 @@ export function syncStoreTx(money, kind, item) {
     txId = item.txId || `t_sale_${item.id}`;
     txs = [...txs, { id: txId, type: 'in', amount: saleTotal(item), note: `Venda #${item.n}${item.customer ? ` · ${item.customer}` : ''}`, catId: 'm_vendas', accountId: item.accountId, date: item.paidDate || item.date, at: Date.now(), saleId: item.id }];
   }
-  if (kind === 'restock' && item.accountId && (Number(item.qty) || 0) * (Number(item.unitCost) || 0) > 0) {
+  if (kind === 'restock' && !item.loss && item.accountId && (Number(item.qty) || 0) * (Number(item.unitCost) || 0) > 0) {
     txId = item.txId || `t_rs_${item.id}`;
     const prod = money.store.products.find((p) => p.id === item.productId);
     txs = [...txs, { id: txId, type: 'out', amount: (Number(item.qty) || 0) * (Number(item.unitCost) || 0), note: `Estoque: ${item.qty}× ${prod ? prod.name : 'produto'}${item.supplier ? ` · ${item.supplier}` : ''}`, catId: 'm_estoque', accountId: item.accountId, date: item.date, at: Date.now(), restockId: item.id }];
   }
+  if (kind === 'expense' && item.status === 'pago' && item.accountId && (Number(item.amount) || 0) > 0) {
+    txId = item.txId || `t_exp_${item.id}`;
+    txs = [...txs, { id: txId, type: 'out', amount: Number(item.amount) || 0, note: `${item.desc || 'Despesa da loja'}${item.cat ? ` · ${item.cat}` : ''}`, catId: 'm_loja', accountId: item.accountId, date: item.paidDate || item.date, at: Date.now(), expenseId: item.id }];
+  }
   return { txs, txId };
 }
+
+// =========================================================
+// 🐷 COFRINHO (dentro de cada banco)
+// account.piggies: [{ id, name, emoji, color, target }]
+// Movimentos: tx { type: 'piggy', dir: 'in' (guardar) | 'out' (resgatar),
+//   accountId, piggyId, amount, date }. O dinheiro continua no banco
+//   (não muda o saldo nem o fluxo de caixa); só fica separado do disponível.
+// "Rendeu": entrada (Rendimentos) no banco + guardado no cofrinho.
+// =========================================================
+export const piggyBalance = (money, accId, piggyId = null) =>
+  money.txs.reduce((t, x) => (x.type === 'piggy' && x.accountId === accId && (!piggyId || x.piggyId === piggyId) ? t + (x.dir === 'out' ? -x.amount : x.amount) : t), 0);
+export const availableOf = (money, accId) => balanceOf(money, accId) - piggyBalance(money, accId);
+export const piggyMoves = (money, accId, piggyId) =>
+  money.txs.filter((x) => (x.type === 'piggy' || x.piggyRend) && x.accountId === accId && (!piggyId || x.piggyId === piggyId)).sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
+
+/**
+ * ✎ Corrige o saldo atual do banco (ex.: o saldo do Pix/conta no app do banco).
+ * Lança a diferença como "Ajuste de saldo" (fica no histórico, não conta como
+ * entrada nem gasto do mês).
+ */
+export function adjustBalance(money, accId, newCents, date) {
+  const diff = newCents - balanceOf(money, accId);
+  if (!diff) return money;
+  const tx = { id: `t_adj_${Date.now().toString(36)}`, type: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: 'Ajuste de saldo', catId: null, accountId: accId, date, at: Date.now(), adj: true };
+  return { ...money, txs: [...money.txs, tx] };
+}
+
+/**
+ * 💳 Compra parcelada no crédito: divide em n lançamentos, um por mês
+ * (mesmo dia, ou o último do mês), cada um cai sozinho na fatura certa.
+ * inst = { g (grupo), i (parcela), n (total) }
+ */
+export function installmentTxs(base, n) {
+  const g = `ig${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const each = Math.floor(base.amount / n);
+  const rest = base.amount - each * n;
+  const d0 = parseDateKey(base.date);
+  return Array.from({ length: n }, (_, i) => {
+    const y = d0.getFullYear();
+    const m = d0.getMonth() + i;
+    const last = new Date(y, m + 1, 0).getDate();
+    const dk = toDateKey(new Date(y, m, Math.min(d0.getDate(), last)));
+    const label = (base.note || '').trim();
+    return { ...base, id: `${base.id}_${i + 1}`, amount: each + (i === 0 ? rest : 0), date: dk, inst: { g, i: i + 1, n }, note: `${label}${label ? ' ' : ''}(${i + 1}/${n})` };
+  });
+}
+/** Muda um lançamento de cartão para a fatura de outro mês (±1, ±2…) */
+export function shiftMonths(dk, delta) {
+  const d = parseDateKey(dk);
+  const y = d.getFullYear();
+  const m = d.getMonth() + delta;
+  const last = new Date(y, m + 1, 0).getDate();
+  return toDateKey(new Date(y, m, Math.min(d.getDate(), last)));
+}
+
+/** 📕 Dívidas / contas a pagar avulsas que vencem no dia dk */
+export const debtsOn = (money, dk) => (money.debts || []).filter((d) => d.due === dk);

@@ -10,6 +10,11 @@ import { todayKey } from './store.js';
 import { cashEvents, fmtBRL, startBalance } from './money.js';
 
 const pad = (n) => String(n).padStart(2, '0');
+const dayBefore = (dk) => {
+  const d = parseDateKey(dk);
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 const MONTHS_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const short = (c) => {
   const v = Math.abs(c) / 100;
@@ -17,13 +22,14 @@ const short = (c) => {
   return `${c < 0 ? '−' : ''}${s.replace('.', ',')}`;
 };
 
-export default function CashFlowView({ data, cursor, isMobile }) {
+export default function CashFlowView({ data, cursor, isMobile, storeMode = false }) {
   const money = data.money;
   const today = todayKey();
   const [mode, setMode] = useState('day'); // day · month
   const [projected, setProjected] = useState(true);
   const [accountId, setAccountId] = useState('');
   const [open, setOpen] = useState(null); // linha aberta (detalhes)
+  const [onlyStore, setOnlyStore] = useState(storeMode); // só o que é da loja (vendas, compras, despesas)
 
   const d0 = parseDateKey(cursor);
   const year = d0.getFullYear();
@@ -41,8 +47,10 @@ export default function CashFlowView({ data, cursor, isMobile }) {
   }, [mode, cursor]);
 
   const { rows, start, totals, minRow } = useMemo(() => {
-    const ev = cashEvents(money, range.from, range.to, { projected, accountId, today });
-    const begin = startBalance(money, range.from, accountId);
+    const all = cashEvents(money, range.from, range.to, { projected, accountId, today });
+    const ev = onlyStore ? all.filter((e) => e.store) : all;
+    // caixa da loja: tudo o que a loja já movimentou antes do período
+    const begin = onlyStore ? cashEvents(money, '0000-01-01', dayBefore(range.from), { projected: false, accountId }).filter((e) => e.store).reduce((t, e) => t + e.amount, 0) : startBalance(money, range.from, accountId);
     const keys = [];
     if (mode === 'month') {
       const [fy, fm] = range.from.split('-').map(Number);
@@ -73,7 +81,7 @@ export default function CashFlowView({ data, cursor, isMobile }) {
       return row;
     });
     return { rows: out, start: begin, totals: { inc: tin, exp: tout, end: bal }, minRow: min };
-  }, [money, range, projected, accountId, today, mode, year]);
+  }, [money, range, projected, accountId, today, mode, year, onlyStore]);
 
   const label = (k) => {
     if (mode === 'month') return `${MONTHS_SHORT[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`;
@@ -86,6 +94,16 @@ export default function CashFlowView({ data, cursor, isMobile }) {
   return (
     <div className="og-cash">
       <div className="og-cash-bar">
+        {storeMode && (
+          <div className="og-seg">
+            <button type="button" className={onlyStore ? 'on' : ''} onClick={() => setOnlyStore(true)} title="Só vendas, compras de estoque e despesas da loja">
+              🏪 Só a loja
+            </button>
+            <button type="button" className={!onlyStore ? 'on' : ''} onClick={() => setOnlyStore(false)} title="Todo o dinheiro (loja + pessoal)">
+              Tudo
+            </button>
+          </div>
+        )}
         <div className="og-seg">
           <button type="button" className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>
             Por dia
@@ -104,13 +122,13 @@ export default function CashFlowView({ data, cursor, isMobile }) {
         </select>
         <label className="og-switch">
           <input type="checkbox" checked={projected} onChange={(e) => setProjected(e.target.checked)} />
-          Incluir previstos (contas fixas e faturas)
+          {onlyStore ? 'Incluir previstos (a receber e a pagar)' : 'Incluir previstos (contas fixas e faturas)'}
         </label>
       </div>
 
       <div className="og-mcards">
         <div className="og-mcard">
-          <small>Saldo no início</small>
+          <small>{onlyStore ? 'Caixa da loja no início' : 'Saldo no início'}</small>
           <b>{fmtBRL(start)}</b>
         </div>
         <div className="og-mcard pos">
@@ -177,7 +195,7 @@ export default function CashFlowView({ data, cursor, isMobile }) {
             )}
           </React.Fragment>
         ))}
-        {mode === 'day' && shown.length <= 2 && !rows.some((r) => r.items.length) && <p className="og-muted og-empty">Sem movimento neste mês. Lance entradas e saídas na aba 💰 Dinheiro.</p>}
+        {mode === 'day' && shown.length <= 2 && !rows.some((r) => r.items.length) && <p className="og-muted og-empty">{onlyStore ? 'Sem movimento da loja neste mês. Registre vendas, compras e despesas.' : 'Sem movimento neste mês. Lance entradas e saídas na aba 💰 Dinheiro.'}</p>}
       </div>
       {isMobile && <div style={{ height: 12 }} />}
     </div>

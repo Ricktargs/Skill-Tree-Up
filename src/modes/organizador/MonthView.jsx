@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { WD_SHORT, addDays, blocksOn, catOf, colorOf, dayLabel, eventsOn, fmtDur, fmtMin, isHidden, startOfMonth, startOfWeek, tasksOn, todayKey, uid } from './store.js';
 import { daysBetween, parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { TaskChip } from './Editors.jsx';
-import { billsOn, fmtBRL, invoicesOn } from './money.js';
+import { billsOn, debtsOn, fmtBRL, invoicesOn } from './money.js';
 import { bridgeActions, useAppData } from '../../shared/appBridge.js';
 import { askText } from '../../shared/Dialog.jsx';
 
@@ -87,7 +87,7 @@ export default function MonthView({ data, update, tasks, cursor, sel, setSel, on
             const bl = blocksOn(data, dk).filter((b) => !isHidden(data, b));
             const mins = bl.reduce((s, b) => s + Math.max(0, b.end - b.start), 0);
             const cats = [...new Set(bl.map((b) => colorOf(data, b)))].slice(0, 5);
-            const bills = billsOn(data.money, dk);
+            const bills = [...billsOn(data.money, dk), ...debtsOn(data.money, dk).map((d) => ({ bill: { id: d.id, title: `📕 ${d.title}`, amount: d.amount, type: 'out' }, paid: Boolean(d.paidTxId) }))];
             const invs = invoicesOn(data.money, dk);
             const list = [...evs.map((ev) => ({ k: 'e', ev })), ...invs.map((iv) => ({ k: 'i', iv })), ...bills.map((b) => ({ k: 'b', b })), ...tks.map((t) => ({ k: 't', t }))];
             const MAX = isMobile ? 1 : 3;
@@ -169,7 +169,8 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
   const isToday = diff === 0;
   const dayBills = [
     ...invoicesOn(data.money, dk).map((iv) => ({ bill: { id: `${iv.card.id}_${iv.inv}`, title: `Fatura ${iv.card.name}`, amount: iv.total, type: 'out' }, paid: iv.left === 0 })),
-    ...billsOn(data.money, dk)
+    ...billsOn(data.money, dk),
+    ...debtsOn(data.money, dk).map((d) => ({ bill: { id: d.id, title: `📕 ${d.title}`, amount: d.amount, type: 'out' }, paid: Boolean(d.paidTxId) }))
   ];
   const empty = !evs.length && !tks.length && !bl.length && !dayBills.length && !(isToday && missions.length);
   const newTask = async () => {
