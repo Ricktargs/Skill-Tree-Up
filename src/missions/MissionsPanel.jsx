@@ -1,6 +1,7 @@
 // =========================================================
 // 📜 JANELA DE MISSÕES (nova)
-// Duas abas: 📅 Diárias (sorteadas das mini missões) e
+// Três abas: 📅 Diárias (sorteadas das mini missões),
+// 📝 Hábitos (os mesmos do Organizador, marcados aqui ou lá) e
 // 🏔️ Marcos (missões grandes que você escreve, pagam mais).
 // Cartões reorganizáveis com o mouse; diamantes "explodem" ao concluir.
 // =========================================================
@@ -18,10 +19,12 @@ import {
   sameOdds
 } from '../shared/missionOdds.js';
 import OddsEditor, { OddsBar, oddsSummary } from './OddsEditor.jsx';
+import MissionHabits, { HabitLink, useHabitsToday } from './MissionHabits.jsx';
 import './Missions.css';
 
 const TAB_KEY = 'orbe-missions-tab';
 const DAILY_FLOAT = ['📜', '💎', '✨', '⭐', '🎯', '📅', '🔥', '💎'];
+const HABIT_FLOAT = ['📝', '🔥', '💧', '📚', '💪', '🧘', '✨', '💎'];
 const MILE_FLOAT = ['🏔️', '🏆', '💎', '🚩', '⭐', '🧗', '✨', '👑'];
 export const MILE_EMOJIS = ['🏔️', '🏆', '🚩', '🎓', '📚', '💪', '🧠', '🚀', '💼', '🎸', '🏃', '✍️', '🌍', '💰', '🧘', '👑'];
 
@@ -220,6 +223,7 @@ function DailyCard({ m, skill, drag, onComplete, onInfo, playSound }) {
             🎲
           </span>
         )}
+        <HabitLink m={m} />
         <span className="ms-info-slot">
           <MissionInfo skill={skill} text={m.text} onSave={onInfo} playSound={playSound} />
         </span>
@@ -274,6 +278,7 @@ function MilestoneCard({ m, drag, onComplete, onEdit, onDelete, playSound }) {
             🎲
           </span>
         )}
+        <HabitLink m={{ skillId: 'marco', text: m.id, title: m.title }} />
       </div>
       {m.completed ? (
         <button type="button" className="ms-complete mile is-done" disabled>
@@ -325,7 +330,8 @@ export default function MissionsPanel({
 }) {
   const [tab, setTab] = useState(() => {
     try {
-      return localStorage.getItem(TAB_KEY) === 'marcos' ? 'marcos' : 'daily';
+      const v = localStorage.getItem(TAB_KEY);
+      return v === 'marcos' || v === 'habitos' ? v : 'daily';
     } catch {
       return 'daily';
     }
@@ -336,6 +342,7 @@ export default function MissionsPanel({
   const [showDone, setShowDone] = useState(false);
   const [askReopen, setAskReopen] = useState(null);
   const winRef = useRef(null);
+  const habits = useHabitsToday();
 
   const dailyDrag = useDragReorder((a, b) => reorderDailyMissions && reorderDailyMissions(a, b), { onDrop: () => playSound && playSound('click') });
   const mileDrag = useDragReorder((a, b) => reorderMilestones && reorderMilestones(a, b), { onDrop: () => playSound && playSound('click') });
@@ -395,6 +402,10 @@ export default function MissionsPanel({
   const pendingDailyGems = dailyMissions.filter((m) => !m.completed).reduce((n, m) => n + (m.rewardDiamonds || 1), 0) + (allDone ? 0 : totalDaily ? 1 : 0);
   const pendingMileGems = pendingMiles.reduce((n, m) => n + (m.rewardDiamonds || 4), 0);
   const isDaily = tab === 'daily';
+  const isHabits = tab === 'habitos';
+  const missionGemsH = (e) => e.source === 'habit';
+  const habitGemsToday = diamondLog.filter((e) => missionGemsH(e) && e.at && dayKey(new Date(e.at)) === todayKey).reduce((n, e) => n + (e.amount || 0), 0);
+  const tabIdx = isDaily ? 0 : isHabits ? 1 : 2;
 
   const doRefresh = () => {
     if (dailyRefreshesLeft <= 0) {
@@ -414,8 +425,8 @@ export default function MissionsPanel({
 
   return (
     <div className="modal-backdrop high-z-backdrop ms-backdrop" onClick={close}>
-      <div ref={winRef} className={`ms-window ${isDaily ? 'tab-daily' : 'tab-marcos'}`} role="dialog" aria-label={tx('Missões')} onClick={(e) => e.stopPropagation()}>
-        <FloatingEmojis key={`float-${tab}`} set={isDaily ? DAILY_FLOAT : MILE_FLOAT} />
+      <div ref={winRef} className={`ms-window ${isDaily ? 'tab-daily' : isHabits ? 'tab-habitos' : 'tab-marcos'}`} role="dialog" aria-label={tx('Missões')} onClick={(e) => e.stopPropagation()}>
+        <FloatingEmojis key={`float-${tab}`} set={isDaily ? DAILY_FLOAT : isHabits ? HABIT_FLOAT : MILE_FLOAT} />
         <button type="button" className="dh-close ms-close" onClick={close} title={tx('Fechar (Esc)')}>
           ✕
         </button>
@@ -423,17 +434,23 @@ export default function MissionsPanel({
         {/* ---------- topo ---------- */}
         <div className="ms-hero">
           <div className="ms-hero-icon">
-            <Ring done={isDaily ? doneDaily : doneMilesCount} total={isDaily ? totalDaily : milestones.length} color="var(--ms-a)" />
-            <span>{isDaily ? (allDone ? '🎉' : '📜') : '🏔️'}</span>
+            <Ring done={isDaily ? doneDaily : isHabits ? habits.done : doneMilesCount} total={isDaily ? totalDaily : isHabits ? habits.list.length : milestones.length} color="var(--ms-a)" />
+            <span>{isDaily ? (allDone ? '🎉' : '📜') : isHabits ? (habits.bonus ? '🎉' : '📝') : '🏔️'}</span>
           </div>
           <div className="ms-hero-text">
-            <small>{isDaily ? tx('Missões de hoje') : tx('Seus marcos')}</small>
+            <small>{isDaily ? tx('Missões de hoje') : isHabits ? tx('Hábitos de hoje') : tx('Seus marcos')}</small>
             <b>
-              {isDaily ? doneDaily : doneMilesCount}
-              <em>/{isDaily ? totalDaily : milestones.length}</em>
+              {isDaily ? doneDaily : isHabits ? habits.done : doneMilesCount}
+              <em>/{isDaily ? totalDaily : isHabits ? habits.list.length : milestones.length}</em>
             </b>
             <span>
-              {isDaily
+              {isHabits
+                ? habits.bonus
+                  ? tx('Todos os hábitos de hoje feitos! 🎉')
+                  : habits.list.length
+                    ? tx('A cada 2 feitos +1 💎 · todos os de hoje +5 💎')
+                    : tx('Crie hábitos e acompanhe a sequência 🔥')
+                : isDaily
                 ? allDone
                   ? tx('Tudo feito hoje! Bônus garantido 🎉')
                   : totalDaily
@@ -446,7 +463,7 @@ export default function MissionsPanel({
           </div>
           <div className="ms-hero-stats">
             <div>
-              <b>+{gemsToday}</b>
+              <b>+{gemsToday + habitGemsToday}</b>
               <small>{tx('hoje')}</small>
             </div>
             <div>
@@ -466,16 +483,21 @@ export default function MissionsPanel({
 
         {/* ---------- abas ---------- */}
         <div className="ms-tabs" role="tablist">
-          <span className="ms-tabs-pill" style={{ transform: isDaily ? 'translateX(0)' : 'translateX(100%)' }} />
+          <span className="ms-tabs-pill" style={{ transform: `translateX(${tabIdx * 100}%)` }} />
           <button type="button" role="tab" aria-selected={isDaily} className={isDaily ? 'on' : ''} onClick={() => (click(), setTab('daily'), setEditing(null))}>
             📅 {tx('Diárias')} <i>{doneDaily}/{totalDaily}</i>
           </button>
-          <button type="button" role="tab" aria-selected={!isDaily} className={!isDaily ? 'on' : ''} onClick={() => (click(), setTab('marcos'), setEditing(null))}>
+          <button type="button" role="tab" aria-selected={isHabits} className={isHabits ? 'on' : ''} onClick={() => (click(), setTab('habitos'), setEditing(null))}>
+            📝 {tx('Hábitos')} <i>{habits.done}/{habits.list.length}</i>
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'marcos'} className={tab === 'marcos' ? 'on' : ''} onClick={() => (click(), setTab('marcos'), setEditing(null))}>
             🏔️ {tx('Marcos')} <i>{pendingMiles.length}</i>
           </button>
         </div>
 
-        {isDaily ? (
+        {isHabits ? (
+          <MissionHabits playSound={playSound} burst={burst} setToast={setToast} />
+        ) : isDaily ? (
           <section className="ms-section" key="daily">
             <header className="ms-section-head">
               <div>

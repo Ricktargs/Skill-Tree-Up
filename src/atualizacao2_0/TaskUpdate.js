@@ -336,15 +336,19 @@ export function useTaskUpdate(profileId, { onTaskXp, onListComplete } = {}) {
   const updateTasksOfList = (listId, fn) =>
     applyChange((prev) => prev.map((l) => (l.id === listId ? { ...l, tasks: fn(l.tasks) } : l)));
 
-  const addTask = (title, extra = {}) => {
+  const addTask = (title, extra = {}, listId) => {
     const clean = (title || '').trim();
-    if (!clean || !currentList) return;
+    const list = (listId && taskLists.find((l) => l.id === listId)) || currentList;
+    if (!clean || !list) return null;
     const nowIso = new Date().toISOString();
     const task = normalizeTask({ ...extra, id: uid('task'), title: clean, createdAt: nowIso, updatedAt: nowIso });
-    updateTasksOfList(currentList.id, (tasks) => [...tasks, task]);
+    updateTasksOfList(list.id, (tasks) => [...tasks, task]);
+    return task.id;
   };
 
-  const toggleTask = (taskId) => {
+  // listId (opcional): marcar de outra lista sem abrir ela (ex.: pelo Organizador)
+  const toggleTask = (taskId, inListId) => {
+    const currentList = inListId ? taskLists.find((l) => l.id === inListId) : taskLists.find((l) => l.id === resolvedActiveId) || taskLists[0];
     if (!currentList) return;
     const t = currentList.tasks.find((x) => x.id === taskId);
     if (!t) return;

@@ -208,6 +208,7 @@ function TaskRow({ task, todayKey, draggable, dragState, onToggle, onEdit, onDel
             {task.isRecurring && (
               <span className="ck-chip repeat">
                 🔁 {recurrenceLabel(task)}
+                {task.dueTime && ` · ${task.dueTime}`}
                 {target > 1 && ` · ${progress}/${target}`}
               </span>
             )}
@@ -279,7 +280,7 @@ function TaskEditor({ initial, isNew, todayKey, onSave, onDelete, onClose, playS
       title: draft.title.trim(),
       description: (draft.description || '').trim(),
       dueDate: draft.isRecurring ? '' : draft.dueDate,
-      dueTime: draft.isRecurring ? '' : draft.dueTime,
+      dueTime: draft.dueTime || '',
       isRecurring: draft.isRecurring,
       recurrenceType: draft.recurrenceType,
       recurrenceCount: Math.max(1, parseInt(draft.recurrenceCount, 10) || 1),
@@ -453,6 +454,18 @@ function TaskEditor({ initial, isNew, todayKey, onSave, onDelete, onClose, playS
               <small className="ck-hint">
                 🔁 {recurrenceLabel({ ...draft, recurrenceCount: draft.recurrenceCount || 1 })}{' '}{tx("— a marcação zera sozinha a cada dia.")}
               </small>
+            )}
+            {/* Horário também nas tarefas que repetem (aparece no Organizador, na hora certa) */}
+            {draft.isRecurring && (
+              <div className="ck-date-row ck-repeat-time">
+                <span className="ck-label">{tx("Horário (opcional)")}</span>
+                <input className="ck-input" type="time" value={draft.dueTime || ''} onChange={(e) => set({ dueTime: e.target.value })} title={tx("Horário (opcional)")} />
+                {draft.dueTime && (
+                  <button type="button" className="ck-chip pick clear" onClick={() => set({ dueTime: '' })}>
+                    {tx("Sem horário")}
+                  </button>
+                )}
+              </div>
             )}
           </div>
 

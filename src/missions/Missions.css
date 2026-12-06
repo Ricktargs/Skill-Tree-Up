@@ -531,3 +531,49 @@ html[data-ui-dark='false'] .ms-card.is-dragging { box-shadow: 0 24px 50px rgba(1
 html[data-ui-dark='false'] .ms-burst-amt { color: #0369a1; text-shadow: 0 2px 10px rgba(255, 255, 255, 0.9); }
 html[data-ui-dark='false'] .od-sum.off { color: #b45309; }
 html[data-ui-dark='false'] .ms-float span { --op: 0.22; }
+
+/* ---------- 🔁 aba Hábitos (os mesmos do Organizador) ---------- */
+.ms-window.tab-habitos { --ms-a: #2dd4bf; --ms-b: #a78bfa; }
+.ms-window .ms-tabs { grid-template-columns: repeat(3, 1fr); }
+.ms-window .ms-tabs-pill { width: calc((100% - 10px) / 3); }
+.ms-habit { --hc: #12b886; border-color: color-mix(in srgb, var(--hc) 35%, var(--theme-border, #334155)); }
+.ms-habit.done { border-color: color-mix(in srgb, var(--hc) 70%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hc) 40%, transparent), 0 10px 26px color-mix(in srgb, var(--hc) 18%, transparent); }
+.ms-hstreak { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, #fb923c 18%, transparent); color: #fdba74; }
+.ms-habit-main { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; }
+.ms-habit-emoji { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; font-size: 24px; background: color-mix(in srgb, var(--hc) 20%, transparent); }
+.ms-habit-main .ms-text { margin: 0; }
+.ms-habit-goal { font-size: 12px; font-weight: 700; color: var(--hc); }
+.ms-habit-bar { height: 6px; border-radius: 4px; background: color-mix(in srgb, var(--tx1) 8%, transparent); overflow: hidden; }
+.ms-habit-bar i { display: block; width: var(--hp); height: 100%; border-radius: 4px; background: var(--hc); transition: width 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.ms-habit-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 8px 0 2px; }
+.ms-habit-week i { height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--tx1) 10%, transparent); }
+.ms-habit-week i.on { background: var(--hc); }
+.ms-habit-week i.fr { background: #7dd3fc; }
+.ms-habit-week i.off { opacity: 0.35; }
+.ms-habit-week i.today { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--tx1) 60%, transparent); }
+.ms-habit-next { display: block; margin-top: 4px; font-size: 11px; color: var(--tx3, #94a3b8); }
+.ms-habit-actions { display: flex; gap: 6px; margin-top: 8px; align-items: stretch; }
+.ms-habit-actions .ms-complete { flex: 1; margin-top: 0; }
+.ms-habit .ms-complete.is-done { cursor: pointer; }
+
+/* 📝 hábitos: ligação na missão, categorias, mês */
+.ms-hlink { position: relative; display: inline-flex; align-items: center; max-width: 130px; height: 24px; padding: 0 8px; border: 1px dashed var(--theme-border, #334155); border-radius: 99px; font-size: 11px; font-weight: 700; color: var(--tx3, #94a3b8); cursor: pointer; overflow: hidden; }
+.ms-hlink span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-hlink.on { border-style: solid; border-color: color-mix(in srgb, #2dd4bf 55%, transparent); color: #5eead4; background: color-mix(in srgb, #2dd4bf 10%, transparent); }
+.ms-hlink:hover { border-color: #2dd4bf; }
+.ms-hlink select { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 13px; }
+.ms-habit-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.ms-hview { display: flex; padding: 3px; border-radius: 10px; background: var(--sunk, rgba(0, 0, 0, 0.25)); border: 1px solid var(--theme-border, #334155); }
+.ms-hview button { height: 28px; padding: 0 12px; border: none; border-radius: 7px; background: none; color: var(--tx3, #94a3b8); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.ms-hview button.on { background: linear-gradient(135deg, var(--ms-a), var(--ms-b)); color: #0b1220; }
+.ms-habit-week.month { grid-template-columns: repeat(var(--n), 1fr); gap: 2px; }
+.ms-habit-week.month i { height: 7px; border-radius: 2px; }
+.ms-habit-via { display: block; margin-top: 2px; font-size: 10.5px; color: #5eead4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.ms-habit-subs { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--theme-border, #334155); display: flex; flex-direction: column; gap: 4px; }
+.ms-habit-subs li { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.ms-habit-subs li > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-habit-subs li small { color: var(--tx3, #94a3b8); }
+.ms-habit-subs li em { font-style: normal; font-size: 10.5px; color: #fdba74; }
+.ms-habit-subs li button { flex: none; width: 22px; height: 22px; padding: 0; border: 2px solid color-mix(in srgb, var(--hc) 55%, var(--theme-border, #334155)); border-radius: 50%; background: none; color: #fff; font-size: 11px; font-weight: 900; cursor: pointer; }
+.ms-habit-subs li.on button { background: var(--hc); border-color: var(--hc); }
+.ms-habit-subs li.on > span { color: var(--tx3, #94a3b8); }

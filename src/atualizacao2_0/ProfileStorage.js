@@ -21,6 +21,8 @@ export const PER_PROFILE_KEYS = [
   'orbe-vault-v1', // cofre de senhas (chaves criptografadas)
   'orbe-vault-boxes-v1', // senhas guardadas no cofre (criptografadas)
   'rpg_flashcards_v1', // decks, cartas e progresso dos flashcards
+  'orbe-organizador-v1', // Organizador (O): semana, mês, rotina, hábitos, dinheiro
+  'orbe-planilhas-v1', // Planilhas
   // Árvore
   'eu-sou-arvore-tree',
   'eu-sou-arvore-records',

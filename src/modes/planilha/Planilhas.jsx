@@ -15,6 +15,7 @@ import { useIsMobile, useWindowSizes } from '../../shared/useFloatingWindow.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { useActiveProfileId } from '../../shared/activeProfile.js';
 import { setPlanilhaOpen } from '../../shared/planilhaPanel.js';
+import { setOrganizadorOpen } from '../../shared/organizadorPanel.js';
 import { raiseWindow } from '../../shared/windowManager.js';
 import { ask, askText } from '../../shared/Dialog.jsx';
 import { sfx } from '../arvore/lib/sound.js';
@@ -125,7 +126,8 @@ function PresetPreview({ p }) {
   );
 }
 
-export default function Planilhas() {
+// embedded: dentro da janela do Organizador (aba 📊 Planilhas), sem janela própria
+export default function Planilhas({ embedded = false }) {
   const pid = useActiveProfileId();
   const dark = useUiTheme().dark;
   const isMobile = useIsMobile();
@@ -138,7 +140,9 @@ export default function Planilhas() {
   };
 
   // abriu: vem para a frente das outras janelas
-  useEffect(() => raiseWindow('.pl-root'), []);
+  useEffect(() => {
+    if (!embedded) raiseWindow('.pl-root');
+  }, [embedded]);
   const [data, setData] = useState(() => load(pid));
   const book = data.books.find((b) => b.id === data.activeId) || data.books[0];
   const sheet = book.sheets.find((s) => s.id === book.active) || book.sheets[0];
@@ -553,6 +557,7 @@ export default function Planilhas() {
     if (k === 'Escape') {
       e.preventDefault();
       if (menu) setMenu(null);
+      else if (embedded) setOrganizadorOpen(false);
       else setPlanilhaOpen(false);
       return;
     }
@@ -853,21 +858,25 @@ export default function Planilhas() {
   return (
     <div
       ref={panelRef}
-      className={`arvore-root nr-root pl-root pl-mode-${isMobile ? 'phone' : view} ${winStyle ? 'pl-floating' : ''} ${dark ? 'dark-mode' : ''}`}
-      style={winStyle}
+      className={
+        embedded
+          ? `arvore-root nr-root pl-embed ${dark ? 'dark-mode' : ''}`
+          : `arvore-root nr-root pl-root pl-mode-${isMobile ? 'phone' : view} ${winStyle ? 'pl-floating' : ''} ${dark ? 'dark-mode' : ''}`
+      }
+      style={embedded ? undefined : winStyle}
       aria-label="Planilhas"
       onContextMenu={(e) => e.preventDefault()}
     >
       <header
         className="pl-top"
-        onPointerDown={(e) => startWinDrag(e, 'move')}
+        onPointerDown={(e) => !embedded && startWinDrag(e, 'move')}
         onDoubleClick={(e) => {
-          if (isMobile || e.target.closest('button, input')) return;
+          if (embedded || isMobile || e.target.closest('button, input')) return;
           changeView(view === 'full' ? win.lastWin.current : 'full');
         }}
       >
-        <span className="pl-logo">P</span>
-        <h1>Planilhas</h1>
+        {!embedded && <span className="pl-logo">P</span>}
+        {!embedded && <h1>Planilhas</h1>}
         <button type="button" className="pl-book-btn" onClick={(e) => openMenu('books', e)} title="Suas planilhas">
           <span>{book.name}</span> ▾
         </button>
@@ -875,10 +884,12 @@ export default function Planilhas() {
         <button type="button" className="pl-new" onClick={(e) => openMenu('new', e)} title="Nova planilha (em branco ou com exemplo)">
           ＋ <span>Nova</span>
         </button>
-        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" />}
-        <button type="button" className="nr-window-close" onClick={() => setPlanilhaOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
-          ✕
-        </button>
+        {!embedded && !isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" />}
+        {!embedded && (
+          <button type="button" className="nr-window-close" onClick={() => setPlanilhaOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
+            ✕
+          </button>
+        )}
       </header>
 
       {/* ---------- barra de ferramentas ---------- */}
@@ -1362,7 +1373,7 @@ export default function Planilhas() {
         </Pop>
       )}
 
-      {!isMobile && view !== 'full' && (
+      {!embedded && !isMobile && view !== 'full' && (
         <>
           <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title="Arraste para mudar o tamanho" aria-hidden="true" />
           <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title="Arraste para mudar o tamanho" aria-hidden="true" />

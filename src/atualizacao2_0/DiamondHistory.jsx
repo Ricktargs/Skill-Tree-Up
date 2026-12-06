@@ -21,6 +21,7 @@ const SOURCE_META = {
   bonus: { icon: '🎉', label: 'Bônus' },
   manual: { icon: '🛠️', label: 'Ajuste' },
   task: { icon: '✅', label: 'Tarefas' },
+  habit: { icon: '📝', label: 'Hábitos' },
   upgrade: { icon: '⬆️', label: 'Upgrade' },
   reward: { icon: '🎁', label: 'Recompensa' },
   streak: { icon: '🛡️', label: 'Sequência' },
@@ -113,6 +114,7 @@ const entrySubtitle = (e) => {
   if (e.source === 'streak') return tx('Sequência protegida');
   if (e.source === 'energy') return tx('Energia cheia');
   if (e.source === 'task') return tx('Todas as tarefas da lista concluídas');
+  if (e.source === 'habit') return tx('Hábitos');
   return tx('Painel de ajustes');
 };
 

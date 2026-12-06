@@ -1,7 +1,7 @@
 /* =========================================================
    PLANILHAS — janela igual à do Kanban, grade limpa
    ========================================================= */
-.pl-root {
+.pl-root, .pl-embed {
   --pl-cell: var(--surface);
   --pl-grid: color-mix(in srgb, var(--text) 11%, transparent);
   --pl-strong: color-mix(in srgb, var(--text) 45%, transparent);
@@ -426,3 +426,7 @@
   .pl-namebox { width: 64px; }
   .pl-preset-grid { grid-template-columns: 1fr; }
 }
+
+/* dentro do Organizador: ocupa a área da aba, sem janela própria */
+.pl-embed { position: relative; inset: auto; z-index: auto; border: none; border-radius: 0; box-shadow: none; animation: none; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); color: var(--text); }
+.pl-embed .pl-top { cursor: default; padding-top: 6px; padding-bottom: 6px; background: none; }

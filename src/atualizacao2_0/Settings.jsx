@@ -827,7 +827,7 @@ const SHARED_GROUPS = [
     items: [
       { keys: ['Alt', '1'], alt: ['Alt', '3'], text: 'Troca entre Neurônios, Santuário e Habilidades.' },
       { keys: ['A'], text: 'Perfis (no Santuário o A anda com o personagem).' },
-      { keys: ['P'], text: 'Planilhas.' },
+      { keys: ['O'], text: 'Organizador (semana, mês, rotina, dinheiro e planilhas).' },
       { keys: ['Q'], text: 'Quadro Digital (tela infinita).' },
       { keys: ['K'], text: 'Kanban.' },
       { keys: ['M'], text: 'Missões diárias e diamantes.' },
@@ -943,7 +943,6 @@ const COMMAND_GROUPS = [
     items: [
       { keys: ['A'], text: 'Emoji do avatar.' },
       { keys: ['G'], text: 'Pastas e filtros.' },
-      { keys: ['O'], text: 'Organizar habilidades (mesma janela do L).' },
       { keys: ['N'], alt: ['E'], text: 'Editor de notas (em qualquer modo).' },
       { keys: ['L'], text: 'Organizar habilidades: ordem, ocultas, pastas e edição.' }
     ]

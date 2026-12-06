@@ -17,6 +17,7 @@ import { SEASONS, getSanctuaryPrefs, setSanctuary } from '../modes/arvore/compon
 const actions = {};
 export const registerAppActions = (obj) => Object.assign(actions, obj);
 const run = (k) => actions[k] && actions[k]();
+export const runAppAction = run;
 
 const EDITABLE = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), textarea, [contenteditable=""], [contenteditable="true"]';
 

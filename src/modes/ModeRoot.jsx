@@ -7,7 +7,7 @@ import { useActiveProfileId } from '../shared/activeProfile.js';
 import { useNotesPanelOpen } from '../shared/notesPanel.js';
 import { toggleKanban, useKanbanOpen } from '../shared/kanbanPanel.js';
 import { toggleQuadro, useQuadroOpen } from '../shared/quadroPanel.js';
-import { togglePlanilha, usePlanilhaOpen } from '../shared/planilhaPanel.js';
+import { toggleOrganizador, useOrganizadorOpen } from '../shared/organizadorPanel.js';
 import { toggleVideogame, useVideogameOpen } from '../shared/videogamePanel.js';
 import { toggleProgressPanel, useProgressPanel } from '../shared/progressPanel.js';
 import { useNoteWindows } from '../shared/noteWindows.js';
@@ -24,8 +24,8 @@ const NotesPanel = lazy(() => import('./neuronios/NotesPanel.jsx'));
 const KanbanPage = lazy(() => import('./neuronios/Kanban.jsx'));
 // Quadro Digital (Q): tela infinita
 const QuadroDigital = lazy(() => import('./quadro/QuadroDigital.jsx'));
-// Planilhas (P): parecida com o Google Planilhas
-const Planilhas = lazy(() => import('./planilha/Planilhas.jsx'));
+// Organizador (O): semana, mês, rotina, dinheiro e planilhas
+const Organizador = lazy(() => import('./organizador/Organizador.jsx'));
 // Videogame (🎮): joguinhos medievais com o seu personagem
 const Videogame = lazy(() => import('./jogos/Videogame.jsx'));
 // 🏆 Conquistas e 📈 Estatísticas
@@ -44,7 +44,7 @@ export default function ModeRoot() {
   const notesOpen = useNotesPanelOpen();
   const kanbanOpen = useKanbanOpen();
   const quadroOpen = useQuadroOpen();
-  const planilhaOpen = usePlanilhaOpen();
+  const organizadorOpen = useOrganizadorOpen();
   const videogameOpen = useVideogameOpen();
   const progressPanel = useProgressPanel();
   const noteWins = useNoteWindows();
@@ -125,9 +125,9 @@ export default function ModeRoot() {
         </Suspense>
       )}
 
-      {planilhaOpen && (
+      {organizadorOpen && (
         <Suspense fallback={null}>
-          <Planilhas key={profileId} />
+          <Organizador key={profileId} />
         </Suspense>
       )}
 
@@ -155,22 +155,22 @@ export default function ModeRoot() {
         </Suspense>
       )}
 
-      <ModeSwitcher mode={mode} kanbanOpen={kanbanOpen} quadroOpen={quadroOpen} planilhaOpen={planilhaOpen} videogameOpen={videogameOpen} progressPanel={progressPanel} />
+      <ModeSwitcher mode={mode} kanbanOpen={kanbanOpen} quadroOpen={quadroOpen} organizadorOpen={organizadorOpen} videogameOpen={videogameOpen} progressPanel={progressPanel} />
       <DialogHost />
     </>
   );
 }
 
-function ModeSwitcher({ mode, kanbanOpen, quadroOpen, planilhaOpen, videogameOpen, progressPanel }) {
+function ModeSwitcher({ mode, kanbanOpen, quadroOpen, organizadorOpen, videogameOpen, progressPanel }) {
   useLanguage();
   return (
     <nav className={`mode-switcher on-${mode}`} aria-label="Trocar de projeto">
-      {/* Ferramentas (em todos os modos): P Planilhas · K Kanban · Q Quadro Digital.
+      {/* Ferramentas (em todos os modos): O Organizador · K Kanban · Q Quadro Digital.
           Um grupo próprio à esquerda da barra, com a mesma cara dela;
           a que estiver aberta fica acesa. */}
       <div className="mode-tools" role="group" aria-label={tx('Ferramentas')}>
         {[
-          ['P', 'Planilhas', planilhaOpen, togglePlanilha, 'mode-planilha'],
+          ['O', 'Organizador', organizadorOpen, toggleOrganizador, 'mode-planilha'],
           ['K', 'Kanban', kanbanOpen, toggleKanban, 'mode-kanban'],
           ['Q', 'Quadro Digital', quadroOpen, toggleQuadro, 'mode-quadro']
         ].map(([key, name, on, toggle, cls]) => (

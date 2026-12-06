@@ -1,0 +1,326 @@
+// =========================================================
+// 📝 HÁBITOS — regras (usadas no Organizador e na janela de Missões)
+// Cada hábito:
+//   name, emoji, color, created
+//   mode 'days'  → dias fixos da semana (days: [0..6])
+//   mode 'times' → X vezes por semana (times), em qualquer dia
+//   goal + unit  → meta com número no dia (ex.: 8 copos, 10 páginas);
+//                  sem meta é só "fez / não fez"
+//   skillId      → o XP vai para a categoria dessa habilidade
+//   time         → lembrete no horário (HH:MM)
+//   log {dia: true | número} · freeze {dia: true} (❄️ não quebra a sequência)
+//   xp {dia} (XP já dado) · awards {7: true…} (conquistas já pagas)
+// Recompensas: 1 XP por dia cumprido · a cada 2 hábitos feitos no dia: +1 💎 ·
+// todos os hábitos de hoje: +5 💎 (uma vez por dia) · sequência de 7/30/100/365: 1/3/10/25 💎.
+// =========================================================
+import { getOrganizerRaw, setOrganizerRaw } from '../../shared/organizerData.js';
+import { bridgeActions } from '../../shared/appBridge.js';
+import { addDays, dowOf, normalize, startOfWeek, todayKey } from './store.js';
+
+export const MILESTONES = [
+  { n: 7, gems: 1, icon: '🥉', name: '1 semana' },
+  { n: 30, gems: 3, icon: '🥈', name: '1 mês' },
+  { n: 100, gems: 10, icon: '🥇', name: '100 dias' },
+  { n: 365, gems: 25, icon: '💎', name: '1 ano' }
+];
+export const FREEZES_PER_MONTH = 2;
+export const ALL_DONE_GEMS = 5; // todos os hábitos do dia
+export const PAIR_GEMS = 1; // a cada 2 hábitos feitos no dia
+
+const val = (h, dk) => {
+  const v = (h.log || {})[dk];
+  return v === true ? h.goal || 1 : Number(v) || 0;
+};
+export const habitValue = val;
+export const habitDone = (h, dk) => (h.goal ? val(h, dk) >= h.goal : Boolean((h.log || {})[dk]));
+export const isFrozen = (h, dk) => Boolean((h.freeze || {})[dk]);
+export const plannedOn = (h, dk) => (h.mode === 'times' ? true : (h.days || []).includes(dowOf(dk)));
+export const weekCount = (h, dk, weekStart = 1) => {
+  const ws = startOfWeek(dk, weekStart);
+  let n = 0;
+  for (let i = 0; i < 7; i += 1) if (habitDone(h, addDays(ws, i))) n += 1;
+  return n;
+};
+/** Aparece na lista de hoje? (dias fixos: se hoje é dia dele · X por semana: se ainda falta na semana, ou se já fez hoje) */
+export const dueToday = (h, dk, weekStart = 1) => (h.mode === 'times' ? habitDone(h, dk) || weekCount(h, dk, weekStart) < (h.times || 1) : plannedOn(h, dk));
+
+/** Sequência atual: dias (dias fixos) ou semanas (X por semana). Hoje ainda não feito não quebra. */
+export function streakOf(h, today = todayKey(), weekStart = 1) {
+  if (h.mode === 'times') {
+    let ws = startOfWeek(today, weekStart);
+    let n = 0;
+    if (weekCount(h, today, weekStart) >= (h.times || 1)) n += 1;
+    for (let i = 0; i < 260; i += 1) {
+      ws = addDays(ws, -7);
+      if (h.created && addDays(ws, 6) < h.created) break;
+      if (weekCount(h, ws, weekStart) >= (h.times || 1)) n += 1;
+      else break;
+    }
+    return { n, unit: n === 1 ? 'semana' : 'semanas' };
+  }
+  let dk = habitDone(h, today) ? today : addDays(today, -1);
+  let n = 0;
+  for (let i = 0; i < 1500; i += 1) {
+    if (h.created && dk < h.created) break;
+    if (plannedOn(h, dk)) {
+      if (habitDone(h, dk)) n += 1;
+      else if (!isFrozen(h, dk)) break;
+    }
+    dk = addDays(dk, -1);
+  }
+  return { n, unit: n === 1 ? 'dia' : 'dias' };
+}
+/** Maior sequência (em dias cumpridos seguidos, só para dias fixos; X por semana usa semanas) */
+export function bestStreak(h, today = todayKey(), weekStart = 1) {
+  const cur = streakOf(h, today, weekStart).n;
+  return Math.max(cur, h.best || 0);
+}
+export function rateOf(h, today = todayKey(), weekStart = 1) {
+  if (h.mode === 'times') {
+    let hit = 0;
+    let tot = 0;
+    let ws = startOfWeek(today, weekStart);
+    for (let i = 0; i < 4; i += 1) {
+      ws = addDays(ws, -7);
+      if (h.created && addDays(ws, 6) < h.created) break;
+      tot += 1;
+      if (weekCount(h, ws, weekStart) >= (h.times || 1)) hit += 1;
+    }
+    return tot ? Math.round((hit / tot) * 100) : weekCount(h, today, weekStart) >= (h.times || 1) ? 100 : 0;
+  }
+  let plan = 0;
+  let done = 0;
+  for (let i = 0; i < 30; i += 1) {
+    const dk = addDays(today, -i);
+    if (h.created && dk < h.created) break;
+    if (!plannedOn(h, dk)) continue;
+    if (i === 0 && !habitDone(h, dk)) continue; // hoje ainda está valendo
+    plan += 1;
+    if (habitDone(h, dk) || isFrozen(h, dk)) done += 1;
+  }
+  return plan ? Math.round((done / plan) * 100) : 0;
+}
+export const freezesLeft = (h, dk) => FREEZES_PER_MONTH - Object.keys(h.freeze || {}).filter((k) => k.slice(0, 7) === dk.slice(0, 7)).length;
+
+// ---------- ações (gravam na cópia compartilhada e pagam as recompensas) ----------
+const skillCat = (h) => {
+  const sk = (bridgeActions.getSkills ? bridgeActions.getSkills() : []).find((s) => s.id === h.skillId);
+  return sk ? sk.category : 'Hábitos';
+};
+
+/**
+ * Muda o valor do hábito no dia: delta +1/−1, set (número/true/false) ou
+ * src (marcado sozinho por uma missão, habilidade, tarefa…: soma 1 / marca).
+ * Subcategoria cumprida marca também a categoria (e desmarca se só ela tinha marcado).
+ * Devolve o que aconteceu (XP, 💎, conquista, todos do dia).
+ */
+export function changeHabit(pid, id, dk, { delta, set, src } = {}) {
+  const result = { xp: 0, gems: 0, milestone: null, allDone: false, paid: [], done: [] };
+  setOrganizerRaw(pid, (raw) => {
+    const data = normalize(raw);
+    const ws = data.prefs.weekStart;
+    const habits = [...data.habits];
+    const at = (hid) => habits.findIndex((x) => x.id === hid);
+    const ti = at(id);
+    if (ti < 0) return raw;
+    const today = todayKey();
+
+    // marca/desmarca um hábito e paga XP/conquistas na primeira vez do dia
+    const setVal = (i, next, { manual, from, addSrc } = {}) => {
+      const h = habits[i];
+      const wasDone = habitDone(h, dk);
+      const log = { ...(h.log || {}) };
+      if (!next) delete log[dk];
+      else log[dk] = h.goal ? Number(next) || 0 : true;
+      const nh = { ...h, log };
+      if (manual !== undefined) {
+        const mm = { ...(h.manual || {}) };
+        if (manual) mm[dk] = true;
+        else delete mm[dk];
+        nh.manual = mm;
+      }
+      if (from) nh.autoFrom = { ...(h.autoFrom || {}), [dk]: [...new Set([...((h.autoFrom || {})[dk] || []), from])] };
+      if (addSrc) nh.src = { ...(h.src || {}), [dk]: [...new Set([...((h.src || {})[dk] || []), addSrc])].slice(-6) };
+      if (habitDone(nh, dk) && (nh.freeze || {})[dk]) {
+        const f = { ...nh.freeze };
+        delete f[dk];
+        nh.freeze = f;
+      }
+      if (!wasDone && habitDone(nh, dk)) {
+        result.done.push(nh.name);
+        if (!(h.xp || {})[dk]) {
+          nh.xp = { ...(h.xp || {}), [dk]: true };
+          result.xp += 1;
+          result.paid.push(nh);
+        }
+        const st = streakOf(nh, today, ws).n;
+        nh.best = Math.max(nh.best || 0, st);
+        const unitDays = nh.mode !== 'times';
+        const reached = MILESTONES.filter((m) => (unitDays ? st >= m.n : st * 7 >= m.n) && !(nh.awards || {})[m.n]);
+        if (reached.length) {
+          nh.awards = { ...(nh.awards || {}) };
+          reached.forEach((m) => {
+            nh.awards[m.n] = new Date().toISOString();
+            result.gems += m.gems;
+          });
+          result.milestone = { ...reached[reached.length - 1], habit: nh.name };
+        }
+      }
+      habits[i] = nh;
+      return { wasDone, nowDone: habitDone(nh, dk) };
+    };
+
+    const h = habits[ti];
+    let next;
+    if (src) {
+      if (habitDone(h, dk) && !h.goal) {
+        habits[ti] = { ...h, src: { ...(h.src || {}), [dk]: [...new Set([...((h.src || {})[dk] || []), src])].slice(-6) } };
+        return { ...data, habits };
+      }
+      next = h.goal ? val(h, dk) + 1 : true;
+    } else if (set !== undefined) next = set;
+    else if (h.goal) next = Math.max(0, Math.min(h.goal * 3, val(h, dk) + (delta || 1)));
+    else next = !(h.log || {})[dk];
+    const ch = setVal(ti, next, { manual: src ? undefined : Boolean(next), addSrc: src });
+
+    // subcategoria → categoria
+    if (h.parentId) {
+      const pi = at(h.parentId);
+      if (pi >= 0) {
+        const p = habits[pi];
+        if (!ch.wasDone && ch.nowDone) {
+          if (!habitDone(p, dk)) setVal(pi, p.goal ? val(p, dk) + 1 : true, { from: h.id, addSrc: `↳ ${h.emoji || ''} ${h.name}`.trim() });
+          else habits[pi] = { ...p, autoFrom: { ...(p.autoFrom || {}), [dk]: [...new Set([...((p.autoFrom || {})[dk] || []), h.id])] } };
+        } else if (ch.wasDone && !ch.nowDone) {
+          const from = ((p.autoFrom || {})[dk] || []).filter((x) => x !== h.id);
+          const had = ((p.autoFrom || {})[dk] || []).includes(h.id);
+          const np = { ...p, autoFrom: { ...(p.autoFrom || {}), [dk]: from } };
+          habits[pi] = np;
+          if (had && !(p.manual || {})[dk]) {
+            if (p.goal) setVal(pi, Math.max(0, val(p, dk) - 1));
+            else if (!from.length) setVal(pi, false);
+          }
+        }
+      }
+    }
+
+    let bonus = data.habitBonus || {};
+    let pairs = data.habitPairs || {};
+    if (dk === today) {
+      // a cada 2 hábitos feitos hoje (categorias e subcategorias): +1 💎 (pago uma vez)
+      const doneToday = habits.filter((x) => habitDone(x, today)).length;
+      const got = Math.floor(doneToday / 2);
+      if (got > (pairs[today] || 0)) {
+        result.gems += got - (pairs[today] || 0);
+        result.pairs = got - (pairs[today] || 0);
+        pairs = { ...pairs, [today]: got };
+      }
+      // todos os hábitos de hoje: +5 💎 (uma vez por dia)
+      const list = habits.filter((x) => !x.parentId && dueToday(x, today, ws));
+      const all = list.length > 0 && list.every((x) => habitDone(x, today));
+      if (all && !bonus[today]) {
+        bonus = { ...bonus, [today]: true };
+        result.gems += ALL_DONE_GEMS;
+        result.allDone = true;
+      }
+    }
+    return { ...data, habits, habitBonus: bonus, habitPairs: pairs };
+  });
+  result.paid.forEach((h) => bridgeActions.grantXp && bridgeActions.grantXp(1, `📝 Hábito: ${h.name}`, skillCat(h)));
+  if (result.gems) {
+    const label = result.milestone ? `Sequência de ${result.milestone.name}: ${result.milestone.habit}` : result.allDone ? 'Todos os hábitos do dia' : '2 hábitos feitos no dia';
+    bridgeActions.grantDiamonds && bridgeActions.grantDiamonds(result.gems, label);
+  }
+  if (!src && (result.xp || result.gems)) bridgeActions.playSound && bridgeActions.playSound(result.gems ? 'train' : 'click');
+  if (src && result.done.length && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('orbe-habit-auto', { detail: { names: result.done, src, gems: result.gems } }));
+  return result;
+}
+
+// ---------- marcação automática ----------
+export const TRIGGERS = [
+  ['skill', '⬆️ Subir nível de uma habilidade'],
+  ['task', '✅ Concluir uma tarefa'],
+  ['pomodoro', '🍅 Terminar um Pomodoro'],
+  ['flashcards', '🎴 Estudar flashcards']
+];
+/** Algo aconteceu no app (kind: skill/task/pomodoro/flashcards): marca os hábitos ligados. */
+export function triggerHabits(pid, kind, { skillId, label } = {}) {
+  const data = normalize(getOrganizerRaw(pid));
+  const today = todayKey();
+  data.habits
+    .filter((h) => (h.triggers || []).includes(kind) && (kind !== 'skill' || !h.skillId || h.skillId === skillId))
+    .forEach((h) => {
+      if (habitDone(h, today) && !h.goal) return;
+      changeHabit(pid, h.id, today, { src: label || kind });
+    });
+}
+export const missionKey = (m) => `${m.skillId}___${String(m.text || '').trim()}`;
+export const habitOfMission = (data, m) => (data.missionHabits || {})[missionKey(m)] || null;
+/** Missão concluída: marca o hábito ligado a ela (se tiver). */
+export function habitFromMission(pid, m) {
+  const data = normalize(getOrganizerRaw(pid));
+  const id = habitOfMission(data, m);
+  if (id && data.habits.some((h) => h.id === id)) changeHabit(pid, id, todayKey(), { src: `🎯 ${m.title || m.text}` });
+}
+export function linkMission(pid, m, habitId) {
+  setOrganizerRaw(pid, (raw) => {
+    const data = normalize(raw);
+    const map = { ...(data.missionHabits || {}) };
+    if (habitId) map[missionKey(m)] = habitId;
+    else delete map[missionKey(m)];
+    return { ...data, missionHabits: map };
+  });
+}
+/** Hábitos em ordem de exibição: categoria e, logo abaixo, as subcategorias dela */
+export function groupedHabits(habits) {
+  const top = habits.filter((h) => !h.parentId || !habits.some((p) => p.id === h.parentId));
+  return top.flatMap((t) => [{ h: t, depth: 0 }, ...habits.filter((c) => c.parentId === t.id).map((c) => ({ h: c, depth: 1 }))]);
+}
+
+/** ❄️ Congela (ou descongela) um dia que não deu: não quebra a sequência. 2 por mês. */
+export function toggleFreeze(pid, id, dk) {
+  let ok = true;
+  setOrganizerRaw(pid, (raw) => {
+    const data = normalize(raw);
+    return {
+      ...data,
+      habits: data.habits.map((h) => {
+        if (h.id !== id) return h;
+        const f = { ...(h.freeze || {}) };
+        if (f[dk]) delete f[dk];
+        else if (freezesLeft(h, dk) > 0 && !habitDone(h, dk)) f[dk] = true;
+        else ok = false;
+        return { ...h, freeze: f };
+      })
+    };
+  });
+  return ok;
+}
+
+export const describeFreq = (h) => {
+  const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  if (h.mode === 'times') return `${h.times || 1}× por semana`;
+  const d = h.days || [];
+  if (d.length === 7) return 'Todo dia';
+  if (d.length === 5 && [1, 2, 3, 4, 5].every((x) => d.includes(x))) return 'Dias úteis';
+  return d.map((x) => WD[x]).join(', ');
+};
+
+/** Cria um hábito a partir da missão (solto ou dentro de uma categoria) e já liga os dois */
+export function habitFromNewMission(pid, m, parentId = null) {
+  const id = `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  setOrganizerRaw(pid, (raw) => {
+    const data = normalize(raw);
+    const parent = parentId ? data.habits.find((h) => h.id === parentId) : null;
+    const name = String(m.title || m.text || 'Hábito').trim().slice(0, 60);
+    const item = { id, name, emoji: parent ? parent.emoji : '🎯', color: parent ? parent.color : '#12b886', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], parentId: parent ? parent.id : null, triggers: [], created: todayKey(), log: {} };
+    const list = [...data.habits];
+    if (parent) {
+      let at = list.findIndex((h) => h.id === parent.id);
+      while (at + 1 < list.length && list[at + 1].parentId === parent.id) at += 1;
+      list.splice(at + 1, 0, item);
+    } else list.push(item);
+    return { ...data, habits: list, missionHabits: { ...(data.missionHabits || {}), [missionKey(m)]: id } };
+  });
+  return id;
+}

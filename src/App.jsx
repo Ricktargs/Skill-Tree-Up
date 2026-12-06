@@ -25,13 +25,17 @@ import SkillsManager from './atualizacao2_0/SkillsManager.jsx';
 import ModuleTabs from './atualizacao2_0/ModuleTabs.jsx';
 import AppIcon from './shared/AppIcon.jsx';
 import { registerAppActions } from './shared/globalContextMenu.js';
+import { publishAppData, setBridgeActions } from './shared/appBridge.js';
+import { raiseWindow } from './shared/windowManager.js';
+import { useHabitReminders } from './modes/organizador/habitReminders.js';
+import { habitFromMission, triggerHabits } from './modes/organizador/habits.js';
 import { ThemeModal } from './atualizacao2_0/Themes.jsx';
 import { HeroStage, HeroMenu } from './atualizacao2_0/Hero.jsx';
 import { DEFAULT_HERO } from './atualizacao2_0/HeroModels.js';
 import { useCustomThemes, getThemeById, onAccentColor, makePadraoTheme } from './atualizacao2_0/Themes.js';
 import { useProfileStoredState, applyBackupExtras, restoreFullStorage, lastRestoreError } from './atualizacao2_0/ProfileStorage.js';
 import { flushImageStore } from './shared/imageStore.js';
-import { togglePlanilha } from './shared/planilhaPanel.js';
+import { setOrganizadorOpen, toggleOrganizador } from './shared/organizadorPanel.js';
 import { toggleQuadro } from './shared/quadroPanel.js';
 import { sfx } from './modes/arvore/lib/sound.js';
 import HackCoins from './shared/HackCoins.jsx';
@@ -73,6 +77,7 @@ const PANEL_WINDOWS = [
   ['.np-panel', '.np-head .nr-window-close, .nr-window-close'],
   ['.kb-root', '.kb-top .nr-window-close'],
   ['.pl-root', '.pl-top .nr-window-close'],
+  ['.og-root', '.og-top .nr-window-close'],
   ['.vg-root', '.vg-close'],
   ['.pg-root', '.pg-close']
 ];
@@ -274,7 +279,7 @@ export default function App() {
     totalXp,
     currentXpProgress,
     xpNeededForNext,
-    trainSkill,
+    trainSkill: trainSkillRaw,
     downgradeSkill,
     toggleChecktask,
     updateSkill,
@@ -287,6 +292,7 @@ export default function App() {
     diamondLog,
     adjustDiamonds,
     grantTaskDiamond,
+    grantHabitDiamonds,
     spendDiamonds,
     setDiamondsTo,
     dailyMissions,
@@ -295,7 +301,7 @@ export default function App() {
     resetDailyMissionsHack,
     addExtraRefreshesHack,
     resetRefreshesCountHack,
-    completeMission,
+    completeMission: completeMissionRaw,
     addMiniMissionToSkill,
     deleteMiniMissionFromSkill,
     dailyMissionsQuota,
@@ -310,10 +316,27 @@ export default function App() {
     addMilestone,
     updateMilestone,
     deleteMilestone,
-    completeMilestone,
+    completeMilestone: completeMilestoneRaw,
     reopenMilestone,
     reorderMilestones
   } = useGameData();
+  // 📝 Hábitos que se completam sozinhos: subir habilidade e concluir missão ligada
+  const trainSkill = (skillId) => {
+    const r = trainSkillRaw(skillId);
+    const sk = (skills || []).find((x) => x.id === skillId);
+    triggerHabits(activeProfileId, 'skill', { skillId, label: `⬆️ ${sk ? sk.title || sk.name : 'Habilidade'}` });
+    return r;
+  };
+  const completeMilestone = (id) => {
+    const m = (milestones || []).find((x) => x.id === id);
+    completeMilestoneRaw(id);
+    if (m && !m.completed) habitFromMission(activeProfileId, { skillId: 'marco', text: m.id, title: m.title });
+  };
+  const completeMission = (missionId) => {
+    const m = (dailyMissions || []).find((x) => x.id === missionId);
+    completeMissionRaw(missionId);
+    if (m && !m.completed) habitFromMission(activeProfileId, m);
+  };
 
   // Checklists de cada perfil (antes eram os mesmos para todos)
   // Tarefas rendem 2 XP; completar uma lista inteira rende 1 diamante
@@ -322,6 +345,7 @@ export default function App() {
   const taskState = useTaskUpdate(activeProfileId, {
     onTaskXp: (xp, title) => {
       grantBonusXp(xp, `✅ Tarefa: ${title}`, 'Tarefas');
+      triggerHabits(activeProfileId, 'task', { label: `✅ ${title}` });
       rewardTask(title);
     },
     onListComplete: (listTitle) => {
@@ -337,6 +361,7 @@ export default function App() {
   const flashcards = useFlashcards(activeProfileId, {
     onReward: (xp, deckName, skill) => {
       grantBonusXp(xp, `🎴 Flashcards: ${deckName}`, skill?.category || 'Flashcards');
+      triggerHabits(activeProfileId, 'flashcards', { label: `🎴 ${deckName}` });
       rewardFlashcards(deckName);
     }
   });
@@ -921,7 +946,7 @@ const handleSaveMiniEdit = (idx, oldText) => {
 
       if (e.key === 'Escape') {
         // Janelinha aberta (emoji, menu do Kanban, foto…): o Esc é só dela
-        if (document.querySelector('.nr-color-pop, .kb-pop, .iv-backdrop, .iv-menu, .kbt-backdrop, .nr-balloon-pop')) return;
+        if (document.querySelector('.nr-color-pop, .kb-pop, .iv-backdrop, .iv-menu, .kbt-backdrop, .nr-balloon-pop, .og-pop')) return;
         // Menus do botão direito fecham primeiro
         if (document.querySelector('.app-screen .custom-context-menu')) {
           e.preventDefault();
@@ -969,7 +994,7 @@ const handleSaveMiniEdit = (idx, oldText) => {
       // Planilha na frente: o desfazer é o dela
       if (isCtrlOrCmd && !e.altKey && (keyLower === 'z' || keyLower === 'y') && !isEditingText) {
         const top = topmostWindow();
-        if (top && top.kind === '.pl-root') {
+        if (top && (top.kind === '.pl-root' || (top.kind === '.og-root' && top.el.querySelector('.pl-embed')))) {
           e.preventDefault();
           e.stopPropagation();
           window.dispatchEvent(new CustomEvent(keyLower === 'y' || e.shiftKey ? 'pl-redo' : 'pl-undo'));
@@ -1008,11 +1033,11 @@ const handleSaveMiniEdit = (idx, oldText) => {
         return;
       }
 
-      // P: Planilhas, em qualquer modo
-      if (keyLower === 'p' && !isCtrlOrCmd && !e.altKey && !e.shiftKey && !isEditingText) {
+      // O: Organizador (semana, mês, rotina, dinheiro e planilhas), em qualquer modo
+      if (keyLower === 'o' && !isCtrlOrCmd && !e.altKey && !e.shiftKey && !isEditingText) {
         e.preventDefault();
         playSound('click');
-        togglePlanilha();
+        toggleOrganizador();
         return;
       }
 
@@ -1080,10 +1105,6 @@ const handleSaveMiniEdit = (idx, oldText) => {
         e.preventDefault();
         playSound('click');
         setIsCategoryFilterModalOpen((prev) => !prev);
-      } else if (keyLower === 'o') {
-        e.preventDefault();
-        playSound('click');
-        setIsLayoutEditorOpen((prev) => !prev);
       } else if (keyLower === 'm') {
         e.preventDefault();
         playSound('click');
@@ -1112,6 +1133,58 @@ const handleSaveMiniEdit = (idx, oldText) => {
 
   // Padrão: paleta neutra (o catálogo de temas é só do Gameficado)
   const activeThemePreset = uiTheme.style === 'padrao' ? makePadraoTheme(getPadraoAccent(uiTheme.accent)) : getThemeById(currentTheme, customThemes);
+
+  // ⏰ lembretes dos hábitos (Organizador → Hábitos)
+  useHabitReminders(activeProfileId, playSound);
+  // 🍅 Pomodoro terminou (o alarme começou a tocar): hábitos ligados ao Pomodoro
+  const pomoRingRef = useRef(false);
+  useEffect(() => {
+    if (pomodoro.isAlarmRinging && !pomoRingRef.current) triggerHabits(activeProfileId, 'pomodoro', { label: '🍅 Pomodoro' });
+    pomoRingRef.current = pomodoro.isAlarmRinging;
+  }, [pomodoro.isAlarmRinging, activeProfileId]);
+  // Ponte para o Organizador (O): missões, tarefas e habilidades ao vivo
+  useEffect(() => {
+    publishAppData({ missions: dailyMissions || [], taskLists: taskState.taskLists || [], skills: (skills || []).map((sk) => ({ id: sk.id, title: sk.title || sk.name, category: sk.category, color: sk.color })) });
+  }, [dailyMissions, taskState.taskLists, skills]);
+  useEffect(() => {
+    setBridgeActions({
+      toggleTask: (taskId, listId) => taskState.toggleTask(taskId, listId),
+      addTask: (title, extra, listId) => taskState.addTask(title, extra, listId),
+      goToTask: (ref) => taskState.goToTask(ref),
+      completeMission: (id) => completeMission(id),
+      openMissions: () => setIsMissionsModalOpen(true),
+      grantXp: (xp, title, category) => grantBonusXp(xp, title, category),
+      grantDiamonds: (n, label) => grantHabitDiamonds(n, label),
+      getSkills: () => (skills || []).map((sk) => ({ id: sk.id, title: sk.title || sk.name, category: sk.category })),
+      openOrganizer: (tab) => {
+        try {
+          if (tab) localStorage.setItem('og-tab', tab);
+        } catch {
+          /* ok */
+        }
+        // a janela de Missões fica por cima de tudo: fecha ela para o Organizador aparecer
+        setIsMissionsModalOpen(false);
+        window.dispatchEvent(new CustomEvent('og-set-tab', { detail: tab }));
+        setOrganizadorOpen(true);
+        raiseWindow('.og-root');
+      },
+      playSound: (t) => playSound(t),
+      focusPomodoro: (min) => {
+        if (pomodoro.isActive) {
+          pomodoro.setIsOpen(true);
+          return false;
+        }
+        pomodoro.updateCustomTime(Math.max(1, Math.round(min)), 0);
+        setTimeout(() => {
+          const b = pomodoroStartRef.current;
+          if (b) b();
+        }, 60);
+        return true;
+      }
+    });
+  });
+  const pomodoroStartRef = useRef(null);
+  pomodoroStartRef.current = pomodoro.startTimer;
 
   // Ações que o menu do botão direito (em qualquer lugar) pode chamar
   useEffect(() => {

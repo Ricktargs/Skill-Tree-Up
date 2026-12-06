@@ -169,7 +169,7 @@
 }
 .tb-recent button:hover { transform: scale(1.12); }
 .tb-recent button.on { border-color: var(--tb-a); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tb-a) 40%, transparent); }
-.tb-moods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tb-moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .tb-moods button {
   display: flex;
   flex-direction: column;
@@ -180,12 +180,13 @@
   border: 1px solid transparent;
   background: color-mix(in srgb, var(--tx1, #fff) 4%, transparent);
   color: var(--tx2, #cbd5e1);
+  min-width: 0;
   font: inherit;
   cursor: pointer;
   transition: transform 0.15s, background 0.15s, border-color 0.15s;
 }
 .tb-moods button span { font-size: 22px; line-height: 1.1; transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
-.tb-moods button small { font-size: 10.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-moods button small { font-size: 10.5px; font-weight: 700; line-height: 1.2; max-width: 100%; overflow: hidden; text-align: center; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .tb-moods button:hover { background: color-mix(in srgb, var(--tb-a) 14%, transparent); }
 .tb-moods button:hover span { transform: scale(1.25) rotate(-8deg); }
 .tb-moods button.on { border-color: var(--tb-a); background: color-mix(in srgb, var(--tb-a) 18%, transparent); color: var(--tx1, #fff); }

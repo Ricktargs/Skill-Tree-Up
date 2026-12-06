@@ -953,6 +953,14 @@ export function useGameData() {
     setDiamondLog((prev) => [makeLogEntry(1, 'task', { label: listTitle }), ...prev]);
   };
 
+  // Hábitos (📝): todos os do dia ou sequência de 7/30/100/365 dias
+  const grantHabitDiamonds = (amount, label) => {
+    const n = Math.round(Number(amount) || 0);
+    if (n <= 0) return;
+    setDiamonds((d) => d + n);
+    setDiamondLog((prev) => [makeLogEntry(n, 'habit', { label }), ...prev]);
+  };
+
   // Gasta diamantes. `source`: 'upgrade' (personagem), 'reward' (🎁 recompensa pessoal),
   // 'streak' (🛡️ proteger a sequência) ou 'energy' (⚡ encher a energia).
   // Devolve false se não houver saldo.
@@ -1461,6 +1469,7 @@ const trainSkill = (skillId) => {
     diamondLog,
     adjustDiamonds,
     grantTaskDiamond,
+    grantHabitDiamonds,
     spendDiamonds,
     setDiamondsTo,
     dailyMissions,
