@@ -10,6 +10,7 @@ import { useSoundSettings, setSoundSettings, sfx } from '../modes/arvore/lib/sou
 import { isDesktopApp, useDesktopSettings } from '../shared/desktop.js';
 import { APP_VERSION, DOWNLOADS, IS_IOS_HOME, PLATFORM, PLATFORM_LABEL, RELEASES_PAGE, checkForUpdate, downloadFor, hasUpdate, installUpdate, openDownload, useUpdate, visitorSystem } from '../shared/updater.js';
 import { startTutorial } from '../shared/tutorial.js';
+import { CloudCard } from '../shared/cloud/CloudPanel.jsx';
 import { autoSnapshot, daysSince, hasDesktopFolder, lastAutoAt, lastBackupAt, listSnapshots, openDesktopFolder, readSnapshot } from '../shared/autoBackup.js';
 import { useNeuronios } from '../modes/neuronios/store.js';
 
@@ -734,6 +735,9 @@ export function SettingsModal({
             )}
           </div>
         </div>
+
+        {/* ☁️ Nuvem no Google Drive */}
+        <CloudCard click={click} />
 
         {/* Dados e backup: sempre à vista, sem abrir outra janela */}
         <div className="st-backup">

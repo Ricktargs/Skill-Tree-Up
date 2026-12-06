@@ -3,6 +3,7 @@ import './ModeSwitcher.css';
 import App from '../App.jsx';
 import { MODES, setMode, useMode } from './modeState.js';
 import { DialogHost } from '../shared/Dialog.jsx';
+import { CloudBanner } from '../shared/cloud/CloudPanel.jsx';
 import { useActiveProfileId } from '../shared/activeProfile.js';
 import { useNotesPanelOpen } from '../shared/notesPanel.js';
 import { toggleKanban, useKanbanOpen } from '../shared/kanbanPanel.js';
@@ -156,6 +157,7 @@ export default function ModeRoot() {
       )}
 
       <ModeSwitcher mode={mode} kanbanOpen={kanbanOpen} quadroOpen={quadroOpen} organizadorOpen={organizadorOpen} videogameOpen={videogameOpen} progressPanel={progressPanel} />
+      <CloudBanner />
       <DialogHost />
     </>
   );

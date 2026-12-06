@@ -22,6 +22,22 @@ let db = null;
 let installed = false;
 let writing = Promise.resolve();
 let flushTimer = null;
+let rawGetFn = null;
+let rawSetFn = null;
+
+// ---- para a nuvem (shared/cloud): ler/gravar o texto "cru" (com as marquinhas) e as fotos por id
+export const rawGetItem = (key) => (rawGetFn ? rawGetFn.call(window.localStorage, key) : window.localStorage.getItem(key));
+export const rawSetItem = (key, value) => (rawSetFn ? rawSetFn.call(window.localStorage, key, value) : window.localStorage.setItem(key, value));
+export const imageIdsIn = (value) => (typeof value === 'string' && value.indexOf(TOKEN) !== -1 ? [...new Set([...value.matchAll(TOKEN_RE)].map((m) => m[1]))] : []);
+export const getImageById = (id) => cache.get(id) || null;
+export const putImagesById = (map) => {
+  Object.entries(map || {}).forEach(([id, url]) => {
+    if (!url || cache.get(id) === url) return;
+    cache.set(id, url);
+    pending.set(id, url);
+  });
+  scheduleWrite();
+};
 
 // id curto a partir do conteúdo (a mesma foto = o mesmo id)
 const hashId = (s) => {
@@ -161,6 +177,8 @@ export async function installImageStore() {
   const rawGet = proto.getItem;
   const rawSet = proto.setItem;
   installed = true;
+  rawGetFn = rawGet;
+  rawSetFn = rawSet;
   proto.getItem = function getItem(key) {
     const v = rawGet.call(this, key);
     return this === window.localStorage ? decodeImages(v) : v;

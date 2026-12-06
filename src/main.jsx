@@ -9,7 +9,9 @@ if (location.hash.startsWith('#popout=')) {
     createRoot(document.getElementById('root')).render(React.createElement(m.default))
   })
 } else {
+  // ☁️ nuvem: antes de abrir, traz o que mudou nos outros aparelhos (máx. ~8 s)
   installImageStore()
     .catch(() => {})
+    .then(() => import('./shared/cloud/cloudSync.js').then((m) => m.cloudBoot()).catch(() => {}))
     .finally(() => import('./boot.jsx'))
 }

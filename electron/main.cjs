@@ -351,6 +351,124 @@ ipcMain.handle('orbe:open-external', (_e, url) => {
   if (typeof url === 'string' && /^https:\/\//i.test(url)) shell.openExternal(url);
 });
 
+// ---------- ☁️ Nuvem (Google Drive) ----------
+// Login no navegador do computador (com PKCE) e volta por http://127.0.0.1:<porta>.
+// A chave de renovação fica guardada criptografada (safeStorage) em cloud.dat.
+const CLOUD_FILE = () => path.join(app.getPath('userData'), 'cloud.dat');
+const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const readCloud = () => {
+  try {
+    const raw = fs.readFileSync(CLOUD_FILE());
+    const { safeStorage } = require('electron');
+    const txt = raw.slice(0, 4).toString() === 'PLN:' ? raw.slice(4).toString('utf8') : safeStorage.decryptString(raw);
+    return JSON.parse(txt);
+  } catch {
+    return null;
+  }
+};
+const writeCloud = (o) => {
+  const { safeStorage } = require('electron');
+  const txt = JSON.stringify(o);
+  const data = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(txt) : Buffer.concat([Buffer.from('PLN:'), Buffer.from(txt, 'utf8')]);
+  fs.writeFileSync(CLOUD_FILE(), data);
+};
+const tokenRequest = async (params) => {
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = new Error(j.error_description || j.error || `HTTP ${r.status}`);
+    e.code = j.error;
+    throw e;
+  }
+  return j;
+};
+let cloudSigning = null;
+ipcMain.handle('orbe:cloud-signin', async (_e, cfg) => {
+  if (cloudSigning) return { ok: false, error: 'O login já está aberto no navegador.' };
+  const crypto = require('crypto');
+  const http = require('http');
+  const { clientId, clientSecret, scope } = cfg || {};
+  if (!clientId || !scope) return { ok: false, error: 'Configuração do Google ausente.' };
+  const verifier = b64url(crypto.randomBytes(48));
+  const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+  const state = b64url(crypto.randomBytes(16));
+  const server = http.createServer();
+  cloudSigning = server;
+  try {
+    await new Promise((res, rej) => server.listen(0, '127.0.0.1', res).on('error', rej));
+    const redirect = `http://127.0.0.1:${server.address().port}`;
+    const url = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: clientId, redirect_uri: redirect, response_type: 'code', scope, code_challenge: challenge, code_challenge_method: 'S256', state, access_type: 'offline', prompt: 'consent' })}`;
+    const codeP = new Promise((res, rej) => {
+      const timer = setTimeout(() => rej(new Error('O login demorou demais. Tente de novo.')), 5 * 60000);
+      server.on('request', (req, resp) => {
+        const u = new URL(req.url, redirect);
+        if (u.pathname !== '/') {
+          resp.writeHead(404);
+          return resp.end();
+        }
+        const ok = u.searchParams.get('state') === state && u.searchParams.get('code');
+        resp.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        resp.end(`<!doctype html><meta charset="utf-8"><title>ORBE-G</title><body style="font-family:system-ui;background:#111;color:#eee;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center"><div style="font-size:48px">${ok ? '☁️✅' : '⚠️'}</div><h2>${ok ? 'Pronto! Pode voltar para o ORBE-G.' : 'O login não foi concluído.'}</h2><p style="color:#999">Pode fechar esta aba.</p></div></body>`);
+        clearTimeout(timer);
+        if (ok) res(u.searchParams.get('code'));
+        else rej(new Error(u.searchParams.get('error') === 'access_denied' ? 'Login cancelado.' : 'O login não foi concluído.'));
+      });
+    });
+    shell.openExternal(url);
+    const code = await codeP;
+    const tok = await tokenRequest({ code, client_id: clientId, client_secret: clientSecret || '', redirect_uri: redirect, grant_type: 'authorization_code', code_verifier: verifier });
+    writeCloud({ clientId, clientSecret, refresh: tok.refresh_token, access: tok.access_token, exp: Date.now() + (Number(tok.expires_in) || 3600) * 1000 });
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+    }
+    return { ok: true, token: tok.access_token };
+  } catch (e) {
+    return { ok: false, error: e.message || String(e) };
+  } finally {
+    cloudSigning = null;
+    server.close();
+  }
+});
+ipcMain.handle('orbe:cloud-token', async () => {
+  const c = readCloud();
+  if (!c || !c.refresh) return { token: null };
+  if (c.access && c.exp - 60000 > Date.now()) return { token: c.access };
+  try {
+    const tok = await tokenRequest({ client_id: c.clientId, client_secret: c.clientSecret || '', refresh_token: c.refresh, grant_type: 'refresh_token' });
+    writeCloud({ ...c, access: tok.access_token, exp: Date.now() + (Number(tok.expires_in) || 3600) * 1000 });
+    return { token: tok.access_token };
+  } catch (e) {
+    if (e.code === 'invalid_grant') {
+      try {
+        fs.unlinkSync(CLOUD_FILE());
+      } catch {
+        /* ok */
+      }
+      return { token: null, revoked: true };
+    }
+    return { token: null, error: e.message };
+  }
+});
+ipcMain.handle('orbe:cloud-signout', async () => {
+  const c = readCloud();
+  if (c && c.refresh) await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(c.refresh)}`, { method: 'POST' }).catch(() => {});
+  try {
+    fs.unlinkSync(CLOUD_FILE());
+  } catch {
+    /* ok */
+  }
+  return true;
+});
+// pedidos ao Drive passam por aqui (a página é file:// e o Google recusaria pelo CORS)
+ipcMain.handle('orbe:cloud-fetch', async (_e, url, opts) => {
+  if (typeof url !== 'string' || !/^https:\/\/www\.googleapis\.com\/(drive|upload\/drive)\/v3\//.test(url)) return { status: 400, body: new Uint8Array() };
+  const o = opts || {};
+  const r = await fetch(url, { method: o.method || 'GET', headers: o.headers || {}, body: o.body ? Buffer.from(o.body) : undefined });
+  return { status: r.status, body: new Uint8Array(await r.arrayBuffer()) };
+});
+
 // ---------- Atualização automática (Windows) ----------
 // Windows: baixa em background e instala SILENCIOSAMENTE (sem wizard, sem perguntas)
 // Mac: abre página de download (app não assinado pela Apple)

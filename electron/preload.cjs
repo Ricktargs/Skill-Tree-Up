@@ -16,6 +16,13 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
     return () => ipcRenderer.removeListener('orbe:window-visibility', h);
   },
   getInfo: () => ipcRenderer.invoke('orbe:info'),
+  // ☁️ nuvem (Google Drive): login no navegador do PC, chave guardada criptografada
+  cloud: {
+    signIn: (cfg) => ipcRenderer.invoke('orbe:cloud-signin', cfg),
+    token: () => ipcRenderer.invoke('orbe:cloud-token'),
+    signOut: () => ipcRenderer.invoke('orbe:cloud-signout'),
+    fetch: (url, opts) => ipcRenderer.invoke('orbe:cloud-fetch', url, opts)
+  },
   // backup automático em Documentos/ORBE-G/Backups automáticos
   autoBackup: {
     save: (name, bytes) => ipcRenderer.invoke('orbe:autobackup-save', name, bytes),
