@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import './Hero.css';
+import ThoughtBubble from './ThoughtBubble.jsx';
 import { tx, useLanguage } from '../i18n/index.jsx';
 import {
   HERO_CLASSES,
@@ -125,18 +126,8 @@ function useHeroGestures({ onTap, onHold } = {}) {
   return { rotation, handlers };
 }
 
-// ---------- Tela inicial: herói + balão de pensamento ----------
-export function ThoughtBubble({ emoji, onClick }) {
-  return (
-    <button type="button" className="hero-thought" onClick={onClick} title={tx('Clique no balão para trocar o emoji (A)')}>
-      <span className="hero-thought-dot small" />
-      <span className="hero-thought-dot" />
-      <span className="hero-thought-bubble">{emoji}</span>
-    </button>
-  );
-}
-
-export function HeroStage({ emoji, onEmojiClick, hero: rawHero, onOpenMenu }) {
+// ---------- Tela inicial: herói + balão de pensamento (ThoughtBubble.jsx) ----------
+export function HeroStage({ emoji, onEmojiPick, thoughts, phrases, setPhrases, playSound, hero: rawHero, onOpenMenu }) {
   useLanguage();
   const hero = normalizeHero(rawHero);
   // Clique (ou segurar) abre o personagem; arrastar para os lados gira
@@ -147,7 +138,7 @@ export function HeroStage({ emoji, onEmojiClick, hero: rawHero, onOpenMenu }) {
       <div className="vx-stage" {...handlers} title={tx('Clique para abrir o personagem · arraste para virar de lado')}>
         <HeroModel hero={hero} rotation={rotation} />
       </div>
-      <ThoughtBubble emoji={emoji} onClick={onEmojiClick} />
+      <ThoughtBubble emoji={emoji} onPick={onEmojiPick} thoughts={thoughts} phrases={phrases} setPhrases={setPhrases} playSound={playSound} />
     </div>
   );
 }

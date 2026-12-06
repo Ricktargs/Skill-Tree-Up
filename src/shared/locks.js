@@ -104,6 +104,7 @@ export async function askUnlock(item, what, scope) {
     title: `Desbloquear ${what}`,
     message: `Digite a senha de “${item.title || item.name || 'Sem título'}”.`,
     yes: 'Desbloquear',
+    auto: true,
     check: (v) => checkLock(item.lock, v)
   });
   if (pw == null) return false;
@@ -169,3 +170,33 @@ export function noteHasLock(note, folders) {
   }
   return false;
 }
+
+// Trocar a senha: pede a atual e depois a nova (2x). Devolve o lock novo ou null.
+export async function askChangeLock(item, what) {
+  const name = item.title || item.name || 'Sem título';
+  const cur = await askPassword({
+    icon: '🔐',
+    title: `Trocar a senha ${what}`,
+    message: `Primeiro, digite a senha atual de “${name}”.`,
+    yes: 'Continuar',
+    check: (v) => checkLock(item.lock, v)
+  });
+  if (cur == null) return null;
+  const pw = await askPassword({
+    icon: '🔐',
+    title: `Nova senha ${what}`,
+    message: `Crie a nova senha de “${name}”. ${PW_HINT}`,
+    yes: 'Salvar nova senha',
+    isNew: true
+  });
+  if (pw == null) return null;
+  relockId(item.id);
+  return makeLock(pw);
+}
+
+// Tranca tudo o que estiver aberto agora
+export const relockAll = () => {
+  if (!open.size) return;
+  open.clear();
+  emit();
+};

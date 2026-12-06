@@ -52,6 +52,9 @@ import { FlashcardsModal } from './atualizacao2_0/Flashcards.jsx';
 import { TaskModal, TaskAlert, TaskBadge } from './atualizacao2_0/TaskUpdate.jsx';
 import { DiamondHistoryModal, MissionHistoryModal } from './atualizacao2_0/DiamondHistory.jsx';
 import MissionInfo from './shared/MissionInfo.jsx';
+import ProfilesWindow from './profiles/ProfilesWindow.jsx';
+import ProfilePhoto from './profiles/ProfilePhoto.jsx';
+import { Floaty } from './shared/useOrbDrag.jsx';
 import { saveTextFile, saveBlobFile, isNativeApp, isPhoneLike, isIOS, listPhoneBackups, readPhoneBackup } from './shared/saveFile.js';
 import { AlarmClockHost } from './atualizacao2_0/AlarmClock.jsx';
 import { DictionaryHost } from './shared/spell/DictionaryWindow.jsx';
@@ -230,6 +233,7 @@ export default function App() {
     switchProfile,
     createProfile,
     deleteProfile,
+    updateProfile,
     getProfileStats,
     skills,
     setSkills,
@@ -345,6 +349,12 @@ export default function App() {
   const [favoriteThemes, setFavoriteThemes] = useProfileStoredState('rpg_favorite_themes_v1', activeProfileId, []);
   // Personagem (classe e cores), salvo por perfil
   const [hero, setHero] = useProfileStoredState('rpg_hero_v1', activeProfileId, DEFAULT_HERO);
+  // 💭 frases do balão de humor (cada perfil tem as suas; vão no backup)
+  const [moodPhrases, setMoodPhrases] = useProfileStoredState('orbe-mood-phrases-v1', activeProfileId, {
+    auto: true,
+    every: 16,
+    custom: ['Um passo de cada vez.', 'Bora treinar uma habilidade?', 'Foco no que importa.', 'Pequenas vitórias contam!']
+  });
   const [isHeroMenuOpen, setIsHeroMenuOpen] = useState(false);
   // Santuário: o personagem acompanha as mudanças, e os móveis da casa abrem as janelas
   useEffect(() => {
@@ -1226,6 +1236,21 @@ const handleSaveMiniEdit = (idx, oldText) => {
     setIsEditingNickname(false);
   };
 
+  // 💭 o que o herói "pensa alto" no balão (muda com o seu dia)
+  const heroThoughts = (() => {
+    const h = new Date().getHours();
+    const greet = h < 5 ? tx('Boa madrugada') : h < 12 ? tx('Bom dia') : h < 18 ? tx('Boa tarde') : tx('Boa noite');
+    const list = [`${greet}!`];
+    // (frases automáticas: saudação, missões e 💎; as suas vêm depois)
+    const total = (dailyMissions || []).length;
+    const pend = (dailyMissions || []).filter((m) => !m.completed).length;
+    if (total) list.push(pend === 0 ? tx('Missões do dia feitas! 🏆') : pend === 1 ? tx('Falta 1 missão hoje 📜') : tx('Faltam {n} missões hoje 📜', { n: pend }));
+    if (diamonds > 0) list.push(tx('{n} 💎 guardados', { n: diamonds }));
+    const cfg = moodPhrases || {};
+    const custom = (Array.isArray(cfg.custom) ? cfg.custom : []).map((t) => String(t || '').trim()).filter(Boolean);
+    return [...(cfg.auto === false ? [] : list), ...custom];
+  })();
+
   const handleEmojiClick = (emojiData) => {
     playSound('click');
     setAvatar(emojiData.emoji);
@@ -1700,7 +1725,7 @@ const handleSaveEdit = (e) => {
   };
 
   const handleGlobalContextMenu = (e) => {
-    if (e.target.closest('button, input, select, textarea, .skill-card, .clickable-xp-history-box, .avatar-circle, .hero-stage, .subtle-side-rail, .top-icon-button, .custom-context-menu, .modal-backdrop')) {
+    if (e.target.closest('button, input, select, textarea, .skill-card, .clickable-xp-history-box, .avatar-circle, .hero-stage, .subtle-side-rail, .top-icon-button, .custom-context-menu, .modal-backdrop, .hero-side, .hero-notes')) {
       return;
     }
     e.preventDefault();
@@ -1925,7 +1950,7 @@ if (folderSortOrder === 'a-z') {
       className={`app-screen ${inSkills ? '' : 'shell-only'}`}
       onContextMenu={handleGlobalContextMenu}
       onTouchStart={(e) => {
-        if (e.target.closest('button, input, select, textarea, .skill-card, .clickable-xp-history-box, .avatar-circle, .hero-stage, .subtle-side-rail, .top-icon-button, .custom-context-menu, .modal-backdrop')) {
+        if (e.target.closest('button, input, select, textarea, .skill-card, .clickable-xp-history-box, .avatar-circle, .hero-stage, .subtle-side-rail, .top-icon-button, .custom-context-menu, .modal-backdrop, .hero-side, .hero-notes')) {
           return;
         }
         const touch = e.touches[0];
@@ -1995,7 +2020,6 @@ if (folderSortOrder === 'a-z') {
         </button>
         )}
 
-        <TaskAlert taskState={taskState} />
 
         {/* Canto inferior esquerdo, em qualquer modo (no <body>, para ficar por
             cima do painel de notas): Tarefas em cima do ✒️ Editor de notas e
@@ -2114,37 +2138,48 @@ if (folderSortOrder === 'a-z') {
                 setIsHeroMenuOpen(true);
               }}
               emoji={avatar}
-              onEmojiClick={() => {
-                playSound('click');
-                setIsEmojiPickerOpen(true);
-              }}
+              onEmojiPick={(e) => setAvatar(e)}
+              thoughts={heroThoughts}
+              phrases={moodPhrases}
+              setPhrases={setMoodPhrases}
+              playSound={playSound}
             />
 
-            {pendingTransfers && pendingTransfers.length > 0 && (
-              <button
-                className="floating-avatar-mail-btn pulse-glow"
-                onClick={() => { playSound('click'); setIsMailModalOpen(true); }}
-                title={tx("Abrir carta de transferência de XP / Habilidades")}
-                style={{
-                  position: 'absolute',
-                  top: '-4px',
-                  right: '-6px',
-                  background: '#facc15',
-                  border: '2px solid #000',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  fontSize: '16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  zIndex: 5
-                }}
-              >
-                ✉️
-              </button>
-            )}
+            {/* lado esquerdo do herói: bolinha do perfil + avisos flutuando */}
+            <div className="hero-side">
+              <Floaty id="profile">
+                <button
+                  type="button"
+                  className="hero-orb"
+                  onClick={() => { playSound('click'); setIsProfileModalOpen(true); }}
+                  title={tx('Perfis (A) · arraste para mudar de lugar')}
+                  aria-label={tx('Perfis (A)')}
+                >
+                  <ProfilePhoto profile={(profiles || []).find((p) => p.id === activeProfileId) || { avatar }} />
+                  <b>{playerLevel}</b>
+                </button>
+              </Floaty>
+            </div>
+            {/* avisos (tarefas, cartas): embaixo à direita, perto dos pés do herói */}
+            <div className="hero-notes dots hero-notes-br">
+              {pendingTransfers && pendingTransfers.length > 0 && (
+                <Floaty id="mail">
+                  <button
+                    type="button"
+                    className="hero-dot mail"
+                    onClick={() => { playSound('click'); setIsMailModalOpen(true); }}
+                    title={tx("Abrir carta de transferência de XP / Habilidades")}
+                  >
+                    <span className="hero-dot-ico">✉️</span>
+                    <b className="hero-dot-n">{pendingTransfers.length}</b>
+                    <span className="hero-dot-label">{pendingTransfers.length > 1 ? tx('{n} cartas', { n: pendingTransfers.length }) : tx('Carta nova')}</span>
+                  </button>
+                </Floaty>
+              )}
+              <Floaty id="tasks">
+                <TaskAlert taskState={taskState} compact />
+              </Floaty>
+            </div>
           </div>
 
           <div className="nickname-container">
@@ -2168,14 +2203,6 @@ if (folderSortOrder === 'a-z') {
                 >
                   {nickname}
                 </h2>
-                <button
-                  type="button"
-                  className="edit-nickname-btn"
-                  onClick={() => { playSound('click'); setIsEditingNickname(true); }}
-                  title={tx("Editar Nickname")}
-                >
-                  ✎
-                </button>
               </>
             )}
           </div>
@@ -3563,233 +3590,22 @@ editingSkill.miniMissions.map((mm, idx) => {
       )}
 
       {isProfileModalOpen && (
-        <div className="modal-backdrop" onClick={() => { playSound('click'); setDeletingProfileId(null); setTransferSourceId(null); setIsProfileModalOpen(false); }}>
-          <div className="modal-window" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header-row">
-              <h3>{tx("👤 Troca e Gerenciamento de Perfis (A)")}</h3>
-              <button className="close-popup-btn" onClick={() => { playSound('click'); setDeletingProfileId(null); setTransferSourceId(null); setIsProfileModalOpen(false); }}>×</button>
-            </div>
-
-            <span className="card-section-label" style={{ marginTop: '0.2rem' }}>{tx("SEUS PERFIS SALVOS:")}</span>
-
-            <div className="levels-table-container">
-              {profiles.map((p) => {
-                const isActive = p.id === activeProfileId;
-                const stats = getProfileStats(p.id);
-                const isConfirmingDelete = deletingProfileId === p.id;
-                const isTransferring = transferSourceId === p.id;
-
-                const otherProfiles = profiles.filter((prof) => prof.id !== p.id);
-                const currentTarget = profiles.find((prof) => prof.id === transferTargetId) || otherProfiles[0];
-
-                return (
-                  <div key={p.id} className="profile-card-wrapper-item">
-                    <div
-                      className={`profile-card-item ${isActive ? 'active' : ''}`}
-                      onClick={() => {
-                        if (isConfirmingDelete || isTransferring) return;
-                        playSound('click');
-                        switchProfile(p.id);
-                        setDeletingProfileId(null);
-                        setTransferSourceId(null);
-                        setIsProfileModalOpen(false);
-                      }}
-                    >
-                      <div className="profile-card-item-left">
-                        <span className="profile-card-avatar">{p.avatar || '🛡️'}</span>
-                        <div className="profile-card-info">
-                          <span className="profile-card-title">{p.name}</span>
-                          <span className="profile-card-xp">{stats.xp}{' '}{tx("XP • Lvl")}{' '}{stats.level}</span>
-                          {isActive && <span className="profile-card-badge">{tx("● PERFIL ATIVO")}</span>}
-                        </div>
-                      </div>
-
-                      {profiles.length > 1 && (
-                        <div className="profile-card-actions-right">
-                            <div className="profile-action-btns-row" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                type="button"
-                                className="editor-transfer-btn"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  playSound('click');
-                                  setDeletingProfileId(null);
-                                  setTransferSourceId(p.id);
-                                  const defaultTarget = otherProfiles[0]?.id || '';
-                                  setTransferTargetId(defaultTarget);
-                                  setTransferStep('choose_type');
-                                  setTransferNoticeMessage('');
-                                }}
-                                title={tx("Transferir Dados do Perfil")}
-                              >
-                                ⇄
-                              </button>
-                              <button
-                                type="button"
-                                className="editor-remove-btn"
-                                onClick={async (e) => {
-                                  e.stopPropagation();
-                                  playSound('click');
-                                  setTransferSourceId(null);
-                                  const ok = await ask({
-                                    title: tx('Excluir o perfil "{name}"?', { name: p.name }),
-                                    message: tx('Todos os dados desse perfil serão apagados.'),
-                                    yes: tx('Excluir'),
-                                    danger: true
-                                  });
-                                  if (!ok) return;
-                                  playSound('delete');
-                                  deleteProfile(p.id);
-                                }}
-                                title={tx("Excluir Perfil")}
-                              >
-                                ✕
-                              </button>
-                            </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {isTransferring && (
-                      <div className="profile-transfer-inline-box" onClick={(e) => e.stopPropagation()}>
-                        <div className="transfer-header-row">
-                          <span className="transfer-title">{tx('⇄ Transferir de "{name}"', { name: p.name })}</span>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>{tx("Para:")}</span>
-                            <select
-                              className="transfer-target-select"
-                              value={transferTargetId}
-                              onChange={(e) => setTransferTargetId(e.target.value)}
-                            >
-                              {otherProfiles.map((prof) => (
-                                <option key={prof.id} value={prof.id}>
-                                  {prof.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-
-                        {transferStep === 'choose_type' && (
-                          <div className="transfer-type-options">
-                            <p className="transfer-question">{tx("O que você deseja transferir?")}</p>
-                            <div className="transfer-buttons-row">
-                              <button
-                                type="button"
-                                className="transfer-opt-btn all-opt"
-                                onClick={() => {
-                                  playSound('click');
-                                  setTransferStep('confirm_all');
-                                }}
-                              >
-                                {tx("🛠 Habilidades + XP")}
-                              </button>
-                              <button
-                                type="button"
-                                className="transfer-opt-btn xp-opt"
-                                onClick={() => {
-                                  playSound('click');
-                                  setTransferStep('confirm_xp_only');
-                                }}
-                              >
-                                {tx("⚡ Apenas XP")}
-                              </button>
-                              <button
-                                type="button"
-                                className="confirm-no-btn"
-                                onClick={() => setTransferSourceId(null)}
-                              >
-                                {tx("Cancelar")}
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {transferStep === 'confirm_all' && (
-                          <div className="transfer-confirm-subbox">
-                            <p className="transfer-info-notice">
-                              {tx("Será enviada uma carta com")}{' '}<strong>{tx("Habilidades + XP")}</strong> para <strong>"{currentTarget?.name}"</strong>{tx(". O XP só sairá deste perfil quando o destinatário aceitar a carta ✉️.")}
-                            </p>
-                            <div className="transfer-actions-row">
-                              <button
-                                type="button"
-                                className="confirm-yes-btn"
-                                onClick={() => handleSendTransfer(p.id, transferTargetId, 'all')}
-                              >
-                                {tx("Enviar Solicitação")}
-                              </button>
-                              <button
-                                type="button"
-                                className="confirm-no-btn"
-                                onClick={() => setTransferStep('choose_type')}
-                              >
-                                {tx("Voltar")}
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {transferStep === 'confirm_xp_only' && (
-                          <div className="transfer-confirm-subbox xp-warning-style">
-                            <p className="transfer-info-notice warning">
-                              {tx("Será enviada uma carta para")}{' '}<strong>"{currentTarget?.name}"</strong>{' '}{tx("contendo apenas o XP acumulado. Ao aceitar, o XP sairá deste perfil remetente.")}
-                            </p>
-                            <div className="transfer-actions-row">
-                              <button
-                                type="button"
-                                className="confirm-yes-btn"
-                                onClick={() => handleSendTransfer(p.id, transferTargetId, 'xp_only')}
-                              >
-                                {tx("Enviar Solicitação de XP")}
-                              </button>
-                              <button
-                                type="button"
-                                className="confirm-no-btn"
-                                onClick={() => setTransferStep('choose_type')}
-                              >
-                                {tx("Voltar")}
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {transferStep === 'sent_success' && (
-                          <div className="transfer-confirm-subbox">
-                            <p className="transfer-info-notice" style={{ color: '#34d399' }}>
-                              {transferNoticeMessage}
-                            </p>
-                            <div className="transfer-actions-row">
-                              <button
-                                type="button"
-                                className="confirm-yes-btn"
-                                onClick={() => setTransferSourceId(null)}
-                              >
-                                {tx("OK")}
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="modal-actions-bar">
-              <button
-                type="button"
-                className="confirm-button"
-                onClick={handleOpenNewProfileModal}
-              >
-                {tx("+ Novo")}
-              </button>
-              <button className="cancel-button" onClick={() => { playSound('click'); setDeletingProfileId(null); setTransferSourceId(null); setIsProfileModalOpen(false); }}>
-                {tx("Fechar")}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ProfilesWindow
+          profiles={profiles}
+          activeProfileId={activeProfileId}
+          getProfileStats={getProfileStats}
+          onSwitch={(id) => switchProfile(id)}
+          onCreate={(name, av) => createProfile(name, av)}
+          onDelete={(id) => deleteProfile(id)}
+          onUpdate={(id, patch) => updateProfile(id, patch)}
+          sendTransferRequest={sendTransferRequest}
+          playSound={playSound}
+          onClose={() => {
+            setDeletingProfileId(null);
+            setTransferSourceId(null);
+            setIsProfileModalOpen(false);
+          }}
+        />
       )}
 
       {isNewProfileModalOpen && (

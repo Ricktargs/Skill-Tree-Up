@@ -17,6 +17,7 @@ export const PER_PROFILE_KEYS = [
   'selected_folder_filters_v1', // filtros de pastas
   'rpg_favorite_themes_v1', // temas favoritos
   'rpg_hero_v1', // personagem (classe e cores)
+  'orbe-mood-phrases-v1', // frases do balão de humor
   'rpg_flashcards_v1', // decks, cartas e progresso dos flashcards
   // Árvore
   'eu-sou-arvore-tree',

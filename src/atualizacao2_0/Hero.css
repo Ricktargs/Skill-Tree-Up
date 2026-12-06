@@ -1318,3 +1318,230 @@ html[data-ui-theme] .hm-chip.active {
 .ga-tip { margin: 0; font-size: 11.5px; opacity: 0.6; }
 .hm-pixel-box { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--theme-accent, #38bdf8) 50%, transparent); margin-bottom: 8px; }
 .hm-pixel-box h4 { margin: 0; }
+
+/* =========================================================
+   LADO ESQUERDO DO HERÓI: bolinha do perfil + avisos flutuando
+   ========================================================= */
+.hero-side {
+  position: absolute;
+  top: 56px;
+  right: calc(100% - 46px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: 140px;
+  pointer-events: none;
+}
+.hero-side > * { pointer-events: auto; }
+.hero-orb {
+  --o: var(--theme-accent, #a78bfa);
+  position: relative;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--o) 35%, #1e293b), #0b1220 75%);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--o) 70%, transparent), 0 0 18px color-mix(in srgb, var(--o) 45%, transparent), 0 8px 18px rgba(0, 0, 0, 0.4);
+  font-size: 26px;
+  cursor: pointer;
+  animation: hero-orb-float 5s ease-in-out infinite;
+  transition: transform 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.hero-orb:hover { transform: scale(1.08); }
+.hero-orb .pf-photo { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; }
+.hero-orb > b {
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  background: var(--o);
+  color: #0b1220;
+  font-size: 10.5px;
+  font-weight: 900;
+  border: 2px solid var(--theme-modal-bg, #0f1522);
+}
+@keyframes hero-orb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.hero-notes { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 140px; }
+.hero-note {
+  --n: var(--theme-accent, #38bdf8);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 140px;
+  padding: 6px 22px 6px 8px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--n) 45%, var(--theme-border, #334155));
+  border-left: 3px solid var(--n);
+  background: color-mix(in srgb, var(--theme-modal-bg, #0f1522) 92%, transparent);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+  color: var(--tx1, #f1f5f9);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: hero-note-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.3) both, hero-orb-float 6s ease-in-out 0.4s infinite;
+}
+.hero-note:nth-child(2) { animation-delay: 0.1s, 1.2s; }
+.hero-note span { font-size: 15px; line-height: 1; }
+.hero-note small { font-size: 11.5px; font-weight: 700; line-height: 1.25; }
+.hero-note.today { --n: #facc15; }
+.hero-note.overdue { --n: #f87171; }
+.hero-note.mail { --n: #facc15; padding-right: 10px; }
+.hero-note.mail span { animation: hero-mail 1.6s ease-in-out infinite; }
+.hero-note:hover { border-color: var(--n); }
+.hero-note-x {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--tx3, #94a3b8);
+  font-size: 9px;
+  cursor: pointer;
+}
+.hero-note-x:hover { color: var(--tx1, #fff); background: rgba(255, 255, 255, 0.1); }
+@keyframes hero-note-in { from { opacity: 0; transform: translateX(-10px) scale(0.9); } }
+@keyframes hero-mail { 50% { transform: rotate(-12deg) scale(1.15); } }
+html[data-ui-dark='false'] .hero-orb { background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--o) 25%, #e2e8f0) 80%); }
+@media (max-width: 520px) {
+  .hero-side { right: calc(100% - 52px); width: 110px; }
+  .hero-notes, .hero-note { max-width: 110px; }
+  .hero-orb { width: 42px; height: 42px; font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-orb, .hero-note { animation: none; } }
+
+/* avisos em bolinha (tarefas, cartas): número no cantinho, texto ao passar o mouse */
+.hero-notes.dots { flex-direction: row; gap: 10px; justify-content: flex-end; padding-right: 8px; }
+.hero-dot {
+  --n: var(--theme-accent, #38bdf8);
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--n) 30%, #1e293b), #0b1220 80%);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--n) 75%, transparent), 0 0 14px color-mix(in srgb, var(--n) 40%, transparent), 0 6px 14px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  animation: hero-note-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.3) both, hero-orb-float 5.5s ease-in-out 0.6s infinite;
+  transition: transform 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.hero-dot:nth-child(2) { animation-delay: 0.1s, 1.4s; }
+.hero-dot:hover { transform: scale(1.1); z-index: 2; }
+.hero-dot.today { --n: #facc15; }
+.hero-dot.overdue { --n: #f87171; }
+.hero-dot.overdue::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--n);
+  animation: hero-dot-ping 1.8s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes hero-dot-ping { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.6); opacity: 0; } }
+.hero-dot.mail { --n: #facc15; }
+.hero-dot.mail .hero-dot-ico { animation: hero-mail 1.6s ease-in-out infinite; }
+.hero-dot-ico { font-size: 16px; line-height: 1; }
+.hero-dot-n {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border-radius: 99px;
+  background: var(--n);
+  color: #0b1220;
+  font-size: 10px;
+  font-weight: 900;
+  border: 2px solid var(--theme-modal-bg, #0f1522);
+}
+.hero-dot-label {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 10px);
+  transform: translate(-6px, -50%);
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--theme-modal-bg, #0f1522) 95%, transparent);
+  border: 1px solid color-mix(in srgb, var(--n) 50%, transparent);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  color: var(--tx1, #f1f5f9);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.2s;
+}
+.hero-dot:hover .hero-dot-label,
+.hero-dot:focus-visible .hero-dot-label { opacity: 1; transform: translate(0, -50%); }
+.hero-dot-x {
+  position: absolute;
+  bottom: -5px;
+  right: -6px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--theme-border, #334155);
+  background: var(--theme-modal-bg, #0f1522);
+  color: var(--tx3, #94a3b8);
+  font-size: 8px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.hero-dot:hover .hero-dot-x { opacity: 1; }
+.hero-dot-x:hover { color: #fff; border-color: #f87171; }
+@media (hover: none) { .hero-dot-x { opacity: 0.8; } }
+html[data-ui-dark='false'] .hero-dot { background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--n) 25%, #e2e8f0) 85%); }
+html[data-ui-dark='false'] .hero-dot-label { color: #0f172a; }
+@media (prefers-reduced-motion: reduce) { .hero-dot, .hero-dot.overdue::after { animation: none; } }
+/* aviso aparecendo sozinho de vez em quando */
+.hero-dot.peek .hero-dot-label { opacity: 1; transform: translate(0, -50%); }
+.hero-dot.peek { animation: hero-note-in 0.4s both, hero-dot-nudge 0.6s ease 1; }
+@keyframes hero-dot-nudge { 30% { transform: rotate(-12deg) scale(1.1); } 60% { transform: rotate(10deg) scale(1.1); } }
+.hero-dot.tomorrow { --n: #38bdf8; }
+
+/* padrão: avisos embaixo à direita, perto dos pés do herói; o texto abre para o lado do herói */
+.hero-notes-br {
+  position: absolute;
+  right: 14px;
+  bottom: 28px;
+  z-index: 3;
+  max-width: none;
+  padding-right: 0;
+}
+.hero-notes-br .hero-dot-label {
+  left: auto;
+  right: calc(100% + 10px);
+  transform: translate(6px, -50%);
+}
+.hero-notes-br .hero-dot:hover .hero-dot-label,
+.hero-notes-br .hero-dot:focus-visible .hero-dot-label,
+.hero-notes-br .hero-dot.peek .hero-dot-label { transform: translate(0, -50%); }
+.hero-notes-br .hero-dot { width: 36px; height: 36px; }
+@media (max-width: 520px) { .hero-notes-br { right: 6px; bottom: 10px; } }

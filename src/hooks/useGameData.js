@@ -643,6 +643,29 @@ export function useGameData() {
     switchProfile(newId);
   };
 
+  // Editar um perfil: nome e foto de perfil ({ kind: 'pix', id } ou { kind: 'img', src })
+  const updateProfile = (id, patch = {}) => {
+    const clean = { ...patch };
+    if ('name' in clean) {
+      clean.name = String(clean.name || '').trim().slice(0, 40);
+      if (!clean.name) delete clean.name;
+    }
+    if (clean.name) {
+      if (id === activeProfileId) setNickname(clean.name);
+      else {
+        try {
+          const k = getProfileStorageKey(id);
+          const d = JSON.parse(localStorage.getItem(k) || '{}');
+          d.nickname = clean.name;
+          localStorage.setItem(k, JSON.stringify(d));
+        } catch (e) {
+          /* só o nome da lista muda */
+        }
+      }
+    }
+    setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, ...clean } : p)));
+  };
+
   const deleteProfile = (profileIdToDelete) => {
     if (profiles.length <= 1) return;
     const updatedProfiles = profiles.filter((p) => p.id !== profileIdToDelete);
@@ -1005,14 +1028,26 @@ export function useGameData() {
   const totalXp = skillsXp + extraXp;
   const { playerLevel, currentXpProgress, xpNeededForNext } = calculatePlayerLevelStats(totalXp);
 
+  // Resumo de um perfil (janela de troca de perfis)
   const getProfileStats = (profileId) => {
-    if (profileId === activeProfileId) {
-      return { xp: totalXp, level: playerLevel };
-    }
-    const pData = loadDataForProfile(profileId);
-    const pXp = calculateTotalXpFromSkills(pData.skills || []) + (pData.extraXp || 0);
-    const pStats = calculatePlayerLevelStats(pXp);
-    return { xp: pXp, level: pStats.playerLevel };
+    const active = profileId === activeProfileId;
+    const pData = active ? null : loadDataForProfile(profileId);
+    const pSkills = active ? skills : pData.skills || [];
+    const pXp = active ? totalXp : calculateTotalXpFromSkills(pSkills) + (pData.extraXp || 0);
+    const st = calculatePlayerLevelStats(pXp);
+    const pMissions = active ? dailyMissions : pData.dailyMissions || [];
+    const pMiles = active ? milestones : pData.milestones || [];
+    return {
+      xp: pXp,
+      level: st.playerLevel,
+      progress: st.xpNeededForNext ? Math.min(1, st.currentXpProgress / st.xpNeededForNext) : 0,
+      toNext: Math.max(0, st.xpNeededForNext - st.currentXpProgress),
+      diamonds: active ? diamonds : pData.diamonds || 0,
+      skills: (pSkills || []).length,
+      missionsDone: (pMissions || []).filter((m) => m.completed).length,
+      missionsTotal: (pMissions || []).length,
+      milestonesDone: (pMiles || []).filter((m) => m.completed).length
+    };
   };
 
   const getActiveDeckColors = () => {
@@ -1371,6 +1406,7 @@ const trainSkill = (skillId) => {
     switchProfile,
     createProfile,
     deleteProfile,
+    updateProfile,
     getProfileStats,
     skills,
     setSkills,

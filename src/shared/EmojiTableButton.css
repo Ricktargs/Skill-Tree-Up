@@ -45,3 +45,27 @@
 .emoji-table-head button:hover { background: color-mix(in srgb, var(--tx1) 15%, transparent); color: var(--tx1); }
 .emoji-table-loading { padding: 40px; text-align: center; color: var(--tx3); font-size: 13px; }
 .emoji-table-pop .EmojiPickerReact { --epr-bg-color: transparent; --epr-category-label-bg-color: var(--theme-modal-bg, #0f1522); border: none !important; }
+/* dentro das linhas de emojis (marcos e recompensas): mesma altura dos outros botões */
+.dp-emoji-pick .emoji-table-btn,
+.ms-emoji-pick .emoji-table-btn {
+  width: auto;
+  height: 34px;
+  padding: 0 12px 0 9px;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1;
+  vertical-align: middle;
+}
+.emoji-table-btn .etb-ico { font-size: 17px; line-height: 1; display: inline-flex; }
+.emoji-table-btn .etb-txt { line-height: 1; }
+/* humor com imagem importada: do tamanho de um emoji, redondinho */
+.mood-img { width: 1.25em; height: 1.25em; object-fit: cover; border-radius: 30%; vertical-align: middle; display: inline-block; }
+.tb-cloud .mood-img, .tb-pop-now .mood-img { width: 1.2em; height: 1.2em; border-radius: 50%; }
+
+/* 🫧 bolinhas arrastáveis perto do personagem */
+.orb-floaty { display: block; position: relative; cursor: grab; }
+.orb-floaty:empty { display: none; }
+.orb-floaty.is-dragging { cursor: grabbing; z-index: 5; }
+.orb-floaty.is-dragging > * { filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5)); transform: scale(1.12) !important; animation-play-state: paused !important; }
+.tb-wrap.is-dragging { cursor: grabbing; animation-play-state: paused; }
+.tb-wrap.is-dragging .tb-cloud { transform: scale(1.1); }

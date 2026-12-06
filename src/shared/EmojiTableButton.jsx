@@ -42,7 +42,12 @@ export default function EmojiTableButton({ onPick, playSound, className = '', la
           setOpen(true);
         }}
       >
-        {label || `😀 ${tx('Todos')}`}
+        {label || (
+          <>
+            <span className="etb-ico" aria-hidden="true">😀</span>
+            <span className="etb-txt">{tx('Todos')}</span>
+          </>
+        )}
       </button>
       {open &&
         host &&

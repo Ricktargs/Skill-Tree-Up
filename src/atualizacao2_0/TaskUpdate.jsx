@@ -1006,9 +1006,32 @@ export function TaskModal({ taskState, playSound }) {
 // =========================================================
 // ALERTA E BADGE
 // =========================================================
-export function TaskAlert({ taskState }) {
+export function TaskAlert({ taskState, compact = false }) {
   const { tasksDue, isAlertDismissed, setIsAlertDismissed, goToTask, isOpen } = taskState;
   const { overdueCount, todayCount, tomorrowCount, target } = tasksDue;
+  // bolinha: de vez em quando mostra sozinha o aviso, um de cada vez
+  // ("1 atrasada" → "2 para hoje" → "1 para amanhã")
+  const [peek, setPeek] = useState(-1);
+  const peekKey = `${overdueCount}|${todayCount}|${tomorrowCount}`;
+  useEffect(() => {
+    if (!compact || overdueCount + todayCount + tomorrowCount === 0) return undefined;
+    let i = 0;
+    let hide;
+    const show = () => {
+      setPeek(i);
+      i += 1;
+      clearTimeout(hide);
+      hide = setTimeout(() => setPeek(-1), 4200);
+    };
+    const first = setTimeout(show, 9000);
+    const loop = setInterval(show, 22000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(loop);
+      clearTimeout(hide);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compact, peekKey]);
 
   if (isOpen || isAlertDismissed || overdueCount + todayCount + tomorrowCount === 0) return null;
 
@@ -1016,6 +1039,38 @@ export function TaskAlert({ taskState }) {
   if (overdueCount > 0) parts.push(`${overdueCount} atrasada${overdueCount > 1 ? 's' : ''}`);
   if (todayCount > 0) parts.push(`${todayCount} para hoje`);
   if (tomorrowCount > 0) parts.push(`${tomorrowCount} para amanhã`);
+
+  // perto do personagem: bolinha flutuante com o número (o texto aparece ao passar o mouse)
+  if (compact) {
+    const n = overdueCount + todayCount || tomorrowCount;
+    const peekText = peek >= 0 && parts.length ? parts[peek % parts.length] : null;
+    return (
+      <div
+        className={`hero-dot task ${overdueCount > 0 ? 'overdue' : todayCount > 0 ? 'today' : 'tomorrow'} ${peekText ? 'peek' : ''}`}
+        onClick={() => goToTask(target)}
+        title={target ? `${tx('Ir para a tarefa')}: ${target.title}` : tx('Abrir checklists')}
+        role="button"
+        tabIndex={0}
+        aria-label={`${tx('Tarefas')}: ${parts.join(' · ')}`}
+      >
+        <span className="hero-dot-ico">📋</span>
+        <b className="hero-dot-n">{n}</b>
+        <span className="hero-dot-label">{peekText || parts.join(' · ')}</span>
+        <button
+          type="button"
+          className="hero-dot-x"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsAlertDismissed(true);
+          }}
+          title={tx('Fechar aviso')}
+          aria-label={tx('Fechar aviso')}
+        >
+          ✕
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className={`ck-alert ${overdueCount > 0 ? 'overdue' : todayCount > 0 ? 'today' : ''}`} onClick={() => goToTask(target)} title={target ? `${tx('Ir para a tarefa')}: ${target.title}` : tx('Abrir checklists')}>

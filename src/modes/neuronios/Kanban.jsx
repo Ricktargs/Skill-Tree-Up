@@ -786,7 +786,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              if (adding.text.trim() || pagePreset) createCard(gid, adding.text.trim());
+              if (adding.text.trim() || pagePreset) createCard(gid, adding.text.trim(), Boolean(pagePreset));
               setAdding({ groupId: gid, text: '' });
             }
             if (e.key === 'Escape') {
@@ -817,7 +817,16 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
       </div>
     ) : (
       <div className="kb-new-row">
-        <button type="button" className="kb-new-card" onClick={() => setAdding({ groupId: gid, text: '' })}>
+        <button
+          type="button"
+          className="kb-new-card"
+          onClick={() => {
+            // com presset: cria a página já escrita do jeito dele e abre na hora
+            if (pagePreset) createCard(gid, '', true);
+            else setAdding({ groupId: gid, text: '' });
+          }}
+          title={pagePreset ? `Cria a página com o presset “${pagePreset.name}” e já abre` : undefined}
+        >
           ＋ Nova página
         </button>
         <button
@@ -989,7 +998,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
               }}
               title={`Ligado à pasta de notas "${lf.name}": o que entra ou sai de um entra ou sai do outro`}
             >
-              🔗 {lf.name}
+              ⇄ {lf.name}
             </button>
           );
         })()}
@@ -1171,7 +1180,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
                     <button type="button" onClick={(e) => setMenu({ kind: 'group', id: g.id, x: e.clientX, y: e.clientY + 8 })} title="Opções do grupo" aria-label="Opções do grupo">
                       ⋯
                     </button>
-                    <button type="button" onClick={() => setAdding({ groupId: g.id, text: '' })} title="Nova página neste grupo" aria-label="Nova página neste grupo">
+                    <button type="button" onClick={() => (pagePreset ? createCard(g.id, '', true) : setAdding({ groupId: g.id, text: '' }))} title="Nova página neste grupo" aria-label="Nova página neste grupo">
                       ＋
                     </button>
                   </span>
@@ -1319,7 +1328,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
       )}
       {menu && menu.kind === 'link' && (
         <Pop x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={290}>
-          <div className="kb-pop-sep">🔗 Pasta de notas ligada</div>
+          <div className="kb-pop-sep">Pasta de notas ligada</div>
           <p className="kb-pop-hint">As notas da pasta e os cartões do quadro ficam iguais, em tempo real: incluir, tirar ou mover num lado muda o outro.</p>
           <div className="kb-link-list">
             {(() => {
@@ -1348,7 +1357,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
                   }}
                 >
                   {linkedFolder && linkedFolder.id === f.id ? '● ' : '○ '}
-                  {f.emoji ? `${f.emoji} ` : '📁 '}
+                  {f.emoji ? `${f.emoji} ` : ''}
                   {f.name}
                 </button>
               ));
@@ -1366,7 +1375,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
                   setMenu(null);
                 }}
               >
-                ⛓ Desligar da pasta (nada é apagado)
+                ✕ Desligar da pasta (nada é apagado)
               </button>
             </>
           )}
@@ -1449,7 +1458,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
           <button type="button" onClick={() => (setMenu(null), setPresetEdit({ ...emptyPreset(), title: '', name: 'Presset de página' }))}>
             ＋ Novo presset (escreva como quer a página)
           </button>
-          <p className="kb-pop-hint">O “＋ Nova página” deste quadro cria a página já escrita do jeito do presset.</p>
+          <p className="kb-pop-hint">O “＋ Nova página” deste quadro cria a página já escrita do jeito do presset e abre na hora.</p>
         </Pop>
       )}
       {presetEdit && (
@@ -1556,7 +1565,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
               setMenu({ kind: 'link', id: board.id, x: r.left, y: r.top });
             }}
           >
-            🔗 {linkedFolder ? `Ligado a "${linkedFolder.name}"…` : 'Ligar a uma pasta de notas…'}
+            ⇄ {linkedFolder ? `Ligado a "${linkedFolder.name}"…` : 'Ligar a uma pasta de notas…'}
           </button>
           {!board.lock ? (
             <button
@@ -1968,12 +1977,6 @@ export default function Kanban() {
                 }}
                 title={real ? 'Duplo clique renomeia · botão direito: mais opções' : undefined}
               >
-                {(f.lock || f.virtual) && (
-                  <span className="kb-folder-lock" aria-label={isClosed(f) ? 'Bloqueada' : 'Com senha (aberta)'}>
-                    {f.virtual || isClosed(f) ? '🔒' : '🔓'}
-                  </span>
-                )}
-                {f.hidden ? <span className="kb-folder-emoji" title="Pasta oculta">🙈</span> : null}
                 {real && f.emoji ? <span className="kb-folder-emoji">{f.emoji}</span> : null}
                 {f.name}
                 <small>{isClosed(f) ? '' : count}</small>
@@ -1983,21 +1986,26 @@ export default function Kanban() {
           <button type="button" className="kb-folder kb-folder-add" onClick={addFolder} title="Nova pasta de quadros" aria-label="Nova pasta de quadros">
             ＋
           </button>
-          {hiddenCount > 0 && (
-            <button
-              type="button"
-              className={`kb-folder kb-folder-hidden-toggle ${showHidden ? 'on' : ''}`}
-              onClick={() => {
-                sfx.play('tick');
-                setShowHidden((v) => !v);
-              }}
-              title={showHidden ? 'Esconder de novo as pastas ocultas' : 'Mostrar as pastas ocultas (só agora)'}
-            >
-              {showHidden ? '🙈 Esconder ocultas' : `👁 Ocultas`}
-              <small>{hiddenCount}</small>
-            </button>
-          )}
         </nav>
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            className={`kb-eye-btn ${showHidden ? 'on' : ''}`}
+            onClick={() => {
+              sfx.play('tick');
+              setShowHidden((v) => !v);
+            }}
+            title={showHidden ? `Esconder de novo as pastas ocultas (${hiddenCount})` : `Mostrar as pastas ocultas (${hiddenCount})`}
+            aria-label={showHidden ? 'Esconder as pastas ocultas' : 'Mostrar as pastas ocultas'}
+            aria-pressed={showHidden}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+              <circle cx="12" cy="12" r="3" />
+              {!showHidden && <path d="M3 3l18 18" />}
+            </svg>
+          </button>
+        )}
       </div>
       {/* F: filtrar quais quadros aparecem (fica embaixo de "Todos") */}
       <div className="kb-filter-row">
@@ -2145,7 +2153,7 @@ export default function Kanban() {
           <div className="kb-empty">
             <div className="kb-empty-logo">📁</div>
             <h2>{activeFolder === 'all' ? 'Nenhum quadro aberto aqui' : 'Esta pasta ainda não tem quadros'}</h2>
-            <p>{activeFolder === 'all' ? hiddenCount ? 'Quadros com senha (🔒) ou de pastas ocultas (🙈) não aparecem em “Todos”.' : 'Quadros com senha não aparecem em “Todos”: ficam na pasta deles (🔒).' : 'Crie um quadro aqui ou mova um quadro para cá pelo ⋯ dele.'}</p>
+            <p>{activeFolder === 'all' ? hiddenCount ? 'Quadros com senha (🔒) ou de pastas ocultas não aparecem em “Todos”.' : 'Quadros com senha não aparecem em “Todos”: ficam na pasta deles (🔒).' : 'Crie um quadro aqui ou mova um quadro para cá pelo ⋯ dele.'}</p>
             <button type="button" className="btn btn-primary" onClick={addBoard}>
               ＋ {activeFolder === 'all' ? 'Novo quadro' : 'Novo quadro nesta pasta'}
             </button>
@@ -2188,7 +2196,7 @@ export default function Kanban() {
                     sfx.play('tick');
                   }}
                 >
-                  {f.hidden ? '👁 Mostrar a pasta' : '🙈 Ocultar a pasta'}
+                  {f.hidden ? '◉ Mostrar a pasta' : '◌ Ocultar a pasta'}
                 </button>
                 {!f.lock ? (
                   <button
@@ -2202,7 +2210,7 @@ export default function Kanban() {
                       sfx.play('tick');
                     }}
                   >
-                    🔒 Bloquear
+                    ◈ Bloquear
                   </button>
                 ) : (
                   <>
@@ -2215,7 +2223,7 @@ export default function Kanban() {
                           sfx.play('tick');
                         }}
                       >
-                        🔒 Trancar agora
+                        ◈ Trancar agora
                       </button>
                     )}
                     <button
@@ -2234,7 +2242,7 @@ export default function Kanban() {
                         sfx.play('tick');
                       }}
                     >
-                      🔓 Tirar o bloqueio
+                      ◇ Tirar o bloqueio
                     </button>
                   </>
                 )}
@@ -2253,7 +2261,7 @@ export default function Kanban() {
                   → Mover para a direita
                 </button>
                 <button type="button" className="danger" onClick={() => (setFolderMenu(null), removeFolder(f))}>
-                  🗑 Excluir pasta
+                  ✕ Excluir pasta
                 </button>
               </>
             );

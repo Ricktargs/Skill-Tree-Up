@@ -186,6 +186,9 @@ export function DialogHost() {
 
 // Campos da janela de senha (com aviso de erro sem fechar a janela)
 const PW_OK = /^[\p{L}\p{N}]{4,10}$/u;
+// Segurança: 5 senhas erradas seguidas → espera 30 s para tentar de novo
+const pwGuard = { fails: 0, until: 0 };
+const pwWait = () => Math.max(0, Math.ceil((pwGuard.until - Date.now()) / 1000));
 function PasswordFields({ dialog, yesRef }) {
   const a = useRef(null);
   const b = useRef(null);
@@ -200,11 +203,18 @@ function PasswordFields({ dialog, yesRef }) {
       if (v !== ((b.current && b.current.value) || '')) return setErr(tx('As duas senhas não são iguais.'));
     } else if (!v) return setErr(tx('Digite a senha.'));
     if (dialog.check) {
+      if (pwWait()) return setErr(tx('Muitas tentativas erradas. Espere {n} s.', { n: pwWait() }));
       setBusy(true);
       const ok = await dialog.check(v);
       setBusy(false);
+      if (ok) pwGuard.fails = 0;
       if (!ok) {
-        setErr(tx('Senha errada.'));
+        pwGuard.fails += 1;
+        if (pwGuard.fails >= 5) {
+          pwGuard.fails = 0;
+          pwGuard.until = Date.now() + 30000;
+        }
+        setErr(pwWait() ? tx('Muitas tentativas erradas. Espere {n} s.', { n: pwWait() }) : tx('Senha errada.'));
         if (a.current) {
           a.current.select();
           a.current.focus();
@@ -236,7 +246,18 @@ function PasswordFields({ dialog, yesRef }) {
           maxLength={dialog.isNew ? 10 : 64}
           placeholder={dialog.isNew ? tx('Nova senha') : tx('Senha')}
           autoComplete={dialog.isNew ? 'new-password' : 'current-password'}
-          onInput={() => err && setErr('')}
+          onInput={(e) => {
+            if (err) setErr('');
+            // desbloquear: colou (ou digitou) a senha certa → abre sozinho
+            const v = e.currentTarget.value;
+            if (!dialog.auto || !dialog.check || dialog.isNew || busy || pwWait() || v.length < 4) return;
+            Promise.resolve(dialog.check(v)).then((ok) => {
+              if (ok && a.current && a.current.value === v) {
+                pwGuard.fails = 0;
+                settle(v);
+              }
+            });
+          }}
         />
         {dialog.isNew && (
           <input
