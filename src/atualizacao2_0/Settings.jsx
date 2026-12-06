@@ -1,4 +1,5 @@
 import PasswordsManager from '../shared/PasswordsManager.jsx';
+import { hasVault } from '../shared/vault.js';
 import React, { useEffect, useState } from 'react';
 import './Settings.css';
 import { useLanguage, LANGUAGES, tx } from '../i18n/index.jsx';
@@ -237,10 +238,7 @@ export function SettingsModal({
     santuario: mode === 'arvore' ? tx('Crescimento e restauração') : tx('Abre o Santuário'),
     neuronios: [nrView.tagNodes ? tx('Tags no mapa') : null, nrView.hideOrphans ? tx('Só ligados') : null].filter(Boolean).join(' · ') || tx('Mapa completo'),
     notas: tx('Janelas e barra de formatação'),
-    senhas: (() => {
-      const n = [...(nr.boards || []), ...(nr.boardFolders || []), ...(nr.folders || []), ...(nr.notes || [])].filter((x) => x && x.lock).length;
-      return n ? tx('{n} com senha', { n }) : tx('Nada bloqueado');
-    })(),
+    senhas: hasVault() ? tx('Cofre trancado') : tx('Crie o seu cofre'),
     app: isDesktopApp ? tx('Bandeja, iniciar com o PC e downloads') : tx('Baixar para PC e celular'),
   };
 

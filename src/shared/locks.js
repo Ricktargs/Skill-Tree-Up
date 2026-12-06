@@ -7,6 +7,7 @@
 // =========================================================
 import { useSyncExternalStore } from 'react';
 import { askPassword } from './Dialog.jsx';
+import { captureVault, forgetVault } from './vault.js';
 
 export const PW_RULE = /^[\p{L}\p{N}]{4,10}$/u;
 export const PW_HINT = 'De 4 a 10 caracteres: só letras, só números ou os dois.';
@@ -108,6 +109,7 @@ export async function askUnlock(item, what, scope) {
     check: (v) => checkLock(item.lock, v)
   });
   if (pw == null) return false;
+  captureVault(item.id, item.lock.hash, pw); // guarda no cofre (se existir)
   unlockId(item.id, scope);
   return true;
 }
@@ -122,7 +124,9 @@ export async function askNewLock(item, what) {
     isNew: true
   });
   if (pw == null) return null;
-  return makeLock(pw);
+  const lock = await makeLock(pw);
+  captureVault(item.id, lock.hash, pw);
+  return lock;
 }
 
 // Tirar o bloqueio: pede a senha atual. true = pode tirar.
@@ -135,6 +139,7 @@ export async function askRemoveLock(item, what) {
     check: (v) => checkLock(item.lock, v)
   });
   if (pw == null) return false;
+  forgetVault(item.id);
   relockId(item.id);
   return true;
 }
@@ -182,6 +187,7 @@ export async function askChangeLock(item, what) {
     check: (v) => checkLock(item.lock, v)
   });
   if (cur == null) return null;
+  captureVault(item.id, item.lock.hash, cur);
   const pw = await askPassword({
     icon: '🔐',
     title: `Nova senha ${what}`,
@@ -191,7 +197,9 @@ export async function askChangeLock(item, what) {
   });
   if (pw == null) return null;
   relockId(item.id);
-  return makeLock(pw);
+  const lock = await makeLock(pw);
+  captureVault(item.id, lock.hash, pw);
+  return lock;
 }
 
 // Tranca tudo o que estiver aberto agora
