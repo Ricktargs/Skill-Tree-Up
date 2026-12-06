@@ -254,3 +254,23 @@ html[data-ui-dark='false'] .tb-medit-row input { background: rgba(255, 255, 255,
 .tb-recent button .mood-img { width: 24px; height: 24px; border-radius: 50%; }
 .tb-medit-emoji .mood-img { width: 22px; height: 22px; border-radius: 6px; }
 .tb-rain .mood-img { width: 18px; height: 18px; border-radius: 50%; }
+
+/* frase inteira: quebra em linhas em vez de cortar com "…" */
+.tb-wrap.talking .tb-cloud {
+  height: auto;
+  min-height: 46px;
+  max-width: 250px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border-radius: 23px;
+  white-space: normal;
+}
+.tb-wrap.talking .tb-say {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  min-width: 0;
+}
+.tb-wrap.talking .tb-cloud { width: max-content; }
