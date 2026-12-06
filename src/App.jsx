@@ -11,6 +11,7 @@ import './App.css';
 import './SetMobileGrande.css';
 import './SetMobilePequeno.css';
 import { EditMissionsModal } from './EditMissionsModal.jsx';
+import MissionsPanel from './missions/MissionsPanel.jsx';
 import { usePomodoro, PomodoroModal, PomodoroWidget } from './atualizacao2_0/Update_2.jsx';
 import { useTaskUpdate } from './atualizacao2_0/TaskUpdate.js';
 import { ENERGY_MAX, rewardFlashcards, rewardList, rewardTask, useEnergy } from './shared/rewards.js';
@@ -298,7 +299,16 @@ export default function App() {
     prioritizedMissions,
     togglePrioritizeMission,
     updateMiniMissionText,
-    setMiniMissionInfo
+    setMiniMissionInfo,
+    setMiniMissionOdds,
+    reorderDailyMissions,
+    milestones,
+    addMilestone,
+    updateMilestone,
+    deleteMilestone,
+    completeMilestone,
+    reopenMilestone,
+    reorderMilestones
   } = useGameData();
 
   // Checklists de cada perfil (antes eram os mesmos para todos)
@@ -398,6 +408,7 @@ export default function App() {
 
   const [isMissionsModalOpen, setIsMissionsModalOpen] = useState(false);
   const [isEditMissionsModalOpen, setIsEditMissionsModalOpen] = useState(false);
+  const [editMissionsTab, setEditMissionsTab] = useState('daily');
   const [isMissionsHistoryModalOpen, setIsMissionsHistoryModalOpen] = useState(false);
   const [isDiamondHistoryOpen, setIsDiamondHistoryOpen] = useState(false);
   const [isMiniMissionsModalOpen, setIsMiniMissionsModalOpen] = useState(false);
@@ -2586,186 +2597,33 @@ if (folderSortOrder === 'a-z') {
         setHackDiamondsInput={setHackDiamondsInput}
       />
 
-      {/* JANELA DE MISSÕES DE HOJE COM TEMA DINÂMICO */}
-      {isMissionsModalOpen && (
-        <div className="modal-backdrop" onClick={() => setIsMissionsModalOpen(false)}>
-          <div
-            className="modal-window missions-modal-large"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '1100px', width: '95vw', maxHeight: '90vh', overflowY: 'auto' }}
-          >
-<div className="modal-header-row" style={{ justifyContent: 'space-between', width: '100%' }}>
-  <h2>{tx("📜 Missões de Hoje")}</h2>
-  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-    <button
-      type="button"
-      className="cancel-button"
-      style={{ padding: '0.35rem 0.8rem', fontSize: '0.8rem', cursor: 'pointer' }}
-      onClick={() => {
-        if (playSound) playSound('click');
-        setIsMissionsHistoryModalOpen(true);
-      }}
-    >
-      {tx("Histórico")}
-    </button>
-
-    <button
-      type="button"
-      className="cancel-button"
-      style={{ padding: '0.35rem 0.8rem', fontSize: '0.8rem', cursor: 'pointer' }}
-      onClick={() => {
-        if (playSound) playSound('click');
-        setIsEditMissionsModalOpen(true);
-      }}
-    >
-      {tx("Editar Missões")}
-    </button>
-                
-                <button
-                  type="button"
-                  className="cancel-button"
-                  disabled={dailyRefreshesLeft <= 0}
-                  style={{
-                    padding: '0.35rem 0.8rem',
-                    fontSize: '0.8rem',
-                    opacity: dailyRefreshesLeft <= 0 ? 0.5 : 1,
-                    cursor: dailyRefreshesLeft <= 0 ? 'not-allowed' : 'pointer'
-                  }}
-                  onClick={() => {
-                    if (dailyRefreshesLeft <= 0) {
-                      playSound('error');
-                      inform({ title: tx("Sem sorteios"), message: tx("Você já atingiu o limite máximo de 2 sorteios hoje!") });
-                      return;
-                    }
-
-                    const result = refreshDailyMissions();
-                    if (result.success) {
-                      playSound('train');
-                    } else {
-                      playSound('error');
-                      if (result.reason === 'limit_reached') {
-                        inform({ title: tx("Sem sorteios"), message: tx("Você já atingiu o limite máximo de 2 sorteios hoje!") });
-                      } else if (result.reason === 'no_uncompleted_available') {
-                        
-                      }
-                    }
-                  }}
-                  title={
-                    dailyRefreshesLeft > 0
-                      ? tx('Sortear novas missões não concluídas ({n}/2 restantes hoje)', { n: dailyRefreshesLeft })
-                      : tx("Limite de 2 sorteios diários atingido")
-                  }
-                >
-                  {tx("🔄 Sortear Novas (")}{dailyRefreshesLeft}/2)
-                </button>
-                <button className="close-popup-btn" onClick={() => setIsMissionsModalOpen(false)}>
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            <p style={{ fontSize: '0.88rem', color: '#94a3b8', margin: '0.5rem 0 1rem 0' }}>
-              {tx("Abaixo estão até")}{' '}<strong>{dailyMissionsQuota}{' '}{tx("missões sorteadas aleatoriamente")}</strong>{' '}{tx("para hoje. As missões concluídas são mantidas, enquanto as não-concluídas podem ser resorteadas até")}{' '}<strong>{tx("2x por dia")}</strong> ({dailyRefreshesLeft}{tx("/2 restantes). Complete cada uma para resgatar")}{' '}<strong>{tx("1 ou 2 Diamantes 💎")}</strong>!
-            </p>
-
-            {(!dailyMissions || dailyMissions.length === 0) ? (
-              <div className="no-missions-box" style={{ textAlign: 'center', padding: '3rem 0', color: '#94a3b8' }}>
-                <p style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>{tx("Nenhuma missão disponível no momento.")}</p>
-                <span style={{ fontSize: '0.85rem' }}>
-                  {tx("Adicione mini missões dentro do menu de edição (envelope ✉️) das suas habilidades para gerar desafios diários!")}
-                </span>
-              </div>
-            ) : (
-              <div
-                className="missions-grid-container"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-                  gap: '1.2rem',
-                  padding: '0.5rem 0.2rem'
-                }}
-              >
-                {dailyMissions.map((mission) => {
-                  const isRare = (mission.rewardDiamonds || 0) >= 5;
-
-                  return (
-                    <div
-                      key={mission.id}
-                      className={`mission-card-item ${mission.completed ? 'completed' : ''} ${isRare ? 'rare-mission-card' : ''}`}
-                    >
-                      <div>
-                        <div
-                          className="mission-card-header"
-                          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}
-                        >
-                          <span
-                            className="mission-skill-badge"
-                            title={mission.skillName}
-                          >
-                            {mission.skillName}
-                          </span>
-                          <span className="mission-head-right">
-                            <MissionInfo
-                              skill={skills.find((sk) => sk.id === mission.skillId)}
-                              text={mission.text}
-                              onSave={(info) => setMiniMissionInfo(mission.skillId, mission.text, info)}
-                              playSound={playSound}
-                            />
-                            <span
-                              className="mission-reward-badge"
-                            >
-                              +{mission.rewardDiamonds || 1} 💎
-                            </span>
-                          </span>
-                        </div>
-                        <div
-                          className="mission-text-content"
-                          style={{ fontSize: '0.9rem', color: '#f8fafc', marginBottom: '1.2rem', lineHeight: '1.4' }}
-                        >
-                          {mission.text}
-                        </div>
-                      </div>
-
-                      <button
-                        className={`mission-complete-btn ${mission.completed ? 'is-done' : ''}`}
-                        onClick={() => {
-                          if (!mission.completed) {
-                            playSound('train');
-                            completeMission(mission.id);
-                          }
-                        }}
-                        disabled={mission.completed}
-                      >
-                        {mission.completed ? tx("Concluída ✓") : tx("Concluir Missão")}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {dailyMissions && dailyMissions.length > 0 && (
-              <div className="missions-bonus-footer-banner">
-                {dailyMissions.every((m) => m.completed) ? (
-                  <div className="bonus-claimed-text">
-                    {tx("🎉 Parabéns! Todas as")}{' '}{dailyMissions.length}{' '}{tx("missões de hoje foram concluídas e o bônus de +1 💎 foi resgatado!")}
-                  </div>
-                ) : (
-                  <div className="bonus-pending-text">
-                    {tx("⭐ Complete todas as")}{' '}{dailyMissions.length}{' '}{tx("missões do dia para receber um bônus extra de +1 Diamante!")}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="modal-actions-bar" style={{ marginTop: '1.5rem' }}>
-              <button className="confirm-button" onClick={() => setIsMissionsModalOpen(false)}>
-                {tx("Fechar")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 📜 JANELA DE MISSÕES: Diárias + Marcos */}
+      <MissionsPanel
+        isOpen={isMissionsModalOpen}
+        onClose={() => setIsMissionsModalOpen(false)}
+        playSound={playSound}
+        skills={skills}
+        dailyMissions={dailyMissions}
+        dailyMissionsQuota={dailyMissionsQuota}
+        dailyRefreshesLeft={dailyRefreshesLeft}
+        refreshDailyMissions={refreshDailyMissions}
+        completeMission={completeMission}
+        setMiniMissionInfo={setMiniMissionInfo}
+        reorderDailyMissions={reorderDailyMissions}
+        diamondLog={diamondLog}
+        milestones={milestones}
+        addMilestone={addMilestone}
+        updateMilestone={updateMilestone}
+        deleteMilestone={deleteMilestone}
+        completeMilestone={completeMilestone}
+        reopenMilestone={reopenMilestone}
+        reorderMilestones={reorderMilestones}
+        onOpenEditor={(t) => {
+          setEditMissionsTab(t === 'marcos' ? 'marcos' : 'daily');
+          setIsEditMissionsModalOpen(true);
+        }}
+        onOpenHistory={() => setIsMissionsHistoryModalOpen(true)}
+      />
 
       {/* MODAL DE GERENCIAMENTO DE MINI MISSÕES COM TEMA DINÂMICO */}
       {isMiniMissionsModalOpen && editingSkill && (
@@ -4918,6 +4776,15 @@ editingSkill.miniMissions.map((mm, idx) => {
       <EditMissionsModal
         isOpen={isEditMissionsModalOpen}
         onClose={() => setIsEditMissionsModalOpen(false)}
+        initialTab={editMissionsTab}
+        setMiniMissionOdds={setMiniMissionOdds}
+        addMiniMissionToSkill={addMiniMissionToSkill}
+        deleteMiniMissionFromSkill={deleteMiniMissionFromSkill}
+        milestones={milestones}
+        addMilestone={addMilestone}
+        updateMilestone={updateMilestone}
+        deleteMilestone={deleteMilestone}
+        reorderMilestones={reorderMilestones}
         skills={skills}
         dailyMissionsQuota={dailyMissionsQuota}
         setDailyMissionsQuota={setDailyMissionsQuota}

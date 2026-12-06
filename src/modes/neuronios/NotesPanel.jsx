@@ -12,6 +12,7 @@ import ColorPicker from './ColorPicker.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import { PresetEditor, createFromPreset, emptyPreset, folderPaths } from './Presets.jsx';
 import { isNeuron, plainText, tagColor, useNeuronios } from './store.js';
+import { hiddenFromNotes } from './boardLink.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { setNotesPanelOpen } from '../../shared/notesPanel.js';
 import { ask } from '../../shared/Dialog.jsx';
@@ -114,7 +115,13 @@ const sortMixed = (a, b) => mixKey(a) - mixKey(b) || byTitle(a.item, b.item);
 
 export default function NotesPanel() {
   const store = useNeuronios();
-  const { notes, folders } = store;
+  // pastas de quadros ocultas no Kanban: as notas delas somem daqui também
+  const hiddenKb = useMemo(
+    () => hiddenFromNotes({ notes: store.notes, folders: store.folders, boards: store.boards, boardFolders: store.boardFolders }),
+    [store.notes, store.folders, store.boards, store.boardFolders]
+  );
+  const notes = useMemo(() => (hiddenKb.notes.size ? store.notes.filter((n) => !hiddenKb.notes.has(n.id)) : store.notes), [store.notes, hiddenKb]);
+  const folders = useMemo(() => (hiddenKb.folders.size ? store.folders.filter((f) => !hiddenKb.folders.has(f.id)) : store.folders), [store.folders, hiddenKb]);
   const dark = useUiTheme().dark;
   useLocks();
   // fechou as notas: o que foi desbloqueado aqui volta a ficar trancado
@@ -202,7 +209,7 @@ export default function NotesPanel() {
     return () => window.removeEventListener('np-open-note', on);
   }, []);
 
-  const note = activeId ? store.byId.get(activeId) : null;
+  const note = activeId && !hiddenKb.notes.has(activeId) ? store.byId.get(activeId) : null;
   const noteBlocked = note ? noteLocker(note, folders) : null;
   const unlockNote = async () => {
     if (!noteBlocked) return;

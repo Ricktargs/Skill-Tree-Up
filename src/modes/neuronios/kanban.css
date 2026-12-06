@@ -946,3 +946,48 @@ body:has(.kb-mode-full) .notes-dock { visibility: hidden; }
   .kb-card-gallery .kb-cover, .kb-card-gallery .kb-cover-box { max-height: 100px; }
   .kb-gallery-new { min-height: 100px; }
 }
+
+/* 🔗 quadro ligado a uma pasta de notas */
+.kb-board-link {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kb-board-link:hover { border-color: var(--accent); }
+.kb-link-list { display: flex; flex-direction: column; max-height: 280px; overflow: auto; }
+.kb-link-list button {
+  display: block;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kb-link-list button:hover { background: var(--wash-strong); }
+.kb-link-list button.on { color: var(--accent); font-weight: 700; }
+
+/* 🙈 pastas de quadros ocultas */
+.kb-folder.is-hidden { border-style: dashed; opacity: 0.7; }
+.kb-folder.is-hidden.on { opacity: 1; }
+.kb-folder-hidden-toggle { border-style: dashed; color: var(--muted); }
+.kb-folder-hidden-toggle.on { border-style: solid; color: var(--text); }

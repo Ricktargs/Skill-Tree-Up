@@ -3,6 +3,7 @@
 // Cada neurônio é uma nota em HTML. As ligações entre neurônios
 // ficam no próprio texto como <a class="wikilink" data-id="...">.
 // =========================================================
+import { reconcileAll, syncLinkedBoards } from './boardLink.js';
 import { useMemo, useSyncExternalStore } from 'react';
 import { sanitizeHtml } from '../arvore/lib/html.js';
 import { profileKey, readProfileRaw } from '../../atualizacao2_0/ProfileStorage.js';
@@ -115,7 +116,7 @@ const load = (pid) => {
     const raw = readProfileRaw(STORAGE_KEY, pid);
     if (!raw) return { notes: starter(), folders: [], view: {} };
     const v = JSON.parse(raw);
-    return {
+    return reconcileAll({
       notes: Array.isArray(v.notes) ? v.notes.filter((n) => n && n.id) : [],
       folders: Array.isArray(v.folders) ? v.folders.filter((f) => f && f.id) : [],
       presets: Array.isArray(v.presets) ? v.presets.filter((p) => p && p.id) : [],
@@ -125,7 +126,7 @@ const load = (pid) => {
       boardPresets: Array.isArray(v.boardPresets) ? v.boardPresets.filter((p) => p && p.id) : [],
       boardPresetId: typeof v.boardPresetId === 'string' ? v.boardPresetId : null,
       view: v.view && typeof v.view === 'object' ? v.view : {}
-    };
+    });
   } catch (e) {
     return { notes: starter(), folders: [], view: {} };
   }
@@ -233,7 +234,7 @@ const setData = (fn) => {
   const cur = getSnapshot();
   const next = typeof fn === 'function' ? fn(cur.data) : fn;
   if (!next || next === cur.data) return;
-  shared.state = { ...cur, data: autoPromote(syncFolderHubs(next)) };
+  shared.state = { ...cur, data: autoPromote(syncFolderHubs(syncLinkedBoards(cur.data, next))) };
   emit();
   clearTimeout(shared.saveTimer);
   shared.saveTimer = setTimeout(flushSave, 300);

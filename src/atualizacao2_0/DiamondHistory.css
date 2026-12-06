@@ -494,3 +494,15 @@
 .dp-hist-tile small { color: var(--tx3); font-size: 11px; white-space: nowrap; }
 .dp-hist-tile:hover { border-color: var(--dp-a); }
 .dp-hist-tile:active { transform: scale(0.96); }
+
+/* arrastar para reorganizar as recompensas */
+.dp-reward[data-drag-id] { cursor: grab; user-select: none; -webkit-user-select: none; }
+.dp-reward.is-dragging { z-index: 40; cursor: grabbing; pointer-events: none; transition: none; border-color: var(--dp-a); box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45), 0 0 0 2px color-mix(in srgb, var(--dp-a) 50%, transparent); }
+.dp-reward.drag-peer { opacity: 0.85; }
+.dp-grip { position: absolute; top: 10px; left: 12px; color: var(--tx4); font-size: 15px; line-height: 1; opacity: 0; transition: opacity 0.15s; }
+.dp-reward:hover .dp-grip { opacity: 1; }
+@media (hover: none) { .dp-grip { opacity: 0.6; } }
+
+/* emojis flutuando no fundo (mesmo efeito da janela de Missões) */
+.dp-window > .dp-hero,
+.dp-window > .dp-main { position: relative; z-index: 1; }

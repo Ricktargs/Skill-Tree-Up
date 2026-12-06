@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { ENERGY_MAX, refillEnergy, useEnergy } from '../shared/rewards.js';
 import LedgerWindow from '../shared/LedgerWindow.jsx';
+import EmojiTableButton from '../shared/EmojiTableButton.jsx';
+import useDragReorder from '../shared/useDragReorder.js';
 import { dailyStats, dayKey as actDayKey, isActiveDay, protectDay, readActivity, streaks } from '../shared/activity.js';
 import { tx, getLocale } from '../i18n/index.jsx';
+import { FloatingEmojis } from '../missions/MissionsPanel.jsx';
 import './DiamondHistory.css';
+
+const DP_FLOAT = ['💎', '✨', '🎁', '💠', '⭐', '🪙', '💎', '🌟'];
 
 // =========================================================
 // Histórico de diamantes e de missões — ambos leem o mesmo registro
@@ -12,6 +17,7 @@ import './DiamondHistory.css';
 
 const SOURCE_META = {
   mission: { icon: '📜', label: 'Missão' },
+  milestone: { icon: '🏔️', label: 'Marco' },
   bonus: { icon: '🎉', label: 'Bônus' },
   manual: { icon: '🛠️', label: 'Ajuste' },
   task: { icon: '✅', label: 'Tarefas' },
@@ -92,6 +98,7 @@ const groupByDay = (entries) => {
 
 const entryTitle = (e) => {
   if (e.source === 'mission') return e.text || tx('Missão concluída');
+  if (e.source === 'milestone') return `${e.emoji ? e.emoji + ' ' : ''}${e.text || tx('Marco concluído')}`;
   if (e.source === 'bonus') return tx('Bônus: todas as missões do dia');
   if (e.source === 'task') return tx('Lista completa: {name}', { name: e.label || '' });
   return tx(e.label || 'Ajuste manual');
@@ -99,6 +106,7 @@ const entryTitle = (e) => {
 
 const entrySubtitle = (e) => {
   if (e.source === 'mission') return e.skillName ? `${e.skillName} · ${tx('Missão diária')}` : tx('Missão diária');
+  if (e.source === 'milestone') return tx('Marco conquistado');
   if (e.source === 'bonus') return e.missionsCount ? tx('{n} missões concluídas', { n: e.missionsCount }) : tx('Missões do dia completas');
   if (e.source === 'upgrade') return tx('Upgrade de personagem');
   if (e.source === 'reward') return tx('Recompensa resgatada');
@@ -214,7 +222,12 @@ function RewardEditor({ initial, onSave, onCancel, playSound }) {
             {e}
           </button>
         ))}
-        <input className="dp-input dp-emoji-free" value={emoji} maxLength={4} onChange={(e) => setEmoji(e.target.value)} aria-label={tx('Outro emoji')} title={tx('Ou escreva outro emoji')} />
+        {emoji && !QUICK_EMOJIS.includes(emoji) && (
+          <button type="button" className="on" title={tx('Emoji escolhido')}>
+            {emoji}
+          </button>
+        )}
+        <EmojiTableButton onPick={setEmoji} playSound={playSound} />
       </div>
       <div className="dp-editor-btns">
         <button type="button" className="dp-btn" onClick={() => (click(), onCancel())}>
@@ -228,7 +241,7 @@ function RewardEditor({ initial, onSave, onCancel, playSound }) {
   );
 }
 
-function RewardCard({ r, diamonds, stats, onBuy, onEdit, onDelete, playSound }) {
+function RewardCard({ r, diamonds, stats, onBuy, onEdit, onDelete, playSound, drag }) {
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
   const can = diamonds >= r.cost;
@@ -238,8 +251,12 @@ function RewardCard({ r, diamonds, stats, onBuy, onEdit, onDelete, playSound }) 
     const t = setTimeout(() => setConfirm(false), 4000);
     return () => clearTimeout(t);
   }, [confirm]);
+  const d = drag ? drag.item(r.id) : { className: '' };
   return (
-    <div className={`dp-card dp-reward ${can ? 'can' : ''} ${done ? 'done' : ''}`}>
+    <div {...d} className={`dp-card dp-reward ${can ? 'can' : ''} ${done ? 'done' : ''} ${d.className}`}>
+      <span className="dp-grip" title={tx('Arraste para reorganizar')}>
+        ⠿
+      </span>
       <div className="dp-reward-tools">
         <button type="button" title={tx('Editar')} onClick={onEdit}>
           ✏️
@@ -392,6 +409,21 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
   const [editing, setEditing] = useState(null); // id ou 'new'
   const [histOpen, setHistOpen] = useState(false);
   useEffect(() => setList(readShop(profileId)), [profileId, isOpen]);
+  // arrastar para reorganizar as recompensas
+  const drag = useDragReorder(
+    (a, b) =>
+      setList((prev) => {
+        const arr = [...prev];
+        const from = arr.findIndex((x) => x.id === a);
+        const to = arr.findIndex((x) => x.id === b);
+        if (from < 0 || to < 0 || from === to) return prev;
+        const [it] = arr.splice(from, 1);
+        arr.splice(to, 0, it);
+        saveShop(profileId, arr);
+        return arr;
+      }),
+    { disabled: editing !== null, onDrop: () => playSound && playSound('click') }
+  );
   if (!isOpen) return null;
 
   const click = () => playSound && playSound('click');
@@ -417,6 +449,7 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
   return (
     <div className="modal-backdrop high-z-backdrop dp-backdrop" onClick={close}>
       <div className="dp-window" role="dialog" aria-label={tx('Diamantes')} onClick={(e) => e.stopPropagation()}>
+        <FloatingEmojis set={DP_FLOAT} />
         <button type="button" className="dh-close dp-close" onClick={close} title={tx('Fechar (Esc)')}>
           ✕
         </button>
@@ -457,6 +490,7 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
             <span>📜 {tx('Missão diária')} +1</span>
             <span>✅ {tx('Lista completa')} +1</span>
             <span>🎉 {tx('Todas as missões do dia')}</span>
+            <span>🏔️ {tx('Marco concluído')} +4</span>
           </div>
         </div>
 
@@ -474,7 +508,7 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
                 </button>
               )}
             </header>
-            <div className="dp-grid">
+            <div className="dp-grid" {...drag.container}>
               {editing === 'new' && (
                 <RewardEditor
                   playSound={playSound}
@@ -505,6 +539,7 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
                     r={r}
                     diamonds={diamonds}
                     stats={statsOf(r)}
+                    drag={drag}
                     playSound={playSound}
                     onEdit={() => (click(), setEditing(r.id))}
                     onDelete={() => (click(), put(list.filter((x) => x.id !== r.id)))}
@@ -561,38 +596,36 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
   );
 }
 
-// ---------- Histórico de Missões (botão "Histórico" nas Missões de Hoje) ----------
+// ---------- Histórico de Missões (📜 na janela de Missões) — mesmo estilo do 💎 ----------
 export function MissionHistoryModal({ isOpen, onClose, diamondLog = [], playSound }) {
   if (!isOpen) return null;
-
-  const entries = diamondLog.filter((e) => e.source === 'mission' || e.source === 'bonus');
+  const entries = diamondLog.filter((e) => e.source === 'mission' || e.source === 'bonus' || e.source === 'milestone');
   const missions = entries.filter((e) => e.source === 'mission');
+  const miles = entries.filter((e) => e.source === 'milestone');
   const earned = entries.reduce((n, e) => n + (e.amount || 0), 0);
+  const todayKey = toDayKey(new Date());
+  const today = entries.filter((e) => e.at && toDayKey(new Date(e.at)) === todayKey);
   const activeDays = new Set(missions.filter((e) => e.at).map((e) => toDayKey(new Date(e.at)))).size;
-
   return (
-    <HistoryShell
-      title={tx("📜 Histórico de Missões")}
-      subtitle={tx("Missões concluídas, com data e hora")}
-      onClose={onClose}
+    <LedgerWindow
+      title={tx('Histórico de missões')}
+      icon="📜"
+      unit="💎"
+      accent="#f59e0b"
       playSound={playSound}
-    >
-      <div className="dh-stats">
-        <div className="dh-stat main">
-          <span className="dh-stat-value">{missions.length}</span>
-          <span className="dh-stat-label">{tx("Missões concluídas")}</span>
-        </div>
-        <div className="dh-stat">
-          <span className="dh-stat-value">+{earned}</span>
-          <span className="dh-stat-label">{tx("Diamantes ganhos")}</span>
-        </div>
-        <div className="dh-stat">
-          <span className="dh-stat-value">{activeDays}</span>
-          <span className="dh-stat-label">{tx("Dias com missões")}</span>
-        </div>
-      </div>
-
-      <HistoryList entries={entries} emptyText={tx("Nenhuma missão concluída ainda.")} />
-    </HistoryShell>
+      onClose={onClose}
+      stats={[
+        { label: tx('Diamantes ganhos'), value: `+${earned} 💎`, main: true },
+        { label: tx('Hoje'), value: `+${today.reduce((n, e) => n + (e.amount || 0), 0)}` },
+        { label: tx('Missões diárias'), value: missions.length },
+        { label: tx('Marcos'), value: miles.length },
+        { label: tx('Dias com missões'), value: activeDays }
+      ]}
+      entries={entries.map((e) => {
+        const meta = SOURCE_META[e.source] || SOURCE_META.manual;
+        const d = e.at ? new Date(e.at) : null;
+        return { id: e.id, at: d && !isNaN(d.getTime()) ? d : null, amount: e.amount || 0, title: entryTitle(e), sub: entrySubtitle(e), icon: e.source === 'milestone' && e.emoji ? e.emoji : meta.icon, catIcon: meta.icon, cat: tx(meta.label) };
+      })}
+    />
   );
 }

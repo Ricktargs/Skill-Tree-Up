@@ -83,6 +83,9 @@ function resetBox(el) {
 let topZ = 10000;
 function bringToFront(win) {
   if (!win || !win.isConnected) return;
+  // camadas que já ficam por cima de tudo no CSS (ex.: o (i) das missões aberto
+  // sobre a janela de Missões): baixar para o topZ as escondia atrás
+  if (win.closest('[data-wm-top]')) return;
   // janela dentro de uma "camada" (o fundo escuro dela): sobe o fundo junto
   const backdrop = win.closest(BACKDROP_SEL);
   const shell = win.closest('#root .app-screen.shell-only');

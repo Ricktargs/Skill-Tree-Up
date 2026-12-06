@@ -59,6 +59,9 @@ export default function MissionInfo({ skill, text, onSave, playSound }) {
         createPortal(
           <div
             className="modal-backdrop high-z-backdrop mission-info-backdrop"
+            data-wm-top=""
+            style={{ zIndex: 1000002 }}
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
               close();

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { rewardLevel } from '../shared/rewards.js';
+import { DAILY_DEFAULT_ODDS, MILESTONE_DEFAULT_ODDS, rollOdds, normalizeOdds } from '../shared/missionOdds.js';
 import { STARTER_FOLDERS, seedStarterProfile, starterSkills } from '../shared/starterProfile.js';
 import { publishActiveProfile } from '../shared/activeProfile.js';
 import { useUndoRestore } from '../atualizacao2_0/GlobalUndo.js';
@@ -158,7 +159,8 @@ export const generateDailyMissionsFromSkills = (skillsList, quota = 5, prioritiz
             skillId: skill.id,
             skillName: skill.title || skill.name,
             text: itemText,
-            key: key1
+            key: key1,
+            odds: skill.miniMissionOdds ? skill.miniMissionOdds[itemText] : null
           };
 
           if (isPrioritized) {
@@ -182,8 +184,7 @@ export const generateDailyMissionsFromSkills = (skillsList, quota = 5, prioritiz
   }
 
   return selected.map((m, idx) => {
-    const rand = Math.random();
-    const reward = rand < 0.02 ? 5 : (Math.random() < 0.5 ? 1 : 2);
+    const reward = rollOdds(m.odds, DAILY_DEFAULT_ODDS);
 
     return {
       id: `dm_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 5)}`,
@@ -211,6 +212,7 @@ const DEFAULT_PROFILE_DATA = {
   dailyMissions: [],
   dailyMissionsQuota: 5,
   prioritizedMissions: [],
+  milestones: [],
   lastMissionsDate: '',
   dailyBonusClaimed: false,
   dailyRefreshesCount: 0,
@@ -260,6 +262,7 @@ export function useGameData() {
           dailyMissions: parsed.dailyMissions || [],
           dailyMissionsQuota: Number(parsed.dailyMissionsQuota) || 5,
           prioritizedMissions: Array.isArray(parsed.prioritizedMissions) ? parsed.prioritizedMissions : [],
+          milestones: Array.isArray(parsed.milestones) ? parsed.milestones : [],
           lastMissionsDate: parsed.lastMissionsDate || '',
           dailyBonusClaimed: !!parsed.dailyBonusClaimed,
           dailyRefreshesCount: Number(parsed.dailyRefreshesCount) || 0,
@@ -290,6 +293,7 @@ export function useGameData() {
   const [dailyMissions, setDailyMissions] = useState(initialData.dailyMissions);
   const [dailyMissionsQuota, setDailyMissionsQuota] = useState(() => initialData.dailyMissionsQuota || 5);
   const [prioritizedMissions, setPrioritizedMissions] = useState(() => initialData.prioritizedMissions || []);
+  const [milestones, setMilestones] = useState(() => initialData.milestones || []);
 
   const togglePrioritizeMission = (skillIdOrKey, text) => {
     let key1 = '';
@@ -453,6 +457,7 @@ export function useGameData() {
       dailyMissions,
       dailyMissionsQuota,
       prioritizedMissions,
+      milestones,
       lastMissionsDate,
       dailyBonusClaimed,
       dailyRefreshesCount,
@@ -479,6 +484,7 @@ export function useGameData() {
     dailyMissions,
     dailyMissionsQuota,
     prioritizedMissions,
+    milestones,
     lastMissionsDate,
     dailyBonusClaimed,
     dailyRefreshesCount,
@@ -586,6 +592,7 @@ export function useGameData() {
     setDailyMissions(targetData.dailyMissions || []);
     setDailyMissionsQuota(targetData.dailyMissionsQuota || 5);
     setPrioritizedMissions(targetData.prioritizedMissions || []);
+    setMilestones(Array.isArray(targetData.milestones) ? targetData.milestones : []);
     setLastMissionsDate(targetData.lastMissionsDate || '');
     setDailyBonusClaimed(!!targetData.dailyBonusClaimed);
     setDailyRefreshesCount(targetData.dailyRefreshesCount || 0);
@@ -619,6 +626,7 @@ export function useGameData() {
       dailyMissions: [],
       dailyMissionsQuota: 5,
       prioritizedMissions: [],
+      milestones: [],
       lastMissionsDate: '',
       dailyBonusClaimed: false,
       dailyRefreshesCount: 0,
@@ -777,6 +785,134 @@ export function useGameData() {
     setDiamonds((d) => d + total);
     setDiamondLog((prev) => [...newestFirst, ...prev]);
   };
+
+  // ── Chances de diamantes de uma mini missão (guardadas na habilidade) ──
+  // odds = null volta ao padrão. Missões pendentes dela são sorteadas de novo.
+  const setMiniMissionOdds = (skillId, missionText, odds) => {
+    const key = String(missionText || '').trim();
+    if (!key) return;
+    const clean = odds ? normalizeOdds(odds, null) : null;
+    setSkills((prev) =>
+      prev.map((s) => {
+        if (s.id !== skillId) return s;
+        const all = { ...(s.miniMissionOdds || {}) };
+        if (clean) all[key] = clean;
+        else delete all[key];
+        return { ...s, miniMissionOdds: all };
+      })
+    );
+    setDailyMissions((prev) =>
+      (prev || []).map((m) =>
+        m.skillId === skillId && String(m.text).trim() === key && !m.completed
+          ? { ...m, rewardDiamonds: rollOdds(clean, DAILY_DEFAULT_ODDS) }
+          : m
+      )
+    );
+  };
+
+  // Reorganizar com o mouse
+  const moveItem = (list, fromId, toId) => {
+    const arr = [...(list || [])];
+    const from = arr.findIndex((x) => x.id === fromId);
+    const to = arr.findIndex((x) => x.id === toId);
+    if (from < 0 || to < 0 || from === to) return list;
+    const [it] = arr.splice(from, 1);
+    arr.splice(to, 0, it);
+    return arr;
+  };
+  const reorderDailyMissions = (fromId, toId) => setDailyMissions((prev) => moveItem(prev, fromId, toId));
+  const reorderMilestones = (fromId, toId) => setMilestones((prev) => moveItem(prev, fromId, toId));
+
+  // ── Marcos: missões grandes, editadas à mão, que pagam mais ──
+  const msId = () => `ms_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const addMilestone = (data = {}) => {
+    const odds = data.odds ? normalizeOdds(data.odds, null) : null;
+    const item = {
+      id: msId(),
+      emoji: data.emoji || '🏔️',
+      title: String(data.title || 'Novo marco').trim(),
+      desc: String(data.desc || '').trim(),
+      skillId: data.skillId || null,
+      repeat: Boolean(data.repeat),
+      timesDone: 0,
+      odds,
+      rewardDiamonds: rollOdds(odds, MILESTONE_DEFAULT_ODDS),
+      completed: false,
+      completedAt: null,
+      createdAt: new Date().toISOString()
+    };
+    setMilestones((prev) => [...(prev || []), item]);
+    return item.id;
+  };
+  const updateMilestone = (id, patch = {}) => {
+    setMilestones((prev) =>
+      (prev || []).map((m) => {
+        if (m.id !== id) return m;
+        const next = { ...m, ...patch };
+        if ('odds' in patch) {
+          next.odds = patch.odds ? normalizeOdds(patch.odds, null) : null;
+          if (!m.completed) next.rewardDiamonds = rollOdds(next.odds, MILESTONE_DEFAULT_ODDS);
+        }
+        if ('title' in patch) next.title = String(patch.title || '').trim() || m.title;
+        return next;
+      })
+    );
+  };
+  const deleteMilestone = (id) => setMilestones((prev) => (prev || []).filter((m) => m.id !== id));
+  const completeMilestone = (id) => {
+    const target = (milestones || []).find((m) => m.id === id);
+    if (!target || target.completed) return 0;
+    const nowIso = new Date().toISOString();
+    const amount = target.rewardDiamonds || 4;
+    const dayKey = getGameDayKey();
+    setMilestones((prev) =>
+      (prev || []).map((m) =>
+        m.id === id ? { ...m, completed: true, completedAt: nowIso, completedDay: dayKey, timesDone: (m.timesDone || 0) + 1 } : m
+      )
+    );
+    setDiamonds((d) => d + amount);
+    setDiamondLog((prev) => [
+      makeLogEntry(amount, 'milestone', { at: nowIso, milestoneId: id, text: target.title, emoji: target.emoji }),
+      ...prev
+    ]);
+    return amount;
+  };
+  // Refazer um marco: volta a ficar pendente com um novo sorteio
+  const reopenMilestone = (id) => {
+    setMilestones((prev) =>
+      (prev || []).map((m) =>
+        m.id === id ? { ...m, completed: false, completedAt: null, completedDay: null, rewardDiamonds: rollOdds(m.odds, MILESTONE_DEFAULT_ODDS) } : m
+      )
+    );
+  };
+
+  // Marcos repetíveis: concluídos num dia voltam a ficar pendentes no dia seguinte
+  // (mesma hora de virada das missões diárias), com um novo sorteio de diamantes
+  useEffect(() => {
+    const check = () => {
+      const today = getGameDayKey();
+      setMilestones((prev) => {
+        const list = prev || [];
+        let changed = false;
+        const next = list.map((m) => {
+          if (!m.repeat || !m.completed) return m;
+          const day = m.completedDay || (m.completedAt ? getGameDayKey(m.completedAt) : '');
+          if (day && day >= today) return m;
+          changed = true;
+          return { ...m, completed: false, completedAt: null, completedDay: null, rewardDiamonds: rollOdds(m.odds, MILESTONE_DEFAULT_ODDS) };
+        });
+        return changed ? next : prev;
+      });
+    };
+    check();
+    const t = setInterval(check, 60000);
+    const vis = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', vis);
+    };
+  }, [activeProfileId]);
 
   // Ajustes manuais (painel de testes): também ficam registrados
   const adjustDiamonds = (delta, label = 'Ajuste manual') => {
@@ -1080,6 +1216,7 @@ const trainSkill = (skillId) => {
       dailyMissions,
       dailyMissionsQuota,
       prioritizedMissions,
+      milestones,
       lastMissionsDate,
       dailyBonusClaimed,
       dailyRefreshesCount,
@@ -1143,6 +1280,7 @@ const trainSkill = (skillId) => {
         setDailyMissions(activeData.dailyMissions || []);
         setDailyMissionsQuota(activeData.dailyMissionsQuota || 5);
         setPrioritizedMissions(activeData.prioritizedMissions || []);
+        setMilestones(Array.isArray(activeData.milestones) ? activeData.milestones : []);
         setLastMissionsDate(activeData.lastMissionsDate || '');
         setDailyBonusClaimed(!!activeData.dailyBonusClaimed);
         setDailyRefreshesCount(activeData.dailyRefreshesCount || 0);
@@ -1200,6 +1338,7 @@ const trainSkill = (skillId) => {
         setDailyMissions(d.dailyMissions || []);
         setDailyMissionsQuota(d.dailyMissionsQuota || 5);
         setPrioritizedMissions(d.prioritizedMissions || []);
+        setMilestones(Array.isArray(d.milestones) ? d.milestones : []);
         setLastMissionsDate(d.lastMissionsDate || '');
         setDailyBonusClaimed(!!d.dailyBonusClaimed);
         setDailyRefreshesCount(d.dailyRefreshesCount || 0);
@@ -1303,6 +1442,15 @@ const trainSkill = (skillId) => {
     dailyMissionsQuota,
     setDailyMissionsQuota,
     prioritizedMissions,
-    togglePrioritizeMission
+    togglePrioritizeMission,
+    setMiniMissionOdds,
+    reorderDailyMissions,
+    milestones,
+    addMilestone,
+    updateMilestone,
+    deleteMilestone,
+    completeMilestone,
+    reopenMilestone,
+    reorderMilestones
   };
 }

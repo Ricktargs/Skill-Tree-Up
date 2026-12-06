@@ -5,6 +5,7 @@ import '../arvore/ui.css';
 import './neuronios.css';
 import './kanban.css';
 import { useNeuronios } from './store.js';
+import { boardLinkId } from './boardLink.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { setKanbanOpen } from '../../shared/kanbanPanel.js';
 import { openNoteInPanel, isNotesPanelOpen } from '../../shared/notesPanel.js';
@@ -575,6 +576,10 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
   const coverFor = useRef(null);
 
   const groups = board.groups || [];
+  const linkedFolder = (() => {
+    const id = boardLinkId(board);
+    return id ? (store.folders || []).find((f) => f.id === id) || null : null;
+  })();
   const q = query.trim().toLowerCase();
   const sortMode = board.sort || 'manual';
   const cardsOf = (gid) =>
@@ -971,6 +976,24 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
           </button>
         )}
         {(() => {
+          // 🔗 pasta de notas ligada (match total)
+          const lf = linkedFolder;
+          if (!lf) return null;
+          return (
+            <button
+              type="button"
+              className="kb-board-link"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setMenu({ kind: 'link', id: board.id, x: r.left, y: r.bottom + 6 });
+              }}
+              title={`Ligado à pasta de notas "${lf.name}": o que entra ou sai de um entra ou sai do outro`}
+            >
+              🔗 {lf.name}
+            </button>
+          );
+        })()}
+        {(() => {
           // F: filtros deste quadro
           const mine = (store.boardFilters || []).filter((f) => (board.filterIds || []).includes(f.id));
           return (
@@ -1294,6 +1317,61 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
           })()}
         </Pop>
       )}
+      {menu && menu.kind === 'link' && (
+        <Pop x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={290}>
+          <div className="kb-pop-sep">🔗 Pasta de notas ligada</div>
+          <p className="kb-pop-hint">As notas da pasta e os cartões do quadro ficam iguais, em tempo real: incluir, tirar ou mover num lado muda o outro.</p>
+          <div className="kb-link-list">
+            {(() => {
+              const fs = store.folders || [];
+              const out = [];
+              const walk = (pid, depth) =>
+                fs
+                  .filter((f) => (f.parentId || null) === pid)
+                  .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pt-BR'))
+                  .forEach((f) => {
+                    out.push({ f, depth });
+                    walk(f.id, depth + 1);
+                  });
+              walk(null, 0);
+              if (!out.length) return <p className="kb-pop-hint">Ainda não há pastas no editor de notas.</p>;
+              return out.map(({ f, depth }) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={linkedFolder && linkedFolder.id === f.id ? 'on' : ''}
+                  style={{ paddingLeft: 10 + depth * 14 }}
+                  onClick={() => {
+                    update((b) => ({ ...b, linkFolderId: f.id }));
+                    sfx.play('drop');
+                    setMenu(null);
+                  }}
+                >
+                  {linkedFolder && linkedFolder.id === f.id ? '● ' : '○ '}
+                  {f.emoji ? `${f.emoji} ` : '📁 '}
+                  {f.name}
+                </button>
+              ));
+            })()}
+          </div>
+          {linkedFolder && (
+            <>
+              <div className="kb-pop-line" />
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  update((b) => ({ ...b, linkFolderId: null }));
+                  sfx.play('tick');
+                  setMenu(null);
+                }}
+              >
+                ⛓ Desligar da pasta (nada é apagado)
+              </button>
+            </>
+          )}
+        </Pop>
+      )}
       {menu && menu.kind === 'move' && (
         <Pop x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={220}>
           <div className="kb-pop-sep">Mover para a pasta</div>
@@ -1471,6 +1549,15 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
           <button type="button" onClick={() => (setTitle(board.title), setMenu(null))}>
             ✎ Renomear quadro
           </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setMenu({ kind: 'link', id: board.id, x: r.left, y: r.top });
+            }}
+          >
+            🔗 {linkedFolder ? `Ligado a "${linkedFolder.name}"…` : 'Ligar a uma pasta de notas…'}
+          </button>
           {!board.lock ? (
             <button
               type="button"
@@ -1600,9 +1687,13 @@ export default function Kanban() {
   // quadros com senha (deles ou da pasta) não aparecem em "Todos"
   const folderOfBoard = (b) => boardFolders.find((f) => f.id === b.folderId) || null;
   const hasLock = (b) => Boolean(b.lock || (folderOfBoard(b) && folderOfBoard(b).lock));
+  // 🙈 pastas ocultas: somem do topo e de "Todos" (e as notas delas, do editor de notas)
+  const [showHidden, setShowHidden] = useState(false);
+  const isHiddenBoard = (b) => Boolean(folderOfBoard(b) && folderOfBoard(b).hidden);
+  const hiddenCount = boardFolders.filter((f) => f.hidden).length;
   // quadros bloqueados sem pasta ficam na aba "🔒 Bloqueados"
   const lockedLoose = boards.filter((b) => b.lock && !folderOfBoard(b));
-  const activeFolder = folder === 'all' || boardFolders.some((f) => f.id === folder) || (folder === 'locked' && lockedLoose.length) ? folder : 'all';
+  const activeFolder = folder === 'all' || boardFolders.some((f) => f.id === folder && (!f.hidden || showHidden)) || (folder === 'locked' && lockedLoose.length) ? folder : 'all';
   const activeFolderObj = boardFolders.find((f) => f.id === activeFolder) || null;
   const folderClosed = isClosed(activeFolderObj);
   const [renamingFolder, setRenamingFolder] = useState(null); // { id, name }
@@ -1660,7 +1751,7 @@ export default function Kanban() {
   };
   const inFolder = folderClosed
     ? []
-    : boards.filter((b) => (activeFolder === 'all' ? !hasLock(b) : activeFolder === 'locked' ? b.lock && !folderOfBoard(b) : b.folderId === activeFolder));
+    : boards.filter((b) => (activeFolder === 'all' ? !hasLock(b) && !isHiddenBoard(b) : activeFolder === 'locked' ? b.lock && !folderOfBoard(b) : b.folderId === activeFolder));
   const shown = inFolder.filter(passFilter);
   // Senha certa na pasta: tudo o que está dentro dela (quadros e notas com
   // cadeado) fica aberto junto. Saiu da pasta: tranca tudo de novo.
@@ -1818,9 +1909,9 @@ export default function Kanban() {
       {/* Pastas de quadros: linha própria logo abaixo do título */}
       <div className="kb-folder-row">
         <nav className="kb-folders" aria-label="Pastas de quadros">
-          {[{ id: 'all', name: 'Todos' }, ...boardFolders, ...(lockedLoose.length ? [{ id: 'locked', name: 'Bloqueados', virtual: true }] : [])].map((f) => {
+          {[{ id: 'all', name: 'Todos' }, ...boardFolders.filter((f) => !f.hidden || showHidden), ...(lockedLoose.length ? [{ id: 'locked', name: 'Bloqueados', virtual: true }] : [])].map((f) => {
             const real = f.id !== 'all' && f.id !== 'none' && !f.virtual;
-            const count = f.id === 'all' ? boards.filter((b) => !hasLock(b)).length : f.id === 'locked' ? lockedLoose.length : boards.filter((b) => b.folderId === f.id).length;
+            const count = f.id === 'all' ? boards.filter((b) => !hasLock(b) && !isHiddenBoard(b)).length : f.id === 'locked' ? lockedLoose.length : boards.filter((b) => b.folderId === f.id).length;
             if (renamingFolder && renamingFolder.id === f.id)
               return (
                 <input
@@ -1848,7 +1939,7 @@ export default function Kanban() {
               <button
                 key={f.id}
                 type="button"
-                className={`kb-folder ${activeFolder === f.id ? 'on' : ''} ${dropFolder === f.id ? 'drop' : ''} ${f.lock || f.virtual ? 'locked' : ''}`}
+                className={`kb-folder ${activeFolder === f.id ? 'on' : ''} ${dropFolder === f.id ? 'drop' : ''} ${f.lock || f.virtual ? 'locked' : ''} ${f.hidden ? 'is-hidden' : ''}`}
                 onClick={() => {
                   setFolder(f.id);
                   sfx.play('tick');
@@ -1882,6 +1973,7 @@ export default function Kanban() {
                     {f.virtual || isClosed(f) ? '🔒' : '🔓'}
                   </span>
                 )}
+                {f.hidden ? <span className="kb-folder-emoji" title="Pasta oculta">🙈</span> : null}
                 {real && f.emoji ? <span className="kb-folder-emoji">{f.emoji}</span> : null}
                 {f.name}
                 <small>{isClosed(f) ? '' : count}</small>
@@ -1891,6 +1983,20 @@ export default function Kanban() {
           <button type="button" className="kb-folder kb-folder-add" onClick={addFolder} title="Nova pasta de quadros" aria-label="Nova pasta de quadros">
             ＋
           </button>
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              className={`kb-folder kb-folder-hidden-toggle ${showHidden ? 'on' : ''}`}
+              onClick={() => {
+                sfx.play('tick');
+                setShowHidden((v) => !v);
+              }}
+              title={showHidden ? 'Esconder de novo as pastas ocultas' : 'Mostrar as pastas ocultas (só agora)'}
+            >
+              {showHidden ? '🙈 Esconder ocultas' : `👁 Ocultas`}
+              <small>{hiddenCount}</small>
+            </button>
+          )}
         </nav>
       </div>
       {/* F: filtrar quais quadros aparecem (fica embaixo de "Todos") */}
@@ -2039,7 +2145,7 @@ export default function Kanban() {
           <div className="kb-empty">
             <div className="kb-empty-logo">📁</div>
             <h2>{activeFolder === 'all' ? 'Nenhum quadro aberto aqui' : 'Esta pasta ainda não tem quadros'}</h2>
-            <p>{activeFolder === 'all' ? 'Quadros com senha não aparecem em “Todos”: ficam na pasta deles (🔒).' : 'Crie um quadro aqui ou mova um quadro para cá pelo ⋯ dele.'}</p>
+            <p>{activeFolder === 'all' ? hiddenCount ? 'Quadros com senha (🔒) ou de pastas ocultas (🙈) não aparecem em “Todos”.' : 'Quadros com senha não aparecem em “Todos”: ficam na pasta deles (🔒).' : 'Crie um quadro aqui ou mova um quadro para cá pelo ⋯ dele.'}</p>
             <button type="button" className="btn btn-primary" onClick={addBoard}>
               ＋ {activeFolder === 'all' ? 'Novo quadro' : 'Novo quadro nesta pasta'}
             </button>
@@ -2071,6 +2177,18 @@ export default function Kanban() {
               <>
                 <button type="button" onClick={() => (setRenamingFolder({ id: f.id, name: f.name }), setFolderMenu(null))}>
                   ✎ Renomear
+                </button>
+                <button
+                  type="button"
+                  title={f.hidden ? 'Volta a aparecer no topo do Kanban e no editor de notas' : 'Some do topo do Kanban e de “Todos”; as notas dos quadros dela somem do editor de notas'}
+                  onClick={() => {
+                    store.setBoardFolders((fs) => fs.map((x) => (x.id === f.id ? { ...x, hidden: !f.hidden } : x)));
+                    if (!f.hidden && activeFolder === f.id && !showHidden) setFolder('all');
+                    setFolderMenu(null);
+                    sfx.play('tick');
+                  }}
+                >
+                  {f.hidden ? '👁 Mostrar a pasta' : '🙈 Ocultar a pasta'}
                 </button>
                 {!f.lock ? (
                   <button
