@@ -47,6 +47,10 @@ const readRecent = () => {
   }
 };
 
+// frase: texto simples ou { text, icon } (icon = emoji ou imagem só dessa frase)
+const pText = (t) => (t && typeof t === 'object' ? t.text || '' : String(t || ''));
+const pIcon = (t) => (t && typeof t === 'object' ? t.icon || null : null);
+
 export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, setPhrases, playSound }) {
   const btnRef = useRef(null);
   const drag = useOrbDrag('mood');
@@ -78,18 +82,22 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
       const src = await importPhoto(file, 96);
       const t = importFor.current;
       if (typeof t === 'number') setMoods(moods.map((m, k) => (k === t ? [src, m[1]] : m)));
+      else if (t && typeof t === 'object' && typeof t.phrase === 'number') setPhraseIcon(t.phrase, src);
       else choose(src);
     } catch {
       playSound && playSound('error');
     }
   };
   const setMoods = (list) => savePhrases({ moods: list });
+  const setPhraseIcon = (i, icon) =>
+    savePhrases({ custom: custom.map((x, k) => (k === i ? (icon ? { text: pText(x), icon } : pText(x)) : x)) });
+  const setPhraseText = (i, text) => savePhrases({ custom: custom.map((x, k) => (k === i ? (pIcon(x) ? { text, icon: pIcon(x) } : text) : x)) });
   const savePhrases = (patch) => setPhrases && setPhrases((p) => ({ auto: true, every: 16, custom: [], ...(p || {}), ...patch }));
   const idx = useRef(0);
   const click = () => playSound && playSound('click');
 
   // pensa alto de tempos em tempos (primeira vez depois de 6s)
-  const thoughtsKey = thoughts.join('¦');
+  const thoughtsKey = thoughts.map((t) => `${pText(t)}${pIcon(t) ? '◆' + pIcon(t).length : ''}`).join('¦');
   useEffect(() => {
     if (!thoughts.length || !every) return undefined;
     let hide;
@@ -156,7 +164,10 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
   };
 
   const mood = moods.find((m) => m[0] === emoji);
-  const shown = hover ? say || (mood ? tx(mood[1]) : null) || thoughts[0] : say;
+  const sayText = say ? pText(say) : null;
+  const shown = hover ? sayText || (mood ? tx(mood[1]) : null) || (thoughts[0] ? pText(thoughts[0]) : null) : sayText;
+  // frase com emoji/imagem própria: o balão mostra ela enquanto pensa
+  const faceIcon = (say && pIcon(say)) || emoji;
   const host = typeof document !== 'undefined' ? document.getElementById('root') || document.body : null;
 
   return (
@@ -186,8 +197,8 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
         <span className="tb-dot d2" />
         <span className="tb-dot d3" />
         <span className="tb-cloud">
-          <span className="tb-emoji" key={String(emoji).slice(-24)}>
-            <MoodIcon value={emoji} />
+          <span className="tb-emoji" key={String(faceIcon).slice(-24)}>
+            <MoodIcon value={faceIcon} />
           </span>
           <span className="tb-say" aria-live="polite">
             {shown || ''}
@@ -331,7 +342,22 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
                   <div className="tb-plist">
                     {custom.map((t, i) => (
                       <div key={i} className="tb-prow">
-                        <input value={t} maxLength={60} onChange={(e) => savePhrases({ custom: custom.map((x, k) => (k === i ? e.target.value : x)) })} aria-label={tx('Frase')} />
+                        <EmojiTableButton
+                          className={`tb-picon ${pIcon(t) ? 'on' : ''}`}
+                          label={pIcon(t) ? <MoodIcon value={pIcon(t)} /> : '☺'}
+                          playSound={playSound}
+                          onPick={(ne) => setPhraseIcon(i, ne)}
+                        />
+                        <input value={pText(t)} maxLength={60} onChange={(e) => setPhraseText(i, e.target.value)} aria-label={tx('Frase')} />
+                        {pIcon(t) ? (
+                          <button type="button" className="tb-picon-x" title={tx('Tirar o emoji desta frase (usa o humor)')} onClick={() => (click(), setPhraseIcon(i, null))}>
+                            ○
+                          </button>
+                        ) : (
+                          <button type="button" className="tb-picon-x" title={tx('Usar uma imagem nesta frase')} onClick={() => askImport({ phrase: i })}>
+                            ⇪
+                          </button>
+                        )}
                         <button type="button" title={tx('Apagar')} onClick={() => (click(), savePhrases({ custom: custom.filter((_, k) => k !== i) }))}>
                           ✕
                         </button>

@@ -1247,7 +1247,10 @@ const handleSaveMiniEdit = (idx, oldText) => {
     if (total) list.push(pend === 0 ? tx('Missões do dia feitas! 🏆') : pend === 1 ? tx('Falta 1 missão hoje 📜') : tx('Faltam {n} missões hoje 📜', { n: pend }));
     if (diamonds > 0) list.push(tx('{n} 💎 guardados', { n: diamonds }));
     const cfg = moodPhrases || {};
-    const custom = (Array.isArray(cfg.custom) ? cfg.custom : []).map((t) => String(t || '').trim()).filter(Boolean);
+    // frase: texto ou { text, icon } (emoji/imagem só dessa frase)
+    const custom = (Array.isArray(cfg.custom) ? cfg.custom : [])
+      .map((t) => (t && typeof t === 'object' ? { text: String(t.text || '').trim(), icon: t.icon || null } : String(t || '').trim()))
+      .filter((t) => (typeof t === 'string' ? t : t.text));
     return [...(cfg.auto === false ? [] : list), ...custom];
   })();
 
