@@ -37,6 +37,10 @@ const TOMB_DAYS = 60;
 // coisas deste aparelho (não viajam): a própria nuvem, cópias locais, abas abertas…
 const LOCAL_ONLY = [/^orbe-sync/, /^orbe-cloud/, /^orbe-autobackup/, /^orbe-last-backup/, /^orbe-backup-remind/, /^og-/, /^rpg_active_profile_id$/];
 export const isLocalOnly = (k) => LOCAL_ONLY.some((r) => r.test(k));
+// gavetas do IndexedDB que são só deste aparelho: o histórico diário da Árvore
+// (uma cópia inteira por dia, ~1 MB cada) — não precisa viajar
+const SKIP_STORES = new Set(['revisions']);
+const skipId = (id) => id.startsWith('ix:') && SKIP_STORES.has(id.split(SEP)[1]);
 
 // hash curto e rápido (cyrb53)
 const hash = (s) => {
@@ -97,7 +101,7 @@ const touch = (key) => {
     }, 800);
   schedulePush();
 };
-export function schedulePush(delay = 12000) {
+export function schedulePush(delay = 4000) {
   if (!cloudAccount() || booting) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(() => syncNow().catch(() => {}), delay);
@@ -198,6 +202,7 @@ async function collectLocal(base, now) {
     if (!db) continue;
     try {
       for (const storeName of [...db.objectStoreNames]) {
+        if (name !== 'orbe-media' && SKIP_STORES.has(storeName)) continue;
         const st = db.transaction(storeName, 'readonly').objectStore(storeName);
         const [keys, vals] = await Promise.all([reqP(st.getAllKeys()), reqP(st.getAll())]);
         keys.forEach((key, i) => {
@@ -402,6 +407,8 @@ async function applyIncoming(token, byName, remote, incoming, local) {
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 async function dailySnapshot(token, files, bytes) {
   const name = `${SNAP}${dayKey()}.json.gz`;
+  // uma cópia por dia: se a de hoje já existe, não envia de novo (envio fica pela metade)
+  if (files.some((f) => f.name === name && Number(f.size) < 5e6)) return;
   const same = files.find((f) => f.name === name);
   await driveWrite(token, { id: same && same.id, name, mime: 'application/gzip', data: bytes });
   const snaps = files.filter((f) => f.name.startsWith(SNAP) && f.name !== name).sort((a, b) => b.name.localeCompare(a.name));
@@ -465,8 +472,16 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
       if (!remote.units) remote.units = {};
       const version = stFile ? stFile.version : null;
       if (remoteOverride) remote.units = remoteOverride;
+      // o que não viaja mais (ex.: histórico da Árvore) sai da nuvem
+      let cleaned = false;
+      Object.keys(remote.units).forEach((id) => {
+        if (skipId(id)) {
+          delete remote.units[id];
+          cleaned = true;
+        }
+      });
       const meta = readMeta();
-      const base = meta.base || {};
+      const base = Object.fromEntries(Object.entries(meta.base || {}).filter(([id]) => !skipId(id)));
       const now = Date.now();
       const local = await collectLocal(base, now);
       const incoming = [];
@@ -509,7 +524,7 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
           else delete newBase[id];
         });
       }
-      if (outgoing.length || remoteOverride) {
+      if (outgoing.length || remoteOverride || cleaned) {
         await uploadMedia(token, byName, outgoing, local, remote);
         if (stFile && !remoteOverride) {
           const m = await driveMeta(token, stFile.id);
