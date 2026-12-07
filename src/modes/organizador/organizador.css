@@ -1394,3 +1394,9 @@ button.og-cash-row:disabled { opacity: 1; cursor: default; }
 .og-parts-prev .og-seg button { padding: 0 10px; font-size: 11.5px; }
 .og-parts-prev small { font-size: 12px; color: var(--muted); }
 .og-parts-prev small b { color: var(--text); }
+/* hábitos: várias habilidades + principal/sub */
+.og-skill-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.og-skill-chips button { height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 99px; background: none; font-size: 11.5px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.og-skill-chips button.on { border-color: var(--sc); background: color-mix(in srgb, var(--sc) 20%, transparent); color: var(--text); }
+.og-habit-kind { align-items: center; flex-wrap: wrap; gap: 8px; }
+.og-habit-warn { margin: 0; color: #e0a400 !important; font-size: 11.5px; }

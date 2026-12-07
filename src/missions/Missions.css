@@ -577,3 +577,4 @@ html[data-ui-dark='false'] .ms-float span { --op: 0.22; }
 .ms-habit-subs li button { flex: none; width: 22px; height: 22px; padding: 0; border: 2px solid color-mix(in srgb, var(--hc) 55%, var(--theme-border, #334155)); border-radius: 50%; background: none; color: #fff; font-size: 11px; font-weight: 900; cursor: pointer; }
 .ms-habit-subs li.on button { background: var(--hc); border-color: var(--hc); }
 .ms-habit-subs li.on > span { color: var(--tx3, #94a3b8); }
+.ms-card.ms-habit.is-sub { border-style: dashed; }

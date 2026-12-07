@@ -16,7 +16,7 @@ import { ask } from '../../shared/Dialog.jsx';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { ColorRow, DaysPick } from './Editors.jsx';
 import { WD_SHORT, addDays, dowOf, startOfWeek, todayKey, uid } from './store.js';
-import { MILESTONES, TRIGGERS, bestStreak, changeHabit, describeFreq, dueToday, freezesLeft, groupedHabits, habitDone, habitValue, isFrozen, plannedOn, rateOf, streakOf, toggleFreeze, weekCount } from './habits.js';
+import { MILESTONES, TRIGGERS, bestStreak, changeHabit, skillIdsOf, describeFreq, dueToday, freezesLeft, groupedHabits, habitDone, habitValue, isFrozen, plannedOn, rateOf, streakOf, toggleFreeze, weekCount } from './habits.js';
 
 export function rewardText(r, name) {
   const parts = [];
@@ -73,10 +73,23 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
     const clean = { ...edit, name, goal: edit.useGoal ? Math.max(1, Number(edit.goal) || 1) : null, unit: edit.useGoal ? (edit.unit || '').trim() : '' };
     delete clean.useGoal;
     if (clean.time && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
-    if (clean.locked) clean.parentId = null;
-    if (clean.parentId && data.habits.some((v) => v.parentId === clean.id)) clean.parentId = null; // categoria com subs não vira sub
+    delete clean.locked;
+    clean.skillId = null; // agora é a lista skillIds
+    if (clean.parentId === clean.id) clean.parentId = null;
     setHabits((l) => {
-      if (l.some((v) => v.id === edit.id)) return l.map((v) => (v.id === edit.id ? { ...v, ...clean } : v));
+      const old = l.find((v) => v.id === edit.id);
+      if (old) {
+        // virou sub-hábito sendo principal com subs: os subs dele viram principais
+        let next = clean.parentId && !old.parentId ? l.map((v) => (v.parentId === old.id ? { ...v, parentId: null } : v)) : l;
+        const merged = { ...old, ...clean };
+        if ((old.parentId || null) === (clean.parentId || null)) return next.map((v) => (v.id === edit.id ? merged : v));
+        // mudou de lugar: tira e põe no fim (principal) ou logo depois do novo principal e dos irmãos
+        next = next.filter((v) => v.id !== edit.id);
+        if (!clean.parentId) return [...next, merged];
+        let at = next.findIndex((v) => v.id === clean.parentId);
+        while (at + 1 < next.length && next[at + 1].parentId === clean.parentId) at += 1;
+        return [...next.slice(0, at + 1), merged, ...next.slice(at + 1)];
+      }
       // nova subcategoria entra logo depois da categoria (e das irmãs)
       const item = { ...clean, created: today, log: {} };
       if (!clean.parentId) return [...l, item];
@@ -101,7 +114,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
     });
   const newHabit = (parentId = null) => {
     const parent = parentId ? data.habits.find((v) => v.id === parentId) : null;
-    setEdit({ id: uid('h'), name: '', emoji: parent ? parent.emoji : '✨', color: parent ? parent.color : '#12b886', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], times: 3, useGoal: false, goal: 8, unit: '', skillId: null, time: '', parentId, triggers: [] });
+    setEdit({ id: uid('h'), name: '', emoji: parent ? parent.emoji : '✨', color: parent ? parent.color : '#12b886', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], times: 3, useGoal: false, goal: 8, unit: '', skillId: null, skillIds: parent ? skillIdsOf(parent) : [], time: '', parentId, triggers: [] });
   };
 
   return (
@@ -147,7 +160,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
           onSave={saveHabit}
           weekStart={p.weekStart}
           habits={data.habits}
-          exists={data.habits.some((v) => v.id === edit.id) && !edit.locked}
+          exists={data.habits.some((v) => v.id === edit.id)}
           onDelete={async () => {
             const kids = data.habits.filter((v) => v.parentId === edit.id).length;
             if (!(await ask({ title: `Excluir “${edit.name || 'hábito'}”?`, message: `O histórico e a sequência dele somem junto.${kids ? ` As ${kids} subcategorias viram hábitos soltos.` : ''}`, yes: 'Excluir', danger: true }))) return;
@@ -200,7 +213,6 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                           <span className="og-hlabel-txt">
                             <span className="og-hlabel-name">
                               {h.name}
-                              {h.locked && <i title="Hábito fixo (não dá para excluir)">🔒</i>}
                               {(h.triggers || []).length > 0 && <i title={`Completa sozinho: ${TRIGGERS.filter(([k]) => h.triggers.includes(k)).map(([, n]) => n).join(', ')}`}>⚡</i>}
                             </span>
                             <small>
@@ -274,23 +286,37 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
         <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{edit.emoji}</span>} onPick={(v) => set({ emoji: v })} />
         <input autoFocus className="og-title-in" value={edit.name} onChange={(e) => set({ name: e.target.value })} placeholder={edit.parentId ? 'Ex.: Ler tirinha, Estudar Java, Correr…' : 'Ex.: Beber água, Ler, Treinar, Meditar…'} maxLength={60} />
       </div>
-      {edit.locked ? (
-        <p className="og-muted">🔒 Hábito fixo: dá para mudar tudo, menos excluir. Crie subcategorias dentro dele com o ＋ da lista.</p>
-      ) : (
-        <div className="og-row">
-          <span className="og-lbl" style={{ margin: 0 }}>Dentro de</span>
-          <select className="og-skill-sel" style={{ flex: 1 }} value={edit.parentId || ''} onChange={(e) => set({ parentId: e.target.value || null })} disabled={habits.some((v) => v.parentId === edit.id)}>
-            <option value="">— Nenhuma (é uma categoria) —</option>
+      <div className="og-row og-habit-kind">
+        <span className="og-lbl" style={{ margin: 0 }}>Tipo</span>
+        <div className="og-seg">
+          <button type="button" className={!edit.parentId ? 'on' : ''} onClick={() => set({ parentId: null })}>
+            Hábito principal
+          </button>
+          <button
+            type="button"
+            className={edit.parentId ? 'on' : ''}
+            onClick={() => {
+              const first = habits.find((v) => !v.parentId && v.id !== edit.id);
+              if (first && !edit.parentId) set({ parentId: first.id });
+            }}
+            disabled={!habits.some((v) => !v.parentId && v.id !== edit.id)}
+          >
+            Sub-hábito
+          </button>
+        </div>
+        {edit.parentId && (
+          <select className="og-skill-sel" style={{ flex: 1 }} value={edit.parentId} onChange={(e) => set({ parentId: e.target.value || null })} title="Dentro de qual hábito">
             {habits
               .filter((v) => !v.parentId && v.id !== edit.id)
               .map((v) => (
                 <option key={v.id} value={v.id}>
-                  {v.emoji} {v.name}
+                  dentro de {v.emoji} {v.name}
                 </option>
               ))}
           </select>
-        </div>
-      )}
+        )}
+      </div>
+      {edit.parentId && habits.some((v) => v.parentId === edit.id) && <p className="og-muted og-habit-warn">Os sub-hábitos de “{edit.name || 'este hábito'}” vão virar hábitos principais.</p>}
       <div className="og-hform-grid">
         <div>
           <span className="og-lbl">Quando</span>
@@ -332,15 +358,31 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
           )}
         </div>
         <div>
-          <span className="og-lbl">Habilidade (o XP vai para ela)</span>
-          <select className="og-skill-sel" value={edit.skillId || ''} onChange={(e) => set({ skillId: e.target.value || null })}>
-            <option value="">Nenhuma</option>
-            {skills.map((sk) => (
-              <option key={sk.id} value={sk.id}>
-                {sk.title}
-              </option>
-            ))}
-          </select>
+          <span className="og-lbl">Habilidades (o XP vai para elas)</span>
+          <div className="og-skill-chips">
+            {skills.map((sk) => {
+              const on = skillIdsOf(edit).includes(sk.id);
+              return (
+                <button
+                  key={sk.id}
+                  type="button"
+                  className={on ? 'on' : ''}
+                  style={{ '--sc': sk.color || '#7950f2' }}
+                  onClick={() =>
+                    // a partir do estado mais novo: cliques rápidos não se atropelam
+                    setEdit((h) => {
+                      const cur = skillIdsOf(h);
+                      return { ...h, skillId: null, skillIds: cur.includes(sk.id) ? cur.filter((x) => x !== sk.id) : [...cur, sk.id] };
+                    })
+                  }
+                >
+                  {on ? '✓ ' : ''}
+                  {sk.title}
+                </button>
+              );
+            })}
+            {!skills.length && <small className="og-muted">Nenhuma habilidade criada ainda.</small>}
+          </div>
         </div>
         <div>
           <span className="og-lbl">Lembrete</span>
@@ -360,7 +402,7 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
           <label key={k} className="og-switch">
             <input type="checkbox" checked={(edit.triggers || []).includes(k)} onChange={(e) => set({ triggers: e.target.checked ? [...(edit.triggers || []), k] : (edit.triggers || []).filter((x) => x !== k) })} />
             {n}
-            {k === 'skill' && edit.skillId ? ' (só a habilidade escolhida)' : ''}
+            {k === 'skill' && skillIdsOf(edit).length ? ` (só ${skillIdsOf(edit).length > 1 ? 'as habilidades escolhidas' : 'a habilidade escolhida'})` : ''}
           </label>
         ))}
         <small className="og-muted">🎯 Missões: ligue cada missão a um hábito pelo 📝 no cartão da missão (janela de Missões).</small>

@@ -78,10 +78,11 @@ export default function MissionHabits({ playSound, burst, setToast }) {
     const n = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
     return Array.from({ length: n }, (_, i) => `${today.slice(0, 8)}${String(i + 1).padStart(2, '0')}`);
   })();
-  const kidsOf = (h) => data.habits.filter((x) => x.parentId === h.id);
-  const top = data.habits.filter((h) => !h.parentId || !data.habits.some((p) => p.id === h.parentId));
-  const todayTop = top.filter((h) => list.includes(h));
-  const others = top.filter((h) => !list.includes(h));
+  // cada hábito (principal ou sub) tem o próprio cartão; o sub vem logo depois do principal
+  const ordered = groupedHabits(data.habits).map((x) => x.h);
+  const parentOf = (h) => (h.parentId ? data.habits.find((p) => p.id === h.parentId) : null);
+  const todayTop = ordered.filter((h) => dueToday(h, today, ws));
+  const others = ordered.filter((h) => !dueToday(h, today, ws));
 
   // marcado sozinho (missão, habilidade, tarefa…) enquanto a janela está aberta
   useEffect(() => {
@@ -111,13 +112,13 @@ export default function MissionHabits({ playSound, burst, setToast }) {
     const st = streakOf(h, today, ws);
     const next = MILESTONES.find((m) => !(h.awards || {})[m.n]);
     const pct = h.goal ? Math.min(100, (v / h.goal) * 100) : isDone ? 100 : 0;
-    const kids = kidsOf(h);
+    const parent = parentOf(h);
     const via = (h.src || {})[today] || [];
     return (
-      <div key={h.id} className={`ms-card ms-habit ${isDone ? 'done' : ''}`} style={{ '--hc': h.color || '#12b886', '--hp': `${pct}%` }}>
+      <div key={h.id} className={`ms-card ms-habit ${isDone ? 'done' : ''} ${parent ? 'is-sub' : ''}`} style={{ '--hc': h.color || '#12b886', '--hp': `${pct}%` }}>
         <div className="ms-card-top">
           <span className="ms-skill">
-            {h.locked ? '🔒 ' : ''}
+            {parent ? `↳ ${parent.emoji || ''} ${parent.name} · ` : ''}
             {describeFreq(h)}
           </span>
           <span className="ms-hstreak" title={`${tx('Sequência')}: ${st.n} ${st.unit}`}>
@@ -148,31 +149,6 @@ export default function MissionHabits({ playSound, burst, setToast }) {
             <i key={dk} title={dk.split('-').reverse().slice(0, 2).join('/')} className={`${habitDone(h, dk) ? 'on' : ''} ${isFrozen(h, dk) ? 'fr' : ''} ${dk === today ? 'today' : ''} ${plannedOn(h, dk) ? '' : 'off'}`} />
           ))}
         </div>
-        {kids.length > 0 && (
-          <ul className="ms-habit-subs">
-            {kids.map((k) => {
-              const kd = habitDone(k, today);
-              const kv = habitValue(k, today);
-              return (
-                <li key={k.id} className={kd ? 'on' : ''}>
-                  <button type="button" onClick={(e) => hit(k, e.currentTarget)} title={kd ? tx('Desmarcar') : tx('Marcar (marca a categoria também)')}>
-                    {kd ? '✓' : k.goal && kv ? kv : ''}
-                  </button>
-                  <span>
-                    {k.emoji} {k.name}
-                    {k.goal ? (
-                      <small>
-                        {' '}
-                        {kv}/{k.goal} {k.unit}
-                      </small>
-                    ) : null}
-                  </span>
-                  <em title={tx('Sequência')}>🔥 {streakOf(k, today, ws).n}</em>
-                </li>
-              );
-            })}
-          </ul>
-        )}
         {next && (
           <small className="ms-habit-next">
             {next.icon} {tx('Faltam {n} para {name}', { n: Math.max(0, next.n - st.n * (h.mode === 'times' ? 7 : 1)), name: next.name })} · +{next.gems} 💎

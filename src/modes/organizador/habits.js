@@ -103,9 +103,16 @@ export function rateOf(h, today = todayKey(), weekStart = 1) {
 export const freezesLeft = (h, dk) => FREEZES_PER_MONTH - Object.keys(h.freeze || {}).filter((k) => k.slice(0, 7) === dk.slice(0, 7)).length;
 
 // ---------- ações (gravam na cópia compartilhada e pagam as recompensas) ----------
-const skillCat = (h) => {
-  const sk = (bridgeActions.getSkills ? bridgeActions.getSkills() : []).find((s) => s.id === h.skillId);
-  return sk ? sk.category : 'Hábitos';
+/** Habilidades ligadas ao hábito (antes era uma só: skillId) */
+export const skillIdsOf = (h) => (Array.isArray(h.skillIds) && h.skillIds.length ? h.skillIds : h.skillId ? [h.skillId] : []);
+// categorias que recebem o XP (uma por habilidade ligada; sem nenhuma, vai para "Hábitos")
+const skillCats = (h) => {
+  const all = bridgeActions.getSkills ? bridgeActions.getSkills() : [];
+  const cats = skillIdsOf(h)
+    .map((id) => all.find((s) => s.id === id))
+    .filter(Boolean)
+    .map((s) => s.category);
+  return cats.length ? cats : ['Hábitos'];
 };
 
 /**
@@ -226,7 +233,7 @@ export function changeHabit(pid, id, dk, { delta, set, src } = {}) {
     }
     return { ...data, habits, habitBonus: bonus, habitPairs: pairs };
   });
-  result.paid.forEach((h) => bridgeActions.grantXp && bridgeActions.grantXp(1, `📝 Hábito: ${h.name}`, skillCat(h)));
+  result.paid.forEach((h) => skillCats(h).forEach((cat) => bridgeActions.grantXp && bridgeActions.grantXp(1, `📝 Hábito: ${h.name}`, cat)));
   if (result.gems) {
     const label = result.milestone ? `Sequência de ${result.milestone.name}: ${result.milestone.habit}` : result.allDone ? 'Todos os hábitos do dia' : '2 hábitos feitos no dia';
     bridgeActions.grantDiamonds && bridgeActions.grantDiamonds(result.gems, label);
@@ -248,7 +255,7 @@ export function triggerHabits(pid, kind, { skillId, label } = {}) {
   const data = normalize(getOrganizerRaw(pid));
   const today = todayKey();
   data.habits
-    .filter((h) => (h.triggers || []).includes(kind) && (kind !== 'skill' || !h.skillId || h.skillId === skillId))
+    .filter((h) => (h.triggers || []).includes(kind) && (kind !== 'skill' || !skillIdsOf(h).length || skillIdsOf(h).includes(skillId)))
     .forEach((h) => {
       if (habitDone(h, today) && !h.goal) return;
       changeHabit(pid, h.id, today, { src: label || kind });

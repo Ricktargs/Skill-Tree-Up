@@ -46,7 +46,7 @@ export const DEFAULT_PREFS = {
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 
-// 📝 3 hábitos fixos (não dá para excluir): Estudos, Exercícios e Leitura.
+// 📝 3 hábitos que já vêm prontos (dá para mudar e excluir): Estudos, Exercícios e Leitura.
 // Estudos se completa sozinho ao subir uma habilidade, estudar flashcards ou terminar um Pomodoro.
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 export const FIXED_HABITS = [
@@ -54,12 +54,12 @@ export const FIXED_HABITS = [
   { id: 'h_exercicios', name: 'Exercícios', emoji: '💪', color: '#e8590c', triggers: [] },
   { id: 'h_leitura', name: 'Leitura', emoji: '📖', color: '#12b886', triggers: [] }
 ];
-function withFixedHabits(list) {
-  const missing = FIXED_HABITS.filter((f) => !list.some((h) => h.id === f.id));
-  const fixed = list.map((h) => (FIXED_HABITS.some((f) => f.id === h.id) ? { ...h, locked: true, parentId: null } : h));
-  if (!missing.length) return fixed;
+// Só entram quando ainda não existe nenhuma lista de hábitos (Organizador novo).
+// Depois disso são hábitos normais: dá para excluir, virar sub-hábito etc.
+function withFixedHabits(raw) {
+  if (Array.isArray(raw)) return raw.map(({ locked: _l, ...h }) => h);
   const today = toDateKey(new Date());
-  return [...missing.map((f) => ({ ...f, locked: true, mode: 'days', days: ALL_DAYS, created: today, log: {} })), ...fixed];
+  return FIXED_HABITS.map((f) => ({ ...f, mode: 'days', days: ALL_DAYS, created: today, log: {} }));
 }
 
 export function normalize(raw) {
@@ -72,7 +72,7 @@ export function normalize(raw) {
     cats: Array.isArray(r.cats) ? r.cats : DEFAULT_CATS,
     blocks: arr(r.blocks),
     events: arr(r.events),
-    habits: withFixedHabits(arr(r.habits)),
+    habits: withFixedHabits(r.habits),
     missionHabits: r.missionHabits && typeof r.missionHabits === 'object' ? r.missionHabits : {},
     goals: r.goals && typeof r.goals === 'object' ? r.goals : {},
     templates: arr(r.templates),
