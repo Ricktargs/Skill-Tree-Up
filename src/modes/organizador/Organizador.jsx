@@ -10,6 +10,7 @@
 // horas e dias visíveis, ímã, altura, o que aparece.
 // Os dados ficam no perfil (orbe-organizador-v1) e vão nos backups.
 // =========================================================
+import SafeBoundary from '../../shared/SafeBoundary.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import '../arvore/App.css';
 import '../arvore/ui.css';
@@ -333,42 +334,45 @@ export default function Organizador() {
       {legend}
 
       <div className="og-body">
-        {tab === 'week' && <WeekView data={data} update={update} tasks={tasks} cursor={cursor} onEditBlock={editBlock} onEditEvent={editEvent} onOpenTasks={openTasks} isMobile={isMobile} />}
-        {yearMode && (
-          <YearView
-            data={data}
-            tasks={tasks}
-            cursor={cursor}
-            onOpenMonth={(ms) => {
-              setCursor(ms);
-              setSel(ms);
-              setCalMode('month');
-            }}
-            onDayMenu={(dk, anchor) => setPop({ kind: 'yday', anchor, dk })}
-          />
-        )}
-        {tab === 'month' && !yearMode && (
-          <MonthView
-            data={data}
-            update={update}
-            tasks={tasks}
-            cursor={cursor}
-            sel={sel}
-            setSel={setSel}
-            onEditEvent={editEvent}
-            onEditBlock={editBlock}
-            onOpenTasks={openTasks}
-            onGoWeek={(dk) => {
-              setCursor(dk);
-              setTab('week');
-            }}
-            isMobile={isMobile}
-          />
-        )}
-        {tab === 'routine' && <RoutineView data={data} update={update} cursor={cursor} flash={flash} pid={pid} />}
-        {tab === 'money' && <MoneyView data={data} update={update} cursor={cursor} flash={flash} isMobile={isMobile} />}
-        {tab === 'cash' && <StoreView data={data} update={update} cursor={cursor} flash={flash} isMobile={isMobile} />}
-        {tab === 'sheets' && <Planilhas embedded />}
+        {/* 🛡️ erro numa aba: só ela mostra o aviso; trocar de aba volta ao normal */}
+        <SafeBoundary key={tab} inline name="Esta aba do Organizador">
+          {tab === 'week' && <WeekView data={data} update={update} tasks={tasks} cursor={cursor} onEditBlock={editBlock} onEditEvent={editEvent} onOpenTasks={openTasks} isMobile={isMobile} />}
+          {yearMode && (
+            <YearView
+              data={data}
+              tasks={tasks}
+              cursor={cursor}
+              onOpenMonth={(ms) => {
+                setCursor(ms);
+                setSel(ms);
+                setCalMode('month');
+              }}
+              onDayMenu={(dk, anchor) => setPop({ kind: 'yday', anchor, dk })}
+            />
+          )}
+          {tab === 'month' && !yearMode && (
+            <MonthView
+              data={data}
+              update={update}
+              tasks={tasks}
+              cursor={cursor}
+              sel={sel}
+              setSel={setSel}
+              onEditEvent={editEvent}
+              onEditBlock={editBlock}
+              onOpenTasks={openTasks}
+              onGoWeek={(dk) => {
+                setCursor(dk);
+                setTab('week');
+              }}
+              isMobile={isMobile}
+            />
+          )}
+          {tab === 'routine' && <RoutineView data={data} update={update} cursor={cursor} flash={flash} pid={pid} />}
+          {tab === 'money' && <MoneyView data={data} update={update} cursor={cursor} flash={flash} isMobile={isMobile} />}
+          {tab === 'cash' && <StoreView data={data} update={update} cursor={cursor} flash={flash} isMobile={isMobile} />}
+          {tab === 'sheets' && <Planilhas embedded />}
+        </SafeBoundary>
       </div>
 
       {toast && <div className="og-toast">{toast}</div>}

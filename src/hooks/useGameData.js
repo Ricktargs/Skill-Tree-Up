@@ -233,7 +233,8 @@ export function useGameData() {
     }
     // Primeira vez no app: o perfil padrão começa com o conteúdo inicial
     if (localStorage.getItem('rpg_profile_data_profile_default') === null) seedStarterProfile('profile_default');
-    return [{ id: 'profile_default', name: 'Seu Nick', avatar: '🧙🏻‍♂️' }];
+    // programa novo: foto do perfil = o mago em pixel art (o mesmo personagem padrão)
+    return [{ id: 'profile_default', name: 'Seu Nick', avatar: '🧙🏻‍♂️', photo: { kind: 'pix', id: 'wizard' } }];
   });
 
   const [activeProfileId, setActiveProfileId] = useState(() => {

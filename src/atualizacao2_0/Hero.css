@@ -1545,3 +1545,21 @@ html[data-ui-dark='false'] .hero-dot-label { color: #0f172a; }
 .hero-notes-br .hero-dot.peek .hero-dot-label { transform: translate(0, -50%); }
 .hero-notes-br .hero-dot { width: 36px; height: 36px; }
 @media (max-width: 520px) { .hero-notes-br { right: 6px; bottom: 10px; } }
+
+/* =========================================================
+   PERSONAGEM 2 — janela compacta e no padrão das outras
+   ========================================================= */
+.hm-window.hm2-window { width: 760px !important; height: min(600px, calc(100dvh - 3rem)); padding: 1rem 1.1rem !important; gap: 0.7rem !important; border-radius: 18px !important; }
+.hm2-window .hm-header h3 { font-size: 1.1rem; }
+.hm2-window .hm-header p { font-size: 0.78rem; margin: 2px 0 0; }
+.hm-body.hm2 { grid-template-columns: 230px minmax(0, 1fr); gap: 0.9rem; }
+.hm2 .hm-preview { min-height: 0; border-radius: 16px; border: 1px solid var(--hm-border); }
+.hm2 .hm-preview-info strong { font-size: 0.95rem; }
+.hm2 .hm-panel { overflow: hidden; }
+.hm2 .hm-tabs { align-self: flex-start; }
+.hm2 .hm-slots, .hm2 .hm-colors { overflow-y: auto; scrollbar-width: thin; padding-right: 4px; min-height: 0; flex: 1; }
+.hm2 .hm-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; align-content: start; }
+.hm2 .hm-slot { min-height: 128px; border-radius: 14px; }
+@media (max-width: 720px) {
+  .hm-body.hm2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: 190px minmax(0, 1fr); }
+}

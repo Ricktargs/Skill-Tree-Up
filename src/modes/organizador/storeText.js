@@ -204,14 +204,17 @@ export function parseStoreText(text, year) {
   const src = String(text || '').trim();
   if (!src) return out;
   // JSON (backup da loja ou { store: … })
-  if (src.startsWith('{') || src.startsWith('[')) {
+  // "[Produtos]" também começa com "[": só é JSON se der para ler como JSON
+  if (src.startsWith('{') || /^\[\s*[{\]]/.test(src)) {
     try {
       const j = JSON.parse(src);
       const st = j.store || (j.money && j.money.store) || j;
       if (st && (st.products || st.sales)) return { ...out, json: st };
     } catch {
-      out.errors.push('O JSON não pôde ser lido.');
-      return out;
+      if (src.startsWith('{')) {
+        out.errors.push('O JSON não pôde ser lido.');
+        return out;
+      }
     }
   }
   let sec = null;

@@ -190,6 +190,7 @@ export function SettingsModal({
   const [desk, setDesk] = useDesktopSettings();
   const upd = useUpdate();
   const [section, setSection] = useState(null);
+  const [dataOpen, setDataOpen] = useState(false); // "Seus dados": nuvem e cópias automáticas
   // opções locais do ✏️ e do Kanban (valem na próxima vez que abrirem)
   const [notesView, setNotesView] = useState(() => readLocal('nr-notes-view', 'large'));
   const [kbView, setKbView] = useState(() => readLocal('kb-view', 'large'));
@@ -676,7 +677,7 @@ export function SettingsModal({
   const current = SECTIONS.find((s) => s[0] === section);
 
   return (
-    <div className="modal-backdrop" onClick={close}>
+    <div className="modal-backdrop st-blur" onClick={close}>
       <div className="modal-window st-window st-window-grid" onClick={(e) => e.stopPropagation()}>
         <div className="st-header">
           <div>
@@ -736,28 +737,37 @@ export function SettingsModal({
           </div>
         </div>
 
-        {/* ☁️ Nuvem no Google Drive */}
-        <CloudCard click={click} />
-
-        {/* Dados e backup: sempre à vista, sem abrir outra janela */}
-        <div className="st-backup">
-          <span className="st-backup-ico" aria-hidden="true">
-            💾
-          </span>
-          <div className="st-backup-text">
-            <strong>{tx('Dados e backup')}</strong>
-            <small>{tx('Um backup só para tudo: Neurônios, notas, Kanban, Santuário e Habilidades de todos os perfis, com tarefas, flashcards (com fotos e áudios), Pomodoro e aparência.')}</small>
-          </div>
-          <div className="st-backup-btns">
-            <button type="button" className="st-btn primary" onClick={onExport} disabled={backupBusy}>
-              {backupBusy ? `⏳ ${tx('Gerando…')}` : `⬇️ ${tx('Fazer backup')}`}
-            </button>
-            <button type="button" className="st-btn" onClick={open(onImport)}>
-              ⬆️ {tx('Importar backup')}
+        {/* 💾 Seus dados: a NUVEM é o principal; backup em arquivo e cópias automáticas ficam no "Mais" */}
+        <div className={`st-data ${dataOpen ? 'open' : ''}`}>
+          <div className="st-data-cloud">
+            <CloudCard click={click} />
+            <button type="button" className={`st-btn st-data-more-btn ${dataOpen ? 'on' : ''}`} onClick={() => (click(), setDataOpen((v) => !v))} title={tx('Backup em arquivo e cópias automáticas')}>
+              {dataOpen ? tx('Menos ▴') : tx('Mais ▾')}
             </button>
           </div>
+          {dataOpen && (
+            <div className="st-data-more">
+              <div className="st-backup st-data-file">
+                <span className="st-backup-ico" aria-hidden="true">
+                  🗂️
+                </span>
+                <div className="st-backup-text">
+                  <strong>{tx('Backup em arquivo')}</strong>
+                  <small>{tx('Tudo de todos os perfis num arquivo só (com fotos e áudios).')}</small>
+                </div>
+                <div className="st-backup-btns">
+                  <button type="button" className="st-btn" onClick={onExport} disabled={backupBusy}>
+                    {backupBusy ? `⏳ ${tx('Gerando…')}` : `⬇️ ${tx('Fazer backup')}`}
+                  </button>
+                  <button type="button" className="st-btn" onClick={open(onImport)}>
+                    ⬆️ {tx('Importar')}
+                  </button>
+                </div>
+              </div>
+              <AutoBackupRow onRestore={onRestoreBytes} click={click} />
+            </div>
+          )}
         </div>
-        <AutoBackupRow onRestore={onRestoreBytes} click={click} />
 
         <div className="st-tiles">
           {SECTIONS.map(([id, icon, name]) => (

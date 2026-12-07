@@ -16,7 +16,7 @@ import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import Pop from './Pop.jsx';
 import { BankLogo, BankLogoPicker } from './BankLogo.jsx';
 import { COLORS, todayKey, uid } from './store.js';
-import { cardUsedRaw, debtsOn, installmentTxs, shiftMonths, adjustBalance, availableOf, piggyBalance, piggyMoves, cardInvoices, chipBg, balanceOf, billActive, billDue, billPaidTx, cardOf, cardUsed, centsToInput, csvOfMonth, decodeSource, encodeSource, fmtBRL, inMonth, invoiceClose, invoiceDue, invoiceItems, invoiceOf, invoicePaid, invoiceTotal, invoicesDueIn, isCreditTx, monthTotals, parseMoney, spendByCat, totalBalance } from './money.js';
+import { cardUsedRaw, debtsOn, installmentTxs, splitAmount, shiftMonths, adjustBalance, availableOf, piggyBalance, piggyMoves, cardInvoices, chipBg, balanceOf, billActive, billDue, billPaidTx, cardOf, cardUsed, centsToInput, csvOfMonth, decodeSource, encodeSource, fmtBRL, inMonth, invoiceClose, invoiceDue, invoiceItems, invoiceOf, invoicePaid, invoiceTotal, invoicesDueIn, isCreditTx, monthTotals, parseMoney, spendByCat, totalBalance } from './money.js';
 
 // foco no primeiro campo da janelinha (depois que ela aparece)
 const focusFirst = (el) => {
@@ -444,22 +444,25 @@ function payInvoice(setMoney, money, card, inv, amount, today) {
 function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
   const card = cardOf(money, cardId);
   const [adding, setAdding] = useState(false);
-  const [nf, setNf] = useState({ note: '', amt: '', catId: 'm_compras', parts: 1 });
+  const [nf, setNf] = useState({ note: '', amt: '', catId: 'm_compras', parts: 1, perPart: false });
   const [editId, setEditId] = useState(null);
   const [ef, setEf] = useState({ note: '', amt: '' });
   if (!card) return null;
+  // parcela: ela e as seguintes da mesma compra andam juntas (continua uma por mês)
   const moveTx = (t, delta) => {
-    setMoney((m) => ({ ...m, txs: m.txs.map((x) => (x.id === t.id ? { ...x, date: shiftMonths(x.date, delta) } : x)) }));
-    flash(`“${t.note || 'Compra'}” foi para a fatura ${delta > 0 ? 'seguinte' : 'anterior'}.`);
+    const same = (x) => x.id === t.id || (t.inst && x.inst && x.inst.g === t.inst.g && x.inst.i >= t.inst.i);
+    setMoney((m) => ({ ...m, txs: m.txs.map((x) => (same(x) ? { ...x, date: shiftMonths(x.date, delta) } : x)) }));
+    const n = t.inst ? t.inst.n - t.inst.i + 1 : 1;
+    flash(n > 1 ? `Parcelas ${t.inst.i} a ${t.inst.n} de “${(t.note || 'Compra').replace(/ \(\d+\/\d+\)$/, '')}” foram ${delta > 0 ? 'um mês para frente' : 'um mês para trás'}.` : `“${t.note || 'Compra'}” foi para a fatura ${delta > 0 ? 'seguinte' : 'anterior'}.`);
   };
   const addHere = () => {
     const c = parseMoney(nf.amt) || 0;
     if (c <= 0) return;
     // dia do fechamento desta fatura: a compra cai nela
     const base = { id: uid('t'), type: 'out', amount: c, note: nf.note.trim(), catId: nf.catId, accountId: card.accountId, cardId: card.id, date: invoiceClose(card, inv), at: Date.now() };
-    const add = nf.parts > 1 ? installmentTxs(base, nf.parts) : [base];
+    const add = nf.parts > 1 ? installmentTxs(base, nf.parts, { perPart: nf.perPart }) : [base];
     setMoney((m) => ({ ...m, txs: [...m.txs, ...add] }));
-    setNf({ note: '', amt: '', catId: nf.catId, parts: 1 });
+    setNf({ note: '', amt: '', catId: nf.catId, parts: 1, perPart: nf.perPart });
     setAdding(false);
     flash(nf.parts > 1 ? `Parcelado em ${nf.parts}x a partir desta fatura.` : 'Gasto adicionado nesta fatura.');
   };
@@ -599,7 +602,7 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
           <span className="og-lbl">Novo gasto nesta fatura ({cap(parseDateKey(`${inv}-01`).toLocaleDateString('pt-BR', { month: 'long' }))})</span>
           <div className="og-row">
             <input value={nf.note} onChange={(e) => setNf((x) => ({ ...x, note: e.target.value }))} placeholder="Com o quê?" autoFocus style={{ flex: 1 }} />
-            <input inputMode="decimal" value={nf.amt} onChange={(e) => setNf((x) => ({ ...x, amt: e.target.value }))} placeholder="R$ 0,00" style={{ width: 90 }} onKeyDown={(e) => e.key === 'Enter' && addHere()} />
+            <input inputMode="decimal" value={nf.amt} onChange={(e) => setNf((x) => ({ ...x, amt: e.target.value }))} placeholder={nf.parts > 1 && nf.perPart ? 'cada parcela' : 'valor total'} style={{ width: 110 }} onKeyDown={(e) => e.key === 'Enter' && addHere()} />
           </div>
           <div className="og-row">
             <select value={nf.catId} onChange={(e) => setNf((x) => ({ ...x, catId: e.target.value }))} style={{ flex: 1 }}>
@@ -619,6 +622,7 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
               ))}
             </select>
           </div>
+          <PartsPreview cents={parseMoney(nf.amt) || 0} parts={nf.parts} perPart={nf.perPart} onPerPart={(v) => setNf((x) => ({ ...x, perPart: v }))} firstYm={inv} />
           <div className="og-actions">
             <span className="og-gap" />
             <button type="button" onClick={() => setAdding(false)}>
@@ -891,6 +895,7 @@ function QuickAdd({ money, ym, onAdd }) {
   const [toAccountId, setToAccountId] = useState(() => (money.accounts[1] || money.accounts[0] || {}).id);
   const [date, setDate] = useState(inMonth(today, ym) ? today : `${ym}-01`);
   const [parts, setParts] = useState(1);
+  const [perPart, setPerPart] = useState(false); // o valor digitado é o de cada parcela
   const amountRef = useRef(null);
   useEffect(() => setDate(inMonth(today, ym) ? today : `${ym}-01`), [ym, today]);
   useEffect(() => {
@@ -916,7 +921,7 @@ function QuickAdd({ money, ym, onAdd }) {
     if (!ok) return;
     const src = type === 'out' ? decodeSource(money, source) : { accountId, cardId: null };
     const base = { id: uid('t'), type, amount: cents, note: note.trim(), catId: type === 'move' ? null : catId, accountId: src.accountId, ...(src.cardId ? { cardId: src.cardId } : {}), ...(type === 'move' ? { toAccountId } : {}), date, at: Date.now() };
-    onAdd(isCredit && parts > 1 ? installmentTxs(base, parts) : base);
+    onAdd(isCredit && parts > 1 ? installmentTxs(base, parts, { perPart }) : base);
     setAmount('');
     setNote('');
     setParts(1);
@@ -931,14 +936,14 @@ function QuickAdd({ money, ym, onAdd }) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   })();
   // resumo em uma frase (para conferir antes de lançar)
-  const parcelInfo = isCredit && parts > 1 && cents > 0 ? installmentTxs({ amount: cents, date, id: 'x', cardId: srcCard.id }, parts) : null;
+  const parcelInfo = isCredit && parts > 1 && cents > 0 ? installmentTxs({ amount: cents, date, id: 'x', cardId: srcCard.id }, parts, { perPart }) : null;
   const firstInv = isCredit && date ? invoiceOf(srcCard, date) : null;
   const lastInv = parcelInfo ? invoiceOf(srcCard, parcelInfo[parcelInfo.length - 1].date) : firstInv;
   const invName = (inv) => (inv ? parseDateKey(`${inv}-01`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '') : '');
   const sentence = !cents
     ? 'Preencha o valor para ver o resumo.'
     : type === 'out'
-      ? `Gastei ${fmtBRL(cents)}${note.trim() ? ` em “${note.trim()}”` : cat ? ` com ${cat.name}` : ''}, ${srcCard ? `no cartão ${srcCard.name}${isCredit ? (parts > 1 ? ` em ${parts}x de ${fmtBRL(parcelInfo[0].amount)} (faturas de ${invName(firstInv)} até ${invName(lastInv)})` : ` (fatura de ${invName(firstInv)})`) : ' (débito)'}` : `do saldo do ${accName(source.slice(2))}`}.`
+      ? `Gastei ${fmtBRL(parcelInfo ? parcelInfo.reduce((a, t) => a + t.amount, 0) : cents)}${note.trim() ? ` em “${note.trim()}”` : cat ? ` com ${cat.name}` : ''}, ${srcCard ? `no cartão ${srcCard.name}${isCredit ? (parts > 1 ? ` em ${parts}x de ${fmtBRL(parcelInfo[parcelInfo.length - 1].amount)} (faturas de ${invName(firstInv)} até ${invName(lastInv)})` : ` (fatura de ${invName(firstInv)})`) : ' (débito)'}` : `do saldo do ${accName(source.slice(2))}`}.`
       : type === 'in'
         ? `Recebi ${fmtBRL(cents)}${note.trim() ? ` de “${note.trim()}”` : cat ? ` (${cat.name})` : ''} no ${accName(accountId)}.`
         : `Passei ${fmtBRL(cents)} do ${accName(accountId)} para o ${accName(toAccountId)}.`;
@@ -1092,8 +1097,9 @@ function QuickAdd({ money, ym, onAdd }) {
                 </option>
               ))}
             </select>
-            {parcelInfo && <small className="og-q-partinfo">{parts}x de {fmtBRL(parcelInfo[0].amount)}</small>}
+            {parcelInfo && <small className="og-q-partinfo">{parts}x de {fmtBRL(parcelInfo[parcelInfo.length - 1].amount)}</small>}
           </div>
+          <PartsPreview cents={cents} parts={parts} perPart={perPart} onPerPart={setPerPart} firstYm={firstInv} />
         </>
       )}
 
@@ -2859,9 +2865,8 @@ function DebtEditor({ money, debt, isNew, onSave, onDelete }) {
     const base = { ...rest, title: f.title.trim(), amount: cents };
     if (!isNew || parts <= 1) return onSave([base]);
     // dividida: uma dívida por mês, o valor total dividido
-    const each = Math.floor(cents / parts);
-    const restC = cents - each * parts;
-    onSave(Array.from({ length: parts }, (_, i) => ({ ...base, id: `${base.id}_${i + 1}`, amount: each + (i === 0 ? restC : 0), due: shiftMonths(base.due, i), title: `${base.title} (${i + 1}/${parts})`, group: base.id })));
+    const amounts = splitAmount(cents, parts);
+    onSave(Array.from({ length: parts }, (_, i) => ({ ...base, id: `${base.id}_${i + 1}`, amount: amounts[i], due: shiftMonths(base.due, i), title: `${base.title} (${i + 1}/${parts})`, group: base.id })));
   };
   return (
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), save())}>
@@ -2935,10 +2940,41 @@ function DebtEditor({ money, debt, isNew, onSave, onDelete }) {
   );
 }
 
+// prévia das parcelas: "3x de R$ 300,00 · jan → mar" + escolher se o valor é total ou de cada parcela
+function PartsPreview({ cents, parts, perPart, onPerPart, firstYm }) {
+  if (!(parts > 1)) return null;
+  const amounts = perPart ? Array.from({ length: parts }, () => cents) : splitAmount(cents, parts);
+  const total = amounts.reduce((a, b) => a + b, 0);
+  const mName = (ym) => parseDateKey(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
+  const lastYm = firstYm ? shiftMonths(`${firstYm}-01`, parts - 1).slice(0, 7) : null;
+  const diff = amounts[0] !== amounts[amounts.length - 1];
+  return (
+    <div className="og-parts-prev">
+      <div className="og-seg">
+        <button type="button" className={!perPart ? 'on' : ''} onClick={() => onPerPart(false)}>
+          Valor total
+        </button>
+        <button type="button" className={perPart ? 'on' : ''} onClick={() => onPerPart(true)}>
+          Valor de cada parcela
+        </button>
+      </div>
+      {cents > 0 && (
+        <small>
+          <b>
+            {parts}x de {fmtBRL(amounts[amounts.length - 1])}
+          </b>
+          {diff ? ` (as primeiras ${fmtBRL(amounts[0])})` : ''} · total {fmtBRL(total)}
+          {firstYm ? ` · faturas de ${mName(firstYm)} até ${mName(lastYm)}` : ''}
+        </small>
+      )}
+    </div>
+  );
+}
+
 // 💳 gasto no cartão de crédito a partir do calendário (cai na fatura certa)
 function CardSpendForm({ money, dk, onSave }) {
   const credit = money.cards.filter((c) => c.type === 'credit');
-  const [f, setF] = useState({ cardId: (credit[0] || {}).id, note: '', amt: '', catId: 'm_compras', parts: 1, date: dk });
+  const [f, setF] = useState({ cardId: (credit[0] || {}).id, note: '', amt: '', catId: 'm_compras', parts: 1, date: dk, perPart: false });
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const cents = parseMoney(f.amt) || 0;
   const card = credit.find((c) => c.id === f.cardId);
@@ -2946,7 +2982,7 @@ function CardSpendForm({ money, dk, onSave }) {
   const save = () => {
     if (!ok) return;
     const base = { id: uid('t'), type: 'out', amount: cents, note: f.note.trim(), catId: f.catId, accountId: card.accountId, cardId: card.id, date: f.date, at: Date.now() };
-    onSave(f.parts > 1 ? installmentTxs(base, f.parts) : [base]);
+    onSave(f.parts > 1 ? installmentTxs(base, f.parts, { perPart: f.perPart }) : [base]);
   };
   const inv = card && f.date ? invoiceOf(card, f.date) : null;
   return (
@@ -2965,7 +3001,7 @@ function CardSpendForm({ money, dk, onSave }) {
           <input value={f.note} onChange={(e) => set({ note: e.target.value })} placeholder="Ex.: mercado, roupa" ref={focusFirst} />
         </label>
         <label>
-          <span className="og-lbl">Valor (R$)</span>
+          <span className="og-lbl">{f.parts > 1 ? (f.perPart ? 'Valor de cada parcela' : 'Valor total') : 'Valor (R$)'}</span>
           <input inputMode="decimal" value={f.amt} onChange={(e) => set({ amt: e.target.value })} placeholder="0,00" />
         </label>
       </div>
@@ -2997,6 +3033,7 @@ function CardSpendForm({ money, dk, onSave }) {
           </select>
         </label>
       </div>
+      <PartsPreview cents={cents} parts={f.parts} perPart={f.perPart} onPerPart={(v) => set({ perPart: v })} firstYm={inv} />
       {inv && <p className="og-muted og-card-help">Cai na fatura de {parseDateKey(`${inv}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}{f.parts > 1 ? ` e nas ${f.parts - 1} seguintes` : ''}.</p>}
       <div className="og-actions">
         <span className="og-gap" />

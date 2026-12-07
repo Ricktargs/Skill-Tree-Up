@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import './Flashcards.css';
 import { CardThumb, EMPTY_MEDIA, FaceEditor, FaceMedia, MediaBadges, SelectionMedia, VoicePicker, isImageFile, isMediaFile, materializeBulk, mediaToFields, planBulk, sideMedia, stopCardSound } from './FlashcardMedia.jsx';
 import { deleteMedia } from '../shared/mediaStore.js';
+import EmojiTableButton from '../shared/EmojiTableButton.jsx';
 import { tx, useLanguage } from '../i18n/index.jsx';
 import {
   cardStatus,
@@ -19,6 +20,7 @@ import {
   NO_GROUP
 } from './Flashcards.js';
 
+const DECK_COLORS = ['#38bdf8', '#7950f2', '#e64980', '#f76707', '#fab005', '#40c057', '#12b886', '#4c6ef5', '#fa5252', '#868e96'];
 const DECK_EMOJIS = ['🎴', '📘', '📗', '📕', '🧠', '💡', '🗣️', '🧪', '📐', '💻', '🎵', '🌍', '⚔️', '🏋️', '🎨', '📜'];
 
 const RATINGS = [
@@ -79,7 +81,7 @@ export function FlashcardsModal({ fc, skills = [], playSound }) {
     fc.setIsOpen(false);
   };
   const skillOf = (deck) => (deck && deck.skillId ? skills.find((s) => s.id === deck.skillId) : null);
-  const deckColor = (deck) => skillOf(deck)?.color || 'var(--theme-accent, #38bdf8)';
+  const deckColor = (deck) => (deck && deck.color) || skillOf(deck)?.color || 'var(--theme-accent, #38bdf8)';
 
   // Deck com grupos: antes de estudar, escolhe quais grupos entram na sessão
   const startStudy = (deckId, opts = null) => {
@@ -95,57 +97,168 @@ export function FlashcardsModal({ fc, skills = [], playSound }) {
     setView({ name: 'study', deckId, queue, opts });
   };
 
+  const current = view.deckId ? fc.decks.find((d) => d.id === view.deckId) : null;
+  const focus = view.name === 'study';
+  const openDeck = (deckId, extra = {}) => {
+    click();
+    setView({ name: 'deck', deckId, ...extra });
+  };
+  const xpPct = Math.min(100, Math.round(((fc.todayStats.xp || 0) / DAILY_XP_CAP) * 100));
+
   return (
     <div className="modal-backdrop high-z-backdrop" onClick={close}>
       <div
-        className="modal-window high-z-window fc-window"
+        className={`modal-window high-z-window fc-window fc2 ${focus ? 'focus' : ''}`}
         onClick={(e) => {
           e.stopPropagation();
           if (menu) setMenu(null);
         }}
       >
-        <div className="fc-header">
-          <div className="fc-title">
-            <h3>🎴 {tx('Flashcards')}</h3>
-            <div className="fc-pills">
-              <span className={`fc-pill ${fc.streak > 0 ? 'hot' : ''}`} title={tx('Dias seguidos estudando')}>
-                🔥 {fc.streak} {fc.streak === 1 ? tx('dia') : tx('dias')}
+        {/* ---------- barra lateral: resumo do dia + decks ---------- */}
+        {!focus && (
+          <aside className="fc2-side">
+            <div className="fc2-brand">
+              <h3>🎴 {tx('Flashcards')}</h3>
+              <button type="button" className="st-close" onClick={close} title={tx('Fechar (F)')}>
+                ✕
+              </button>
+            </div>
+            <div className="fc2-today">
+              <span className={`fc2-chip ${fc.streak > 0 ? 'hot' : ''}`} title={tx('Dias seguidos estudando')}>
+                🔥 <b>{fc.streak}</b> {fc.streak === 1 ? tx('dia') : tx('dias')}
               </span>
-              <span className="fc-pill" title={tx('Cartas para estudar hoje')}>
-                📅 {fc.totalDue} {tx('hoje')}
+              <span className="fc2-chip" title={tx('Cartas para estudar hoje')}>
+                📅 <b>{fc.totalDue}</b> {tx('hoje')}
               </span>
-              <span className="fc-pill" title={tx('XP ganho hoje com flashcards (limite diário)')}>
-                ⭐ {fc.todayStats.xp || 0}/{DAILY_XP_CAP} XP
+              <span className="fc2-xp" title={tx('XP ganho hoje com flashcards (limite diário)')}>
+                <span>
+                  ⭐ {fc.todayStats.xp || 0}/{DAILY_XP_CAP} XP
+                </span>
+                <i>
+                  <i style={{ width: `${xpPct}%` }} />
+                </i>
               </span>
             </div>
-          </div>
-          <button type="button" className="st-close" onClick={close} title={tx('Fechar (F)')}>
-            ✕
-          </button>
-        </div>
-
-        {view.name === 'home' && (
-          <DeckHome
-            fc={fc}
-            skills={skills}
-            click={click}
-            deckColor={deckColor}
-            skillOf={skillOf}
-            onStudy={startStudy}
-            onOpenDeck={(deckId) => {
-              click();
-              setView({ name: 'deck', deckId });
-            }}
-            onPickSkill={() => {
-              click();
-              setView({ name: 'fromSkill' });
-            }}
-            onMenu={(deckId, x, y) => {
-              click();
-              setMenu({ deckId, x, y });
-            }}
-          />
+            <button type="button" className="fc-btn primary fc2-studyall" disabled={fc.totalDue === 0} onClick={() => startStudy(null)}>
+              ▶ {tx('Estudar tudo')} {fc.totalDue > 0 ? `· ${fc.totalDue}` : ''}
+            </button>
+            <button type="button" className={`fc2-nav ${view.name === 'home' ? 'on' : ''}`} onClick={() => (click(), setView({ name: 'home' }))}>
+              🏠 {tx('Início')}
+            </button>
+            <div className="fc2-side-title">
+              <span>{tx('Decks')}</span>
+              <small>{fc.decks.length}</small>
+            </div>
+            <div className="fc2-decklist">
+              {fc.decks.map((d) => {
+                const s = fc.deckSummary(d.id);
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className={`fc2-deckrow ${current && current.id === d.id && view.name !== 'home' ? 'on' : ''}`}
+                    style={{ '--fc-deck': deckColor(d) }}
+                    onClick={() => openDeck(d.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      click();
+                      setMenu({ deckId: d.id, x: e.clientX, y: e.clientY });
+                    }}
+                    title={d.name}
+                  >
+                    <span className="fc2-deckrow-emo">{d.emoji || '🎴'}</span>
+                    <span className="fc2-deckrow-name">{d.name}</span>
+                    {s.toStudy > 0 ? <em>{s.toStudy}</em> : <small>✓</small>}
+                  </button>
+                );
+              })}
+              {fc.decks.length === 0 && <p className="fc2-side-empty">{tx('Nenhum deck ainda.')}</p>}
+            </div>
+            <div className="fc2-side-new">
+              <button
+                type="button"
+                onClick={() => {
+                  click('train');
+                  const id = fc.addDeck({ name: tx('Novo deck') });
+                  setView({ name: 'deck', deckId: id, tab: 'config' });
+                }}
+              >
+                ＋ {tx('Novo deck')}
+              </button>
+              <button type="button" onClick={() => (click(), setView({ name: 'fromSkill' }))} disabled={skills.length === 0} title={tx('A partir de uma habilidade')}>
+                ⚡
+              </button>
+            </div>
+          </aside>
         )}
+
+        <main className="fc2-main">
+          {view.name === 'home' && (
+            <DeckHome
+              fc={fc}
+              skills={skills}
+              click={click}
+              deckColor={deckColor}
+              skillOf={skillOf}
+              onStudy={startStudy}
+              onOpenDeck={(deckId) => openDeck(deckId)}
+              onPickSkill={() => {
+                click();
+                setView({ name: 'fromSkill' });
+              }}
+              onMenu={(deckId, x, y) => {
+                click();
+                setMenu({ deckId, x, y });
+              }}
+            />
+          )}
+
+          {view.name === 'fromSkill' && (
+            <SkillPicker fc={fc} skills={skills} click={click} onBack={() => setView({ name: 'home' })} onCreated={(deckId) => setView({ name: 'deck', deckId })} />
+          )}
+
+          {view.name === 'deck' && (
+            <DeckEditor
+              key={view.deckId}
+              focusAdd={view.focusAdd}
+              initialTab={view.tab}
+              fc={fc}
+              deck={current}
+              skills={skills}
+              click={click}
+              deckColor={deckColor}
+              skillOf={skillOf}
+              onBack={() => setView({ name: 'home' })}
+              onStudy={() => startStudy(view.deckId)}
+            />
+          )}
+
+          {view.name === 'study' && (
+            <StudySession
+              key={view.queue.join(',')}
+              fc={fc}
+              deck={current || null}
+              skill={skillOf(current)}
+              queue={view.queue}
+              color={deckColor(current)}
+              click={click}
+              studyOpts={view.opts || {}}
+              onExit={() => setView(current ? { name: 'deck', deckId: current.id } : { name: 'home' })}
+              onAgain={() => startStudy(view.deckId, view.opts)}
+            />
+          )}
+
+          {view.name === 'groups' && (
+            <GroupChooser
+              fc={fc}
+              deck={current}
+              color={deckColor(current)}
+              click={click}
+              onBack={() => setView({ name: 'deck', deckId: view.deckId })}
+              onStart={(opts) => startStudy(view.deckId, opts)}
+            />
+          )}
+        </main>
 
         {menu && (
           <DeckMenu
@@ -153,59 +266,8 @@ export function FlashcardsModal({ fc, skills = [], playSound }) {
             menu={menu}
             setMenu={setMenu}
             click={click}
-            onEdit={(deckId) => setView({ name: 'deck', deckId })}
-            onAdd={(deckId) => setView({ name: 'deck', deckId, focusAdd: Date.now() })}
-          />
-        )}
-
-        {view.name === 'fromSkill' && (
-          <SkillPicker
-            fc={fc}
-            skills={skills}
-            click={click}
-            onBack={() => setView({ name: 'home' })}
-            onCreated={(deckId) => setView({ name: 'deck', deckId })}
-          />
-        )}
-
-        {view.name === 'deck' && (
-          <DeckEditor
-            key={view.deckId}
-            focusAdd={view.focusAdd}
-            fc={fc}
-            deck={fc.decks.find((d) => d.id === view.deckId)}
-            skills={skills}
-            click={click}
-            deckColor={deckColor}
-            skillOf={skillOf}
-            onBack={() => setView({ name: 'home' })}
-            onStudy={() => startStudy(view.deckId)}
-          />
-        )}
-
-        {view.name === 'study' && (
-          <StudySession
-            key={view.queue.join(',')}
-            fc={fc}
-            deck={fc.decks.find((d) => d.id === view.deckId) || null}
-            skill={skillOf(fc.decks.find((d) => d.id === view.deckId))}
-            queue={view.queue}
-            color={deckColor(fc.decks.find((d) => d.id === view.deckId))}
-            click={click}
-            studyOpts={view.opts || {}}
-            onExit={() => setView({ name: 'home' })}
-            onAgain={() => startStudy(view.deckId, view.opts)}
-          />
-        )}
-
-        {view.name === 'groups' && (
-          <GroupChooser
-            fc={fc}
-            deck={fc.decks.find((d) => d.id === view.deckId)}
-            color={deckColor(fc.decks.find((d) => d.id === view.deckId))}
-            click={click}
-            onBack={() => setView({ name: 'deck', deckId: view.deckId })}
-            onStart={(opts) => startStudy(view.deckId, opts)}
+            onEdit={(deckId) => setView({ name: 'deck', deckId, tab: 'cards' })}
+            onAdd={(deckId) => setView({ name: 'deck', deckId, tab: 'add', focusAdd: Date.now() })}
           />
         )}
       </div>
@@ -343,27 +405,7 @@ function DeckHome({ fc, skills, click, deckColor, skillOf, onStudy, onOpenDeck, 
 
   return (
     <div className="fc-scroll">
-      <div className="fc-hero">
-        <div>
-          <strong>
-            {fc.decks.length === 0
-              ? tx('Crie seu primeiro deck para começar')
-              : total.toStudy > 0
-              ? tx('{n} carta(s) esperando por você hoje', { n: total.toStudy })
-              : tx('Tudo revisado por hoje! 🎉')}
-          </strong>
-          <span>
-            {tx('{t} cartas · {m} dominadas · {r} revisões hoje', {
-              t: total.total,
-              m: total.mastered,
-              r: fc.todayStats.reviews || 0
-            })}
-          </span>
-        </div>
-        <button type="button" className="fc-btn primary" disabled={total.toStudy === 0} onClick={() => onStudy(null)}>
-          ▶ {tx('Estudar tudo')}
-        </button>
-      </div>
+      <TodayPanel fc={fc} total={total} onStudy={() => onStudy(null)} />
 
       {fc.decks.length > 1 && (
         <div className="fc-order">
@@ -490,6 +532,103 @@ function DeckHome({ fc, skills, click, deckColor, skillOf, onStudy, onOpenDeck, 
           {tx('Dica: ligue um deck a uma habilidade e as cartas são geradas a partir das metas e tarefas de cada nível. Estudar rende XP!')}
         </p>
       )}
+    </div>
+  );
+}
+
+// =========================================================
+// PAINEL "HOJE": meta do dia, próximos dias e constância
+// =========================================================
+const dayKeyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const plusDays = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return dayKeyOf(d);
+};
+const WEEKDAY = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+/** Quantas cartas (já estudadas) voltam em cada um dos próximos dias */
+function forecast(cards, today, days = 7) {
+  const out = Array.from({ length: days }, (_, i) => ({ day: plusDays(i), n: 0 }));
+  cards.forEach((c) => {
+    if (!c.reps && !c.lastReview) return;
+    const due = !c.due || c.due < today ? today : c.due;
+    const slot = out.find((x) => x.day === due);
+    if (slot) slot.n += 1;
+  });
+  return out;
+}
+function Ring({ pct, size = 96, stroke = 9, children }) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="fc2-ring" style={{ width: size, height: size }}>
+      <svg width={size} height={size}>
+        <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="bg" />
+        <circle cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} className="fg" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, Math.max(0, pct)))} />
+      </svg>
+      <span className="fc2-ring-in">{children}</span>
+    </span>
+  );
+}
+function TodayPanel({ fc, total, onStudy }) {
+  const done = fc.todayStats.reviews || 0;
+  const goal = done + total.toStudy;
+  const pct = goal ? done / goal : 1;
+  const acc = done ? Math.round(((fc.todayStats.correct || 0) / done) * 100) : null;
+  const fore = forecast(fc.cards, fc.today, 7);
+  const maxF = Math.max(1, ...fore.map((f) => f.n));
+  // constância: as últimas 8 semanas (o app guarda 60 dias)
+  const days = Array.from({ length: 56 }, (_, i) => plusDays(i - 55));
+  const daily = (fc.stats && fc.stats.daily) || {};
+  const studied = days.filter((d) => (daily[d] && daily[d].reviews) > 0).length;
+  const level = (n) => (!n ? 0 : n < 10 ? 1 : n < 25 ? 2 : n < 50 ? 3 : 4);
+  return (
+    <div className="fc2-today-panel">
+      <div className="fc2-card fc2-goal">
+        <Ring pct={pct}>
+          <b>{Math.round(pct * 100)}%</b>
+          <small>{tx('do dia')}</small>
+        </Ring>
+        <div className="fc2-goal-txt">
+          <strong>
+            {fc.decks.length === 0
+              ? tx('Crie seu primeiro deck para começar')
+              : total.toStudy > 0
+                ? tx('{n} carta(s) esperando por você hoje', { n: total.toStudy })
+                : tx('Tudo revisado por hoje! 🎉')}
+          </strong>
+          <span>
+            {tx('{r} revisões hoje', { r: done })}
+            {acc != null ? ` · ${tx('{p}% de acerto', { p: acc })}` : ''} · {tx('{t} cartas · {m} dominadas', { t: total.total, m: total.mastered })}
+          </span>
+          <button type="button" className="fc-btn primary" disabled={total.toStudy === 0} onClick={onStudy}>
+            ▶ {tx('Estudar tudo')}
+          </button>
+        </div>
+      </div>
+      <div className="fc2-card fc2-fore">
+        <b>{tx('Próximos 7 dias')}</b>
+        <div className="fc2-fore-bars">
+          {fore.map((f, i) => (
+            <span key={f.day} className={i === 0 ? 'today' : ''} title={tx('{n} carta(s) para revisar', { n: f.n })}>
+              <em>{f.n || ''}</em>
+              <i style={{ height: `${f.n ? Math.max(8, (f.n / maxF) * 100) : 3}%` }} />
+              <small>{i === 0 ? tx('hoje') : WEEKDAY[new Date(`${f.day}T12:00`).getDay()]}</small>
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="fc2-card fc2-heat">
+        <b>
+          {tx('Constância')} <small>{tx('{n} de 56 dias', { n: studied })}</small>
+        </b>
+        <div className="fc2-heat-grid">
+          {days.map((d) => {
+            const n = (daily[d] && daily[d].reviews) || 0;
+            return <i key={d} className={`l${level(n)} ${d === fc.today ? 'today' : ''}`} title={`${d.split('-').reverse().join('/')}: ${n} ${tx('revisões')}`} />;
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -699,7 +838,28 @@ function SkillPicker({ fc, skills, click, onBack, onCreated }) {
 // =========================================================
 // EDITOR DO DECK
 // =========================================================
-function DeckEditor({ fc, deck, skills, click, deckColor, skillOf, onBack, onStudy, focusAdd }) {
+function DeckEditor({ fc, deck, skills, click, deckColor, skillOf, onBack, onStudy, focusAdd, initialTab }) {
+  // abas: cartas · adicionar · configurar · estatísticas
+  const [tab, setTabRaw] = useState(() => initialTab || (focusAdd ? 'add' : 'cards'));
+  const setTab = (t) => {
+    click();
+    setTabRaw(t);
+  };
+  const [layout, setLayoutRaw] = useState(() => {
+    try {
+      return localStorage.getItem('fc-layout') === 'grid' ? 'grid' : 'list';
+    } catch {
+      return 'list';
+    }
+  });
+  const setLayout = (v) => {
+    setLayoutRaw(v);
+    try {
+      localStorage.setItem('fc-layout', v);
+    } catch {
+      /* ok */
+    }
+  };
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
   // imagem / áudio / voz de cada lado da carta nova
@@ -733,13 +893,12 @@ function DeckEditor({ fc, deck, skills, click, deckColor, skillOf, onBack, onStu
   const [pickN, setPickN] = useState('10');
   const [groupFilter, setGroupFilter] = useState('all');
   const [renaming, setRenaming] = useState(null); // { id, name }
-  const [intervalsOpen, setIntervalsOpen] = useState(false);
   const frontRef = useRef(null);
 
   // "Adicionar Flashcards" pelo menu: já foca no campo da frente
   useEffect(() => {
-    if (focusAdd) frontRef.current?.focus();
-  }, [focusAdd]);
+    if (focusAdd || tab === 'add') setTimeout(() => frontRef.current?.focus(), 30);
+  }, [focusAdd, tab]);
 
   const cards = useMemo(() => (deck ? fc.cards.filter((c) => c.deckId === deck.id) : []), [fc.cards, deck]);
   if (!deck) {
@@ -911,279 +1070,68 @@ function DeckEditor({ fc, deck, skills, click, deckColor, skillOf, onBack, onStu
   };
 
   const linkedModule = skill ? skillModules(skill).find((m) => m.id === (deck.moduleId || 'default')) : null;
-  const cfg = fc.intervalsOf(deck.id);
+
+  const tabs = [
+    ['cards', '🃏', tx('Cartas'), s.total],
+    ['add', '＋', tx('Adicionar'), null],
+    ['config', '⚙', tx('Configurar'), null],
+    ['stats', '📊', tx('Estatísticas'), null]
+  ];
+  const notifyOn = deck.notify !== false;
+  const previewCard = { front, back, ...mediaToFields('front', frontMedia), ...mediaToFields('back', backMedia) };
 
   return (
-    <div className="fc-editor" style={{ '--fc-deck': deckColor(deck) }}>
-      <div className="fc-bar">
-        <button type="button" className="fc-btn ghost" onClick={onBack}>
-          ← {tx('Decks')}
+    <div className="fc-editor fc2-deck" style={{ '--fc-deck': deckColor(deck) }}>
+      {/* cabeçalho do deck */}
+      <div className="fc2-dhead">
+        <button type="button" className="fc-btn ghost fc2-back" onClick={onBack} title={tx('Início')}>
+          ←
         </button>
-        <span className="fc-bar-stats">
-          {tx('{t} cartas · {m}% dominado', { t: s.total, m: s.mastery })}
-        </span>
-        <button type="button" className="fc-btn primary" disabled={s.toStudy === 0 && groups.length === 0} onClick={onStudy}>
-          ▶ {tx('Estudar')} {s.toStudy > 0 ? `(${s.toStudy})` : ''}
+        <EmojiTableButton className="fc2-demoji" label={<span>{deck.emoji || '🎴'}</span>} onPick={(v) => (click(), fc.updateDeck(deck.id, { emoji: v }))} />
+        <div className="fc2-dtitle">
+          <input className="fc2-dname" value={deck.name} maxLength={40} onChange={(e) => fc.updateDeck(deck.id, { name: e.target.value })} aria-label={tx('Nome do deck')} />
+          <small>
+            {tx('{t} cartas · {m}% dominado', { t: s.total, m: s.mastery })}
+            {skill ? (
+              <em>
+                <i style={{ background: skill.color }} /> {skill.title}
+              </em>
+            ) : null}
+          </small>
+        </div>
+        <Ring pct={s.mastery / 100} size={46} stroke={5}>
+          <small>{s.mastery}%</small>
+        </Ring>
+        <button type="button" className="fc-btn primary fc2-study" disabled={s.toStudy === 0 && groups.length === 0} onClick={onStudy}>
+          ▶ {tx('Estudar')} {s.toStudy > 0 ? `· ${s.toStudy}` : ''}
         </button>
       </div>
-
-      <div className="fc-editor-body">
-        {/* Configurações do deck */}
-        <aside className="fc-side">
-          <label className="fc-field">
-            <span>{tx('Nome do deck')}</span>
-            <input className="fc-input" value={deck.name} maxLength={40} onChange={(e) => fc.updateDeck(deck.id, { name: e.target.value })} />
-          </label>
-          <div className="fc-field">
-            <span>{tx('Ícone')}</span>
-            <div className="fc-emojis">
-              {DECK_EMOJIS.map((em) => (
-                <button
-                  key={em}
-                  type="button"
-                  className={deck.emoji === em ? 'active' : ''}
-                  onClick={() => {
-                    click();
-                    fc.updateDeck(deck.id, { emoji: em });
-                  }}
-                >
-                  {em}
-                </button>
-              ))}
-            </div>
-          </div>
-          <label className="fc-field">
-            <span>{tx('Habilidade ligada')}</span>
-            <select
-              className="fc-input"
-              value={deck.skillId || ''}
-              onChange={(e) => {
-                click();
-                fc.updateDeck(deck.id, { skillId: e.target.value || null });
-              }}
-            >
-              <option value="">{tx('Nenhuma')}</option>
-              {skills.map((sk) => (
-                <option key={sk.id} value={sk.id}>
-                  {sk.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          {skill && (
-            <div className="fc-linked">
-              <span>
-                <i style={{ background: skill.color }} /> {skill.title}
-                {linkedModule && linkedModule.id !== 'default' ? ` · ${linkedModule.name}` : ''} · {tx('Nv.')}{' '}
-                {linkedModule ? linkedModule.level || 0 : skill.level || 0}/{linkedModule ? linkedModule.maxLevel || 10 : skill.maxLevel || 10}
-              </span>
-              <small>{tx('O XP das sessões vai para a categoria “{c}”.', { c: skill.category || 'Geral' })}</small>
-              <button type="button" className="fc-btn small" onClick={syncFromSkill}>
-                ⚡ {tx('Gerar cartas da habilidade')}
-              </button>
-              {choosingModule && (
-                <>
-                  <small>{tx('De qual módulo/curso?')}</small>
-                  <ModuleChooser
-                    skill={skill}
-                    selected={deck.moduleId || 'default'}
-                    existingFronts={knownFronts}
-                    onPick={generateFrom}
-                  />
-                </>
-              )}
-            </div>
-          )}
-
-          {/* Tempo de repetição de cada resposta */}
-          {/* Fica fechado: só um resumo; os detalhes abrem numa janela grande */}
-          <button
-            type="button"
-            className="fc-intervals-open"
-            onClick={() => {
-              click();
-              setIntervalsOpen(true);
-            }}
-            title={tx('Ajustar o tempo de repetição')}
-          >
-            <span className="fc-intervals-title">⏱️ {tx('Tempo de repetição')}</span>
-            <span className="fc-intervals-sum">
-              {RATINGS.map((r) => (
-                <i key={r.value} className={r.cls}>
-                  {tx(r.label)} · {intervalLabel(cfg[r.field])}
-                </i>
-              ))}
-            </span>
-            <small>{cfg.grow ? tx('Aumenta a cada acerto') : tx('Tempo fixo')} · {tx('Clique para ajustar')}</small>
+      <div className="fc2-tabs" role="tablist">
+        {tabs.map(([k, ic, n, c]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+            <span>{ic}</span> {n}
+            {c != null && <em>{c}</em>}
           </button>
-          {intervalsOpen && (
-            <IntervalsWindow
-              fc={fc}
-              deck={deck}
-              click={click}
-              onSave={(intervals, intervalUnits) => fc.updateDeck(deck.id, { intervals, intervalUnits })}
-              onClose={() => setIntervalsOpen(false)}
-            />
-          )}
+        ))}
+      </div>
+      {notice && <div className="fc-notice">{notice}</div>}
 
-          <div className="fc-side-actions">
-            <button
-              type="button"
-              className="fc-btn small"
-              disabled={s.total === 0}
-              onClick={() => {
-                click('delete');
-                fc.resetDeckProgress(deck.id);
-                flash(tx('Progresso do deck zerado'));
-              }}
-            >
-              ↺ {tx('Zerar progresso')}
-            </button>
-            <button
-              type="button"
-              className="fc-btn small danger-ghost"
-              onClick={async () => {
-                const ok = await ask({
-                  title: tx('Excluir “{name}”?', { name: deck.name }),
-                  message: tx('O deck e {n} carta(s) serão apagados.', { n: s.total }),
-                  yes: tx('Excluir'),
-                  danger: true
-                });
-                if (!ok) return;
-                click('delete');
-                fc.deleteDeck(deck.id);
-                onBack();
-              }}
-            >
-              🗑 {tx('Excluir deck')}
-            </button>
-          </div>
-        </aside>
-
-        {/* Cartas */}
-        <section className="fc-cards">
-          <div className="fc-add">
-            <FaceEditor
-              inputRef={frontRef}
-              placeholder={tx('Frente (pergunta)')}
-              text={front}
-              onText={setFront}
-              media={frontMedia}
-              onMedia={setFrontMedia}
-              created={createdMedia}
-              onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && add()}
-            />
-            <FaceEditor
-              placeholder={tx('Verso (resposta)')}
-              text={back}
-              onText={setBack}
-              media={backMedia}
-              onMedia={setBackMedia}
-              created={createdMedia}
-              onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && add()}
-            />
-            <div className="fc-add-actions">
-              <button type="button" className="fc-btn ghost small" onClick={() => setBulkOpen((v) => !v)}>
-                📥 {tx('Importar em lote')}
-              </button>
-              <button type="button" className="fc-btn primary small" disabled={!frontOk || !backOk} onClick={add}>
-                ＋ {tx('Adicionar carta')} <kbd>Ctrl+Enter</kbd>
-              </button>
-            </div>
-            {bulkOpen && (
-              <div
-                className={`fc-bulk ${bulkDrag ? 'drag-over' : ''}`}
-                onDragOver={(e) => {
-                  if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
-                  e.preventDefault();
-                  setBulkDrag(true);
-                }}
-                onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setBulkDrag(false)}
-                onDrop={(e) => {
-                  if (!e.dataTransfer?.files?.length) return;
-                  e.preventDefault();
-                  setBulkDrag(false);
-                  addBulkFiles(e.dataTransfer.files);
-                }}
-              >
-                <textarea
-                  ref={bulkTextRef}
-                  className="fc-input"
-                  rows={8}
-                  placeholder={BULK_HINT.map((l) => (l ? tx(l) : '')).join(NL)}
-                  value={bulk}
-                  onChange={(e) => setBulk(e.target.value)}
-                  onPaste={(e) => {
-                    const files = [...(e.clipboardData?.files || [])].filter(isMediaFile);
-                    if (!files.length) return;
-                    e.preventDefault();
-                    addBulkFiles(files, true); // colou uma imagem: entra no texto como [nome]
-                  }}
-                />
-                <div className="fc-bulk-files">
-                  <button type="button" className="fcm-tool" onClick={() => bulkFileRef.current?.click()} disabled={bulkBusy}>
-                    📎 {tx('Imagens e áudios')}
-                  </button>
-                  {bulkFiles.map((f) => (
-                    <span key={f.name} className={`fc-bulk-file ${bulkPlan.used.has(f) ? 'used' : ''}`} title={bulkPlan.used.has(f) ? tx('Citado no texto') : tx('Vira uma carta sozinho')}>
-                      {isImageFile(f) ? '🖼' : '🎵'} {f.name}
-                      <button
-                        type="button"
-                        onClick={() => setBulkFiles((prev) => prev.filter((x) => x !== f))}
-                        aria-label={tx('Tirar')}
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  ))}
-                  {bulkFiles.length > 1 && (
-                    <button type="button" className="fcm-tool" onClick={() => setBulkFiles([])}>
-                      {tx('Tirar todos')}
-                    </button>
-                  )}
-                  <input
-                    ref={bulkFileRef}
-                    type="file"
-                    accept="image/*,audio/*"
-                    multiple
-                    hidden
-                    onChange={(e) => (addBulkFiles(e.target.files), (e.target.value = ''))}
-                  />
-                </div>
-                <div className="fc-bulk-voice">
-                  <span>🗣 {tx('Pergunta')}</span>
-                  <VoicePicker
-                    voice={bulkVoice.front}
-                    lang={bulkVoice.frontLang}
-                    onChange={({ voice, lang }) => setBulkVoice((v) => ({ ...v, front: voice, frontLang: lang }))}
-                  />
-                  <span>🗣 {tx('Resposta')}</span>
-                  <VoicePicker
-                    voice={bulkVoice.back}
-                    lang={bulkVoice.backLang}
-                    onChange={({ voice, lang }) => setBulkVoice((v) => ({ ...v, back: voice, backLang: lang }))}
-                  />
-                </div>
-                <div className="fc-add-actions">
-                  <small>
-                    {tx('{n} carta(s) reconhecida(s)', { n: bulkPlan.cards.length })}
-                    {bulkFiles.length > 0 && ` · ${tx('{f} arquivo(s)', { f: bulkFiles.length })}`}
-                  </small>
-                  <button type="button" className="fc-btn primary small" disabled={bulkPlan.cards.length === 0 || bulkBusy} onClick={importBulk}>
-                    {bulkBusy ? tx('Importando…') : tx('Importar')}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {notice && <div className="fc-notice">{notice}</div>}
-
+      <div className="fc2-tabbody">
+        {tab === 'cards' && (
+          <section className="fc-cards fc2-cards">
           {cards.length > 0 && (
             <div className="fc-list-tools">
               {cards.length > 3 && (
                 <input className="fc-input fc-search" placeholder={tx('Buscar nas cartas...')} value={query} onChange={(e) => setQuery(e.target.value)} />
               )}
+              <span className="fc2-layout">
+                <button type="button" className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')} title={tx('Lista')}>
+                  ☰
+                </button>
+                <button type="button" className={layout === 'grid' ? 'on' : ''} onClick={() => setLayout('grid')} title={tx('Grade')}>
+                  ▦
+                </button>
+              </span>
               <button
                 type="button"
                 className={`fc-btn small fc-select-btn ${selecting ? 'active' : ''}`}
@@ -1340,7 +1288,7 @@ function DeckEditor({ fc, deck, skills, click, deckColor, skillOf, onBack, onStu
             </div>
           )}
 
-          <div className="fc-card-list">
+          <div className={`fc-card-list ${layout === 'grid' ? 'fc2-grid' : ''}`}>
             {visible.map((c) =>
               editingId === c.id ? (
                 <CardEditRow
@@ -1398,9 +1346,286 @@ function DeckEditor({ fc, deck, skills, click, deckColor, skillOf, onBack, onStu
                 </div>
               )
             )}
-            {cards.length === 0 && <p className="fc-help">{tx('Nenhuma carta ainda. Adicione acima ou importe em lote.')}</p>}
+            {cards.length === 0 && (
+              <div className="fc2-empty">
+                <span>🃏</span>
+                <b>{tx('Nenhuma carta ainda')}</b>
+                <button type="button" className="fc-btn primary" onClick={() => setTab('add')}>
+                  ＋ {tx('Adicionar cartas')}
+                </button>
+              </div>
+            )}
           </div>
-        </section>
+          </section>
+        )}
+
+        {tab === 'add' && (
+          <section className="fc2-addtab">
+            <div className="fc2-add-grid">
+          <div className="fc-add">
+            <FaceEditor
+              inputRef={frontRef}
+              placeholder={tx('Frente (pergunta)')}
+              text={front}
+              onText={setFront}
+              media={frontMedia}
+              onMedia={setFrontMedia}
+              created={createdMedia}
+              onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && add()}
+            />
+            <FaceEditor
+              placeholder={tx('Verso (resposta)')}
+              text={back}
+              onText={setBack}
+              media={backMedia}
+              onMedia={setBackMedia}
+              created={createdMedia}
+              onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && add()}
+            />
+            <div className="fc-add-actions">
+              <button type="button" className="fc-btn ghost small" onClick={() => setBulkOpen((v) => !v)}>
+                📥 {tx('Importar em lote')}
+              </button>
+              <button type="button" className="fc-btn primary small" disabled={!frontOk || !backOk} onClick={add}>
+                ＋ {tx('Adicionar carta')} <kbd>Ctrl+Enter</kbd>
+              </button>
+            </div>
+            {bulkOpen && (
+              <div
+                className={`fc-bulk ${bulkDrag ? 'drag-over' : ''}`}
+                onDragOver={(e) => {
+                  if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+                  e.preventDefault();
+                  setBulkDrag(true);
+                }}
+                onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setBulkDrag(false)}
+                onDrop={(e) => {
+                  if (!e.dataTransfer?.files?.length) return;
+                  e.preventDefault();
+                  setBulkDrag(false);
+                  addBulkFiles(e.dataTransfer.files);
+                }}
+              >
+                <textarea
+                  ref={bulkTextRef}
+                  className="fc-input"
+                  rows={8}
+                  placeholder={BULK_HINT.map((l) => (l ? tx(l) : '')).join(NL)}
+                  value={bulk}
+                  onChange={(e) => setBulk(e.target.value)}
+                  onPaste={(e) => {
+                    const files = [...(e.clipboardData?.files || [])].filter(isMediaFile);
+                    if (!files.length) return;
+                    e.preventDefault();
+                    addBulkFiles(files, true); // colou uma imagem: entra no texto como [nome]
+                  }}
+                />
+                <div className="fc-bulk-files">
+                  <button type="button" className="fcm-tool" onClick={() => bulkFileRef.current?.click()} disabled={bulkBusy}>
+                    📎 {tx('Imagens e áudios')}
+                  </button>
+                  {bulkFiles.map((f) => (
+                    <span key={f.name} className={`fc-bulk-file ${bulkPlan.used.has(f) ? 'used' : ''}`} title={bulkPlan.used.has(f) ? tx('Citado no texto') : tx('Vira uma carta sozinho')}>
+                      {isImageFile(f) ? '🖼' : '🎵'} {f.name}
+                      <button
+                        type="button"
+                        onClick={() => setBulkFiles((prev) => prev.filter((x) => x !== f))}
+                        aria-label={tx('Tirar')}
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                  {bulkFiles.length > 1 && (
+                    <button type="button" className="fcm-tool" onClick={() => setBulkFiles([])}>
+                      {tx('Tirar todos')}
+                    </button>
+                  )}
+                  <input
+                    ref={bulkFileRef}
+                    type="file"
+                    accept="image/*,audio/*"
+                    multiple
+                    hidden
+                    onChange={(e) => (addBulkFiles(e.target.files), (e.target.value = ''))}
+                  />
+                </div>
+                <div className="fc-bulk-voice">
+                  <span>🗣 {tx('Pergunta')}</span>
+                  <VoicePicker
+                    voice={bulkVoice.front}
+                    lang={bulkVoice.frontLang}
+                    onChange={({ voice, lang }) => setBulkVoice((v) => ({ ...v, front: voice, frontLang: lang }))}
+                  />
+                  <span>🗣 {tx('Resposta')}</span>
+                  <VoicePicker
+                    voice={bulkVoice.back}
+                    lang={bulkVoice.backLang}
+                    onChange={({ voice, lang }) => setBulkVoice((v) => ({ ...v, back: voice, backLang: lang }))}
+                  />
+                </div>
+                <div className="fc-add-actions">
+                  <small>
+                    {tx('{n} carta(s) reconhecida(s)', { n: bulkPlan.cards.length })}
+                    {bulkFiles.length > 0 && ` · ${tx('{f} arquivo(s)', { f: bulkFiles.length })}`}
+                  </small>
+                  <button type="button" className="fc-btn primary small" disabled={bulkPlan.cards.length === 0 || bulkBusy} onClick={importBulk}>
+                    {bulkBusy ? tx('Importando…') : tx('Importar')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+              <div className="fc2-preview">
+                <span className="fc2-lbl">{tx('Como fica a carta')}</span>
+                <div className="fc2-pcard">
+                  <small>{tx('Pergunta')}</small>
+                  <FaceMedia card={previewCard} side="front" active={false} />
+                  <b>{front || <i>{tx('Escreva a pergunta…')}</i>}</b>
+                </div>
+                <div className="fc2-pcard back">
+                  <small>{tx('Resposta')}</small>
+                  <FaceMedia card={previewCard} side="back" active={false} />
+                  <b>{back || <i>{tx('…e a resposta')}</i>}</b>
+                </div>
+                <small className="fc2-hint">{tx('Ctrl+Enter adiciona e já deixa pronto para a próxima.')}</small>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {tab === 'config' && (
+          <section className="fc2-config">
+            <div className="fc2-card">
+              <h4>🎨 {tx('Aparência')}</h4>
+              <label className="fc-field">
+                <span>{tx('Nome do deck')}</span>
+                <input className="fc-input" value={deck.name} maxLength={40} onChange={(e) => fc.updateDeck(deck.id, { name: e.target.value })} />
+              </label>
+              <div className="fc-field">
+                <span>{tx('Ícone')}</span>
+                <div className="fc-emojis">
+                  {DECK_EMOJIS.map((em) => (
+                    <button key={em} type="button" className={deck.emoji === em ? 'active' : ''} onClick={() => (click(), fc.updateDeck(deck.id, { emoji: em }))}>
+                      {em}
+                    </button>
+                  ))}
+                  <EmojiTableButton className="fc2-moreemoji" label={<span>＋</span>} onPick={(v) => (click(), fc.updateDeck(deck.id, { emoji: v }))} />
+                </div>
+              </div>
+              <div className="fc-field">
+                <span>{tx('Cor do deck')}</span>
+                <div className="fc2-colors">
+                  <button type="button" className={`auto ${!deck.color ? 'on' : ''}`} onClick={() => (click(), fc.updateDeck(deck.id, { color: null }))}>
+                    {skill ? tx('Da habilidade') : tx('Automática')}
+                  </button>
+                  {DECK_COLORS.map((c) => (
+                    <button key={c} type="button" className={deck.color === c ? 'on' : ''} style={{ background: c }} onClick={() => (click(), fc.updateDeck(deck.id, { color: c }))} aria-label={c} />
+                  ))}
+                  <label className="fc2-color-custom" title={tx('Outra cor')}>
+                    <input type="color" value={deck.color || '#38bdf8'} onChange={(e) => fc.updateDeck(deck.id, { color: e.target.value })} />＋
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div className="fc2-card">
+              <h4>⚡ {tx('Habilidade ligada')}</h4>
+              <label className="fc-field">
+                <span>{tx('Estudar este deck rende XP em:')}</span>
+                <select className="fc-input" value={deck.skillId || ''} onChange={(e) => (click(), fc.updateDeck(deck.id, { skillId: e.target.value || null }))}>
+                  <option value="">{tx('Nenhuma')}</option>
+                  {skills.map((sk) => (
+                    <option key={sk.id} value={sk.id}>
+                      {sk.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+          {skill && (
+            <div className="fc-linked">
+              <span>
+                <i style={{ background: skill.color }} /> {skill.title}
+                {linkedModule && linkedModule.id !== 'default' ? ` · ${linkedModule.name}` : ''} · {tx('Nv.')}{' '}
+                {linkedModule ? linkedModule.level || 0 : skill.level || 0}/{linkedModule ? linkedModule.maxLevel || 10 : skill.maxLevel || 10}
+              </span>
+              <small>{tx('O XP das sessões vai para a categoria “{c}”.', { c: skill.category || 'Geral' })}</small>
+              <button type="button" className="fc-btn small" onClick={syncFromSkill}>
+                ⚡ {tx('Gerar cartas da habilidade')}
+              </button>
+              {choosingModule && (
+                <>
+                  <small>{tx('De qual módulo/curso?')}</small>
+                  <ModuleChooser
+                    skill={skill}
+                    selected={deck.moduleId || 'default'}
+                    existingFronts={knownFronts}
+                    onPick={generateFrom}
+                  />
+                </>
+              )}
+            </div>
+          )}
+
+            </div>
+
+            <div className="fc2-card fc2-wide">
+              <h4>⏱️ {tx('Tempo de repetição')}</h4>
+              <IntervalsEditor key={JSON.stringify(deck.intervals || {})} fc={fc} deck={deck} click={click} onSave={(intervals, intervalUnits) => (fc.updateDeck(deck.id, { intervals, intervalUnits }), flash(tx('Tempos salvos')))} />
+            </div>
+
+            <div className="fc2-card">
+              <h4>🔔 {tx('Notificação')}</h4>
+              <label className="fc2-switchrow">
+                <input type="checkbox" checked={notifyOn} onChange={() => (click(), fc.updateDeck(deck.id, { notify: !notifyOn }))} />
+                <span>
+                  <b>{notifyOn ? tx('Ativa') : tx('Desativada')}</b>
+                  <small>{tx('Desativada, o deck não conta no ícone da tela inicial')}</small>
+                </span>
+              </label>
+            </div>
+
+            <div className="fc2-card fc2-danger">
+              <h4>⚠️ {tx('Zona de cuidado')}</h4>
+              <div className="fc-side-actions">
+                <button
+                  type="button"
+                  className="fc-btn small"
+                  disabled={s.total === 0}
+                  onClick={async () => {
+                    if (!(await ask({ title: tx('Zerar o progresso de “{name}”?', { name: deck.name }), message: tx('As cartas continuam; só voltam a ser novas.'), yes: tx('Zerar'), danger: true }))) return;
+                    click('delete');
+                    fc.resetDeckProgress(deck.id);
+                    flash(tx('Progresso do deck zerado'));
+                  }}
+                >
+                  ↺ {tx('Zerar progresso')}
+                </button>
+                <button
+                  type="button"
+                  className="fc-btn small danger-ghost"
+                  onClick={async () => {
+                    const ok = await ask({
+                      title: tx('Excluir “{name}”?', { name: deck.name }),
+                      message: tx('O deck e {n} carta(s) serão apagados.', { n: s.total }),
+                      yes: tx('Excluir'),
+                      danger: true
+                    });
+                    if (!ok) return;
+                    click('delete');
+                    fc.deleteDeck(deck.id);
+                    onBack();
+                  }}
+                >
+                  🗑 {tx('Excluir deck')}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {tab === 'stats' && <DeckStats fc={fc} cards={cards} s={s} onEdit={(id) => (setTabRaw('cards'), setEditingId(id))} />}
       </div>
     </div>
   );
@@ -1492,7 +1717,7 @@ const INTERVAL_PRESETS = [
   }
 ];
 
-function IntervalsWindow({ fc, deck, click, onSave, onClose }) {
+function IntervalsEditor({ fc, deck, click, onSave }) {
   const cfg = fc.intervalsOf(deck.id);
   const savedUnits = deck.intervalUnits || {};
   const [draft, setDraft] = useState(() => {
@@ -1504,15 +1729,6 @@ function IntervalsWindow({ fc, deck, click, onSave, onClose }) {
     return out;
   });
   const [grow, setGrow] = useState(cfg.grow);
-
-  // Esc fecha só esta janela
-  useEffect(() => {
-    const prev = fc.escapeRef.current;
-    fc.escapeRef.current = onClose;
-    return () => {
-      fc.escapeRef.current = prev;
-    };
-  }, [fc.escapeRef, onClose]);
 
   const toDays = (field) => {
     const d = draft[field];
@@ -1551,29 +1767,10 @@ function IntervalsWindow({ fc, deck, click, onSave, onClose }) {
       units[r.field] = draft[r.field].unit;
     });
     onSave({ again: preview.again, hard: preview.hard, good: preview.good, easy: preview.easy, grow }, units);
-    onClose();
   };
 
-  return createPortal(
-    <div
-      className="fc-iv-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="fc-iv-window" role="dialog" aria-label={tx('Tempo de repetição')} style={{ '--fc-deck': 'var(--theme-accent, #38bdf8)' }}>
-        <div className="fc-iv-head">
-          <div>
-            <h3>⏱️ {tx('Tempo de repetição')}</h3>
-            <small>
-              {deck.emoji || '🎴'} {deck.name}
-            </small>
-          </div>
-          <button type="button" className="st-close" onClick={onClose} title={tx('Fechar (Esc)')}>
-            ✕
-          </button>
-        </div>
-
+  return (
+    <div className="fc2-iv">
         <p className="fc-iv-help">
           {tx('Depois de responder uma carta, ela volta para revisão depois desse tempo. Use minutos e horas para decorar no mesmo dia, ou dias e semanas para revisar com calma.')}
         </p>
@@ -1652,16 +1849,94 @@ function IntervalsWindow({ fc, deck, click, onSave, onClose }) {
             ↺ {tx('Tempos padrão')}
           </button>
           <span className="fc-select-spacer" />
-          <button type="button" className="fc-btn" onClick={onClose}>
-            {tx('Cancelar')}
-          </button>
           <button type="button" className="fc-btn primary" onClick={save}>
-            {tx('Salvar')}
+            {tx('Salvar tempos')}
           </button>
         </div>
+    </div>
+  );
+}
+
+// =========================================================
+// ESTATÍSTICAS DO DECK
+// =========================================================
+function DeckStats({ fc, cards, s, onEdit }) {
+  const st = { new: 0, learning: 0, due: 0, mastered: 0 };
+  cards.forEach((c) => (st[cardStatus(c, fc.today, fc.now)] += 1));
+  const total = cards.length || 1;
+  const fore = forecast(cards, fc.today, 14);
+  const maxF = Math.max(1, ...fore.map((f) => f.n));
+  // mais difíceis: mais erros, depois menor "facilidade"
+  const hard = cards
+    .filter((c) => (c.lapses || 0) > 0 || (c.ease && c.ease < 2.3))
+    .sort((a, b) => (b.lapses || 0) - (a.lapses || 0) || (a.ease || 2.5) - (b.ease || 2.5))
+    .slice(0, 8);
+  const reviewed = cards.filter((c) => c.lastReview);
+  const avgInt = reviewed.length ? reviewed.reduce((n, c) => n + (c.interval || 0), 0) / reviewed.length : 0;
+  const SEG = [
+    ['new', tx('Novas'), '#a3acb9'],
+    ['learning', tx('Aprendendo'), '#74c0fc'],
+    ['due', tx('Para revisar'), '#fab005'],
+    ['mastered', tx('Dominadas'), '#40c057']
+  ];
+  if (!cards.length) return <div className="fc2-empty"><span>📊</span><b>{tx('Adicione cartas para ver as estatísticas')}</b></div>;
+  return (
+    <section className="fc2-stats">
+      <div className="fc2-card fc2-wide">
+        <h4>{tx('Como estão as {n} cartas', { n: cards.length })}</h4>
+        <div className="fc2-dist">
+          {SEG.map(([k, , c]) => (st[k] ? <i key={k} style={{ width: `${(st[k] / total) * 100}%`, background: c }} title={`${st[k]}`} /> : null))}
+        </div>
+        <div className="fc2-dist-legend">
+          {SEG.map(([k, n, c]) => (
+            <span key={k}>
+              <i style={{ background: c }} /> {n} <b>{st[k]}</b>
+            </span>
+          ))}
+        </div>
+        <div className="fc2-kpis">
+          <span>
+            <b>{s.mastery}%</b>
+            <small>{tx('dominado')}</small>
+          </span>
+          <span>
+            <b>{reviewed.length}</b>
+            <small>{tx('já estudadas')}</small>
+          </span>
+          <span>
+            <b>{avgInt ? intervalLabel(avgInt) : '—'}</b>
+            <small>{tx('intervalo médio')}</small>
+          </span>
+          <span>
+            <b>{s.toStudy}</b>
+            <small>{tx('para estudar agora')}</small>
+          </span>
+        </div>
       </div>
-    </div>,
-    document.body
+      <div className="fc2-card fc2-wide">
+        <h4>{tx('Revisões nos próximos 14 dias')}</h4>
+        <div className="fc2-fore-bars wide">
+          {fore.map((f, i) => (
+            <span key={f.day} className={i === 0 ? 'today' : ''} title={tx('{n} carta(s) para revisar', { n: f.n })}>
+              <em>{f.n || ''}</em>
+              <i style={{ height: `${f.n ? Math.max(8, (f.n / maxF) * 100) : 3}%` }} />
+              <small>{i === 0 ? tx('hoje') : f.day.slice(8)}</small>
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="fc2-card fc2-wide">
+        <h4>🧩 {tx('Cartas mais difíceis')}</h4>
+        {!hard.length && <p className="fc-help">{tx('Nenhuma carta difícil por enquanto. 👏')}</p>}
+        {hard.map((c) => (
+          <button key={c.id} type="button" className="fc2-hardrow" onClick={() => onEdit(c.id)} title={tx('Editar')}>
+            <span>{c.front || '🖼'}</span>
+            <small>{tx('{n} erro(s)', { n: c.lapses || 0 })}</small>
+            <em>✏️</em>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

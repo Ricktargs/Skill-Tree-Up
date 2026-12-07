@@ -22,7 +22,8 @@
 // ao abrir o programa, chega sozinho.
 // =========================================================
 import { getImageById, imageIdsIn, putImagesById, rawGetItem, rawSetItem, flushImageStore } from '../imageStore.js';
-import { cloudAccount, cloudPlatform, cloudSignIn, cloudSignOut, cloudToken, preloadCloudAuth, setCloudAccount } from './cloudAuth.js';
+import { cloudAccount, cloudHasFreshToken, cloudPlatform, cloudSignIn, cloudSignOut, cloudToken, preloadCloudAuth, setCloudAccount } from './cloudAuth.js';
+import { decideUnit, isIdListValue } from './cloudMerge.js';
 import { driveAbout, driveDelete, driveList, driveMeta, driveRead, driveWrite, gunzip, gzip } from './drive.js';
 
 const STATE = 'orbe-state.json.gz';
@@ -35,7 +36,7 @@ const SEP = '\u0001';
 const KEEP_SNAPS = 14;
 const TOMB_DAYS = 60;
 // coisas deste aparelho (não viajam): a própria nuvem, cópias locais, abas abertas…
-const LOCAL_ONLY = [/^orbe-sync/, /^orbe-cloud/, /^orbe-autobackup/, /^orbe-last-backup/, /^orbe-backup-remind/, /^og-/, /^rpg_active_profile_id$/];
+const LOCAL_ONLY = [/^orbe-sync/, /^orbe-cloud/, /^orbe-autobackup/, /^orbe-last-backup/, /^orbe-backup-remind/, /^og-/, /^rpg_active_profile_id$/, /^orbe-error-log$/];
 export const isLocalOnly = (k) => LOCAL_ONLY.some((r) => r.test(k));
 // gavetas do IndexedDB que são só deste aparelho: o histórico diário da Árvore
 // (uma cópia inteira por dia, ~1 MB cada) — não precisa viajar
@@ -101,10 +102,18 @@ const touch = (key) => {
     }, 800);
   schedulePush();
 };
+let firstPending = 0;
 export function schedulePush(delay = 4000) {
   if (!cloudAccount() || booting) return;
+  const now = Date.now();
+  if (!firstPending) firstPending = now;
+  // espera você parar de mexer, mas nunca mais de 30 s (algo salvando sem parar não trava o envio)
+  const wait = Math.max(0, Math.min(delay, firstPending + 30000 - now));
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => syncNow().catch(() => {}), delay);
+  pushTimer = setTimeout(() => {
+    firstPending = 0;
+    syncNow().catch(() => {});
+  }, wait);
 }
 export function installCloudSync() {
   if (installed || typeof window === 'undefined') return;
@@ -423,6 +432,87 @@ export async function listCloudSnapshots() {
     .sort((a, b) => b.day.localeCompare(a.day));
 }
 
+// ---------- textos da última sincronização (só listas com id) ----------
+const BV_DB = 'orbe-sync-base';
+const bvOpen = () =>
+  new Promise((res) => {
+    if (typeof indexedDB === 'undefined') return res(null);
+    const r = indexedDB.open(BV_DB, 2);
+    r.onupgradeneeded = () => ['v', 'r'].forEach((n) => !r.result.objectStoreNames.contains(n) && r.result.createObjectStore(n));
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => res(null);
+  });
+async function loadBaseVals() {
+  const db = await bvOpen();
+  if (!db) return new Map();
+  try {
+    const st = db.transaction('v', 'readonly').objectStore('v');
+    const [keys, vals] = await Promise.all([reqP(st.getAllKeys()), reqP(st.getAll())]);
+    return new Map(keys.map((k, i) => [k, vals[i]]));
+  } catch {
+    return new Map();
+  } finally {
+    db.close();
+  }
+}
+async function saveBaseVals(map) {
+  const db = await bvOpen();
+  if (!db) return;
+  await new Promise((res) => {
+    const t = db.transaction('v', 'readwrite');
+    const st = t.objectStore('v');
+    st.clear();
+    map.forEach((v, k) => st.put(v, k));
+    t.oncomplete = t.onerror = t.onabort = () => res();
+  });
+  db.close();
+}
+
+// cópia local do arquivo da nuvem (não baixa de novo se ninguém mudou nada)
+async function remoteCache(op, value) {
+  const db = await bvOpen();
+  if (!db) return null;
+  try {
+    if (op === 'get') return (await reqP(db.transaction('r', 'readonly').objectStore('r').get('state'))) || null;
+    await new Promise((res) => {
+      const t = db.transaction(['r', 'v'], 'readwrite');
+      if (op === 'clear') {
+        t.objectStore('r').clear();
+        t.objectStore('v').clear();
+      } else t.objectStore('r').put(value, 'state');
+      t.oncomplete = t.onerror = t.onabort = () => res();
+    });
+    return null;
+  } catch {
+    return null;
+  } finally {
+    db.close();
+  }
+}
+
+// ---------- faxina: fotos/áudios na nuvem que nada mais usa ----------
+// Só apaga depois de 15 dias sem uso (as cópias diárias guardam 14 dias e podem precisar delas).
+async function cleanOrphans(token, files, remote, meta) {
+  const imgs = new Set();
+  const blobs = new Set();
+  Object.entries(remote.units).forEach(([id, u]) => {
+    if (u.d) return;
+    if (id.startsWith('mb:')) blobs.add(id.slice(3));
+    else if (u.v) imageIdsIn(u.v).forEach((x) => imgs.add(x));
+  });
+  const now = Date.now();
+  const seen = { ...(meta.orphans || {}) };
+  const next = {};
+  for (const f of files) {
+    const orphan = (f.name.startsWith(IMG) && !imgs.has(f.name.slice(IMG.length))) || (f.name.startsWith(BLOB) && !blobs.has(f.name.slice(BLOB.length)));
+    if (!orphan) continue;
+    const since = seen[f.name] || now;
+    if (now - since > 15 * 864e5) await driveDelete(token, f.id).catch(() => (next[f.name] = since));
+    else next[f.name] = since;
+  }
+  meta.orphans = next;
+}
+
 // ---------- sincronizar ----------
 const deviceName = () => `${cloudPlatform() === 'desktop' ? 'PC' : 'Site'}${navigator.userAgent.includes('Android') ? ' (Android)' : navigator.userAgent.includes('iPhone') ? ' (iPhone)' : ''}`;
 let running = null;
@@ -468,7 +558,13 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
       const byName = new Map(files.map((f) => [f.name, f]));
       const stFile = byName.get(STATE);
       let remote = { f: 1, units: {} };
-      if (stFile) remote = JSON.parse(await gunzip(await driveRead(token, stFile.id)));
+      let remoteText = null;
+      if (stFile) {
+        const cached = await remoteCache('get');
+        remoteText = cached && cached.version === String(stFile.version) ? cached.text : await gunzip(await driveRead(token, stFile.id));
+        remote = JSON.parse(remoteText);
+        if (!cached || cached.version !== String(stFile.version)) await remoteCache('put', { version: String(stFile.version), text: remoteText });
+      }
       if (!remote.units) remote.units = {};
       const version = stFile ? stFile.version : null;
       if (remoteOverride) remote.units = remoteOverride;
@@ -488,24 +584,26 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
       const outgoing = [];
       const newBase = { ...base };
       const ids = new Set([...local.keys(), ...Object.keys(remote.units), ...Object.keys(base)]);
+      const doApply = apply === true || (apply === 'boot' && booting);
+      const baseVals = await loadBaseVals();
       ids.forEach((id) => {
         const L = local.get(id);
         const B = base[id];
         const R = remote.units[id];
-        const Lh = L ? L.h : null;
-        const Bh = B ? B[0] : null;
-        const Rh = R && !R.d ? R.h : null;
-        if (Lh === Rh) {
-          if (Lh) newBase[id] = [Lh, (R && R.t) || L.t || 0];
+        const take = decideUnit({ L, B, R, mode, now, baseVal: baseVals.get(id) ?? null });
+        if (take === 'same') {
+          if (L) newBase[id] = [L.h, (R && R.t) || L.t || 0];
           else delete newBase[id];
           return;
         }
-        let take;
-        if (mode === 'cloud') take = 'in';
-        else if (mode === 'device') take = 'out';
-        else if (Lh === Bh) take = 'in';
-        else if (Rh === Bh) take = 'out';
-        else take = (L ? L.t || 0 : now) > (R ? R.t || 0 : 0) ? 'out' : 'in';
+        if (typeof take === 'object') {
+          // lista com id mudada dos dois lados (ex.: habilidades): junta item por item
+          if (!doApply) return incoming.push(id); // espera o "Atualizar" (gravar por baixo do programa aberto é arriscado)
+          remote.units[id] = { h: hash(take.merged), t: now, v: take.merged };
+          incoming.push(id);
+          outgoing.push(id);
+          return;
+        }
         if (take === 'out') {
           remote.units[id] = L ? { h: L.h, t: L.t || now, v: L.v } : { d: 1, t: now };
           outgoing.push(id);
@@ -515,7 +613,6 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
       const old = now - TOMB_DAYS * 864e5;
       Object.entries(remote.units).forEach(([id, u]) => u.d && u.t < old && delete remote.units[id]);
 
-      const doApply = apply === true || (apply === 'boot' && booting);
       if (incoming.length && doApply) {
         await applyIncoming(token, byName, remote, incoming, local);
         incoming.forEach((id) => {
@@ -532,8 +629,10 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
         }
         remote.at = now;
         remote.dev = deviceName();
-        const bytes = await gzip(JSON.stringify(remote));
-        await driveWrite(token, { id: stFile && stFile.id, name: STATE, mime: 'application/gzip', data: bytes });
+        const text = JSON.stringify(remote);
+        const bytes = await gzip(text);
+        const w = await driveWrite(token, { id: stFile && stFile.id, name: STATE, mime: 'application/gzip', data: bytes });
+        if (w && w.version != null) await remoteCache('put', { version: String(w.version), text });
         await dailySnapshot(token, files, bytes).catch(() => {});
         outgoing.forEach((id) => {
           const R = remote.units[id];
@@ -542,17 +641,46 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
         });
       }
       const held = doApply ? 0 : incoming.length;
+      // guarda o texto das listas com id (para juntar item por item da próxima vez)
+      const vals = new Map();
+      Object.keys(newBase).forEach((id) => {
+        if (!id.startsWith('lf:')) return;
+        const u = remote.units[id];
+        // texto que bate com a última sincronização; se nenhum lado bate (mudança esperando), mantém o antigo
+        const v = u && !u.d && u.h === newBase[id][0] ? u.v : local.get(id) && local.get(id).h === newBase[id][0] ? local.get(id).v : baseVals.get(id) || null;
+        if (v && v.length > 400 && isIdListValue(v)) vals.set(id, v);
+      });
+      await saveBaseVals(vals).catch(() => {});
+      // uma vez por dia: apaga da nuvem fotos/áudios que nada mais usa
+      if (!meta.lastClean || now - meta.lastClean > 864e5) {
+        await cleanOrphans(token, files, remote, meta).catch(() => {});
+        meta.lastClean = now;
+      }
       writeMeta({ ...meta, base: newBase, lastSync: now });
       setStatus({ state: 'idle', busy: false, lastSync: now, pending: held, error: '', remoteAt: remote.at || 0, remoteDev: remote.dev || '' });
       return { incoming: incoming.length, outgoing: outgoing.length, applied: doApply && incoming.length > 0 };
     }
     throw new Error('A nuvem mudou várias vezes seguidas. Tente de novo.');
   } catch (e) {
+    if (e && e.status === 401) {
+      // chave vencida ou acesso tirado: pede o login de novo (no PC renova sozinho)
+      localStorage.removeItem('orbe-cloud-token');
+      setStatus({ state: cloudPlatform() === 'desktop' ? 'error' : 'needs-click', busy: false, error: 'O Google pediu para entrar de novo.' });
+      throw e;
+    }
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     setStatus({ state: 'error', busy: false, error: offline ? 'Sem internet agora. Tudo fica guardado aqui e sobe quando voltar.' : e.message || String(e) });
     throw e;
   }
 }
+
+const cloudHasFreshTokenSafe = () => {
+  try {
+    return cloudHasFreshToken();
+  } catch {
+    return false;
+  }
+};
 
 // ---------- abrir o programa ----------
 /** Chamado no main.jsx antes do programa começar: traz o que mudou nos outros aparelhos. */
@@ -580,6 +708,34 @@ export async function cloudBoot() {
   window.addEventListener('focus', check);
   document.addEventListener('visibilitychange', check);
   window.addEventListener('online', () => schedulePush(1000));
+  // chegou mudança de outro aparelho e você está parado (ou com a janela escondida):
+  // grava e recarrega sozinho, sem precisar clicar em "Atualizar"
+  let lastInput = Date.now();
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((ev) => window.addEventListener(ev, () => (lastInput = Date.now()), { capture: true, passive: true }));
+  const typing = () => {
+    const a = document.activeElement;
+    return Boolean(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable));
+  };
+  let autoBusy = false;
+  const autoApply = async () => {
+    if (autoBusy || !status.pending || running || !cloudAccount() || !cloudHasFreshTokenSafe()) return;
+    const idle = Date.now() - lastInput > 90000;
+    if (!(document.hidden || (idle && !typing() && !document.querySelector('[role="dialog"], .dlg-backdrop')))) return;
+    autoBusy = true;
+    try {
+      await syncNow({ apply: true });
+      if (status.pending === 0) {
+        await flushImageStore();
+        window.location.reload();
+      }
+    } catch {
+      /* tenta de novo depois */
+    } finally {
+      autoBusy = false;
+    }
+  };
+  setInterval(autoApply, 20000);
+  document.addEventListener('visibilitychange', () => document.hidden && setTimeout(autoApply, 1500));
 }
 
 /** "Atualizar": grava o que chegou e recarrega o programa */
@@ -610,8 +766,9 @@ export async function cloudConnect() {
     }
   }
   setCloudAccount({ email: user.emailAddress || '', name: user.displayName || '' });
-  // nova conexão: começa a comparação do zero
+  // nova conexão: começa a comparação do zero (e esquece o que era da conta anterior)
   writeMeta({ base: {}, lastSync: 0 });
+  await remoteCache('clear');
   booting = false;
   setStatus({ state: 'idle', error: '' });
   return { email: user.emailAddress || '', hasRemote: Boolean(st), remoteAt, remoteDev };
@@ -625,6 +782,7 @@ export async function cloudFirstSync(mode) {
 export async function cloudDisconnect() {
   await cloudSignOut();
   localStorage.removeItem(META_KEY);
+  await remoteCache('clear');
   setStatus({ state: 'off', pending: 0, error: '', lastSync: 0 });
 }
 

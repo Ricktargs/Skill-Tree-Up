@@ -652,3 +652,34 @@
 .pw-mgr-btns .pw-eye.on { color: var(--tx1, #fff); border-color: var(--theme-accent, #38bdf8); }
 .pw-mgr-msg:not(.ok) { color: #fbbf24; }
 html[data-ui-dark='false'] .pw-secret { background: rgba(0, 0, 0, 0.06); }
+
+/* =========================================================
+   💾 SEUS DADOS — nuvem + backup + cópias num cartão só
+   ========================================================= */
+.st-data { display: flex; flex-direction: column; flex-shrink: 0; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--st-accent) 45%, var(--st-border)); background: color-mix(in srgb, var(--st-accent) 6%, transparent); overflow: hidden; }
+.st-data-head { display: flex; align-items: baseline; gap: 8px; padding: 10px 14px 4px; }
+.st-data-head strong { font-size: 0.95rem; }
+.st-data-head small { font-size: 0.72rem; color: #94a3b8; }
+.st-data > .st-backup, .st-data > .st-autobk { margin: 0; padding: 9px 14px; border: none !important; border-radius: 0; background: none !important; box-shadow: none !important; }
+.st-data > * + .st-backup, .st-data > * + .st-autobk { border-top: 1px solid var(--st-border) !important; }
+.st-data .st-backup-ico { width: 34px; height: 34px; font-size: 1.05rem; border-radius: 10px; }
+.st-data .st-backup-text small { font-size: 0.7rem; }
+.st-data .st-backup-btns { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 52%; }
+.st-data .st-backup-btns .st-btn { padding-left: 10px; padding-right: 10px; }
+.st-data .cl-snaps { max-height: 180px; overflow-y: auto; }
+@media (max-width: 640px) { .st-data .st-backup-btns { max-width: none; } }
+.st-data-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.st-data-btns { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.st-data-btns .st-btn { padding-left: 12px; padding-right: 12px; }
+.st-data-btns .st-btn.on { background: rgba(255, 255, 255, 0.1); }
+.st-data-more { display: flex; flex-direction: column; border-top: 1px solid var(--st-border); }
+.st-data-more > .st-backup, .st-data-more > .st-autobk { margin: 0; padding: 9px 14px; border: none !important; border-radius: 0; background: none !important; }
+.st-data-more > * + * { border-top: 1px solid var(--st-border) !important; }
+.st-data-head { display: none; }
+/* nuvem como principal: o cartão da nuvem ocupa a linha e o "Mais" fica no canto */
+.st-data-cloud { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.st-data-cloud > .cl-card { flex: 1; min-width: 0; margin: 0; padding: 10px 14px; border: none !important; border-radius: 0; background: none !important; }
+.st-data-cloud > .cl-card .st-backup-btns { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
+.st-data-cloud > .cl-card .st-backup-text small:not(.cl-state) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.st-data-more-btn { flex: none; }
+.st-data-more-btn.on { background: rgba(255, 255, 255, 0.1); }

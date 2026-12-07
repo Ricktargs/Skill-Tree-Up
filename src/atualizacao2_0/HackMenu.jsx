@@ -30,17 +30,19 @@ export function HackMenu({
   hackDiamondsInput,
   setHackDiamondsInput
 }) {
-  if (!isOpen) return null;
-
+  // hooks sempre antes do "return" (antes vinham depois dele e podiam quebrar a janela)
   const [activeTab, setActiveTab] = useState('xp');
   const [coins, setCoinsState] = useState(() => loadGarden().coins);
   const [coinInput, setCoinInput] = useState('');
 
-  // Sincroniza moedas do Santuário
+  // Sincroniza moedas do Santuário (só com a janela aberta)
   useEffect(() => {
+    if (!isOpen) return undefined;
     const id = setInterval(() => setCoinsState(loadGarden().coins), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [isOpen]);
+
+  if (!isOpen) return null;
 
   const applyCoins = (fn) => {
     const g = loadGarden();

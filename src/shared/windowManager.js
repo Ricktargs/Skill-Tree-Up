@@ -200,7 +200,10 @@ function windowUnder(backdrop, x, y) {
 function onPointerDown(e) {
   const t = e.target;
   if (!(t instanceof Element)) return;
-  if (t.matches(BACKDROP_SEL)) {
+  // [data-wm-modal]: janela que é um passo de outra (ex.: editor de tarefa sobre as
+  // checklists). Clicar fora dela só fecha — antes trazia a janela de trás para a
+  // frente e o editor ficava preso atrás dela, aberto e sem dar para usar.
+  if (t.matches(BACKDROP_SEL) && !t.matches('[data-wm-modal]')) {
     const under = windowUnder(t, e.clientX, e.clientY);
     if (under) {
       e.preventDefault();

@@ -3,6 +3,7 @@ import './ModeSwitcher.css';
 import App from '../App.jsx';
 import { MODES, setMode, useMode } from './modeState.js';
 import { DialogHost } from '../shared/Dialog.jsx';
+import SafeBoundary from '../shared/SafeBoundary.jsx';
 import { CloudBanner } from '../shared/cloud/CloudPanel.jsx';
 import { useActiveProfileId } from '../shared/activeProfile.js';
 import { useNotesPanelOpen } from '../shared/notesPanel.js';
@@ -93,67 +94,89 @@ export default function ModeRoot() {
       {/* As Habilidades são a "casca" do programa: fora do modo delas,
           só as ferramentas (Perfil, Pomodoro, Tarefas, Flashcards,
           Configurações e noturno) ficam por cima da Árvore/Neurônios */}
-      <App />
+      <SafeBoundary name="O programa">
+        <App />
+      </SafeBoundary>
 
       {mode === 'arvore' && (
-        <Suspense fallback={<div className="mode-loading" />}>
-          <ArvoreApp key={profileId} />
-        </Suspense>
+        <SafeBoundary name="A Árvore">
+          <Suspense fallback={<div className="mode-loading" />}>
+            <ArvoreApp key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       {mode === 'neuronios' && (
-        <Suspense fallback={<div className="mode-loading" />}>
-          <NeuroniosApp key={profileId} />
-        </Suspense>
+        <SafeBoundary name="Os Neurônios">
+          <Suspense fallback={<div className="mode-loading" />}>
+            <NeuroniosApp key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       {kanbanOpen && (
         // sem tela de "carregando" (era ela que piscava branca): a janela aparece em seguida
-        <Suspense fallback={null}>
-          <KanbanPage key={profileId} />
-        </Suspense>
+        <SafeBoundary name="O Kanban">
+          <Suspense fallback={null}>
+            <KanbanPage key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       {quadroRefs.length > 0 && (
-        <Suspense fallback={null}>
-          <QuadroRefs key={profileId} />
-        </Suspense>
+        <SafeBoundary name="As referências do Quadro">
+          <Suspense fallback={null}>
+            <QuadroRefs key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       {noteWins.length > 0 && (
-        <Suspense fallback={null}>
-          <NoteWindows key={profileId} />
-        </Suspense>
+        <SafeBoundary name="As notas soltas">
+          <Suspense fallback={null}>
+            <NoteWindows key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       {organizadorOpen && (
-        <Suspense fallback={null}>
-          <Organizador key={profileId} />
-        </Suspense>
+        <SafeBoundary name="O Organizador">
+          <Suspense fallback={null}>
+            <Organizador key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       {quadroOpen && (
-        <Suspense fallback={null}>
-          <QuadroDigital key={profileId} />
-        </Suspense>
+        <SafeBoundary name="O Quadro Digital">
+          <Suspense fallback={null}>
+            <QuadroDigital key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       {notesOpen && (
-        <Suspense fallback={null}>
-          <NotesPanel key={profileId} />
-        </Suspense>
+        <SafeBoundary name="As notas">
+          <Suspense fallback={null}>
+            <NotesPanel key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       {videogameOpen && (
-        <Suspense fallback={null}>
-          <Videogame key={profileId} />
-        </Suspense>
+        <SafeBoundary name="O Videogame">
+          <Suspense fallback={null}>
+            <Videogame key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       {progressPanel && (
-        <Suspense fallback={null}>
-          <Progresso key={profileId} />
-        </Suspense>
+        <SafeBoundary name="O Progresso">
+          <Suspense fallback={null}>
+            <Progresso key={profileId} />
+          </Suspense>
+        </SafeBoundary>
       )}
 
       <ModeSwitcher mode={mode} kanbanOpen={kanbanOpen} quadroOpen={quadroOpen} organizadorOpen={organizadorOpen} videogameOpen={videogameOpen} progressPanel={progressPanel} />

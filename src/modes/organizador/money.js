@@ -440,10 +440,18 @@ export function adjustBalance(money, accId, newCents, date) {
  * (mesmo dia, ou o último do mês), cada um cai sozinho na fatura certa.
  * inst = { g (grupo), i (parcela), n (total) }
  */
-export function installmentTxs(base, n) {
+/** Divide o total em n partes de centavos: as primeiras levam 1 centavo a mais (no máx. 1 ¢ de diferença) */
+export function splitAmount(total, n) {
+  const parts = Math.max(1, Math.round(n) || 1);
+  const cents = Math.max(0, Math.round(total) || 0);
+  const each = Math.floor(cents / parts);
+  const rest = cents - each * parts;
+  return Array.from({ length: parts }, (_, i) => each + (i < rest ? 1 : 0));
+}
+/** Parcelas de uma compra. perPart = o valor digitado é o de CADA parcela (não o total). */
+export function installmentTxs(base, n, { perPart = false } = {}) {
   const g = `ig${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  const each = Math.floor(base.amount / n);
-  const rest = base.amount - each * n;
+  const amounts = perPart ? Array.from({ length: n }, () => base.amount) : splitAmount(base.amount, n);
   const d0 = parseDateKey(base.date);
   return Array.from({ length: n }, (_, i) => {
     const y = d0.getFullYear();
@@ -451,7 +459,7 @@ export function installmentTxs(base, n) {
     const last = new Date(y, m + 1, 0).getDate();
     const dk = toDateKey(new Date(y, m, Math.min(d0.getDate(), last)));
     const label = (base.note || '').trim();
-    return { ...base, id: `${base.id}_${i + 1}`, amount: each + (i === 0 ? rest : 0), date: dk, inst: { g, i: i + 1, n }, note: `${label}${label ? ' ' : ''}(${i + 1}/${n})` };
+    return { ...base, id: `${base.id}_${i + 1}`, amount: amounts[i], date: dk, inst: { g, i: i + 1, n }, note: `${label}${label ? ' ' : ''}(${i + 1}/${n})` };
   });
 }
 /** Muda um lançamento de cartão para a fatura de outro mês (±1, ±2…) */

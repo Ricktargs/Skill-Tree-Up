@@ -1,12 +1,13 @@
 {
   "name": "skill-tree-rpg",
   "private": true,
-  "version": "3.3.2",
+  "version": "3.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "test": "vitest run",
     "preview": "vite preview",
     "nanquim": "node scripts/build-nanquim.mjs",
     "app": "vite build && electron .",
@@ -42,7 +43,8 @@
     "react-dom": "^19.2.8",
     "run": "^2.1.7",
     "vite": "^8.3.0",
-    "vite-plugin-singlefile": "^2.3.3"
+    "vite-plugin-singlefile": "^2.3.3",
+    "vitest": "^3.2.7"
   },
   "description": "ORBE-G — Organização, Rotina, Base, Evolução e Gamificação",
   "author": "ORBE-G",

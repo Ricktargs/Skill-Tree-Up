@@ -10,7 +10,11 @@ import { APP_VERSION, PLATFORM, hasUpdate, installUpdate, useUpdate } from './up
 import './UpdatePopup.css';
 
 const KEY = 'orbe-update-later-v1';
-const today = () => new Date().toISOString().slice(0, 10);
+// dia LOCAL (o toISOString é UTC: depois das 21h no Brasil já virava "amanhã")
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 const laterFor = () => {
   try {
     return JSON.parse(localStorage.getItem(KEY) || 'null');

@@ -45,7 +45,7 @@ export function SettingsModal({ onClose, onShuffle, onOpenRevisions, onOpenInfo 
       settings: { darkMode },
       ...data,
     };
-    saveTextFile(`eu-sou-arvore-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2));
+    saveTextFile(`eu-sou-arvore-backup-${new Date().toLocaleDateString('sv-SE')}.json`, JSON.stringify(backup, null, 2));
   };
 
   const handleImport = (e) => {

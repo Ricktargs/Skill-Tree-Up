@@ -9,13 +9,8 @@ import {
   PANTS_COLORS,
   SHOE_COLORS,
   TRIM_COLORS,
-  statsFor,
-  MAX_STAT_LEVEL,
   normalizeHero,
   getLook,
-  getStatLevels,
-  upgradeCost,
-  getHeroClass,
   heroNameFor,
   SKIN_COLORS,
   EYE_COLORS,
@@ -143,110 +138,6 @@ export function HeroStage({ emoji, onEmojiPick, thoughts, phrases, setPhrases, p
   );
 }
 
-// ---------- Upgrades com cara de jogo ----------
-const RANKS = [
-  { min: 0, name: 'Bronze', color: '#d08a4a' },
-  { min: 10, name: 'Prata', color: '#cbd5e1' },
-  { min: 20, name: 'Ouro', color: '#facc15' },
-  { min: 35, name: 'Diamante', color: '#67e8f9' },
-  { min: 50, name: 'Lenda', color: '#f472b6' }
-];
-function UpgradeArcade({ hero, heroClass, diamonds, onUpgrade, click }) {
-  const levels = getStatLevels(hero, heroClass.id);
-  const stats = statsFor(heroClass);
-  const [flash, setFlash] = useState(null);
-  const total = stats.reduce((a, st) => a + (levels[st.id] || 0), 0);
-  const maxTotal = stats.length * MAX_STAT_LEVEL;
-  const power = stats.reduce((a, st) => a + ((heroClass.base?.[st.id] || 0) + (levels[st.id] || 0)) * 10, 0);
-  let rank = RANKS[0];
-  RANKS.forEach((r) => {
-    if (total >= Math.round((r.min / 50) * maxTotal)) rank = r;
-  });
-  const next = RANKS[RANKS.indexOf(rank) + 1];
-
-  return (
-    <div className="ga-panel">
-      <div className="ga-top">
-        <div className="ga-box">
-          <small>{tx('PODER')}</small>
-          <strong>{power}</strong>
-        </div>
-        <div className="ga-box ga-rank" style={{ '--rank': rank.color }}>
-          <small>{tx('RANK')}</small>
-          <strong>{tx(rank.name)}</strong>
-        </div>
-        <div className="ga-box ga-gems" title={tx('Seus diamantes')}>
-          <small>{tx('DIAMANTES')}</small>
-          <strong>💎 {diamonds}</strong>
-        </div>
-      </div>
-
-      <div className="ga-xp">
-        <div className="ga-xp-bar">
-          <span style={{ width: `${(total / maxTotal) * 100}%` }} />
-        </div>
-        <small>
-          {total}/{maxTotal} {tx('níveis')}
-          {next ? ` · ${tx('próximo rank')}: ${tx(next.name)}` : ` · ${tx('rank máximo!')}`}
-        </small>
-      </div>
-
-      <div className="ga-list">
-        {stats.map((st) => {
-          const lvl = levels[st.id] || 0;
-          const base = heroClass.base?.[st.id] || 0;
-          const maxed = lvl >= MAX_STAT_LEVEL;
-          const cost = upgradeCost(lvl);
-          const canBuy = !maxed && diamonds >= cost;
-          return (
-            <div key={st.id} className={`ga-card ${maxed ? 'maxed' : ''} ${flash === st.id ? 'flash' : ''}`} title={tx(st.desc)}>
-              <span className="ga-badge">{st.icon}</span>
-              <div className="ga-info">
-                <div className="ga-line">
-                  <strong>{tx(st.name)}</strong>
-                  <span className="ga-val">{base + lvl}</span>
-                  <span className="ga-lvl">
-                    {tx('NV')} {lvl}/{MAX_STAT_LEVEL}
-                  </span>
-                </div>
-                <div className="ga-seg">
-                  {Array.from({ length: MAX_STAT_LEVEL }).map((_, i) => (
-                    <span key={i} className={i < lvl ? 'on' : ''} />
-                  ))}
-                </div>
-              </div>
-              <button
-                type="button"
-                className="ga-buy"
-                disabled={!canBuy}
-                onClick={() => {
-                  if (!canBuy) return;
-                  click('train');
-                  onUpgrade(st, lvl, cost);
-                  setFlash(st.id);
-                  setTimeout(() => setFlash((f) => (f === st.id ? null : f)), 700);
-                }}
-                title={maxed ? tx('Nível máximo') : canBuy ? tx('Melhorar') : tx('Diamantes insuficientes')}
-              >
-                {maxed ? (
-                  'MAX'
-                ) : (
-                  <>
-                    <b>{tx('UPAR')}</b>
-                    <small>💎 {cost}</small>
-                  </>
-                )}
-              </button>
-              {flash === st.id && <span className="ga-pop">+1</span>}
-            </div>
-          );
-        })}
-      </div>
-      <p className="ga-tip">{tx('Ganhe diamantes completando as missões diárias.')}</p>
-    </div>
-  );
-}
-
 // Fileira de amostras de cor (com cor personalizada no fim).
 // O nome da cor aparece ao passar o mouse (e fica mostrando a escolhida).
 function Swatches({ colors, value, onPick, click, allowTheme = false, customFallback = '#ffffff' }) {
@@ -340,15 +231,15 @@ function OptionChips({ options, value, onPick, click }) {
 }
 
 // ---------- Menu do personagem ----------
-export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound, diamonds = 0, onSpend }) {
+export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound }) {
   useLanguage();
-  const [tab, setTab] = useState('upgrades');
+  const [tab, setTab] = useState('classes');
   const [drawing, setDrawing] = useState(null); // { id?, name, pixels } aberto no criador
   const { rotation, handlers } = useHeroGestures();
 
-  // Ao abrir, começa sempre na ficha de upgrades
+  // Ao abrir, começa sempre na escolha do personagem
   useEffect(() => {
-    if (isOpen) setTab('upgrades');
+    if (isOpen) setTab('classes');
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -367,15 +258,6 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound, d
   // Tudo que for personalizado fica só no personagem atual
   const updateLook = (fields) =>
     save((h) => ({ ...h, looks2d: { ...h.looks2d, [h.cls]: { ...((h.looks2d || {})[h.cls] || {}), ...fields } } }));
-
-  const upgrade = (st, lvl, cost) => {
-    const label = `${tx(heroName)}: ${tx(st.name)} ${tx('Nv.')} ${lvl + 1}`;
-    if (onSpend && !onSpend(cost, label)) return;
-    save((h) => ({
-      ...h,
-      stats: { ...h.stats, [heroClass.id]: { ...getStatLevels(h, heroClass.id), [st.id]: lvl + 1 } }
-    }));
-  };
 
   const saveDrawing = ({ name, pixels }) => {
     if (drawing && drawing.mode === 'override') {
@@ -400,7 +282,7 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound, d
     const id = drawing && drawing.id;
     if (id) {
       click('delete');
-      save((h) => ({ ...h, customs: h.customs.filter((c) => c.id !== id), cls: h.cls === `custom:${id}` ? 'archer' : h.cls }));
+      save((h) => ({ ...h, customs: h.customs.filter((c) => c.id !== id), cls: h.cls === `custom:${id}` ? 'wizard' : h.cls }));
     }
     setDrawing(null);
   };
@@ -418,23 +300,23 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound, d
           onDelete={drawing.id && drawing.mode !== 'override' ? deleteDrawing : null}
         />
       )}
-      <div className="modal-window hm-window" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-window hm-window hm2-window" onClick={(e) => e.stopPropagation()}>
         <div className="hm-header">
           <div>
             <h3>🛡️ {tx('Personagem')}</h3>
-            <p>{tx('Melhore seu herói, troque de personagem e personalize as cores')}</p>
+            <p>{tx('Escolha seu personagem e deixe do seu jeito')}</p>
           </div>
           <button type="button" className="st-close" onClick={close} title={tx('Fechar (Esc)')}>
             ✕
           </button>
         </div>
 
-        <div className={`hm-body ${tab === 'upgrades' ? 'is-upgrades' : ''}`}>
+        <div className="hm-body hm2">
           {/* Prévia grande, gira arrastando */}
           <div className="hm-preview-col">
             <div className="hm-preview" {...handlers}>
               <div className="hm-preview-model">
-                <HeroModel hero={hero} rotation={rotation} size={tab === 'upgrades' ? 1.2 : 1.45} />
+                <HeroModel hero={hero} rotation={rotation} size={1.25} />
               </div>
               <div className="hm-pedestal" />
               <div className="hm-preview-info">
@@ -448,7 +330,6 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound, d
           <div className="hm-panel">
             <div className="hm-tabs">
               {[
-                ['upgrades', `⬆️ ${tx('Upgrades')}`],
                 ['classes', `⚔️ ${tx('Personagens')}`],
                 ['custom', `🎨 ${tx('Personalizar')}`]
               ].map(([id, label]) => (
@@ -465,10 +346,6 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound, d
                 </button>
               ))}
             </div>
-
-            {tab === 'upgrades' && (
-              <UpgradeArcade hero={hero} heroClass={heroClass} diamonds={diamonds} onUpgrade={upgrade} click={click} />
-            )}
 
             {tab === 'classes' && (
               <div className="hm-slots">

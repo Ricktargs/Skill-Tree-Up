@@ -2572,8 +2572,6 @@ if (folderSortOrder === 'a-z') {
         hero={hero}
         setHero={setHero}
         playSound={playSound}
-        diamonds={diamonds || 0}
-        onSpend={spendDiamonds}
       />
 
       {/* Sempre montado: antes ficava dentro das Configurações */}

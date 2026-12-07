@@ -4,7 +4,7 @@
 // Cada um guarda a própria aparência (looks2d) e os upgrades (stats).
 // =========================================================
 
-export const DEFAULT_HERO = { cls: 'archer', looks2d: {}, stats: {}, customs: [] };
+export const DEFAULT_HERO = { cls: 'wizard', looks2d: {}, stats: {}, customs: [] };
 
 const CLASS_IDS = ['wizard', 'archer', 'warrior', 'elf'];
 
@@ -15,7 +15,7 @@ export const normalizeHero = (raw) => {
   // personagens desenhados no criador (pixel art)
   const customs = Array.isArray(h.customs) ? h.customs.filter((c) => c && c.id && c.pixels) : [];
   const isCustom = typeof h.cls === 'string' && h.cls.startsWith('custom:') && customs.some((c) => `custom:${c.id}` === h.cls);
-  const cls = CLASS_IDS.includes(h.cls) || isCustom ? h.cls : 'archer';
+  const cls = CLASS_IDS.includes(h.cls) || isCustom ? h.cls : 'wizard';
   // desenho em pixel art que substitui um personagem principal (até voltar ao original)
   const pixelOverrides = h.pixelOverrides && typeof h.pixelOverrides === 'object' ? { ...h.pixelOverrides } : {};
   return { cls, looks2d: { ...(h.looks2d || {}) }, stats: { ...(h.stats || {}) }, customs, pixelOverrides };

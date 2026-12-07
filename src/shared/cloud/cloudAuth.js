@@ -10,6 +10,34 @@ import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET, GOOGLE_SCOPE, G
 
 const ACC_KEY = 'orbe-cloud-v1'; // { connected, email, name }
 const TOKEN_KEY = 'orbe-cloud-token'; // site: { t, exp }
+const REFRESH_KEY = 'orbe-cloud-refresh'; // site com a função da Vercel: chave de renovação (fica conectado de vez)
+const API = '/api/google-token';
+
+// A função da Vercel está configurada? (no localhost e sem a variável: não → login de 1 hora)
+let serverProbe = null;
+const serverReady = () => {
+  if (!serverProbe)
+    serverProbe = fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then((r) => r.status === 400)
+      .catch(() => false);
+  return serverProbe;
+};
+let serverOk = false;
+const callServer = async (payload) => {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = new Error(j.detail || j.error || `HTTP ${r.status}`);
+    e.code = j.error;
+    throw e;
+  }
+  return j;
+};
+const saveAccess = (j) => {
+  localStorage.setItem(TOKEN_KEY, JSON.stringify({ t: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 }));
+  if (j.refresh_token) localStorage.setItem(REFRESH_KEY, j.refresh_token);
+  return j.access_token;
+};
 
 const desktopCloud = () => (typeof window !== 'undefined' && window.orbeDesktop && window.orbeDesktop.cloud) || null;
 const isNative = () => {
@@ -51,6 +79,7 @@ const loadGis = () => {
   return gisPromise;
 };
 let tokenClient = null;
+let codeClient = null;
 let tokenWaiter = null;
 const ensureTokenClient = async () => {
   if (tokenClient) return tokenClient;
@@ -75,9 +104,51 @@ const ensureTokenClient = async () => {
   });
   return tokenClient;
 };
+const ensureCodeClient = async () => {
+  if (codeClient) return codeClient;
+  const oauth2 = await loadGis();
+  codeClient = oauth2.initCodeClient({
+    client_id: GOOGLE_WEB_CLIENT_ID,
+    scope: GOOGLE_SCOPE,
+    ux_mode: 'popup',
+    callback: async (r) => {
+      const w = tokenWaiter;
+      tokenWaiter = null;
+      if (!w) return;
+      if (!r || !r.code) return w.reject(new Error((r && (r.error_description || r.error)) || 'Login cancelado.'));
+      try {
+        w.resolve(saveAccess(await callServer({ code: r.code })));
+      } catch (e) {
+        w.reject(e);
+      }
+    },
+    error_callback: (e) => {
+      const w = tokenWaiter;
+      tokenWaiter = null;
+      if (w) w.reject(new Error(e && e.type === 'popup_closed' ? 'Login cancelado.' : 'Não deu para entrar no Google.'));
+    }
+  });
+  return codeClient;
+};
 /** Prepara o login do site (carrega o script antes, para o clique abrir a janelinha na hora) */
 export const preloadCloudAuth = () => {
-  if (cloudPlatform() === 'web') ensureTokenClient().catch(() => {});
+  if (cloudPlatform() !== 'web') return;
+  ensureTokenClient().catch(() => {});
+  serverReady().then((ok) => {
+    serverOk = ok;
+    if (ok) ensureCodeClient().catch(() => {});
+  });
+};
+// site com a função da Vercel: renova sozinho, sem janelinha
+const webRefresh = async () => {
+  const rt = localStorage.getItem(REFRESH_KEY);
+  if (!rt) return null;
+  try {
+    return saveAccess(await callServer({ refresh_token: rt }));
+  } catch (e) {
+    if (e.code === 'invalid_grant') localStorage.removeItem(REFRESH_KEY);
+    return null;
+  }
 };
 const webStoredToken = () => {
   const t = readJson(TOKEN_KEY);
@@ -106,6 +177,13 @@ export async function cloudSignIn() {
     return r.token;
   }
   if (!cloudSupported()) throw new Error('No app do celular a nuvem ainda não está disponível. Use o site.');
+  if (serverOk && codeClient) {
+    // login "de vez": o Google devolve um código, a função da Vercel troca pela chave de renovação
+    return new Promise((resolve, reject) => {
+      tokenWaiter = { resolve, reject };
+      codeClient.requestCode();
+    });
+  }
   await ensureTokenClient();
   return webRequest('consent');
 }
@@ -126,10 +204,18 @@ export async function cloudToken({ interactive = false } = {}) {
   }
   if (!cloudSupported()) return null;
   const t = webStoredToken();
-  if (t || !interactive) return t;
+  if (t) return t;
+  const r = await webRefresh();
+  if (r || !interactive) return r;
+  // função da Vercel ativa: aproveita o clique para passar a ficar conectado de vez
+  if (serverOk && codeClient)
+    return new Promise((resolve, reject) => {
+      tokenWaiter = { resolve, reject };
+      codeClient.requestCode();
+    });
   return webRequest('');
 }
-export const cloudHasFreshToken = () => (desktopCloud() ? true : Boolean(webStoredToken()));
+export const cloudHasFreshToken = () => (desktopCloud() ? true : Boolean(webStoredToken() || localStorage.getItem(REFRESH_KEY)));
 
 export async function cloudSignOut() {
   const d = desktopCloud();
@@ -142,6 +228,9 @@ export async function cloudSignOut() {
   } catch {
     /* ok */
   }
+  const rt = localStorage.getItem(REFRESH_KEY);
+  if (rt && window.google && window.google.accounts) window.google.accounts.oauth2.revoke(rt, () => {});
+  localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(TOKEN_KEY);
   setCloudAccount(null);
 }

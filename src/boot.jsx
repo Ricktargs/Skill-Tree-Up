@@ -10,6 +10,9 @@ import { installDropAnywhere } from './shared/dropAnywhere.js'
 installDropAnywhere()
 // Primeiro de tudo: descobre se é a primeira vez (antes de qualquer coisa salvar)
 import './shared/firstRun.js'
+// 🛡️ erros ficam registrados (localStorage orbe-error-log) para dar para investigar depois
+import { installErrorLog } from './shared/SafeBoundary.jsx'
+installErrorLog()
 import { installGlobalUndo } from './atualizacao2_0/GlobalUndo.js'
 installGlobalUndo()
 import { installDialogKeys } from './shared/Dialog.jsx'
@@ -39,6 +42,8 @@ import './shared/padrao.generated.css'
 import './shared/padrao.css'
 // Celular: janelas compactas (retrato e paisagem) — sempre por último
 import './mobile.css'
+// fundo embaçado só nas Configurações (as outras janelas abrem sem desfoque) — sempre por último
+import './shared/noBlur.css'
 import { installNanquimInline } from './shared/nanquimInline.js'
 installNanquimInline()
 import { LanguageProvider } from './atualizacao2_0/UpIdioma.jsx'

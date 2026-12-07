@@ -21,7 +21,25 @@ permissions:
   contents: write
 
 jobs:
+  # 0. confere antes de gerar qualquer coisa: se falhar, nada é lançado
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Erros no código (oxlint)
+        run: npx oxlint
+      - name: Testes (dinheiro, loja, nuvem)
+        run: npx vitest run
+      - name: O programa monta
+        run: npx vite build
+
   windows:
+    needs: conferir
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -48,6 +66,7 @@ jobs:
             release/latest.yml
 
   android:
+    needs: conferir
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

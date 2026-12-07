@@ -131,6 +131,9 @@ const loadLists = (profileId) => {
     return saved.map((list) => ({
       id: list.id || uid('list'),
       title: list.title || 'Lista',
+      // aparência da lista (Checklists 2)
+      emoji: list.emoji || null,
+      color: list.color || null,
       // dia em que a lista inteira foi completada e rendeu o diamante
       diamondOn: list.diamondOn || null,
       tasks: Array.isArray(list.tasks) ? list.tasks.map(normalizeTask) : []
@@ -271,7 +274,11 @@ export function useTaskUpdate(profileId, { onTaskXp, onListComplete } = {}) {
         return;
       }
 
-      if (!isEditingText && key === 't' && !mod && !e.altKey) {
+      // Editor de tarefa aberto (ou foco dentro de uma janela/diálogo): o T NÃO fecha nada.
+      // Antes, depois de clicar num botão do editor (Semanal, Hoje…), apertar T fechava
+      // as checklists junto com o editor e a tarefa em edição se perdia.
+      const inDialog = Boolean(escapeRef.current) || Boolean(el && el.closest && el.closest('.ck-editor, [role="dialog"], .ui-dialog-backdrop'));
+      if (!isEditingText && key === 't' && !mod && !e.altKey && !(isOpen && inDialog)) {
         e.preventDefault();
         e.stopImmediatePropagation();
         toggleModal();
@@ -311,6 +318,9 @@ export function useTaskUpdate(profileId, { onTaskXp, onListComplete } = {}) {
     if (!clean) return;
     applyChange((prev) => prev.map((l) => (l.id === listId ? { ...l, title: clean } : l)));
   };
+
+  // emoji, cor… (qualquer campo da lista)
+  const updateList = (listId, fields) => applyChange((prev) => prev.map((l) => (l.id === listId ? { ...l, ...fields } : l)));
 
   const removeList = (listId) => {
     if (taskLists.length <= 1) return;
@@ -397,18 +407,21 @@ export function useTaskUpdate(profileId, { onTaskXp, onListComplete } = {}) {
     if (giveDiamond && onListComplete) onListComplete(currentList.title);
   };
 
-  const updateTask = (taskId, fields) => {
-    if (!currentList) return;
+  // inListId (opcional): editar numa lista que não está aberta (visões "Meu dia", "Atrasadas"…)
+  const updateTask = (taskId, fields, inListId) => {
+    const list = (inListId && taskLists.find((l) => l.id === inListId)) || currentList;
+    if (!list) return;
     const nowIso = new Date().toISOString();
-    updateTasksOfList(currentList.id, (tasks) =>
+    updateTasksOfList(list.id, (tasks) =>
       tasks.map((t) => (t.id === taskId ? normalizeTask({ ...t, ...fields, updatedAt: nowIso }) : t))
     );
   };
 
-  const removeTask = (taskId) => {
-    if (!currentList) return;
-    const task = currentList.tasks.find((t) => t.id === taskId);
-    updateTasksOfList(currentList.id, (tasks) => tasks.filter((t) => t.id !== taskId));
+  const removeTask = (taskId, inListId) => {
+    const list = (inListId && taskLists.find((l) => l.id === inListId)) || currentList;
+    if (!list) return;
+    const task = list.tasks.find((t) => t.id === taskId);
+    updateTasksOfList(list.id, (tasks) => tasks.filter((t) => t.id !== taskId));
     if (task) showToast(tx('Tarefa “{name}” excluída', { name: task.title }));
   };
 
@@ -506,6 +519,7 @@ export function useTaskUpdate(profileId, { onTaskXp, onListComplete } = {}) {
   };
 
   return {
+    updateList,
     isOpen,
     setIsOpen,
     toggleModal,

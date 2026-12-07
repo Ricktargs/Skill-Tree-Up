@@ -158,6 +158,7 @@ export default function MonthView({ data, update, tasks, cursor, sel, setSel, on
 }
 
 export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTasks, onGoWeek, newEvent }) {
+  const { missions } = useAppData(); // hook antes do "return"
   if (!dk) return null;
   const evs = eventsOn(data, dk);
   const tks = tasksOn(tasks, dk);
@@ -165,7 +166,6 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
   const today = todayKey();
   const diff = daysBetween(today, dk);
   const rel = diff === 0 ? 'Hoje' : diff === 1 ? 'Amanhã' : diff === -1 ? 'Ontem' : null;
-  const { missions } = useAppData();
   const isToday = diff === 0;
   const dayBills = [
     ...invoicesOn(data.money, dk).map((iv) => ({ bill: { id: `${iv.card.id}_${iv.inv}`, title: `Fatura ${iv.card.name}`, amount: iv.total, type: 'out' }, paid: iv.left === 0 })),
