@@ -16,7 +16,7 @@ const BACKDROP_SEL = '.modal-backdrop, .st-sub-backdrop, .nt-backdrop, .np-prese
 // janelas que já se movem sozinhas (ou não devem se mover)
 const SKIP_SEL = '.full-screen-edit, [data-no-wm]';
 // janelas soltas das outras camadas que também vêm para frente ao clicar
-const FOCUS_SEL = '.modal-window, .nt-window, .np-preset-window, .modal-content, .floating-window, .nr-editor-pane.fw-floating, .np-panel, .kb-root, .pl-root, .og-root, .nr-map-float, .pw-panel, .sanc-panel.sanc-float';
+const FOCUS_SEL = '.modal-window, .nt-window, .np-preset-window, .modal-content, .floating-window, .nr-editor-pane.fw-floating, .np-panel, .kb-root, .pl-root, .og-root, .nr-map-float, .pw-panel, .sanc-panel.sanc-float, .vg-root, .pg-root, .qd-root';
 const INTERACTIVE = 'button, input, select, textarea, a, label, [contenteditable="true"], [role="slider"], [role="tab"], [role="button"], .wm-resize, summary';
 const BAND = 52; // faixa de cima que arrasta (px)
 const MIN_W = 300;
@@ -248,7 +248,8 @@ let installed = false;
 export function installWindowManager() {
   if (installed || typeof document === 'undefined') return;
   installed = true;
-  const OTHER = '.np-panel, .kb-root, .pl-root, .og-root, .nr-map-float, .floating-window';
+  // (Videogame, Progresso e Quadro também: abrir um deles com o Pomodoro aberto o escondia atrás)
+  const OTHER = '.np-panel, .kb-root, .pl-root, .og-root, .nr-map-float, .floating-window, .vg-root, .pg-root, .qd-root';
   const scan = (root) => {
     if (!(root instanceof Element)) return;
     if (root.matches(WINDOW_SEL)) setup(root);

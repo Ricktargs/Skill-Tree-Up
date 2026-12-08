@@ -1767,9 +1767,12 @@ html.is-touch .fcm-play { min-height: 34px; }
 
 @media (max-width: 900px) {
   .fc-window.fc2 { flex-direction: column; height: calc(100dvh - 1rem); }
-  .fc2-side { width: auto; max-height: 38vh; border-right: none; border-bottom: 1px solid var(--fc-border); }
-  .fc2-decklist { flex-direction: row; overflow-x: auto; min-height: 0; }
-  .fc2-deckrow { width: auto; flex: none; }
+  /* a barra dos decks fica com a altura do que tem (antes era limitada e a lista de decks
+     ficava espremida em 14px); quem rola é a área principal */
+  .fc2-side { width: auto; max-height: none; overflow: visible; gap: 8px; padding: 12px; border-right: none; border-bottom: 1px solid var(--fc-border); }
+  .fc2-decklist { flex: none; flex-direction: row; overflow-x: auto; overflow-y: hidden; min-height: 0; gap: 6px; padding-bottom: 2px; scrollbar-width: none; }
+  .fc2-deckrow { width: auto; flex: none; min-height: 40px; max-width: 70vw; padding: 6px 12px; border: 1px solid var(--fc-border); }
+  .fc2-main { flex: 1; min-height: 0; overflow-y: auto; }
   .fc2-main { padding: 12px; }
   .fc2-today-panel, .fc2-config, .fc2-stats, .fc2-add-grid { grid-template-columns: minmax(0, 1fr); }
   .fc2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }

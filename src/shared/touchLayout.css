@@ -1,0 +1,373 @@
+/* =========================================================
+   📱 CELULAR E TABLET — CAMADA FINAL (carregada por último)
+   Só vale em telas de toque/pequenas: o PC não muda nada.
+
+   1. Barra de baixo única no celular: os 3 modos embaixo e, logo
+      acima (dentro da mesma barra), 📋 ✒️ 🎴 · O K Q · 🎮 🏆 📈.
+      Nada mais flutua por cima do conteúdo.
+   2. Botões de cima numa linha só (o 🎨 não cobre mais a busca).
+   3. Mais leve: sem desfoque atrás de cartões e botões em telas de
+      toque (é o efeito que mais pesa ao rolar no celular).
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   1. BARRA DE BAIXO (celular em pé)
+   Alturas: linha dos modos 40px + 6px de folga embaixo;
+   linha das ferramentas 36px, começando 6px abaixo do topo da barra.
+   Total ≈ 96px + área segura do aparelho.
+   --------------------------------------------------------- */
+@media (max-width: 760px) {
+  html {
+    --mb-bar-h: calc(96px + env(safe-area-inset-bottom, 0px));
+    --mb-btn: 36px;
+    --mb-gap: 3px;
+    --mb-side: max(8px, env(safe-area-inset-left, 0px));
+    --mb-side-r: max(8px, env(safe-area-inset-right, 0px));
+  }
+
+  html .mode-switcher {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    transform: none !important;
+    translate: none !important;
+    width: auto !important;
+    box-sizing: border-box;
+    display: flex !important;
+    gap: 6px;
+    padding: calc(var(--mb-btn) + 14px) var(--mb-side-r) calc(6px + env(safe-area-inset-bottom, 0px)) var(--mb-side) !important;
+    border-radius: 18px 18px 0 0 !important;
+    border-width: 1px 0 0 !important;
+    transition: transform 0.22s ease, opacity 0.18s ease;
+  }
+  html .mode-switcher .mode-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    justify-content: center;
+    padding: 0 0.4rem !important;
+    font-size: 0.82rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ferramentas: dentro da barra, na linha de cima (sem a "pílula" própria) */
+  html .mode-switcher .mode-tools {
+    position: absolute !important;
+    top: 6px !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    translate: -50% 0 !important;
+    padding: 0 !important;
+    gap: var(--mb-gap) !important;
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html .mode-switcher .mode-tools-right {
+    left: auto !important;
+    right: var(--mb-side-r) !important;
+    translate: none !important;
+  }
+  html .mode-switcher .mode-tool {
+    width: var(--mb-btn) !important;
+    height: var(--mb-btn) !important;
+    border-radius: 11px !important;
+    font-size: 14px !important;
+  }
+  /* mesma "cara" de botão dos de 📋 ✒️ 🎴 */
+  html .mode-switcher .mode-tool:not(.active) {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+  }
+  /* no modo escuro a barra é escura em todos os modos: letra clara (antes ficava marrom e sumia) */
+  html[data-ui-dark='true'] .mode-switcher .mode-tool:not(.active) { color: #e5e7eb !important; }
+  html .mode-switcher .mode-tool.mode-videogame,
+  html .mode-switcher .mode-tool.mode-progress { font-size: 17px !important; }
+
+  /* 📋 ✒️ 🎴: na linha de cima da barra, à esquerda */
+  html .notes-dock {
+    left: var(--mb-side) !important;
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 60 !important;
+    display: flex !important;
+    gap: var(--mb-gap) !important;
+    align-items: center;
+  }
+  html .notes-dock .top-icon-button {
+    width: var(--mb-btn) !important;
+    height: var(--mb-btn) !important;
+    min-width: 0 !important;
+    border-radius: 11px !important;
+  }
+  html .notes-dock .top-icon-button svg { width: 18px; height: 18px; }
+
+  /* com uma janela aberta, a barra desce para fora da tela (não corta a janela) */
+  html body:has(.modal-backdrop) .mode-switcher,
+  html body:has(.ui-dialog-backdrop) .mode-switcher {
+    transform: translateY(110%) !important;
+  }
+
+  /* o fim da página fica acima da barra */
+  html #root .app-screen:not(.shell-only) {
+    padding-bottom: calc(var(--mb-bar-h) + 16px) !important;
+  }
+  /* o que ficava no canto de baixo sobe acima da barra */
+  html #root .subtle-side-rail {
+    bottom: calc(var(--mb-bar-h) + 8px) !important;
+  }
+  html #root .arvore-root .points-widget {
+    bottom: calc(var(--mb-bar-h) + 8px) !important;
+  }
+}
+
+/* celulares bem estreitos (iPhone SE 1ª geração, Galaxy mini…) */
+@media (max-width: 359px) {
+  html {
+    --mb-btn: 32px;
+    --mb-gap: 2px;
+    --mb-side: max(6px, env(safe-area-inset-left, 0px));
+    --mb-side-r: max(6px, env(safe-area-inset-right, 0px));
+  }
+  html .mode-switcher .mode-btn { font-size: 0.76rem !important; }
+}
+
+/* ---------------------------------------------------------
+   1b. CELULAR DEITADO E TABLET: uma linha só
+   [📋 ✒️ 🎴]  [O K Q] [Neurônios | Habilidades | Santuário] [🎮 🏆 📈]
+   (antes, no tablet, o 🎴 ficava em cima do "O")
+   --------------------------------------------------------- */
+@media (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+  html {
+    --mb-btn: 34px;
+    --mb-gap: 3px;
+    --mb-side: max(8px, env(safe-area-inset-left, 0px));
+    --mb-side-r: max(8px, env(safe-area-inset-right, 0px));
+    --mb-bar-h: calc(44px + env(safe-area-inset-bottom, 0px));
+  }
+  html .mode-switcher {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    transform: none !important;
+    translate: none !important;
+    box-sizing: border-box;
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    /* à esquerda fica o espaço do 📋 ✒️ 🎴 */
+    padding: 4px var(--mb-side-r) calc(4px + env(safe-area-inset-bottom, 0px)) calc(var(--mb-side) + 3 * var(--mb-btn) + 2 * var(--mb-gap) + 10px) !important;
+    border-radius: 14px 14px 0 0 !important;
+    border-width: 1px 0 0 !important;
+    transition: transform 0.22s ease, opacity 0.18s ease;
+  }
+  html .mode-switcher .mode-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--mb-btn);
+    justify-content: center;
+    padding: 0 0.5rem !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html .mode-switcher .mode-tools,
+  html .mode-switcher .mode-tools-right {
+    position: static !important;
+    translate: none !important;
+    flex: none;
+    padding: 0 !important;
+    gap: var(--mb-gap) !important;
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  html .mode-switcher .mode-tool {
+    width: var(--mb-btn) !important;
+    height: var(--mb-btn) !important;
+    border-radius: 10px !important;
+    font-size: 13px !important;
+  }
+  html .mode-switcher .mode-tool:not(.active) {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+  }
+  html[data-ui-dark='true'] .mode-switcher .mode-tool:not(.active) { color: #e5e7eb !important; }
+  html .notes-dock {
+    left: var(--mb-side) !important;
+    bottom: calc(5px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 60 !important;
+    display: flex !important;
+    gap: var(--mb-gap) !important;
+    align-items: center;
+  }
+  html .notes-dock .top-icon-button {
+    width: var(--mb-btn) !important;
+    height: var(--mb-btn) !important;
+    min-width: 0 !important;
+    border-radius: 10px !important;
+  }
+  html body:has(.modal-backdrop) .mode-switcher,
+  html body:has(.ui-dialog-backdrop) .mode-switcher {
+    transform: translateY(110%) !important;
+  }
+  html #root .app-screen:not(.shell-only) {
+    padding-bottom: calc(var(--mb-bar-h) + 12px) !important;
+  }
+  html #root .subtle-side-rail,
+  html #root .arvore-root .points-widget {
+    bottom: calc(var(--mb-bar-h) + 8px) !important;
+  }
+}
+
+/* tablet: botões maiores e a barra não se estica demais nas telas grandes */
+@media (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+  html {
+    --mb-btn: 40px;
+    --mb-gap: 5px;
+    --mb-side: max(12px, env(safe-area-inset-left, 0px));
+    --mb-side-r: max(12px, env(safe-area-inset-right, 0px));
+    --mb-bar-h: calc(52px + env(safe-area-inset-bottom, 0px));
+  }
+  html .mode-switcher {
+    justify-content: center;
+    gap: 10px;
+    padding-top: 6px !important;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    border-radius: 18px 18px 0 0 !important;
+  }
+  html .mode-switcher .mode-btn { flex: 0 1 170px; font-size: 0.9rem !important; }
+  html .mode-switcher .mode-tool { border-radius: 12px !important; font-size: 15px !important; }
+  html .mode-switcher .mode-tool.mode-videogame,
+  html .mode-switcher .mode-tool.mode-progress { font-size: 18px !important; }
+  html .notes-dock { bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important; }
+  html .notes-dock .top-icon-button { border-radius: 12px !important; }
+}
+
+/* ---------------------------------------------------------
+   2. BOTÕES DE CIMA (celular em pé): uma linha só
+   --------------------------------------------------------- */
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
+  html #root .top-nav-buttons .top-nav-stack {
+    flex-direction: row !important;
+    gap: inherit;
+  }
+}
+
+/* ---------------------------------------------------------
+   3. MAIS LEVE (qualquer tela de toque)
+   O desfoque atrás de cartões e botões é refeito a cada quadro
+   enquanto a tela rola: no celular ele trava a rolagem. A barra de
+   baixo e as Configurações continuam com o efeito (é um só).
+   --------------------------------------------------------- */
+html.is-touch :is(
+    .skill-card,
+    .top-icon-button,
+    .xp-box,
+    .diamonds-box,
+    .hero-card,
+    .ms-card,
+    .fc-card,
+    .modal-window,
+    .modal-content,
+    .tb-wrap,
+    .cl-banner
+  ) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* atalhos de teclado dentro dos botões (Espaço, Enter…) não servem no toque */
+html.is-touch button kbd { display: none !important; }
+
+/* ---------------------------------------------------------
+   4. JANELAS ESPECÍFICAS NO CELULAR
+   --------------------------------------------------------- */
+@media (max-width: 760px) {
+  /* Quadro Digital: as ferramentas não encolhem (antes viravam ícones minúsculos);
+     a barra desliza de lado */
+  html .qd-toolbar { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  html .qd-toolbar::-webkit-scrollbar { display: none; }
+  html .qd-toolbar > * { flex: none; }
+  html .qd-toolbar .qd-tool { width: 40px; height: 40px; }
+  html .qd-bottom { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  html .qd-bottom .qd-tool { width: 38px; height: 38px; }
+}
+
+/* ---------------------------------------------------------
+   5. ALVOS DE TOQUE (qualquer tela de toque)
+   Botões que no PC são pequenos de propósito ficam fáceis de acertar
+   com o dedo, sem mudar o desenho.
+   --------------------------------------------------------- */
+html.is-touch #root .show-categories-trigger {
+  min-height: 36px;
+  padding: 8px 10px !important;
+  display: inline-flex;
+  align-items: center;
+}
+html.is-touch #root .gear-button { min-width: 38px; min-height: 38px; }
+html.is-touch #root .tasks-toggle-btn { min-height: 32px; padding-left: 12px; padding-right: 12px; }
+
+/* ---------------------------------------------------------
+   6. JANELAS NO CELULAR EM PÉ: "folha" que sobe de baixo
+   Largura toda, presa embaixo (perto do polegar), cantos de cima
+   arredondados e nunca maior que a tela. Antes cada janela tinha um
+   tamanho e uma posição (algumas começavam no meio da tela, com a
+   página aparecendo em volta). O Pomodoro continua como está.
+   --------------------------------------------------------- */
+@media (max-width: 760px) {
+  html .modal-backdrop:has(> .modal-window:not(.full-screen-edit):not(.pomodoro-modal-window)) {
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 0 0 !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+    /* fundo escurecido: deixa claro que a página atrás está "pausada" */
+    background: rgba(2, 6, 12, 0.55) !important;
+  }
+  html .modal-backdrop > .modal-window:not(.full-screen-edit):not(.pomodoro-modal-window) {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    max-height: calc(100dvh - 8px - env(safe-area-inset-top, 0px)) !important;
+    border-radius: 20px 20px 0 0 !important;
+    border-bottom: 0 !important;
+    padding-bottom: calc(0.9rem + env(safe-area-inset-bottom, 0px)) !important;
+    animation: mb-sheet-in 0.22s ease-out;
+  }
+  @keyframes mb-sheet-in {
+    from { transform: translateY(24px); opacity: 0.6; }
+    to { transform: none; opacity: 1; }
+  }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  html .modal-backdrop > .modal-window { animation: none !important; }
+}
+
+/* Organizador: abas, setas e fechar do tamanho do dedo */
+html.is-touch .og-root .og-tabs > button { min-height: 38px; min-width: 42px; }
+html.is-touch .og-root .og-top .nr-window-close { min-width: 38px; min-height: 38px; }
+html.is-touch .og-root .og-nav > button { min-height: 36px; min-width: 36px; }
+@media (max-width: 760px) {
+  html .og-store-empty .og-row { flex-wrap: wrap; justify-content: center; }
+}
+
+/* Planilha no celular/tablet: as colunas ficam com a largura delas e a grade
+   desliza de lado (antes as 26 colunas eram espremidas na tela, ~18px cada) */
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+  html .pl-table { width: max-content; }
+  html .pl-table th, html .pl-table td { height: 32px; }
+}
+
+/* Mais leve com muitas habilidades: o celular só desenha os cartões que estão
+   na tela (os de fora são pulados até você rolar até eles) */
+html.is-touch #root .skills-panel .skill-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
+}

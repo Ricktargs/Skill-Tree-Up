@@ -9,6 +9,7 @@
 // Shift + arrastar no vazio: selecionar vários
 // =========================================================
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { IS_TOUCH } from '../../shared/touch.js';
 import { useActiveProfileId } from '../../shared/activeProfile.js';
 import WindowSizes from '../../shared/WindowSizes.jsx';
 import { newChart, renderChart } from '../../shared/charts/chartCore.js';
@@ -2064,7 +2065,7 @@ export default function QuadroDigital() {
         {items.length === 0 && !draft && (
           <div className="qd-empty">
             <b>Quadro Digital</b>
-            <span>Escolha uma ferramenta na barra e comece. Duplo clique escreve. Arraste o vazio para andar, rodinha para zoom.</span>
+            <span>{IS_TOUCH ? 'Escolha uma ferramenta na barra de baixo e comece. Toque duas vezes para escrever. Arraste com a mão ✋ para andar e use dois dedos para o zoom.' : 'Escolha uma ferramenta na barra e comece. Duplo clique escreve. Arraste o vazio para andar, rodinha para zoom.'}</span>
           </div>
         )}
       </div>

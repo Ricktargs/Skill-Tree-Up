@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { IS_TOUCH } from '../shared/touch.js';
 import { ask } from '../shared/Dialog.jsx';
 import { createPortal } from 'react-dom';
 import './Flashcards.css';
@@ -2205,7 +2206,7 @@ function StudySession({ fc, deck, skill, queue: initialQueue, color, click, onEx
             <small>{tx('Pergunta')}</small>
             <FaceMedia card={card} side="front" active={!flipped} />
             <span className="fc-face-text">{card.front}</span>
-            <em>{tx('Clique ou aperte Espaço para ver a resposta')}</em>
+            <em>{IS_TOUCH ? tx('Toque para ver a resposta') : tx('Clique ou aperte Espaço para ver a resposta')}</em>
           </span>
           <span className="fc-face back">
             <small>{tx('Resposta')}</small>
