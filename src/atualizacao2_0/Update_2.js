@@ -17,6 +17,7 @@ const DEFAULT_PRESETS = [
   { id: 'longBreak', name: 'Pausa Longa', hours: 0, minutes: 15, seconds: 0 }
 ];
 
+import { getAudio } from '../modes/arvore/lib/sound.js';
 const readJSON = (key, fallback) => {
   try {
     const raw = localStorage.getItem(key);
@@ -39,7 +40,15 @@ const secondsLeft = (endAt) => Math.max(0, Math.ceil((endAt - Date.now()) / 1000
 // Um único AudioContext reaproveitado por todos os alarmes.
 // Antes, cada bipe criava um contexto novo que nunca era fechado (vazamento de memória).
 let sharedAudioCtx = null;
+// alarmes saem pelo canal de alarme do mixer do programa (com limitador: não estoura)
+let alarmOut = null;
 function getAudioContext() {
+  const mixed = getAudio();
+  if (mixed) {
+    alarmOut = mixed.alarmBus;
+    if (mixed.ctx.state === 'suspended') mixed.ctx.resume().catch(() => {});
+    return mixed.ctx;
+  }
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return null;
   if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
@@ -82,7 +91,7 @@ function playNotes(ctx, start, notes, type = 'sine', baseGain = 0.25) {
     gain.gain.linearRampToValueAtTime(baseGain * gainMul, t + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(alarmOut || ctx.destination);
     osc.start(t);
     osc.stop(t + dur + 0.02);
   });
@@ -159,7 +168,7 @@ export function playWebAudioAlarm(soundOption = 'clock') {
         gain.gain.setValueAtTime(0.001, now + delay + 0.05);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(alarmOut || ctx.destination);
 
         osc.start(now + delay);
         osc.stop(now + delay + 0.05);
@@ -176,7 +185,7 @@ export function playWebAudioAlarm(soundOption = 'clock') {
         gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.16);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(alarmOut || ctx.destination);
 
         osc.start(now + delay);
         osc.stop(now + delay + 0.16);
@@ -192,7 +201,7 @@ export function playWebAudioAlarm(soundOption = 'clock') {
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(alarmOut || ctx.destination);
 
         osc.start(now);
         osc.stop(now + 1.2);
@@ -208,7 +217,7 @@ export function playWebAudioAlarm(soundOption = 'clock') {
         gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.08);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(alarmOut || ctx.destination);
 
         osc.start(now + idx * 0.08);
         osc.stop(now + idx * 0.08 + 0.08);

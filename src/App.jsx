@@ -37,7 +37,7 @@ import { useProfileStoredState, applyBackupExtras, restoreFullStorage, lastResto
 import { flushImageStore } from './shared/imageStore.js';
 import { setOrganizadorOpen, toggleOrganizador } from './shared/organizadorPanel.js';
 import { toggleQuadro } from './shared/quadroPanel.js';
-import { sfx } from './modes/arvore/lib/sound.js';
+import { sfx, uiSound } from './modes/arvore/lib/sound.js';
 import HackCoins from './shared/HackCoins.jsx';
 import { HackMenu } from './atualizacao2_0/HackMenu.jsx';
 import { createPortal } from 'react-dom';
@@ -129,65 +129,9 @@ function closeTopmostWindow() {
 
 const LEVEL_PRESETS = [5, 10, 15, 20, 25, 30, 40, 50, 80, 100];
 
-const playSound = (type) => {
-  // mesmo som duas vezes quase juntas (ex.: Esc + o ✕ que o Esc aperta): toca uma só
-  try {
-    const now = Date.now();
-    const last = window.__orbeLastSound || {};
-    if (last.type === type && now - last.at < 120) return;
-    window.__orbeLastSound = { type, at: now };
-  } catch {
-    /* sem window */
-  }
-  try {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) return;
-    const ctx = new AudioContext();
-
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    const now = ctx.currentTime;
-
-    if (type === 'click') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(550, now);
-      osc.frequency.exponentialRampToValueAtTime(350, now + 0.04);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-      osc.start(now);
-      osc.stop(now + 0.04);
-    } else if (type === 'train') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.setValueAtTime(554.37, now + 0.07);
-      osc.frequency.setValueAtTime(659.25, now + 0.14);
-      osc.frequency.setValueAtTime(880, now + 0.21);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      osc.start(now);
-      osc.stop(now + 0.35);
-    } else if (type === 'delete') {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(180, now);
-      osc.frequency.exponentialRampToValueAtTime(60, now + 0.15);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-      osc.start(now);
-      osc.stop(now + 0.15);
-    } else if (type === 'error') {
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(130, now);
-      osc.frequency.setValueAtTime(95, now + 0.08);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-      osc.start(now);
-      osc.stop(now + 0.18);
-    }
-  } catch (e) {}
-};
+// Sons da interface: agora passam pelo mixer do programa (volume, liga/desliga,
+// limitador e no tom da música). Antes cada som criava um áudio novo, sem volume.
+const playSound = (type) => uiSound(type);
 
 const getRankTitle = (lvl) => {
   if (lvl < 40) return 'Aprendiz I';

@@ -683,3 +683,14 @@ html[data-ui-dark='false'] .pw-secret { background: rgba(0, 0, 0, 0.06); }
 .st-data-cloud > .cl-card .st-backup-text small:not(.cl-state) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .st-data-more-btn { flex: none; }
 .st-data-more-btn.on { background: rgba(255, 255, 255, 0.1); }
+/* 🎵 escolha da música */
+.st-tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 2px 0 10px; }
+.st-track { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--st-border); border-radius: 12px; background: rgba(255, 255, 255, 0.03); color: inherit; text-align: left; cursor: pointer; }
+.st-track span { grid-row: 1 / 3; font-size: 1.5rem; }
+.st-track b { font-size: 0.88rem; }
+.st-track small { font-size: 0.7rem; color: #94a3b8; line-height: 1.3; }
+.st-track:hover { border-color: color-mix(in srgb, var(--st-accent) 50%, var(--st-border)); }
+.st-track.on { border-color: var(--st-accent); background: color-mix(in srgb, var(--st-accent) 14%, transparent); }
+.st-sound-btns { display: flex; gap: 6px; }
+.st-sound-btns .st-btn { padding: 0 10px; }
+@media (max-width: 560px) { .st-tracks { grid-template-columns: minmax(0, 1fr); } }

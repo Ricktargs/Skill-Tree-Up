@@ -514,7 +514,7 @@ async function cleanOrphans(token, files, remote, meta) {
 }
 
 // ---------- sincronizar ----------
-const deviceName = () => `${cloudPlatform() === 'desktop' ? 'PC' : 'Site'}${navigator.userAgent.includes('Android') ? ' (Android)' : navigator.userAgent.includes('iPhone') ? ' (iPhone)' : ''}`;
+const deviceName = () => `${cloudPlatform() === 'desktop' ? 'PC' : cloudPlatform() === 'android' ? 'Celular' : 'Site'}${navigator.userAgent.includes('Android') ? ' (Android)' : navigator.userAgent.includes('iPhone') ? ' (iPhone)' : ''}`;
 let running = null;
 let again = false;
 

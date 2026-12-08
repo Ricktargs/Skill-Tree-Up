@@ -7,6 +7,7 @@ import { useMode, MODES, setMode } from '../modes/modeState.js';
 import { useUiTheme, setDark, setStyle, setPadraoAccent, PADRAO_ACCENTS } from '../shared/uiTheme.js';
 import { useModeActions } from '../shared/modeBridge.js';
 import { useSoundSettings, setSoundSettings, sfx } from '../modes/arvore/lib/sound.js';
+import { TRACKS } from '../modes/arvore/lib/music.js';
 import { isDesktopApp, useDesktopSettings } from '../shared/desktop.js';
 import { APP_VERSION, DOWNLOADS, IS_IOS_HOME, PLATFORM, PLATFORM_LABEL, RELEASES_PAGE, checkForUpdate, downloadFor, hasUpdate, installUpdate, openDownload, useUpdate, visitorSystem } from '../shared/updater.js';
 import { startTutorial } from '../shared/tutorial.js';
@@ -235,7 +236,7 @@ export function SettingsModal({
   const summary = {
     aparencia: `${ui.style === 'padrao' ? tx('Padrão') : tx('Gameficado')} · ${ui.dark ? tx('Noturno') : tx('Claro')}`,
     idioma: (LANGUAGES.find((l) => l.code === lang) || {}).native || lang,
-    som: sound.enabled ? `${tx('Ligado')} · ${Math.round((sound.volume || 0) * 100)}%` : tx('Desligado'),
+    som: `${sound.ambient ? `${(TRACKS.find((t) => t.id === sound.music) || TRACKS[0]).icon} ${tx((TRACKS.find((t) => t.id === sound.music) || TRACKS[0]).name)}` : tx('Sem música')} · ${Math.round((sound.volume || 0) * 100)}%`,
     habilidades: linkSkillsByCategory ? tx('Interligadas por categoria') : tx('Ordem manual'),
     santuario: mode === 'arvore' ? tx('Crescimento e restauração') : tx('Abre o Santuário'),
     neuronios: [nrView.tagNodes ? tx('Tags no mapa') : null, nrView.hideOrphans ? tx('Só ligados') : null].filter(Boolean).join(' · ') || tx('Mapa completo'),
@@ -400,36 +401,71 @@ export function SettingsModal({
           ))}
         </div>
       );
-    if (id === 'som')
+    if (id === 'som') {
+      const slider = (label, keyName, disabled = false) => (
+        <div className="st-row">
+          <div className="st-row-text">
+            <strong>{label}</strong>
+            <span>{Math.round((sound[keyName] ?? 0) * 100)}%</span>
+          </div>
+          <input className="st-range" type="range" min="0" max="1" step="0.05" value={sound[keyName] ?? 0} disabled={disabled} onChange={(e) => setSoundSettings({ [keyName]: Number(e.target.value) })} />
+        </div>
+      );
       return (
         <>
+          {slider(tx('Volume geral'), 'volume')}
+          <Toggle title={tx('Música')} desc={tx('Música de fundo, gerada ao vivo (nunca repete igual)')} checked={sound.ambient} onChange={(v) => setSoundSettings({ ambient: v })} />
+          <div className="st-tracks">
+            {TRACKS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`st-track ${sound.music === t.id ? 'on' : ''}`}
+                onClick={() => {
+                  setSoundSettings({ music: t.id, ambient: true });
+                  setTimeout(() => sfx.play('ui'), 50);
+                }}
+              >
+                <span>{t.icon}</span>
+                <b>{tx(t.name)}</b>
+                <small>{tx(t.desc)}</small>
+              </button>
+            ))}
+          </div>
+          {slider(tx('Volume da música'), 'musicVolume', !sound.ambient)}
           <Toggle
             title={tx('Efeitos sonoros')}
-            desc={tx('Sons ao criar galhos, notas e pastas')}
+            desc={tx('Cliques, conquistas e ações (sempre no tom da música)')}
             checked={sound.enabled}
             onChange={(v) => {
               setSoundSettings({ enabled: v });
-              if (v) sfx.play('grow');
+              if (v) sfx.play('success');
             }}
           />
-          <Toggle title={tx('Som ambiente')} desc={tx('Vento e pássaros')} checked={sound.ambient} onChange={(v) => setSoundSettings({ ambient: v })} />
-          <div className="st-row">
-            <div className="st-row-text">
-              <strong>{tx('Volume')}</strong>
+          {slider(tx('Volume dos efeitos'), 'sfxVolume', !sound.enabled)}
+          {sound.enabled && (
+            <div className="st-row st-sound-test">
+              <div className="st-row-text">
+                <strong>{tx('Testar')}</strong>
+              </div>
+              <div className="st-sound-btns">
+                {[
+                  ['ui', '🖱️'],
+                  ['success', '⭐'],
+                  ['save', '🔔'],
+                  ['remove', '🗑️'],
+                  ['error', '⚠️']
+                ].map(([n, ic]) => (
+                  <button key={n} type="button" className="st-btn" onClick={() => sfx.play(n)} title={n}>
+                    {ic}
+                  </button>
+                ))}
+              </div>
             </div>
-            <input
-              className="st-range"
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={sound.volume}
-              disabled={!sound.enabled}
-              onChange={(e) => setSoundSettings({ volume: Number(e.target.value) })}
-            />
-          </div>
+          )}
         </>
       );
+    }
     if (id === 'habilidades')
       return (
         <>

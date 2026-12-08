@@ -45,7 +45,25 @@ const isNative = () => {
   return Boolean(cap && cap.isNativePlatform && cap.isNativePlatform());
 };
 export const cloudPlatform = () => (desktopCloud() ? 'desktop' : isNative() ? 'android' : 'web');
-export const cloudSupported = () => cloudPlatform() !== 'android';
+// celular: login nativo do Google (plugin GoogleDriveAuth, dentro do APK)
+const androidAuth = () => (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GoogleDriveAuth) || null;
+export const cloudSupported = () => cloudPlatform() !== 'android' || Boolean(androidAuth());
+// a chave do Google dura ~1 h; guarda por 50 min e pede outra em silêncio
+const saveAndroidToken = (t) => {
+  localStorage.setItem(TOKEN_KEY, JSON.stringify({ t, exp: Date.now() + 50 * 60000 }));
+  return t;
+};
+const androidToken = async (interactive) => {
+  const a = androidAuth();
+  try {
+    const r = await a.authorize({ interactive: false, scope: GOOGLE_SCOPE });
+    return saveAndroidToken(r.accessToken);
+  } catch (e) {
+    if (!interactive) return null;
+    const r = await a.authorize({ interactive: true, scope: GOOGLE_SCOPE });
+    return saveAndroidToken(r.accessToken);
+  }
+};
 
 const readJson = (k) => {
   try {
@@ -176,7 +194,15 @@ export async function cloudSignIn() {
     if (!r || !r.ok) throw new Error((r && r.error) || 'Não deu para entrar no Google.');
     return r.token;
   }
-  if (!cloudSupported()) throw new Error('No app do celular a nuvem ainda não está disponível. Use o site.');
+  if (!cloudSupported()) throw new Error('Este app do celular está desatualizado: atualize para usar a nuvem.');
+  if (cloudPlatform() === 'android') {
+    try {
+      const r = await androidAuth().authorize({ interactive: true, scope: GOOGLE_SCOPE });
+      return saveAndroidToken(r.accessToken);
+    } catch (e) {
+      throw new Error(/cancel/i.test(String(e && (e.code || e.message))) ? 'Login cancelado.' : `Não deu para entrar no Google. ${(e && e.message) || ''}`.trim());
+    }
+  }
   if (serverOk && codeClient) {
     // login "de vez": o Google devolve um código, a função da Vercel troca pela chave de renovação
     return new Promise((resolve, reject) => {
@@ -205,6 +231,7 @@ export async function cloudToken({ interactive = false } = {}) {
   if (!cloudSupported()) return null;
   const t = webStoredToken();
   if (t) return t;
+  if (cloudPlatform() === 'android') return androidToken(interactive);
   const r = await webRefresh();
   if (r || !interactive) return r;
   // função da Vercel ativa: aproveita o clique para passar a ficar conectado de vez
@@ -215,13 +242,16 @@ export async function cloudToken({ interactive = false } = {}) {
     });
   return webRequest('');
 }
-export const cloudHasFreshToken = () => (desktopCloud() ? true : Boolean(webStoredToken() || localStorage.getItem(REFRESH_KEY)));
+export const cloudHasFreshToken = () => (desktopCloud() || (cloudPlatform() === 'android' && androidAuth()) ? true : Boolean(webStoredToken() || localStorage.getItem(REFRESH_KEY)));
 
 export async function cloudSignOut() {
   const d = desktopCloud();
   try {
     if (d) await d.signOut();
-    else {
+    else if (cloudPlatform() === 'android') {
+      const t = webStoredToken();
+      if (t) await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(t)}`, { method: 'POST', mode: 'no-cors' }).catch(() => {});
+    } else {
       const t = webStoredToken();
       if (t && window.google && window.google.accounts) window.google.accounts.oauth2.revoke(t, () => {});
     }

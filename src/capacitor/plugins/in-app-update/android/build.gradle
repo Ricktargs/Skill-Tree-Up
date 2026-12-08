@@ -52,4 +52,6 @@ dependencies {
     implementation project(':capacitor-android')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.core:core:$androidxCoreVersion"
+    // ☁️ login do Google (API de autorização) para a nuvem no Drive
+    implementation "com.google.android.gms:play-services-auth:21.3.0"
 }

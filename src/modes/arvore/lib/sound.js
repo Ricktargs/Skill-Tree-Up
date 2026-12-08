@@ -1,13 +1,19 @@
 /* =========================================================
-   SOM — tudo sintetizado com Web Audio (sem arquivos externos)
-   - Efeitos curtos para as ações (galho, folha, papel, sino...)
-   - Ambiente opcional: vento suave + pássaros ocasionais
+   SOM DO ORBE-G — um mixer só para o programa inteiro (Web Audio)
+   Canais:  🎵 música · 🔊 efeitos · ⏰ alarmes
+            música + efeitos → volume geral → limitador → caixas de som
+   - O limitador no fim nunca deixa estourar (mesmo com tudo junto).
+   - Quando um efeito toca, a música abaixa um pouquinho e volta (não brigam).
+   - Os efeitos melódicos usam o TOM da música que está tocando: sempre afinados.
+   - Músicas geradas ao vivo: ver music.js (Floresta, Lo-fi, Aventura, Noite).
 ========================================================= */
 import { useSyncExternalStore } from "react";
+import { scaleNote, midiHz, startMusic, trackById } from "./music.js";
 
 const KEY = "eu-sou-arvore-sound";
 // Todos os sons (efeitos e ambiente) vêm ligados de padrão
-const DEFAULTS = { enabled: true, ambient: true, volume: 0.45 };
+// ambient = música ligada · music = qual música · musicVolume/sfxVolume = canais
+const DEFAULTS = { enabled: true, ambient: true, volume: 0.45, music: "forest", musicVolume: 0.5, sfxVolume: 0.8 };
 
 function loadSettings() {
   try {
@@ -46,21 +52,50 @@ let settings = loadSettings();
 const listeners = new Set();
 
 let ctx = null;
-let master = null;
+let master = null; // volume geral
+let sfxBus = null; // efeitos
+let sfxOut = null; // nível do efeito que está tocando agora (ver sfx.play)
+let musicBus = null; // música (volume da música)
+let musicDuck = null; // abaixa a música quando um efeito toca
+let alarmBus = null; // alarmes do Pomodoro (ignoram o "efeitos desligados")
 let noiseBuffer = null;
 let ambient = null;
 
+const gainNode = (c, v) => {
+  const g = c.createGain();
+  g.gain.value = v;
+  return g;
+};
 function getCtx() {
   if (ctx) return ctx;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   ctx = new AC();
-  const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -18;
-  comp.ratio.value = 4;
-  master = ctx.createGain();
-  master.gain.value = settings.volume;
-  master.connect(comp).connect(ctx.destination);
+  // limitador final: segura os picos (nada estoura) sem achatar o som baixo
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -9;
+  limiter.knee.value = 4;
+  limiter.ratio.value = 16;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.18;
+  const out = gainNode(ctx, 0.92);
+  limiter.connect(out).connect(ctx.destination);
+  master = gainNode(ctx, settings.volume);
+  master.connect(limiter);
+  sfxBus = gainNode(ctx, settings.sfxVolume);
+  sfxBus.connect(master);
+  // a música passa por uma "cola" (compressão leve) para ficar com volume constante
+  const glue = ctx.createDynamicsCompressor();
+  glue.threshold.value = -26;
+  glue.knee.value = 10;
+  glue.ratio.value = 3;
+  glue.attack.value = 0.02;
+  glue.release.value = 0.4;
+  musicBus = gainNode(ctx, settings.musicVolume);
+  musicDuck = gainNode(ctx, 1);
+  musicBus.connect(musicDuck).connect(glue).connect(master);
+  alarmBus = gainNode(ctx, 0.85);
+  alarmBus.connect(limiter);
 
   const len = ctx.sampleRate * 2;
   noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -77,7 +112,7 @@ function ready() {
 }
 
 /* ---------------- blocos de síntese ---------------- */
-function tone(c, { freq, to, type = "sine", start = 0, attack = 0.005, decay = 0.3, gain = 0.2, pan = 0 }) {
+function tone(c, { freq, to, type = "sine", start = 0, attack = 0.005, decay = 0.3, gain = 0.2, pan = 0, bus = null }) {
   const t = c.currentTime + start;
   const osc = c.createOscillator();
   const g = c.createGain();
@@ -95,12 +130,12 @@ function tone(c, { freq, to, type = "sine", start = 0, attack = 0.005, decay = 0
     out = p;
   }
   osc.connect(g);
-  out.connect(master);
+  out.connect(bus || sfxOut || sfxBus);
   osc.start(t);
   osc.stop(t + attack + decay + 0.05);
 }
 
-function noise(c, { start = 0, attack = 0.01, decay = 0.2, gain = 0.15, type = "bandpass", freq = 2000, to, q = 1 }) {
+function noise(c, { start = 0, attack = 0.01, decay = 0.2, gain = 0.15, type = "bandpass", freq = 2000, to, q = 1, bus = null }) {
   const t = c.currentTime + start;
   const src = c.createBufferSource();
   src.buffer = noiseBuffer;
@@ -114,15 +149,42 @@ function noise(c, { start = 0, attack = 0.01, decay = 0.2, gain = 0.15, type = "
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(bus || sfxOut || sfxBus);
   const offset = Math.random() * 1.5;
   src.start(t, offset);
   src.stop(t + attack + decay + 0.05);
 }
 
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+// nota do tom da música atual (grau da escala, oitava): os efeitos ficam afinados com ela
+const key = (degree, octave = 0) => midiHz(scaleNote(trackById(settings.music), degree, octave));
 
 const SOUNDS = {
+  /* ---------- interface (o programa inteiro) ---------- */
+  /* clique: "toc" curtinho e macio */
+  ui(c) {
+    tone(c, { freq: key(4, 1), type: "sine", attack: 0.002, decay: 0.045, gain: 0.07 });
+    noise(c, { type: "bandpass", freq: 2600, q: 2.5, attack: 0.001, decay: 0.018, gain: 0.025 });
+  },
+  /* sucesso / subir nível / concluir: arpejo subindo no tom da música */
+  success(c) {
+    [0, 2, 4, 7].forEach((d, i) => {
+      tone(c, { freq: key(d, 1), type: "triangle", start: i * 0.065, attack: 0.004, decay: 0.42, gain: 0.075, pan: (i - 1.5) * 0.2 });
+      tone(c, { freq: key(d, 2), type: "sine", start: i * 0.065, attack: 0.003, decay: 0.2, gain: 0.018 });
+    });
+  },
+  /* tirar / excluir: baque macio e grave */
+  remove(c) {
+    tone(c, { freq: key(0, -1), to: key(0, -2), type: "sine", attack: 0.003, decay: 0.22, gain: 0.16 });
+    noise(c, { type: "lowpass", freq: 700, to: 180, attack: 0.003, decay: 0.12, gain: 0.07 });
+  },
+  /* erro: duas notas descendo, sem agredir */
+  error(c) {
+    tone(c, { freq: key(1, 0), type: "square", attack: 0.004, decay: 0.12, gain: 0.03 });
+    tone(c, { freq: key(0, 0) * 0.94, type: "square", start: 0.11, attack: 0.004, decay: 0.2, gain: 0.03 });
+    tone(c, { freq: key(0, -1), type: "sine", start: 0.11, attack: 0.004, decay: 0.22, gain: 0.06 });
+  },
+
   /* toque de madeira ao clicar num galho */
   branch(c) {
     tone(c, { freq: 220, to: 140, type: "sine", decay: 0.16, gain: 0.35 });
@@ -144,15 +206,15 @@ const SOUNDS = {
   },
   /* sino suave (salvar) */
   save(c) {
-    tone(c, { freq: 659.25, type: "triangle", decay: 0.9, gain: 0.12 });
-    tone(c, { freq: 987.77, type: "sine", start: 0.08, decay: 1.1, gain: 0.09 });
-    tone(c, { freq: 1975.5, type: "sine", start: 0.08, decay: 0.5, gain: 0.02 });
+    tone(c, { freq: key(2, 1), type: "triangle", decay: 0.9, gain: 0.1 });
+    tone(c, { freq: key(4, 1), type: "sine", start: 0.08, decay: 1.1, gain: 0.08 });
+    tone(c, { freq: key(4, 2), type: "sine", start: 0.08, decay: 0.5, gain: 0.018 });
   },
   /* crescimento: arpejo pentatônico (ganhar pontos) */
   grow(c) {
     const base = Math.floor(Math.random() * 2);
     [0, 2, 4].forEach((n, i) => {
-      tone(c, { freq: PENTA[base + n], type: "triangle", start: i * 0.07, decay: 0.7, gain: 0.09, pan: (i - 1) * 0.3 });
+      tone(c, { freq: key(base + n, 1), type: "triangle", start: i * 0.07, decay: 0.7, gain: 0.08, pan: (i - 1) * 0.3 });
     });
     noise(c, { start: 0.05, freq: 6000, q: 2, decay: 0.25, gain: 0.02 });
   },
@@ -285,14 +347,12 @@ function chirp(c) {
   const base = 2400 + Math.random() * 1400;
   const n = 2 + Math.floor(Math.random() * 4);
   for (let i = 0; i < n; i++) {
-    tone(c, { freq: base, to: base * (1.25 + Math.random() * 0.3), start: i * (0.09 + Math.random() * 0.05), attack: 0.01, decay: 0.07, gain: 0.025, pan });
+    tone(c, { freq: base, to: base * (1.25 + Math.random() * 0.3), start: i * (0.09 + Math.random() * 0.05), attack: 0.01, decay: 0.07, gain: 0.022, pan, bus: musicBus });
   }
 }
 
-function startAmbient() {
-  if (away) return;
-  const c = ready();
-  if (!c || ambient) return;
+// 🌲 camada de natureza (vento + pássaros): toca junto com a música Floresta
+function startNature(c) {
   const src = c.createBufferSource();
   src.buffer = noiseBuffer;
   src.loop = true;
@@ -302,7 +362,7 @@ function startAmbient() {
   filter.Q.value = 0.6;
   const gain = c.createGain();
   gain.gain.setValueAtTime(0.0001, c.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.06, c.currentTime + 3);
+  gain.gain.exponentialRampToValueAtTime(0.05, c.currentTime + 3);
 
   // rajadas de vento: LFOs lentos no filtro e no volume
   const lfo = c.createOscillator();
@@ -316,7 +376,7 @@ function startAmbient() {
   lfo2Gain.gain.value = 0.025;
   lfo2.connect(lfo2Gain).connect(gain.gain);
 
-  src.connect(filter).connect(gain).connect(master);
+  src.connect(filter).connect(gain).connect(musicBus);
   src.start();
   lfo.start();
   lfo2.start();
@@ -324,13 +384,13 @@ function startAmbient() {
   let birdTimer = null;
   const scheduleBird = () => {
     birdTimer = setTimeout(() => {
-      if (ambient && c.state === "running") chirp(c);
+      if (c.state === "running") chirp(c);
       scheduleBird();
     }, 5000 + Math.random() * 11000);
   };
   scheduleBird();
 
-  ambient = {
+  return {
     stop() {
       clearTimeout(birdTimer);
       const t = c.currentTime;
@@ -338,6 +398,21 @@ function startAmbient() {
       gain.gain.setValueAtTime(gain.gain.value || 0.05, t);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 1);
       [src, lfo, lfo2].forEach((n) => n.stop(t + 1.1));
+    },
+  };
+}
+
+function startAmbient() {
+  if (away) return;
+  const c = ready();
+  if (!c || ambient) return;
+  const music = startMusic(c, musicBus, settings.music, noiseBuffer);
+  const nature = music.track.id === "forest" ? startNature(c) : null;
+  ambient = {
+    id: music.track.id,
+    stop() {
+      music.stop(1);
+      if (nature) nature.stop();
     },
   };
 }
@@ -355,7 +430,7 @@ function bindFirstGesture() {
   const onGesture = () => {
     window.removeEventListener("pointerdown", onGesture, true);
     window.removeEventListener("keydown", onGesture, true);
-    if (settings.enabled && settings.ambient) startAmbient();
+    if (settings.ambient) startAmbient();
   };
   window.addEventListener("pointerdown", onGesture, true);
   window.addEventListener("keydown", onGesture, true);
@@ -368,7 +443,7 @@ let away = false;
 function setAway(v) {
   away = v;
   if (away) stopAmbient();
-  else if (settings.enabled && settings.ambient && ctx) startAmbient();
+  else if (settings.ambient && ctx) startAmbient();
 }
 if (typeof window !== "undefined") {
   const desk = window.orbeDesktop;
@@ -378,6 +453,24 @@ if (typeof window !== "undefined") {
     document.addEventListener("visibilitychange", () => setAway(document.hidden));
   }
 }
+
+// a música abaixa ~35% por um instante quando um efeito toca, e volta sozinha
+function duck(c) {
+  if (!musicDuck) return;
+  const t = c.currentTime;
+  musicDuck.gain.cancelScheduledValues(t);
+  musicDuck.gain.setTargetAtTime(0.65, t, 0.015);
+  musicDuck.gain.setTargetAtTime(1, t + 0.12, 0.18);
+}
+
+/* Níveis medidos (pico na saída): música fica em ~-31 dB RMS / -20 dB de pico;
+   os efeitos ficam entre -22 e -16 dB de pico, os da interface mais discretos. */
+const SFX_GAIN = 2.4;
+const SFX_LEVEL = {
+  ui: 1.05, tick: 1.1, close: 1.4, rustle: 1.5,
+  branch: 0.4, delete: 0.5, fall: 0.5, crack: 0.76, chop: 0.83, remove: 0.73,
+  door: 3, land: 3.7, reel: 4, swing: 2.4, dig: 2.2, coin: 2.6, jump: 2.1, water: 2.1, eat: 2,
+};
 
 /* ---------------- API pública ---------------- */
 export const sfx = {
@@ -393,12 +486,36 @@ export const sfx = {
     if (!fn) return;
     try {
       const c = ready();
-      if (c) fn(c);
+      if (c) {
+        // cada efeito sai num nível medido para ficar acima da música sem estourar
+        const trim = gainNode(c, SFX_GAIN * (SFX_LEVEL[name] || 1));
+        trim.connect(sfxBus);
+        sfxOut = trim;
+        try {
+          fn(c);
+        } finally {
+          sfxOut = null;
+        }
+        setTimeout(() => trim.disconnect(), 6000);
+        duck(c);
+      }
     } catch {
       /* áudio indisponível: ignora */
     }
   },
 };
+
+/** Sons da interface do programa inteiro (antes cada um criava o próprio áudio, sem volume) */
+const UI_MAP = { click: "ui", train: "success", delete: "remove", error: "error", drop: "drop", tick: "tick" };
+export function uiSound(type) {
+  sfx.play(UI_MAP[type] || type);
+}
+
+/** Para outras partes do programa usarem o mesmo áudio (alarmes, abertura) */
+export function getAudio() {
+  const c = ready();
+  return c ? { ctx: c, alarmBus, sfxBus, master } : null;
+}
 
 export function getSoundSettings() {
   return settings;
@@ -411,8 +528,14 @@ export function setSoundSettings(patch) {
   } catch {
     /* ignore */
   }
-  if (master && ctx) master.gain.setTargetAtTime(settings.volume, ctx.currentTime, 0.05);
-  if (settings.enabled && settings.ambient) startAmbient();
+  if (master && ctx) {
+    master.gain.setTargetAtTime(settings.volume, ctx.currentTime, 0.05);
+    sfxBus.gain.setTargetAtTime(settings.sfxVolume, ctx.currentTime, 0.05);
+    musicBus.gain.setTargetAtTime(settings.musicVolume, ctx.currentTime, 0.05);
+  }
+  // trocou de música: a atual sai devagar e a nova entra
+  if (ambient && ambient.id !== settings.music) stopAmbient();
+  if (settings.ambient && !away) startAmbient();
   else stopAmbient();
   listeners.forEach((l) => l());
 }

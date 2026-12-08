@@ -88,7 +88,7 @@ export function CloudCard({ click = () => {} }) {
         <span className="st-backup-ico" aria-hidden="true">☁️</span>
         <div className="st-backup-text">
           <strong>Nuvem no Google Drive</strong>
-          <small>No app do celular ela chega numa próxima versão. Por enquanto, use pelo site (orbeskill.vercel.app) ou pelo app de PC.</small>
+          <small>Atualize o app do celular para usar a nuvem (ou use pelo site orbeskill.vercel.app).</small>
         </div>
       </div>
     );
@@ -99,7 +99,7 @@ export function CloudCard({ click = () => {} }) {
         <span className="st-backup-ico" aria-hidden="true">☁️</span>
         <div className="st-backup-text">
           <strong>Nuvem no Google Drive · grátis</strong>
-          <small>Seus dados ficam numa pasta escondida do seu próprio Drive e circulam sozinhos entre o PC e o site. Sobe só o que mudou; fotos e áudios vão uma vez só. Sem precisar fazer backup.</small>
+          <small>Seus dados ficam numa pasta escondida do seu próprio Drive e circulam sozinhos entre o PC, o celular e o site. Sobe só o que mudou; fotos e áudios vão uma vez só. Sem precisar fazer backup.</small>
         </div>
         <div className="st-backup-btns">
           <button type="button" className="st-btn primary" onClick={connect} disabled={Boolean(busy)}>
@@ -125,7 +125,7 @@ export function CloudCard({ click = () => {} }) {
       <div className="st-backup-text">
         <strong>Nuvem conectada</strong>
         <small>
-          {acc.email || 'Google Drive'} · {cloudPlatform() === 'desktop' ? 'este PC' : 'este navegador'}
+          {acc.email || 'Google Drive'} · {cloudPlatform() === 'desktop' ? 'este PC' : cloudPlatform() === 'android' ? 'este celular' : 'este navegador'}
         </small>
         <small className={`cl-state ${st.state}`}>{state}</small>
         {snaps && (
