@@ -16,7 +16,7 @@ import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import Pop from './Pop.jsx';
 import { BankLogo, BankLogoPicker } from './BankLogo.jsx';
 import { COLORS, todayKey, uid } from './store.js';
-import { cardUsedRaw, debtsOn, installmentTxs, splitAmount, shiftMonths, adjustBalance, availableOf, piggyBalance, piggyMoves, cardInvoices, chipBg, balanceOf, billActive, billDue, billPaidTx, cardOf, cardUsed, centsToInput, csvOfMonth, decodeSource, encodeSource, fmtBRL, inMonth, invoiceClose, invoiceDue, invoiceItems, invoiceOf, invoicePaid, invoiceTotal, invoicesDueIn, isCreditTx, monthTotals, parseMoney, spendByCat, totalBalance } from './money.js';
+import { cardUsedRaw, debtsOn, installmentTxs, splitAmount, shiftMonths, adjustPix, availableOf, piggyBalance, pixUntil, piggyMoves, cardInvoices, chipBg, balanceOf, billActive, billDue, billPaidTx, cardOf, cardUsed, centsToInput, csvOfMonth, decodeSource, encodeSource, fmtBRL, inMonth, invoiceClose, invoiceDue, invoiceItems, invoiceOf, invoicePaid, invoiceTotal, invoicesDueIn, isCreditTx, monthTotals, parseMoney, spendByCat, totalBalance } from './money.js';
 
 // foco no primeiro campo da janelinha (depois que ela aparece)
 const focusFirst = (el) => {
@@ -738,7 +738,7 @@ function BanksStrip({ money, setMoney, setPop, today }) {
       return { ...m, accounts: l };
     })
   );
-  const addBank = () => setMoney((m) => ({ ...m, accounts: [...m.accounts, { id: uid('a'), name: 'Novo banco', emoji: '🏦', color: COLORS[(m.accounts.length + 2) % COLORS.length], initial: 0 }] }));
+  const addBank = () => setMoney((m) => ({ ...m, accounts: [...m.accounts, { id: uid('a'), name: 'Novo banco', emoji: '🏦', color: COLORS[(m.accounts.length + 2) % COLORS.length], initial: 0, pixSplit: true }] }));
   const a = (e) => ({ x: e.clientX, y: e.clientY });
   return (
     <div className="og-banks-strip" {...drag.container}>
@@ -759,18 +759,14 @@ function BanksStrip({ money, setMoney, setPop, today }) {
                 ⚙
               </button>
             </div>
-            <small className="og-bank-lbl">Saldo atual (Pix / conta)</small>
-            <BalanceEdit value={v} onSave={(c) => setMoney((m) => adjustBalance(m, acc.id, c, today))} />
             {(() => {
               const saved = piggyBalance(money, acc.id);
               const piggies = acc.piggies || [];
               return (
                 <>
-                  {saved !== 0 && (
-                    <small className="og-bank-avail">
-                      Disponível <b>{fmtBRL(v - saved)}</b>
-                    </small>
-                  )}
+                  {/* Pix = dinheiro solto (igual ao app do banco); o cofrinho fica à parte */}
+                  <small className="og-bank-lbl">Saldo atual (Pix / conta)</small>
+                  <BalanceEdit value={v - saved} onSave={(c) => setMoney((m) => adjustPix(m, acc.id, c, today))} />
                   <button type="button" className={`og-bank-piggy ${piggies.length ? '' : 'empty'}`} onClick={(e) => setPop({ kind: 'piggy', anchor: a(e), accId: acc.id })} title="Cofrinho: dinheiro guardado neste banco">
                     <span className="og-piggy-head">
                       <span>🐷 Cofrinho</span>
@@ -793,7 +789,7 @@ function BanksStrip({ money, setMoney, setPop, today }) {
                       );
                     })}
                     {piggies.length > 3 && <small className="og-piggy-more">+{piggies.length - 3} cofrinhos</small>}
-                    {!piggies.length && <small className="og-piggy-more">Guarde dinheiro separado do disponível</small>}
+                    {!piggies.length && <small className="og-piggy-more">Guarde dinheiro separado do Pix</small>}
                   </button>
                 </>
               );
@@ -1473,7 +1469,7 @@ function AccountsEditor({ money, setMoney, onlyId, onRemoved }) {
         </div>
       ))}
       {!onlyId && (
-        <button type="button" className="og-btn og-add-cat" onClick={() => setMoney((m) => ({ ...m, accounts: [...m.accounts, { id: uid('a'), name: 'Novo banco', emoji: '🏦', color: COLORS[m.accounts.length % COLORS.length], initial: 0 }] }))}>
+        <button type="button" className="og-btn og-add-cat" onClick={() => setMoney((m) => ({ ...m, accounts: [...m.accounts, { id: uid('a'), name: 'Novo banco', emoji: '🏦', color: COLORS[m.accounts.length % COLORS.length], initial: 0, pixSplit: true }] }))}>
           ＋ Novo banco ou carteira
         </button>
       )}
@@ -1684,16 +1680,21 @@ const CHIP_COLORS = [
 const CARD_COLORS = ['#7950f2', '#ae3ec9', '#e64980', '#f03e3e', '#f76707', '#f59f00', '#37b24d', '#0ca678', '#1098ad', '#1c7ed6', '#4263eb', '#495057', '#212529'];
 
 function CardEditor({ money, card, isNew, onSave, onDelete }) {
-  const [f, setF] = useState({ last4: '', limit: 0, closeDay: 3, dueDay: 10, ...card, limitTxt: centsToInput(card.limit || 0), usedTxt: centsToInput(cardUsed(money, card)) });
+  // você dita o DISPONÍVEL agora (o que o app do banco mostra); o consumido é a conta
+  // limite − disponível. Depois, cada compra e cada pagamento de fatura refaz a conta sozinho.
+  const [f, setF] = useState(() => ({ last4: '', limit: 0, closeDay: 3, dueDay: 10, ...card, limitTxt: centsToInput(card.limit || 0), availTxt: card.limit ? centsToInput(Math.max(0, (card.limit || 0) - cardUsed(money, card))) || '0,00' : '' }));
   const set = (p) => setF((x) => ({ ...x, ...p }));
+  const limNow = parseMoney(f.limitTxt) || 0;
+  const availNow = parseMoney(f.availTxt);
+  const usedNow = limNow > 0 ? Math.max(0, limNow - (availNow == null ? limNow : Math.min(availNow, limNow))) : 0;
   const acc = money.accounts.find((a) => a.id === f.accountId);
   const ok = (f.name || '').trim() && f.accountId;
   const day = (v) => Math.min(31, Math.max(1, Number(v) || 1));
   const save = () => {
     if (!ok) return;
-    const { limitTxt, usedTxt, ...rest } = f;
-    // consumido ditado por você: guarda a diferença para o que as compras lançadas somam
-    const usedAdj = f.type === 'credit' ? (parseMoney(usedTxt) || 0) - cardUsedRaw(money, card) : 0;
+    const { limitTxt, availTxt: _avail, usedTxt: _used, ...rest } = f;
+    // consumido = limite − disponível: guarda a diferença para o que as compras lançadas somam
+    const usedAdj = f.type === 'credit' ? usedNow - cardUsedRaw(money, card) : 0;
     onSave({ ...rest, usedAdj, name: f.name.trim(), limit: parseMoney(limitTxt) || 0, closeDay: day(f.closeDay), dueDay: day(f.dueDay), last4: String(f.last4 || '').replace(/\D/g, '').slice(0, 4) });
   };
   return (
@@ -1757,24 +1758,26 @@ function CardEditor({ money, card, isNew, onSave, onDelete }) {
               <input inputMode="decimal" value={f.limitTxt} onChange={(e) => set({ limitTxt: e.target.value })} placeholder="0,00" />
             </label>
             <label>
-              <span className="og-lbl">Já consumido (R$)</span>
-              <input inputMode="decimal" value={f.usedTxt} onChange={(e) => set({ usedTxt: e.target.value })} placeholder="0,00" title="Quanto do limite já está usado agora (o que aparece no app do banco)" />
+              <span className="og-lbl">Disponível agora (R$)</span>
+              <input inputMode="decimal" value={f.availTxt} onChange={(e) => set({ availTxt: e.target.value })} placeholder={limNow ? centsToInput(limNow) : '0,00'} title="O limite disponível que aparece agora no app do banco — o consumido é calculado sozinho" />
             </label>
           </div>
-          {(parseMoney(f.limitTxt) || 0) > 0 && (
+          {limNow > 0 ? (
             <div className="og-card-limit">
               <span className="og-bar">
-                <i className="done" style={{ width: `${Math.min(100, ((parseMoney(f.usedTxt) || 0) / (parseMoney(f.limitTxt) || 1)) * 100)}%` }} />
+                <i className="done" style={{ width: `${Math.min(100, (usedNow / limNow) * 100)}%` }} />
               </span>
               <small>
-                Consumido {fmtBRL(parseMoney(f.usedTxt) || 0)} de {fmtBRL(parseMoney(f.limitTxt) || 0)} · disponível <b>{fmtBRL(Math.max(0, (parseMoney(f.limitTxt) || 0) - (parseMoney(f.usedTxt) || 0)))}</b>
+                Consumido (calculado) <b>{fmtBRL(usedNow)}</b> de {fmtBRL(limNow)} · disponível {fmtBRL(limNow - usedNow)}. Ao pagar a fatura, o consumido diminui sozinho.
               </small>
             </div>
+          ) : (
+            <small className="og-muted">Coloque o limite total para o app calcular o consumido.</small>
           )}
           {!isNew &&
             (() => {
-              const used = parseMoney(f.usedTxt) || 0;
-              const lim = parseMoney(f.limitTxt) || 0;
+              const used = usedNow;
+              const lim = limNow;
               const today = todayKey();
               const cardNow = { ...card, closeDay: day(f.closeDay), dueDay: day(f.dueDay) };
               const open = cardInvoices(money, cardNow, today).filter((x) => x.left > 0);
@@ -2147,8 +2150,15 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
     const diff = nv - pv;
     setValEdit(null);
     if (!pg || !diff) return;
-    if (diff > avail) return flash(`Para pôr mais ${fmtBRL(diff)} faltam ${fmtBRL(diff - Math.max(0, avail))} de disponível no ${acc.name}. Corrija o saldo do banco primeiro.`);
-    setMoney((m) => ({ ...m, txs: [...m.txs, { id: uid('t'), type: 'piggy', dir: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: pg.name, accountId: accId, piggyId: pg.id, date: today, at: Date.now(), adj: true, from: pv, to: nv }] }));
+    // ditar o valor do cofrinho não mexe no Pix: o banco ganha (ou perde) a mesma diferença como ajuste
+    setMoney((m) => ({
+      ...m,
+      txs: [
+        ...m.txs,
+        { id: uid('t'), type: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: `Ajuste do cofrinho: ${pg.name}`, catId: null, accountId: accId, date: today, at: Date.now(), adj: true },
+        { id: uid('t'), type: 'piggy', dir: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: pg.name, accountId: accId, piggyId: pg.id, date: today, at: Date.now(), adj: true, from: pv, to: nv }
+      ]
+    }));
     flash(`“${pg.name}” agora tem ${fmtBRL(nv)}.`);
   };
   const cents = parseMoney(amt) || 0;
@@ -2157,7 +2167,7 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
     const pg = piggies.find((x) => x.id === act.id);
     const pv = own(act.id);
     if (act.mode === 'out' && cents > pv) return flash(`No cofrinho “${pg.name}” só tem ${fmtBRL(pv)}.`);
-    if (act.mode === 'in' && cents > avail) return flash(`Disponível no ${acc.name}: ${fmtBRL(avail)}.`);
+    if (act.mode === 'in' && cents > avail) return flash(`No Pix do ${acc.name} tem ${fmtBRL(avail)}.`);
     const base = { at: Date.now(), date: today, accountId: accId, piggyId: act.id };
     setMoney((m) => {
       const add = [];
@@ -2191,7 +2201,7 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
   const removePiggy = async (pg) => {
     const pv = own(pg.id);
     const kids = kidsOf(pg.id).length;
-    if (!(await ask({ title: `Excluir o cofrinho “${pg.name}”?`, message: `${pv ? `Os ${fmtBRL(pv)} guardados nele voltam para o disponível do ${acc.name}.` : 'Ele está vazio.'}${kids ? ` Os ${kids} cofrinhos de dentro ficam soltos.` : ''}`, yes: 'Excluir', danger: true }))) return;
+    if (!(await ask({ title: `Excluir o cofrinho “${pg.name}”?`, message: `${pv ? `Os ${fmtBRL(pv)} guardados nele voltam para o Pix do ${acc.name}.` : 'Ele está vazio.'}${kids ? ` Os ${kids} cofrinhos de dentro ficam soltos.` : ''}`, yes: 'Excluir', danger: true }))) return;
     setMoney((m) => ({
       ...m,
       txs: m.txs.filter((t) => !(t.type === 'piggy' && t.piggyId === pg.id)),
@@ -2390,15 +2400,15 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
           <b>{fmtBRL(saved)}</b>
         </span>
         <span>
-          <small>Disponível</small>
+          <small>Pix / conta</small>
           <b className={avail < 0 ? 'neg' : ''}>{fmtBRL(avail)}</b>
         </span>
         <span>
-          <small>Saldo do banco</small>
+          <small>Total no banco</small>
           <b>{fmtBRL(saved + avail)}</b>
         </span>
       </div>
-      {!piggies.length && !edit && <p className="og-muted">Crie cofrinhos para separar o dinheiro guardado (reserva, viagem, presente…). Dá para ter cofrinhos dentro de cofrinhos. O dinheiro continua no banco, só não conta como disponível.</p>}
+      {!piggies.length && !edit && <p className="og-muted">Crie cofrinhos para separar o dinheiro guardado (reserva, viagem, presente…). Dá para ter cofrinhos dentro de cofrinhos. O cofrinho fica separado do Pix: ✎ no valor dele não muda o Pix; “Guardar” e “Tirar” passam dinheiro entre os dois.</p>}
       {top.map((pg) => row(pg))}
       {edit ? (
         <div className="og-piggy-edit">
@@ -2478,7 +2488,7 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
     d.setDate(d.getDate() - (29 - i));
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   });
-  const series = days.map((dk) => balanceOf(money, acc.id, dk));
+  const series = days.map((dk) => pixUntil(money, acc.id, dk));
   const max = Math.max(...series, 0);
   const min = Math.min(...series, 0);
   const span = max - min || 1;
@@ -2505,7 +2515,7 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
           className="og-banks-nav-new"
           onClick={() => {
             const id = uid('a');
-            setMoney((m) => ({ ...m, accounts: [...m.accounts, { id, name: 'Novo banco', emoji: '🏦', color: COLORS[(m.accounts.length + 2) % COLORS.length], initial: 0 }] }));
+            setMoney((m) => ({ ...m, accounts: [...m.accounts, { id, name: 'Novo banco', emoji: '🏦', color: COLORS[(m.accounts.length + 2) % COLORS.length], initial: 0, pixSplit: true }] }));
             setSel(id);
           }}
         >
@@ -2527,15 +2537,15 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
         <div className="og-bank-page-nums">
           <div className="og-bank-page-big">
             <small>Saldo atual (Pix / conta) · clique para corrigir</small>
-            <BalanceEdit value={bal} onSave={(c) => (setMoney((m) => adjustBalance(m, acc.id, c, today)), flash('Saldo corrigido.'))} />
+            <BalanceEdit value={bal - saved} onSave={(c) => (setMoney((m) => adjustPix(m, acc.id, c, today)), flash('Saldo do Pix corrigido.'))} />
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="og-bank-spark" aria-label="Saldo nos últimos 30 dias">
               <polyline points={pts} fill="none" />
             </svg>
             <small className="og-muted">últimos 30 dias</small>
           </div>
           <div className="og-bank-page-stat">
-            <small>Disponível</small>
-            <b className={bal - saved < 0 ? 'neg' : ''}>{fmtBRL(bal - saved)}</b>
+            <small>Total no banco (Pix + 🐷)</small>
+            <b className={bal < 0 ? 'neg' : ''}>{fmtBRL(bal)}</b>
           </div>
           <div className="og-bank-page-stat pig">
             <small>🐷 Guardado</small>

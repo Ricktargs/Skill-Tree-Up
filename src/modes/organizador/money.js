@@ -68,15 +68,36 @@ const normalizeStore = (st) => {
     channels: arr(r.channels).length ? r.channels : ['Loja física', 'Instagram', 'WhatsApp', 'Site', 'Feira', 'Outro']
   };
 };
+// Antes, o "Saldo atual (Pix)" era o total do banco com o cofrinho dentro
+// (e o disponível = Pix − cofrinho). Agora o Pix é só o dinheiro solto
+// (igual ao app do banco) e o cofrinho fica à parte. Para o número que a
+// pessoa já tinha digitado no Pix continuar o mesmo, cada banco antigo com
+// cofrinho ganha uma vez um ajuste com o valor guardado (id fixo: não duplica).
+const splitPixFromPiggy = (accounts, txs) => {
+  let extra = null;
+  const accs = accounts.map((a) => {
+    if (!a || a.pixSplit) return a;
+    const saved = txs.reduce((t, x) => (x && x.type === 'piggy' && x.accountId === a.id ? t + (x.dir === 'out' ? -x.amount : x.amount) : t), 0);
+    const id = `t_pixsplit_${a.id}`;
+    if (saved > 0 && !txs.some((x) => x && x.id === id)) {
+      extra = extra || [];
+      extra.push({ id, type: 'in', amount: saved, note: 'Cofrinho separado do Pix', catId: null, accountId: a.id, date: toDateKey(new Date()), at: 0, adj: true });
+    }
+    return { ...a, pixSplit: true };
+  });
+  return { accounts: accs, txs: extra ? [...txs, ...extra] : txs };
+};
+
 export const normalizeMoney = (m) => {
   const r = m && typeof m === 'object' ? m : {};
+  const split = splitPixFromPiggy(Array.isArray(r.accounts) && r.accounts.length ? r.accounts : DEFAULT_MONEY.accounts, arr(r.txs));
   return {
-    accounts: Array.isArray(r.accounts) && r.accounts.length ? r.accounts : DEFAULT_MONEY.accounts,
+    accounts: split.accounts,
     cats: withStoreCats(Array.isArray(r.cats) ? r.cats : DEFAULT_MONEY.cats),
     store: normalizeStore(r.store),
     cards: arr(r.cards),
     debts: arr(r.debts),
-    txs: arr(r.txs),
+    txs: split.txs,
     bills: arr(r.bills),
     goals: arr(r.goals),
     budgets: r.budgets && typeof r.budgets === 'object' ? r.budgets : {}
@@ -419,7 +440,14 @@ export function syncStoreTx(money, kind, item) {
 // =========================================================
 export const piggyBalance = (money, accId, piggyId = null) =>
   money.txs.reduce((t, x) => (x.type === 'piggy' && x.accountId === accId && (!piggyId || x.piggyId === piggyId) ? t + (x.dir === 'out' ? -x.amount : x.amount) : t), 0);
+/** 💸 Saldo do Pix/conta: o dinheiro solto do banco (sem o cofrinho). */
 export const availableOf = (money, accId) => balanceOf(money, accId) - piggyBalance(money, accId);
+export const pixOf = availableOf;
+/** Pix num dia (para o gráfico): total até o dia menos o guardado até o dia. */
+export const pixUntil = (money, accId, until) =>
+  balanceOf(money, accId, until) - money.txs.reduce((t, x) => (x.type === 'piggy' && x.accountId === accId && x.date <= until ? t + (x.dir === 'out' ? -x.amount : x.amount) : t), 0);
+/** ✎ Corrige só o Pix (o que está no app do banco); o cofrinho não muda. */
+export const adjustPix = (money, accId, newCents, date) => adjustBalance(money, accId, newCents + piggyBalance(money, accId), date);
 export const piggyMoves = (money, accId, piggyId) =>
   money.txs.filter((x) => (x.type === 'piggy' || x.piggyRend) && x.accountId === accId && (!piggyId || x.piggyId === piggyId)).sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
 

@@ -106,6 +106,15 @@ const ICONS = {
       <path className="app-ic-ink" d="M7.6 17.6l-3 3a.9.9 0 0 1-1.3-1.3l3-3z" />
     </>
   ),
+  // 🪞 Espelho: a pergunta do dia (espelho de mão com um brilho)
+  mirror: (
+    <>
+      <Wash n={2} />
+      <path className="app-ic-ink" fillRule="evenodd" d="M6.4 9a5.6 6.4 0 1 0 11.2 0a5.6 6.4 0 1 0-11.2 0zM8.1 9a3.9 4.7 0 1 1 7.8 0a3.9 4.7 0 1 1-7.8 0z" />
+      <path className="app-ic-ink" d="M10.9 15.2h2.2v5.3a1.1 1.1 0 0 1-2.2 0z" />
+      <path className="app-ic-sand" d="M9.7 8c.3-1.5 1.2-2.5 2.5-2.9v1.4c-.6.3-1.1.9-1.3 1.7z" />
+    </>
+  ),
   // loja dos diamantes: sacola com um diamante
   shop: (
     <>

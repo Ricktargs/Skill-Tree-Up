@@ -12,6 +12,8 @@ import { dayKey, lifetime, readProfile } from '../../shared/activity.js';
 import { ENERGY_MAX, useEnergy } from '../../shared/rewards.js';
 import { loadGarden } from '../arvore/lib/garden.js';
 import { sfx } from '../arvore/lib/sound.js';
+import { CertPreview, certContext, downloadCert } from '../../certificados/CertificateEditor.jsx';
+import '../../certificados/certificate.css';
 
 const fmtMin = (m) => {
   const h = Math.floor(m / 60);
@@ -457,29 +459,120 @@ function Estatisticas() {
   );
 }
 
+/* ====================== 🎓 certificados ====================== */
+function Certificados() {
+  const [rev, setRev] = useState(0);
+  const [busy, setBusy] = useState('');
+  useEffect(() => {
+    const on = () => setTimeout(() => setRev((r) => r + 1), 80);
+    window.addEventListener('orbe-cert-changed', on);
+    window.addEventListener('orbe-cert-profile', on);
+    return () => {
+      window.removeEventListener('orbe-cert-changed', on);
+      window.removeEventListener('orbe-cert-profile', on);
+    };
+  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- rev: relê depois de editar
+  const { skills, ctx } = useMemo(() => ({ skills: readProfile().skills || [], ctx: certContext() }), [rev]);
+  const issued = skills.filter((s) => s.certificate && s.certificate.issuedAt).sort((a, b) => String(b.certificate.issuedAt).localeCompare(String(a.certificate.issuedAt)));
+  const pending = skills.filter((s) => s.certificate && s.certificate.enabled && !s.certificate.issuedAt);
+  const edit = (s) => {
+    click();
+    window.dispatchEvent(new CustomEvent('orbe-open-certificate', { detail: { skillId: s.id } }));
+  };
+  const down = async (s, kind) => {
+    setBusy(`${s.id}:${kind}`);
+    try {
+      await downloadCert(s, ctx, kind);
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <div className="pg-certs">
+      {issued.length ? (
+        <div className="cert-list">
+          {issued.map((s) => (
+            <div key={s.id} className="cert-card">
+              <div role="button" tabIndex={0} onClick={() => edit(s)} onKeyDown={(e) => e.key === 'Enter' && edit(s)} title="Abrir e personalizar">
+                <CertPreview skill={s} ctx={ctx} preview={false} />
+              </div>
+              <b>{s.title || s.name}</b>
+              <small>
+                Emitido em {new Date(s.certificate.issuedAt).toLocaleDateString('pt-BR')} · {s.certificate.code}
+              </small>
+              <div className="cert-card-actions">
+                <button type="button" className="cert-btn" disabled={Boolean(busy)} onClick={() => down(s, 'pdf')}>
+                  {busy === `${s.id}:pdf` ? '⏳' : '📄'} PDF
+                </button>
+                <button type="button" className="cert-btn" disabled={Boolean(busy)} onClick={() => down(s, 'png')}>
+                  {busy === `${s.id}:png` ? '⏳' : '🖼️'} Imagem
+                </button>
+                <button type="button" className="cert-btn" onClick={() => edit(s)}>
+                  ✏️ Editar
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="cert-empty">
+          <b>🎓</b>
+          Nenhum certificado ainda. Na configuração de uma habilidade (⚙), ligue o <b style={{ display: 'inline', fontSize: 'inherit' }}>Certificado</b>: ao chegar no nível máximo ele é emitido sozinho — e você pode personalizar tudo.
+        </div>
+      )}
+      {pending.length > 0 && (
+        <div className="cert-pending">
+          <h4>⏳ A caminho</h4>
+          {pending.map((s) => {
+            const pct = Math.min(100, Math.round(((Number(s.level) || 0) / (Number(s.maxLevel) || 10)) * 100));
+            return (
+              <div key={s.id} className="cert-prow">
+                <span>
+                  {s.title || s.name} · nível {s.level || 0}/{s.maxLevel || 10}
+                </span>
+                <div className="cert-bar">
+                  <i style={{ width: `${pct}%` }} />
+                </div>
+                <button type="button" className="cert-btn" onClick={() => edit(s)}>
+                  Prévia
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ====================== janela ====================== */
 export default function Progresso() {
   const kind = useProgressPanel();
   if (!kind) return null;
   const isAch = kind === 'conquistas';
+  const isCert = kind === 'certificados';
   return (
-    <div className="pg-root" role="dialog" aria-label={isAch ? 'Conquistas' : 'Estatísticas'} onPointerDown={(e) => e.target === e.currentTarget && setProgressPanel(null)}>
+    <div className="pg-root" role="dialog" aria-label={isCert ? 'Certificados' : isAch ? 'Conquistas' : 'Estatísticas'} onPointerDown={(e) => e.target === e.currentTarget && setProgressPanel(null)}>
       <div className="pg-win">
         <header className="pg-top">
-          <span className="pg-title">{isAch ? '🏆 Conquistas' : '📈 Estatísticas'}</span>
+          <span className="pg-title">{isCert ? '🎓 Certificados' : isAch ? '🏆 Conquistas' : '📈 Estatísticas'}</span>
           <div className="pg-switch">
             <button type="button" className={isAch ? 'on' : ''} onClick={() => (click(), setProgressPanel('conquistas'))}>
               🏆 Conquistas
             </button>
-            <button type="button" className={!isAch ? 'on' : ''} onClick={() => (click(), setProgressPanel('estatisticas'))}>
+            <button type="button" className={!isAch && !isCert ? 'on' : ''} onClick={() => (click(), setProgressPanel('estatisticas'))}>
               📈 Estatísticas
+            </button>
+            <button type="button" className={isCert ? 'on' : ''} onClick={() => (click(), setProgressPanel('certificados'))}>
+              🎓 Certificados
             </button>
           </div>
           <button type="button" className="pg-close nr-window-close" title="Fechar (Esc)" aria-label="Fechar" onClick={() => setProgressPanel(null)}>
             ✕
           </button>
         </header>
-        <div className="pg-body">{isAch ? <Conquistas /> : <Estatisticas />}</div>
+        <div className="pg-body">{isCert ? <Certificados /> : isAch ? <Conquistas /> : <Estatisticas />}</div>
       </div>
     </div>
   );

@@ -1,0 +1,170 @@
+/* =========================================================
+   🎓 CERTIFICADOS — editor (prévia + formulário) e aba em Conquistas
+   ========================================================= */
+.cert-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(2, 6, 14, 0.72);
+  color: var(--tx1, #e5e7eb);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  animation: cert-in 0.18s ease-out;
+}
+@keyframes cert-in {
+  from { opacity: 0; transform: scale(0.985); }
+}
+.cert-window {
+  width: min(1180px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--theme-border, #334155);
+  border-radius: 18px;
+  background: var(--theme-modal-bg, #121927);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.cert-top { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--theme-border, #334155); }
+.cert-title { flex: 1; min-width: 0; font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cert-celebrate {
+  margin: 12px 16px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.16), rgba(250, 204, 21, 0.04));
+  font-size: 14px;
+  line-height: 1.45;
+  animation: cert-pop 0.5s ease-out;
+}
+@keyframes cert-pop {
+  0% { transform: scale(0.96); opacity: 0; }
+  60% { transform: scale(1.01); opacity: 1; }
+}
+.cert-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 18px; padding: 16px; overflow: hidden; }
+.cert-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
+.cert-preview { width: 100%; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); background: #fff; flex: none; }
+.cert-preview svg { display: block; width: 100%; height: 100%; }
+.cert-status { display: flex; }
+.cert-badge { padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; color: var(--tx2, #cbd5e1); background: color-mix(in srgb, var(--tx1, #fff) 7%, transparent); }
+.cert-badge.ok { color: #86efac; background: rgba(34, 197, 94, 0.14); }
+.cert-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cert-btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--theme-border, #334155);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tx1, #fff) 5%, transparent);
+  color: var(--tx1, #e5e7eb);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cert-btn:hover { background: color-mix(in srgb, var(--tx1, #fff) 10%, transparent); }
+.cert-btn:disabled { opacity: 0.55; cursor: default; }
+.cert-btn.primary { flex: 1 1 200px; background: linear-gradient(90deg, #f59e0b, #facc15); border-color: transparent; color: #1f1300; }
+.cert-btn.primary:hover { filter: brightness(1.06); }
+.cert-btn.ghost { background: transparent; }
+.cert-note { color: var(--tx3, #94a3b8); font-size: 12px; }
+
+.cert-form { min-height: 0; overflow-y: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin; }
+.cert-sec { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--theme-border, #334155); border-radius: 14px; background: color-mix(in srgb, var(--tx1, #fff) 2.5%, transparent); }
+.cert-sec h4 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tx3, #94a3b8); }
+.cert-toggle { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.cert-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.cert-switch { flex: none; position: relative; width: 40px; height: 22px; border-radius: 99px; background: color-mix(in srgb, var(--tx1, #fff) 18%, transparent); transition: background 0.15s; }
+.cert-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.cert-toggle input:checked + .cert-switch { background: var(--theme-accent, #38bdf8); }
+.cert-toggle input:checked + .cert-switch::after { transform: translateX(18px); }
+.cert-toggle input:focus-visible + .cert-switch { outline: 2px solid var(--theme-accent, #38bdf8); outline-offset: 2px; }
+.cert-toggle-text { display: flex; flex-direction: column; gap: 1px; }
+.cert-toggle-text b { font-size: 14px; }
+.cert-toggle-text small { font-size: 12px; color: var(--tx3, #94a3b8); }
+.cert-templates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cert-tpl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 8px 4px;
+  border: 1px solid var(--theme-border, #334155);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tx2, #cbd5e1);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cert-tpl span { font-size: 20px; }
+.cert-tpl:hover { border-color: var(--theme-accent, #38bdf8); }
+.cert-tpl.on { border-color: var(--theme-accent, #38bdf8); background: color-mix(in srgb, var(--theme-accent, #38bdf8) 14%, transparent); color: var(--tx1, #fff); }
+.cert-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cert-seg { display: inline-flex; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--tx1, #fff) 6%, transparent); }
+.cert-seg button { min-height: 34px; padding: 4px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--tx2, #cbd5e1); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.cert-seg button.on { background: var(--theme-accent, #38bdf8); color: var(--theme-on-accent, #0b1220); }
+.cert-color, .cert-emoji { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--tx2, #cbd5e1); }
+.cert-color input { width: 34px; height: 30px; padding: 0; border: 1px solid var(--theme-border, #334155); border-radius: 8px; background: none; cursor: pointer; }
+.cert-emoji input { width: 52px; text-align: center; }
+.cert-field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: var(--tx2, #cbd5e1); }
+.cert-field > span { display: flex; align-items: center; gap: 8px; }
+.cert-field small { font-weight: 500; color: var(--tx3, #94a3b8); }
+.cert-field input,
+.cert-field textarea,
+.cert-emoji input {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--theme-border, #334155);
+  border-radius: 10px;
+  background: color-mix(in srgb, #000 22%, transparent);
+  color: var(--tx1, #e5e7eb);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+.cert-field textarea { resize: vertical; line-height: 1.45; }
+.cert-field input:focus,
+.cert-field textarea:focus,
+.cert-emoji input:focus { outline: none; border-color: var(--theme-accent, #38bdf8); }
+.cert-hint { font-weight: 500 !important; line-height: 1.5; }
+.cert-hint code { padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--tx1, #fff) 9%, transparent); font-size: 11.5px; }
+.cert-link { padding: 0; border: 0; background: none; color: var(--theme-accent, #38bdf8); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; }
+.cert-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cert-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--tx2, #cbd5e1); }
+.cert-checks label { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; cursor: pointer; }
+
+/* celular e tablet em pé: prévia em cima, formulário embaixo, tudo rola junto */
+@media (max-width: 900px) {
+  .cert-backdrop { padding: 0; }
+  .cert-window { width: 100%; height: 100%; border-radius: 0; border: 0; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+  .cert-body { display: flex; flex-direction: column; overflow-y: auto; gap: 14px; padding: 12px; }
+  .cert-side, .cert-form { overflow: visible; flex: none; }
+  .cert-templates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cert-grid2 { grid-template-columns: 1fr; }
+  .cert-btn { min-height: 44px; }
+  .cert-close { min-width: 40px; min-height: 40px; }
+}
+
+/* ---------- aba 🎓 Certificados (Conquistas) ---------- */
+.cert-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.cert-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--theme-border, #334155); border-radius: 14px; background: color-mix(in srgb, var(--tx1, #fff) 3%, transparent); }
+.cert-card .cert-preview { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.cert-card b { font-size: 14.5px; }
+.cert-card small { color: var(--tx3, #94a3b8); font-size: 12px; }
+.cert-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cert-card-actions .cert-btn { min-height: 34px; padding: 5px 10px; font-size: 13px; flex: 1; }
+.cert-pending { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
+.cert-pending h4 { margin: 0 0 4px; font-size: 13px; color: var(--tx2, #cbd5e1); }
+.cert-prow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--theme-border, #334155); border-radius: 12px; }
+.cert-prow > span { flex: 1; min-width: 0; font-size: 13.5px; }
+.cert-bar { flex: 0 0 120px; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--tx1, #fff) 10%, transparent); overflow: hidden; }
+.cert-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #facc15); }
+.cert-empty { padding: 30px 16px; text-align: center; color: var(--tx2, #cbd5e1); line-height: 1.55; }
+.cert-empty b { display: block; font-size: 34px; margin-bottom: 6px; }
+
+/* botão na configuração da habilidade */
+.ep-cert-btn { white-space: nowrap; }
+.ep-cert-btn.on { border-color: rgba(250, 204, 21, 0.6) !important; color: #fde68a !important; background: rgba(250, 204, 21, 0.1) !important; }

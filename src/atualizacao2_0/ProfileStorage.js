@@ -23,6 +23,8 @@ export const PER_PROFILE_KEYS = [
   'rpg_flashcards_v1', // decks, cartas e progresso dos flashcards
   'orbe-organizador-v1', // Organizador (O): semana, mês, rotina, hábitos, dinheiro
   'orbe-planilhas-v1', // Planilhas
+  'orbe-certificados-v1', // 🎓 certificados: nome completo e quem assina
+  'orbe-espelho-v1', // 🪞 Espelho: perguntas do dia já respondidas
   // Árvore
   'eu-sou-arvore-tree',
   'eu-sou-arvore-records',

@@ -63,6 +63,14 @@ import { saveTextFile, saveBlobFile, isNativeApp, isPhoneLike, isIOS, listPhoneB
 import { AlarmClockHost } from './atualizacao2_0/AlarmClock.jsx';
 import { DictionaryHost } from './shared/spell/DictionaryWindow.jsx';
 import { startLongPressReorder } from './shared/longPressReorder.js';
+import CertificateEditor from './certificados/CertificateEditor.jsx';
+import Espelho from './espelho/Espelho.jsx';
+import { HabitLink } from './missions/MissionHabits.jsx';
+import { habitOfMission, linkMission } from './modes/organizador/habits.js';
+import { OG_KEY, normalize as normalizeOrganizer } from './modes/organizador/store.js';
+import { readProfileValue } from './atualizacao2_0/ProfileStorage.js';
+import { answeredToday, setEspelhoOpen } from './espelho/espelho.js';
+import { certOf, issueCert } from './certificados/certificate.js';
 
 
 // Fecha apenas a janela que está por cima de todas, apertando o ✕ dela
@@ -530,6 +538,21 @@ const [tempMiniText, setTempMiniText] = useState('');
   const [newColor, setNewColor] = useState('#3b82f6');
 
   const [editingSkill, setEditingSkill] = useState(null);
+  // 🎓 certificado: { skillId, fromEdit (editando na janela da habilidade), celebrate }
+  const [certEditor, setCertEditor] = useState(null);
+  // 🪞 Espelho: pontinho no botão enquanto a reflexão de hoje não foi feita
+  const [espelhoPending, setEspelhoPending] = useState(() => !answeredToday());
+  useEffect(() => {
+    const on = () => setEspelhoPending(!answeredToday());
+    window.addEventListener('orbe-espelho-changed', on);
+    const t = setInterval(on, 60000); // virou o dia
+    return () => {
+      window.removeEventListener('orbe-espelho-changed', on);
+      clearInterval(t);
+    };
+  }, []);
+  // trocou de perfil: cada perfil tem as próprias reflexões
+  useEffect(() => setEspelhoPending(!answeredToday()), [activeProfileId]);
   // Janela da habilidade: arrastável (posição e tamanho salvos) e com 2 tamanhos
   const skillWinRef = useRef(null);
   const isMobileUi = useIsMobile();
@@ -733,6 +756,17 @@ const handleSaveMiniEdit = (idx, oldText) => {
     if (playSound) playSound('train');
     if (updateMiniMissionText) {
       updateMiniMissionText(editingSkill.id, oldText, trimmed);
+    }
+    // o hábito ligado acompanha o texto novo da mini missão
+    try {
+      const og = normalizeOrganizer(readProfileValue(OG_KEY, activeProfileId, {}));
+      const hid = habitOfMission(og, { skillId: editingSkill.id, text: oldText });
+      if (hid) {
+        linkMission(activeProfileId, { skillId: editingSkill.id, text: trimmed }, hid);
+        linkMission(activeProfileId, { skillId: editingSkill.id, text: oldText }, null);
+      }
+    } catch {
+      /* só não move a ligação */
     }
     setEditingSkill((prev) => {
       if (!prev || !prev.miniMissions) return prev;
@@ -1276,6 +1310,26 @@ const handleSaveMiniEdit = (idx, oldText) => {
     setAvatar(emojiData.emoji);
     setIsEmojiPickerOpen(false);
   };
+
+  // 🎓 Chegou no nível máximo com "emitir sozinho" ligado: emite e comemora
+  useEffect(() => {
+    const ready = skills.find((s) => s.certificate && s.certificate.enabled && s.certificate.auto && !s.certificate.issuedAt && (Number(s.level) || 0) >= (Number(s.maxLevel) || 10));
+    if (!ready) return;
+    updateSkill(ready.id, issueCert(ready));
+    window.dispatchEvent(new Event('orbe-cert-changed'));
+    setTimeout(() => {
+      playSound('levelup');
+      confetti({ particleCount: 160, spread: 100, origin: { y: 0.5 } });
+      setCertEditor({ skillId: ready.id, celebrate: true });
+    }, 650);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skills]);
+  // aba 🎓 Certificados (Conquistas) pede para abrir um certificado
+  useEffect(() => {
+    const on = (e) => e.detail && e.detail.skillId && setCertEditor({ skillId: e.detail.skillId });
+    window.addEventListener('orbe-open-certificate', on);
+    return () => window.removeEventListener('orbe-open-certificate', on);
+  }, []);
 
   const handleTrainClick = (skill, isBlockedByChecklist) => {
     if (isBlockedByChecklist) {
@@ -2022,6 +2076,20 @@ if (folderSortOrder === 'a-z') {
             <AppIcon name="pomodoro" />
           </button>
 
+          <button
+            className="top-icon-button espelho-btn"
+            title={tx("Espelho: a pergunta do dia")}
+            aria-label={tx("Espelho")}
+            onClick={() => {
+              playSound('click');
+              setEspelhoOpen((v) => !v);
+            }}
+            style={{ position: 'relative' }}
+          >
+            <AppIcon name="mirror" />
+            {espelhoPending && <span className="es-dot" aria-hidden="true" />}
+          </button>
+
         </div>
 
         {(
@@ -2766,6 +2834,8 @@ editingSkill.miniMissions.map((mm, idx) => {
         </span>
       )}
 
+      {/* 📝 hábito que esta mini missão marca ao ser concluída */}
+      <HabitLink m={{ skillId: editingSkill.id, text: mm }} />
       <MissionInfo
         skill={editingSkill}
         text={mm}
@@ -4026,6 +4096,28 @@ editingSkill.miniMissions.map((mm, idx) => {
       )}
 
       {/* MODAL DE EDIÇÃO DE HABILIDADE */}
+      <Espelho />
+
+      {certEditor && (() => {
+        const fromEdit = certEditor.fromEdit && editingSkill;
+        const sk = fromEdit ? editingSkill : skills.find((x) => x.id === certEditor.skillId);
+        if (!sk) return null;
+        return (
+          <CertificateEditor
+            skill={sk}
+            celebrate={certEditor.celebrate}
+            onClose={() => setCertEditor(null)}
+            onChange={(next) => {
+              // o certificado é salvo na hora (mesmo se a janela da habilidade for fechada no ✕)
+              const stored = skills.find((x) => x.id === next.id);
+              if (stored) updateSkill(next.id, { ...stored, certificate: next.certificate });
+              if (fromEdit) setEditingSkill((prev) => (prev ? { ...prev, certificate: next.certificate } : prev));
+              window.dispatchEvent(new Event('orbe-cert-changed'));
+            }}
+          />
+        );
+      })()}
+
       {editingSkill && (
         <div className="modal-backdrop" onClick={() => handleSaveEdit()}>
           <form
@@ -4196,6 +4288,17 @@ editingSkill.miniMissions.map((mm, idx) => {
                       +
                     </button>
                   </div>
+                </div>
+                <div className="ep-field-col">
+                  <label className="lp-label">{tx("Certificado")}</label>
+                  <button
+                    type="button"
+                    className={`ep-chip-btn ep-cert-btn ${certOf(editingSkill).enabled ? 'on' : ''}`}
+                    onClick={() => { playSound('click'); setCertEditor({ skillId: editingSkill.id, fromEdit: true }); }}
+                    title={tx("Gerar um certificado desta habilidade (nome, datas, modelo…)")}
+                  >
+                    🎓 {certOf(editingSkill).issuedAt ? tx('Emitido · ver') : certOf(editingSkill).enabled ? tx('Ligado · personalizar') : tx('Configurar')}
+                  </button>
                 </div>
               </div>
 

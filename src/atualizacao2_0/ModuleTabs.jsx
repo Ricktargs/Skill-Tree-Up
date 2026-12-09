@@ -1,7 +1,9 @@
 // =========================================================
 // MÓDULOS / CURSOS DE UMA HABILIDADE (no Editar Habilidade)
 // Abas simples: clicar troca · duplo clique (ou ✎) renomeia ali mesmo ·
-// "+" cria na hora · ✕ exclui. Cada aba mostra o nível do módulo.
+// "+" cria na hora · ✕ exclui · segure e arraste para mudar a ordem
+// (inclusive o "Geral"; a ordem fica em skill.moduleOrder).
+// Cada aba mostra o nível do módulo.
 // O módulo aberto fica nos campos da própria habilidade (level, metas…);
 // os outros guardam os deles em skill.modules (o "Geral" em default*).
 // =========================================================
@@ -9,6 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { tx } from '../i18n/index.jsx';
 import { ask } from '../shared/Dialog.jsx';
 import './ModuleTabs.css';
+import useDragReorder from '../shared/useDragReorder.js';
 
 const FIELDS = ['level', 'maxLevel', 'levelDescriptions', 'levelTasks', 'levelInfos'];
 const DEFAULT_ID = 'default';
@@ -114,7 +117,28 @@ export default function ModuleTabs({ skill, setSkill, playSound, tools = null })
     const m = modules.find((x) => x.id === id);
     return [m?.level || 0, m?.maxLevel || 10];
   };
-  const tabs = [{ id: DEFAULT_ID, name: skill.defaultModuleName || tx('Geral') }, ...modules.map((m) => ({ id: m.id, name: m.name }))];
+  const allTabs = [{ id: DEFAULT_ID, name: skill.defaultModuleName || tx('Geral') }, ...modules.map((m) => ({ id: m.id, name: m.name }))];
+  // ordem escolhida arrastando (o que não estiver nela vai para o fim)
+  const order = Array.isArray(skill.moduleOrder) ? skill.moduleOrder : [];
+  const rank = (id) => {
+    const i = order.indexOf(id);
+    return i < 0 ? order.length + allTabs.findIndex((t) => t.id === id) : i;
+  };
+  const tabs = [...allTabs].sort((a, b) => rank(a.id) - rank(b.id));
+  const drag = useDragReorder(
+    (fromId, toId) =>
+      setSkill((prev) => {
+        const ids = tabs.map((t) => t.id);
+        const from = ids.indexOf(fromId);
+        const to = ids.indexOf(toId);
+        if (from < 0 || to < 0) return prev;
+        ids.splice(to, 0, ids.splice(from, 1)[0]);
+        const pos = new Map(ids.map((id, i) => [id, i]));
+        const mods = [...(prev.modules || [])].sort((a, b) => (pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
+        return { ...prev, moduleOrder: ids, modules: mods };
+      }),
+    { disabled: Boolean(renaming || creating), onDrop: () => click('tick') }
+  );
 
   const switchTo = (id) => {
     if (id === active) return;
@@ -158,10 +182,14 @@ export default function ModuleTabs({ skill, setSkill, playSound, tools = null })
     <div className="mt-bar">
       <div className="mt-head">
         <h3 className="section-label-large">{tx('Metas e Níveis')}</h3>
-        <span className="mt-hint">{tx('Módulos / cursos · duplo clique renomeia')}</span>
+        {/* nome inteiro do módulo aberto, no meio */}
+        <span className="mt-current" title={(allTabs.find((t) => t.id === active) || {}).name}>
+          {(allTabs.find((t) => t.id === active) || allTabs[0]).name}
+        </span>
+        <span className="mt-hint">{tx('Módulos / cursos · duplo clique renomeia · arraste para reordenar')}</span>
         {tools && <div className="mt-tools">{tools}</div>}
       </div>
-      <div className="mt-tabs" role="tablist">
+      <div className="mt-tabs" role="tablist" {...drag.container}>
         {tabs.map((t) => {
           const on = t.id === active;
           const [lv, max] = levelOf(t.id);
@@ -173,13 +201,15 @@ export default function ModuleTabs({ skill, setSkill, playSound, tools = null })
               </span>
             );
           }
+          const dragProps = drag.item(t.id);
           return (
             <span
               key={t.id}
               role="tab"
               tabIndex={0}
               aria-selected={on}
-              className={`mt-tab ${on ? 'on' : ''}`}
+              {...dragProps}
+              className={`mt-tab ${on ? 'on' : ''} ${dragProps.className}`}
               style={{ '--mt-pct': `${pct}%` }}
               onClick={() => (on ? setRenaming(t.id) : switchTo(t.id))}
               onDoubleClick={() => setRenaming(t.id)}
@@ -187,7 +217,7 @@ export default function ModuleTabs({ skill, setSkill, playSound, tools = null })
                 if (e.key === 'Enter') switchTo(t.id);
                 if (e.key === 'F2') setRenaming(t.id);
               }}
-              title={on ? tx('Clique para renomear') : tx('Abrir este módulo')}
+              title={`${on ? tx('Clique para renomear') : tx('Abrir este módulo')} · ${tx('segure e arraste para mudar a ordem')}`}
             >
               <span className="mt-name">{t.name}</span>
               <span className="mt-lv">
