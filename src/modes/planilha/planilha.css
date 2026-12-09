@@ -181,6 +181,10 @@
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
+  /* a tabela respeita a largura de cada coluna (antes ficavam espremidas
+     em ~44px e arrastar para mudar a largura não fazia efeito); se não
+     couber, a grade rola para o lado */
+  width: max-content;
   font-size: 13px;
   font-family: Arial, 'Segoe UI', system-ui, sans-serif;
 }

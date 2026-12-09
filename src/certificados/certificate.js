@@ -97,13 +97,15 @@ export function skillEnd(skill, xpHistory) {
 }
 
 /* ---------- números da jornada ---------- */
-export function skillStats(skill, { flashDecks = [] } = {}) {
+export function skillStats(skill, { flashDecks = [], flashCards = [] } = {}) {
   if (!skill) return {};
   let tasks = 0;
   Object.values(skill.levelTasks || {}).forEach((arr) => (arr || []).forEach((t) => t && t.done && (tasks += 1)));
   let missions = 0;
   (skill.miniMissions || []).forEach((m) => (missions += Number(m.timesDone) || (m.completed ? 1 : 0)));
-  const cards = flashDecks.filter((d) => d && d.skillId === skill.id).reduce((n, d) => n + ((d.cards && d.cards.length) || 0), 0);
+  // cartas dos decks ligados à habilidade (as cartas ficam numa lista só, com o deckId)
+  const decks = new Set(flashDecks.filter((d) => d && d.skillId === skill.id).map((d) => d.id));
+  const cards = flashCards.filter((c) => c && decks.has(c.deckId)).length;
   return { level: Number(skill.level) || 0, max: Number(skill.maxLevel) || 10, tasks, missions, cards };
 }
 
@@ -121,9 +123,9 @@ const slug = (s) =>
     .slice(0, 4) || 'HAB';
 export const makeCode = (skill, when = new Date()) => `ORBE-${when.getFullYear()}-${slug(skill.title || skill.name)}-${hash4(`${skill.id}:${when.getTime()}`)}`;
 
-export function resolveCert(skill, { profile = {}, xpHistory = [], flashDecks = [], preview = false } = {}) {
+export function resolveCert(skill, { profile = {}, xpHistory = [], flashDecks = [], flashCards = [], preview = false } = {}) {
   const c = certOf(skill);
-  const st = skillStats(skill, { flashDecks });
+  const st = skillStats(skill, { flashDecks, flashCards });
   const start = parseIso(c.startDate) || skillStart(skill) || skillFirstXp(skill, xpHistory);
   const end = parseIso(c.endDate) || (c.issuedAt ? new Date(c.issuedAt) : null) || skillEnd(skill, xpHistory) || (st.level >= st.max ? new Date() : null);
   const skillName = c.skillName || skill.title || skill.name || 'Habilidade';

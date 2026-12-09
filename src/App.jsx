@@ -141,6 +141,30 @@ function closeTopmostWindow() {
 
 const LEVEL_PRESETS = [5, 10, 15, 20, 25, 30, 40, 50, 80, 100];
 
+// ---------- Nível máximo da habilidade ----------
+// Diminuir o máximo APAGA as metas, tarefas e informações dos níveis que saíram
+// (antes ficavam guardadas e voltavam ao aumentar de novo). Aumentar começa os
+// níveis novos vazios (limpa sobras antigas que estivessem guardadas lá em cima).
+const keepLevels = (obj, max) => (obj ? Object.fromEntries(Object.entries(obj).filter(([k]) => Number(k) <= max)) : obj);
+const pruneLevelsAbove = (s, max) => ({ ...s, levelDescriptions: keepLevels(s.levelDescriptions, max), levelTasks: keepLevels(s.levelTasks, max), levelInfos: keepLevels(s.levelInfos, max) });
+const withMaxLevel = (prev, n) => {
+  const max = Math.max(1, Math.min(500, Math.round(Number(n)) || 1));
+  const old = prev.maxLevel || 1;
+  const base = pruneLevelsAbove(prev, Math.min(max, old));
+  return { ...base, maxLevel: max, level: Math.min(prev.level || 0, max) };
+};
+// algum dos níveis de (de, até] tem algo escrito?
+const levelsWithContent = (s, from, to) => {
+  const out = [];
+  for (let l = from + 1; l <= to; l += 1) {
+    const d = (s.levelDescriptions || {})[l];
+    const i = (s.levelInfos || {})[l];
+    const t = (s.levelTasks || {})[l];
+    if ((d && String(d).trim()) || (i && String(i).trim()) || (Array.isArray(t) && t.some((x) => x && String(x.text || '').trim()))) out.push(l);
+  }
+  return out;
+};
+
 // Sons da interface: agora passam pelo mixer do programa (volume, liga/desliga,
 // limitador e no tom da música). Antes cada som criava um áudio novo, sem volume.
 const playSound = (type) => uiSound(type);
@@ -544,6 +568,31 @@ const [tempMiniText, setTempMiniText] = useState('');
   const [newColor, setNewColor] = useState('#3b82f6');
 
   const [editingSkill, setEditingSkill] = useState(null);
+  // nível máximo: valor quando o campo ganhou o foco (para saber o que saiu)
+  const maxLevelAtFocus = useRef(null);
+  const commitMaxLevel = async (from, to) => {
+    const before = Number(from) || 1;
+    const after = Math.max(1, Math.min(500, Math.round(Number(to)) || 1));
+    if (after < before) {
+      const lost = levelsWithContent(editingSkill || {}, after, before);
+      if (lost.length) {
+        const ok = await ask({
+          title: tx('Apagar os níveis {a} a {b}?', { a: after + 1, b: before }),
+          message:
+            lost.length === 1
+              ? tx('O nível {n} tem metas, tarefas ou informações escritas. Elas serão apagadas.', { n: lost[0] })
+              : tx('Os níveis {list} têm metas, tarefas ou informações escritas. Elas serão apagadas.', { list: lost.join(', ') }),
+          yes: tx('Apagar'),
+          danger: true
+        });
+        if (!ok) {
+          setEditingSkill((prev) => (prev ? { ...prev, maxLevel: before } : prev));
+          return;
+        }
+      }
+    }
+    setEditingSkill((prev) => (prev ? withMaxLevel({ ...prev, maxLevel: before }, after) : prev));
+  };
   // 🎓 certificado: { skillId, fromEdit (editando na janela da habilidade), celebrate }
   const [certEditor, setCertEditor] = useState(null);
   // 🪞 Espelho: pontinho no botão enquanto a reflexão de hoje não foi feita
@@ -1441,6 +1490,12 @@ const handleSaveEdit = (e) => {
   if (e) e.preventDefault();
   if (!editingSkill) return;
   playSound('click');
+
+  // níveis acima do máximo (apagados) não ficam guardados
+  const pruned = pruneLevelsAbove(editingSkill, editingSkill.maxLevel || 1);
+  editingSkill.levelDescriptions = pruned.levelDescriptions;
+  editingSkill.levelTasks = pruned.levelTasks;
+  editingSkill.levelInfos = pruned.levelInfos;
 
   let currentActiveId = editingSkill.activeModuleId || 'default';
   let updatedModules = [...(editingSkill.modules || [])];
@@ -4456,13 +4511,13 @@ editingSkill.miniMissions.map((mm, idx) => {
                         disabled={editingSkill.maxLevel <= 1}
                         onMouseDown={() => startHoldAction(() => {
                           playSound('click');
-                          setEditingSkill((prev) => ({ ...prev, maxLevel: Math.max(1, prev.maxLevel - 1) }));
+                          setEditingSkill((prev) => withMaxLevel(prev, prev.maxLevel - 1));
                         })}
                         onMouseUp={stopHold}
                         onMouseLeave={stopHold}
                         onTouchStart={() => startHoldAction(() => {
                           playSound('click');
-                          setEditingSkill((prev) => ({ ...prev, maxLevel: Math.max(1, prev.maxLevel - 1) }));
+                          setEditingSkill((prev) => withMaxLevel(prev, prev.maxLevel - 1));
                         })}
                         onTouchEnd={stopHold}
                         title={tx("Diminuir nível máximo")}
@@ -4476,12 +4531,17 @@ editingSkill.miniMissions.map((mm, idx) => {
                         min="1"
                         max="500"
                         value={editingSkill.maxLevel}
-                        onFocus={(e) => e.target.select()}
+                        onFocus={(e) => {
+                          e.target.select();
+                          maxLevelAtFocus.current = editingSkill.maxLevel;
+                        }}
                         onChange={(e) => {
                           const n = Math.round(Number(e.target.value));
                           if (!Number.isFinite(n) || n < 1) return;
+                          // enquanto digita (ex.: "2" antes de "25") nada é apagado
                           setEditingSkill((prev) => ({ ...prev, maxLevel: Math.min(500, n) }));
                         }}
+                        onBlur={() => commitMaxLevel(maxLevelAtFocus.current, editingSkill.maxLevel)}
                         title={tx("Digite a quantidade de níveis")}
                         aria-label={tx("Nível máximo")}
                       />
@@ -4491,13 +4551,13 @@ editingSkill.miniMissions.map((mm, idx) => {
                         disabled={editingSkill.maxLevel >= 500}
                         onMouseDown={() => startHoldAction(() => {
                           playSound('click');
-                          setEditingSkill((prev) => ({ ...prev, maxLevel: Math.min(500, prev.maxLevel + 1) }));
+                          setEditingSkill((prev) => withMaxLevel(prev, prev.maxLevel + 1));
                         })}
                         onMouseUp={stopHold}
                         onMouseLeave={stopHold}
                         onTouchStart={() => startHoldAction(() => {
                           playSound('click');
-                          setEditingSkill((prev) => ({ ...prev, maxLevel: Math.min(500, prev.maxLevel + 1) }));
+                          setEditingSkill((prev) => withMaxLevel(prev, prev.maxLevel + 1));
                         })}
                         onTouchEnd={stopHold}
                         title={tx("Adicionar nível máximo")}
@@ -4521,7 +4581,7 @@ editingSkill.miniMissions.map((mm, idx) => {
                       className={editingSkill.maxLevel === num ? 'on' : ''}
                       onClick={() => {
                         playSound('click');
-                        setEditingSkill((prev) => ({ ...prev, maxLevel: num }));
+                        commitMaxLevel(editingSkill.maxLevel, num);
                       }}
                       title={tx("{n} níveis", { n: num })}
                     >

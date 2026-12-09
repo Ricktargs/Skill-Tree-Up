@@ -26,7 +26,7 @@ const play = (n) => {
 export function certContext() {
   const prof = readProfile();
   const fc = readProfileValue('rpg_flashcards_v1', getActiveProfileId(), {}) || {};
-  return { profile: readCertProfile(), xpHistory: prof.xpHistory || [], flashDecks: fc.decks || [] };
+  return { profile: readCertProfile(), xpHistory: prof.xpHistory || [], flashDecks: fc.decks || [], flashCards: fc.cards || [] };
 }
 
 /** Prévia do certificado (SVG desenhado na hora). */

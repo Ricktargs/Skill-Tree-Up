@@ -281,3 +281,7 @@ html.is-touch .vg-stage { flex: none; max-height: none; }
   .vg-pad-btn { width: 72px; height: 60px; }
   .vg-pad-btn.jump { width: 90px; }
 }
+
+/* jogos de palavras (grátis) */
+.vg-free { color: #69db7c !important; font-weight: 700; }
+.vg-list { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }

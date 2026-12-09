@@ -18,6 +18,12 @@ import { sfx } from '../arvore/lib/sound.js';
 import { setVideogameKeyHandler, setVideogameOpen } from '../../shared/videogamePanel.js';
 import { ENERGY_DAILY, ENERGY_MAX, readEnergy, spendEnergy } from '../../shared/rewards.js';
 import { IS_TOUCH } from '../../shared/touch.js';
+import './palavras/palavras.css';
+// ⌨️ 🟩 🔎 jogos de palavras: grátis (sem energia), dão só tickets — carregam quando abre
+const Digitacao = React.lazy(() => import('./palavras/Digitacao.jsx'));
+const Palavreando = React.lazy(() => import('./palavras/Palavreando.jsx'));
+const CacaPalavras = React.lazy(() => import('./palavras/CacaPalavras.jsx'));
+const FREE_GAMES = { digitacao: Digitacao, palavreando: Palavreando, caca: CacaPalavras };
 
 // tela em pixels de verdade (aumentada sem borrar, igual ao Santuário)
 const W = 480;
@@ -102,6 +108,30 @@ const GAMES = [
     desc: 'Suba até o céu pulando de nuvem em nuvem. A cada 100 m, um nível novo — com nuvens que andam e nuvens de chuva que somem!',
     how: '← → (ou A D) · no celular, use o joystick',
     pay: 'Moedas pegas + 1 ticket a cada 20 m'
+  },
+  {
+    id: 'digitacao',
+    icon: '⌨️',
+    name: 'Digitação',
+    desc: 'Digite frases sem errar — dos seus flashcards, notas, habilidades ou do ORBE-G. Ótimo para treinar o que você estuda.',
+    pay: 'Grátis · jogue quanto quiser · tickets com 90% de precisão',
+    free: true
+  },
+  {
+    id: 'palavreando',
+    icon: '🟩',
+    name: 'Palavreando',
+    desc: 'Descubra a palavra do dia em 6 tentativas. 🟩 lugar certo · 🟨 existe em outro lugar.',
+    pay: 'Grátis · 1 por dia · até 20 tickets',
+    free: true
+  },
+  {
+    id: 'caca',
+    icon: '🔎',
+    name: 'Caça-palavras do dia',
+    desc: 'Um tema novo por dia com 8 palavras escondidas em todas as direções.',
+    pay: 'Grátis · 1 por dia · 15 tickets',
+    free: true
   }
 ];
 
@@ -1252,6 +1282,7 @@ export default function Videogame() {
   const tickets = useTickets();
   const energy = useEnergy();
   const [best, setBest] = useState(readBest);
+  const exitGame = React.useCallback(() => setPlaying(null), []);
 
   useEffect(() => {
     const on = (e) => setHero(normalizeHero((e && e.detail) || readHero()));
@@ -1280,8 +1311,12 @@ export default function Videogame() {
             ✕
           </button>
         </header>
-        {playing ? (
-          <GameStage id={playing} hero={hero} onExit={() => setPlaying(null)} />
+        {playing && FREE_GAMES[playing] ? (
+          <React.Suspense fallback={<div className="pw-sub" style={{ padding: 30 }}>Carregando…</div>}>
+            {React.createElement(FREE_GAMES[playing], { onExit: exitGame, hero })}
+          </React.Suspense>
+        ) : playing ? (
+          <GameStage id={playing} hero={hero} onExit={exitGame} />
         ) : (
           <div className="vg-menu">
             <div className="vg-intro">
@@ -1311,7 +1346,8 @@ export default function Videogame() {
                   <b>{g.name}</b>
                   <span className="vg-game-desc">{g.desc}</span>
                   <span className="vg-game-pay">🎟️ {g.pay}</span>
-                  <span className="vg-game-best">{best[g.id] ? `🏆 Recorde: ${best[g.id]} tickets` : 'Ainda sem recorde'}</span>
+                  {!g.free && <span className="vg-game-best">{best[g.id] ? `🏆 Recorde: ${best[g.id]} tickets` : 'Ainda sem recorde'}</span>}
+                  {g.free && <span className="vg-game-best vg-free">🆓 Não gasta energia</span>}
                   <span className="vg-game-go">Jogar ▶</span>
                 </button>
               ))}
