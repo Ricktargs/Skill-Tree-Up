@@ -8,6 +8,8 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { sanitizeHtml } from '../arvore/lib/html.js';
 import { profileKey, readProfileRaw } from '../../atualizacao2_0/ProfileStorage.js';
 import { getActiveProfileId, useActiveProfileId } from '../../shared/activeProfile.js';
+import { closeInMemory, hasKey, onKeyAdded, openWithKeys, settle, toMemory, toStorage } from '../../shared/noteCrypto.js';
+import { noteLockerAll, onLocksChange } from '../../shared/locks.js';
 
 export const STORAGE_KEY = 'neuronios-v1';
 export const THEME_KEY = 'eu-sou-arvore-theme'; // mesmo tema da Árvore
@@ -117,7 +119,8 @@ const load = (pid) => {
     if (!raw) return { notes: starter(), folders: [], view: {} };
     const v = JSON.parse(raw);
     return reconcileAll({
-      notes: Array.isArray(v.notes) ? v.notes.filter((n) => n && n.id) : [],
+      // 🔐 notas criptografadas chegam trancadas (sem o texto) até a senha ser digitada
+      notes: Array.isArray(v.notes) ? toMemory(v.notes.filter((n) => n && n.id)) : [],
       folders: Array.isArray(v.folders) ? v.folders.filter((f) => f && f.id) : [],
       presets: Array.isArray(v.presets) ? v.presets.filter((p) => p && p.id) : [],
       boards: Array.isArray(v.boards) ? v.boards.filter((b) => b && b.id) : [],
@@ -172,6 +175,7 @@ const ensureLoaded = (pid) => {
   if (shared.saveTimer && shared.state) flushSave();
   shared.pid = pid;
   shared.state = { data: load(pid), saveError: false, rev: shared.rev };
+  setTimeout(() => openAvailable().catch(() => {}), 0);
 };
 const getSnapshot = () => {
   ensureLoaded(getActiveProfileId());
@@ -184,7 +188,10 @@ const flushSave = () => {
   if (!shared.state) return;
   let saveError = false;
   try {
-    localStorage.setItem(profileKey(STORAGE_KEY, shared.pid), JSON.stringify(shared.state.data));
+    const data = shared.state.data;
+    // 🔐 notas protegidas (senha delas, da pasta ou do quadro) vão criptografadas
+    const notes = toStorage(data.notes, (n) => lockOwner(n, data), scheduleSave);
+    localStorage.setItem(profileKey(STORAGE_KEY, shared.pid), JSON.stringify({ ...data, notes }));
   } catch (e) {
     saveError = true;
   }
@@ -193,6 +200,86 @@ const flushSave = () => {
     emit();
   }
 };
+
+const scheduleSave = () => {
+  clearTimeout(shared.saveTimer);
+  shared.saveTimer = setTimeout(flushSave, 300);
+};
+
+// 🔐 cadeado que protege a nota agora (aberto ou não): o dela, o de uma pasta
+// acima dela, o de um quadro do Kanban onde ela é cartão ou o da pasta do quadro
+const lockOwner = (note, data) => {
+  if (note.lock) return note.lock;
+  const folders = data.folders || [];
+  let cur = note.folderId;
+  let guard = 0;
+  while (cur && guard++ < 64) {
+    const f = folders.find((x) => x.id === cur);
+    if (!f) break;
+    if (f.lock) return f.lock;
+    cur = f.parentId;
+  }
+  for (const b of data.boards || []) {
+    if (!(b.cards || []).some((c) => c.noteId === note.id)) continue;
+    if (b.lock) return b.lock;
+    const bf = b.folderId && (data.boardFolders || []).find((f) => f.id === b.folderId);
+    if (bf && bf.lock) return bf.lock;
+  }
+  return null;
+};
+const replaceNotes = (notes) => {
+  if (!shared.state || notes === shared.state.data.notes) return;
+  shared.state = { ...shared.state, data: { ...shared.state.data, notes } };
+  emit();
+};
+// digitou uma senha: abre (só na memória) as notas que ela tranca
+// abre só se nenhum cadeado de verdade (nota, pasta, quadro) estiver fechado agora
+const lockCtx = (data) => ({ folders: data.folders || [], boards: data.boards || [], boardFolders: data.boardFolders || [] });
+const canOpenNow = (data) => (n) => {
+  const { _locked, ...plain } = n;
+  const by = noteLockerAll(plain, lockCtx(data));
+  return !by || by.encOnly;
+};
+const openAvailable = async () => {
+  if (!shared.state) return;
+  const before = shared.state.data.notes;
+  const opened = await openWithKeys(before, canOpenNow(shared.state.data));
+  if (!shared.state) return undefined;
+  if (opened !== before) {
+    if (shared.state.data.notes !== before) return openAvailable(); // mudou no meio: refaz
+    replaceNotes(opened);
+  }
+  // grava: notas antigas com senha (ainda em texto aberto) são criptografadas agora,
+  // e se o cadeado mudou, criptografa de novo com o novo
+  scheduleSave();
+  return undefined;
+};
+// trancou de novo: grava o que faltava (criptografado) e tira o texto da memória
+let closing = false;
+const closeLocked = async () => {
+  if (!shared.state || closing) return;
+  closing = true;
+  try {
+    if (shared.saveTimer) flushSave();
+    await settle();
+    if (shared.saveTimer) flushSave();
+    const data = shared.state.data;
+    const ctx = lockCtx(data);
+    replaceNotes(closeInMemory(data.notes, (n) => !noteLockerAll(n, ctx)));
+  } finally {
+    closing = false;
+  }
+  // destravou algo (ou tirou um cadeado): abre o que puder
+  await openAvailable();
+};
+if (typeof window !== 'undefined') {
+  onKeyAdded(() => {
+    openAvailable().catch(() => {});
+  });
+  onLocksChange(() => {
+    closeLocked().catch(() => {});
+  });
+}
 
 // Ctrl+Z / Ctrl+Y global: grava já o que estava esperando
 if (typeof window !== 'undefined') {
@@ -236,8 +323,9 @@ const setData = (fn) => {
   if (!next || next === cur.data) return;
   shared.state = { ...cur, data: autoPromote(syncFolderHubs(syncLinkedBoards(cur.data, next))) };
   emit();
-  clearTimeout(shared.saveTimer);
-  shared.saveTimer = setTimeout(flushSave, 300);
+  scheduleSave();
+  // tirou um cadeado (ou moveu a nota para fora da pasta trancada): o texto volta a abrir
+  if (shared.state.data.notes.some((n) => n._locked && n.enc && hasKey(n.enc.lock))) setTimeout(() => openAvailable().catch(() => {}), 0);
 };
 
 // Ctrl+Z / Ctrl+Y global devolveu os neurônios: recarrega e avisa os editores abertos
@@ -250,6 +338,7 @@ if (typeof window !== 'undefined') {
     shared.rev += 1;
     shared.state = { data: load(shared.pid), saveError: false, rev: shared.rev };
     emit();
+    openAvailable().catch(() => {});
   });
   // Antes de fechar, grava o que ainda estava esperando
   window.addEventListener('beforeunload', () => {

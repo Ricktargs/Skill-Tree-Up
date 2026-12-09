@@ -32,6 +32,9 @@ const IMG = 'img-';
 const BLOB = 'blob-';
 const META_KEY = 'orbe-sync-meta';
 const MTIME_KEY = 'orbe-sync-mtime';
+// 💾 restaurou um backup: na próxima sincronização a nuvem fica igual a este
+// aparelho (senão a nuvem "mais nova" traria de volta o que o backup desfez)
+export const PUSH_DEVICE_KEY = 'orbe-sync-push-device';
 const SEP = '\u0001';
 const KEEP_SNAPS = 14;
 const TOMB_DAYS = 60;
@@ -540,6 +543,8 @@ export function syncNow(opts = {}) {
 
 async function doSync({ interactive = false, apply = false, mode = 'merge', remoteOverride = null } = {}) {
   if (!cloudAccount()) return null;
+  const pushRestore = !remoteOverride && mode === 'merge' && localStorage.getItem(PUSH_DEVICE_KEY) === '1';
+  if (pushRestore) mode = 'device';
   let token;
   try {
     token = await cloudToken({ interactive });
@@ -657,6 +662,7 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
         meta.lastClean = now;
       }
       writeMeta({ ...meta, base: newBase, lastSync: now });
+      if (pushRestore) localStorage.removeItem(PUSH_DEVICE_KEY);
       setStatus({ state: 'idle', busy: false, lastSync: now, pending: held, error: '', remoteAt: remote.at || 0, remoteDev: remote.dev || '' });
       return { incoming: incoming.length, outgoing: outgoing.length, applied: doApply && incoming.length > 0 };
     }

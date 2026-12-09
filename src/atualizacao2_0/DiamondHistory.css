@@ -506,3 +506,12 @@
 /* emojis flutuando no fundo (mesmo efeito da janela de Missões) */
 .dp-window > .dp-hero,
 .dp-window > .dp-main { position: relative; z-index: 1; }
+
+/* 🪙 trocar moedas do Santuário por diamantes */
+.dp-exchange-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--tx1, #fff) 10%, transparent); overflow: hidden; }
+.dp-exchange-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f59f00, #fcc419); transition: width 0.3s ease; }
+.dp-exchange-hint { color: var(--tx3, #94a3b8); font-size: 12px; }
+.dp-exchange-btns { display: flex; gap: 6px; }
+.dp-exchange-btns .dp-btn { flex: 1; }
+.dp-exchange { border-color: rgba(245, 159, 0, 0.35); background: linear-gradient(180deg, rgba(245, 159, 0, 0.08), transparent 70%); }
+.dp-exchange .dp-energy-num b { color: #fcc419; }

@@ -15,7 +15,7 @@ import { useUiTheme } from '../../shared/uiTheme.js';
 import { registerModeActions } from '../../shared/modeBridge.js';
 // mesmos sons do Santuário (respeitam "Efeitos sonoros" nas Configurações)
 import { sfx } from '../arvore/lib/sound.js';
-import { noteLocker, relockScope, useLocks } from '../../shared/locks.js';
+import { noteLockerAll, relockScope, useLocks } from '../../shared/locks.js';
 
 const isTyping = (el) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -232,7 +232,7 @@ export default function Neuronios() {
         pages: Object.keys(n.pages || {}).length,
         images: ((html + pagesHtml).match(/<img\b/gi) || []).length
       });
-      const locked = noteLocker(n, store.folders || []);
+      const locked = noteLockerAll(n, { folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] });
       return {
         id: n.id,
         label: locked ? '🔒' : n.title || 'Sem título',
@@ -253,7 +253,7 @@ export default function Neuronios() {
     noteLinks = noteLinks.map((l) => ({ ...l }));
     return { nodes, links: noteLinks };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as cores das tags mudam o desenho
-  }, [notes, links, selectedTags, matchAll, tagNodes, hideOrphans, activeId, store.view.tagColors, lockVer, store.folders]);
+  }, [notes, links, selectedTags, matchAll, tagNodes, hideOrphans, activeId, store.view.tagColors, lockVer, store.folders, store.boards, store.boardFolders]);
 
   // Busca: destaca os neurônios encontrados (os outros ficam claros)
   const highlightIds = useMemo(() => {
@@ -261,12 +261,12 @@ export default function Neuronios() {
     if (!q) return null;
     return new Set(
       notes
-        .filter((n) => !noteLocker(n, store.folders || []))
+        .filter((n) => !noteLockerAll(n, { folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] }))
         .filter((n) => (n.title || '').toLowerCase().includes(q) || plainText(n.content).toLowerCase().includes(q) || (n.tags || []).some((t) => t.includes(q)))
         .map((n) => n.id)
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lockVer: abrir/trancar muda o resultado
-  }, [query, notes, lockVer, store.folders]);
+  }, [query, notes, lockVer, store.folders, store.boards, store.boardFolders]);
 
   // ---------- Teclado (só quando este modo está aberto) ----------
   useEffect(() => {

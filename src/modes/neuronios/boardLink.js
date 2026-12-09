@@ -284,3 +284,63 @@ export function hiddenFromNotes(data) {
   });
   return { notes, folders };
 }
+
+/**
+ * 🙈 TUDO o que fica oculto no editor de notas, por um dos dois caminhos
+ * (é a mesma coisa dos dois lados):
+ *  • pasta de quadros oculta no Kanban → as notas dos quadros dela (e as pastas ligadas)
+ *  • pasta ou nota ocultada no próprio editor de notas (hidden: true) → ela e o que tem dentro
+ * why: id → { kind: 'kb', boardFolder } | { kind: 'own', id } (quem ocultou, para "Mostrar de novo")
+ */
+export function hiddenInNotes(data) {
+  const kb = hiddenFromNotes(data);
+  const notes = new Set(kb.notes);
+  const folders = new Set(kb.folders);
+  const why = new Map();
+  // de qual pasta de quadros veio cada item escondido pelo Kanban
+  const hiddenBf = new Map((data.boardFolders || []).filter((f) => f.hidden).map((f) => [f.id, f]));
+  (data.boards || []).forEach((b) => {
+    const bf = b.folderId && hiddenBf.get(b.folderId);
+    if (!bf) return;
+    (b.cards || []).forEach((c) => kb.notes.has(c.noteId) && !why.has(c.noteId) && why.set(c.noteId, { kind: 'kb', boardFolder: bf }));
+    const link = boardLinkId(b);
+    if (link && kb.folders.has(link) && !why.has(link)) why.set(link, { kind: 'kb', boardFolder: bf });
+  });
+  // ocultadas no editor de notas (com tudo o que estiver dentro)
+  const all = data.folders || [];
+  const addTree = (id, src) => {
+    if (folders.has(id) && why.has(id)) return;
+    folders.add(id);
+    if (!why.has(id)) why.set(id, src);
+    all.filter((f) => f.parentId === id).forEach((f) => addTree(f.id, src));
+  };
+  all.filter((f) => f.hidden).forEach((f) => addTree(f.id, { kind: 'own', id: f.id }));
+  (data.notes || []).forEach((n) => {
+    if (n.hidden) {
+      notes.add(n.id);
+      if (!why.has(n.id)) why.set(n.id, { kind: 'own', id: n.id });
+    } else if (n.folderId && folders.has(n.folderId) && !notes.has(n.id)) {
+      notes.add(n.id);
+      if (!why.has(n.id)) why.set(n.id, why.get(n.folderId) || { kind: 'own', id: n.folderId });
+    }
+  });
+  return { notes, folders, why };
+}
+
+/** Quadro oculto? (pasta de quadros oculta OU pasta de notas ligada a ele ocultada nas notas) */
+export function boardIsHidden(board, data) {
+  const bf = (data.boardFolders || []).find((f) => f.id === board.folderId);
+  if (bf && bf.hidden) return true;
+  const link = boardLinkId(board);
+  if (!link) return false;
+  const byId = new Map((data.folders || []).map((f) => [f.id, f]));
+  let cur = link;
+  let guard = 0;
+  while (cur && guard++ < 64) {
+    const f = byId.get(cur);
+    if (!f) return false;
+    if (f.hidden) return true;
+    cur = f.parentId || null;
+  }
+  return false;
+}

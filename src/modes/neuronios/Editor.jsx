@@ -28,7 +28,7 @@ import { askOpenVideo, isVideoUrl, linkifyVideos } from '../../shared/videoLinks
 import { isNewWindowClick, openNoteWindow } from '../../shared/noteWindows.js';
 import { isImageFile } from '../../shared/dropAnywhere.js';
 import { popOpenPage, pushOpenPage } from '../../shared/openPage.js';
-import { askUnlock, noteLocker, useLocks } from '../../shared/locks.js';
+import { askUnlock, noteLockerAll, useLocks } from '../../shared/locks.js';
 
 // Cores do marca-texto (a escolhida fica lembrada)
 // uma de cada: amarelo, laranja, vermelho, rosa, lilás, azul, ciano, verde, lima, cinza
@@ -212,9 +212,10 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
   const note = activeId ? store.byId.get(activeId) : null;
   // nota com senha (dela ou de uma pasta): pede a senha antes de mostrar
   useLocks();
-  const blocked = note ? noteLocker(note, store.folders || []) : null;
+  const lockCtx = { folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] };
+  const blocked = note ? noteLockerAll(note, lockCtx) : null;
   const unlock = async () => {
-    if (blocked) await askUnlock(blocked, blocked === note ? 'a nota' : 'a pasta', 'nr');
+    if (blocked) await askUnlock(blocked, blocked === note || blocked.encOnly ? 'a nota' : blocked.cards ? 'o quadro' : 'a pasta', 'nr');
   };
   const paneRef = useRef(null);
 
@@ -249,10 +250,10 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
               className={`nr-tab ${id === activeId ? 'active' : ''}`}
               onClick={() => onActivate(id)}
               onAuxClick={(e) => e.button === 1 && onCloseTab(id)}
-              title={noteLocker(n, store.folders || []) ? 'Bloqueada' : n.title}
+              title={noteLockerAll(n, lockCtx) ? 'Bloqueada' : n.title}
             >
               <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />
-              <span>{noteLocker(n, store.folders || []) ? '🔒 Bloqueada' : n.title || 'Sem título'}</span>
+              <span>{noteLockerAll(n, lockCtx) ? '🔒 Bloqueada' : n.title || 'Sem título'}</span>
               <button
                 type="button"
                 className="nr-tab-close"
@@ -277,7 +278,7 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
       {note && blocked ? (
         <div className="empty nr-empty nr-locked">
           <div style={{ fontSize: 34 }}>🔒</div>
-          <p>{blocked === note ? 'Esta nota está bloqueada.' : `Esta nota está na pasta “${blocked.name}”, que está bloqueada.`}</p>
+          <p>{blocked === note ? 'Esta nota está bloqueada.' : blocked.encOnly ? 'O texto desta nota está criptografado com a senha que ela tinha antes. Digite essa senha para abrir.' : blocked.cards ? `Esta nota está no quadro “${blocked.title || 'Sem nome'}” do Kanban, que tem senha.` : `Esta nota está na pasta “${blocked.name}”, que está bloqueada.`}</p>
           <button type="button" className="btn small btn-primary" onClick={unlock}>
             🔓 Desbloquear
           </button>

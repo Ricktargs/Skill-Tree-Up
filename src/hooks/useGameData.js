@@ -962,6 +962,14 @@ export function useGameData() {
     setDiamondLog((prev) => [makeLogEntry(n, 'habit', { label }), ...prev]);
   };
 
+  // 🪙 Troca de moedas do Santuário por diamantes (500 moedas = 1 💎)
+  const grantExchangeDiamonds = (n, label) => {
+    const amount = Math.round(Number(n) || 0);
+    if (amount <= 0) return;
+    setDiamonds((d) => d + amount);
+    setDiamondLog((prev) => [makeLogEntry(amount, 'exchange', { label }), ...prev]);
+  };
+
   // Gasta diamantes. `source`: 'upgrade' (personagem), 'reward' (🎁 recompensa pessoal),
   // 'streak' (🛡️ proteger a sequência) ou 'energy' (⚡ encher a energia).
   // Devolve false se não houver saldo.
@@ -1168,6 +1176,11 @@ const trainSkill = (skillId) => {
 
   const updateSkill = (skillId, newSkillData) => {
     const updated = skills.map((s) => (s.id === skillId ? { ...newSkillData } : s));
+    recordState(updated);
+  };
+  // várias habilidades de uma vez (ex.: mover um módulo de uma para outra)
+  const updateSkills = (changes) => {
+    const updated = skills.map((s) => (changes[s.id] ? { ...changes[s.id] } : s));
     recordState(updated);
   };
 
@@ -1459,6 +1472,8 @@ const trainSkill = (skillId) => {
     downgradeSkill,
     toggleChecktask,
     updateSkill,
+    updateSkills,
+    grantExchangeDiamonds,
     deleteSkill,
     addSkill,
     exportAllData,

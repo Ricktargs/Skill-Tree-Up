@@ -1080,3 +1080,44 @@ html.is-touch .np-cover-actions { opacity: 1; }
 .np-pf-page-add { align-self: flex-start; height: 30px; padding: 0 12px; border: 1px dashed var(--line-strong); border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
 .np-pf-page-add:hover { border-color: var(--accent); color: var(--accent); }
 .np-pf-pages small { color: var(--muted); font-size: 11.5px; }
+
+/* 🙈 Ocultas: no pé da lista, acima dos Pressets */
+.np-hidden { flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 6px; border-top: 1px solid var(--line); }
+.np-hidden-toggle { border: none !important; background: none !important; opacity: 0.85; }
+.np-hidden-toggle:hover { background: var(--wash) !important; opacity: 1; }
+.np-hidden-list { display: flex; flex-direction: column; gap: 1px; max-height: 32vh; overflow-y: auto; padding: 1px; }
+.np-hidden-list .np-row { opacity: 0.8; }
+.np-hidden-list .np-row:hover, .np-hidden-list .np-row.active { opacity: 1; }
+.np-hidden-note { display: flex; align-items: center; gap: 2px; }
+.np-hidden-note > .np-row { flex: 1; min-width: 0; }
+.np-unhide {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.np-unhide:hover { border-color: var(--accent); color: var(--accent); }
+.np-hidden-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 12px 0;
+  padding: 7px 12px;
+  border: 1px dashed var(--line-strong, var(--line));
+  border-radius: 10px;
+  background: var(--wash);
+  font-size: 12.5px;
+  color: var(--text-soft, var(--text));
+}
+.np-hidden-banner button { padding: 3px 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.np-hidden-banner button:hover { border-color: var(--accent); color: var(--accent); }
+html.is-touch .np-unhide { min-height: 32px; padding: 4px 10px; }

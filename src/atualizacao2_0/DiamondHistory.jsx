@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ENERGY_MAX, refillEnergy, useEnergy } from '../shared/rewards.js';
+import { loadGarden, saveGarden } from '../modes/arvore/lib/garden.js';
 import LedgerWindow from '../shared/LedgerWindow.jsx';
 import EmojiTableButton from '../shared/EmojiTableButton.jsx';
 import useDragReorder from '../shared/useDragReorder.js';
@@ -25,7 +26,8 @@ const SOURCE_META = {
   upgrade: { icon: '⬆️', label: 'Upgrade' },
   reward: { icon: '🎁', label: 'Recompensa' },
   streak: { icon: '🛡️', label: 'Sequência' },
-  energy: { icon: '⚡', label: 'Energia' }
+  energy: { icon: '⚡', label: 'Energia' },
+  exchange: { icon: '🪙', label: 'Troca de moedas' }
 };
 
 // ---------- 🎁 recompensas pessoais (por perfil): você escreve, escolhe o emoji e o preço ----------
@@ -406,7 +408,70 @@ function EnergyCard({ diamonds, onSpend, playSound }) {
   );
 }
 
-export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds = 0, playSound, onSpend, profileId }) {
+// 🪙 moedas do Santuário → diamantes (500 = 1)
+export const COINS_PER_DIAMOND = 500;
+function useCoins() {
+  const [n, setN] = useState(() => loadGarden().coins || 0);
+  useEffect(() => {
+    const on = () => setN(loadGarden().coins || 0);
+    window.addEventListener('orbe-garden-changed', on);
+    window.addEventListener('focus', on);
+    return () => {
+      window.removeEventListener('orbe-garden-changed', on);
+      window.removeEventListener('focus', on);
+    };
+  }, []);
+  return n;
+}
+function ExchangeCard({ onExchange, playSound }) {
+  const coins = useCoins();
+  const can = Math.floor(coins / COINS_PER_DIAMOND);
+  const pct = Math.min(100, ((coins % COINS_PER_DIAMOND) / COINS_PER_DIAMOND) * 100);
+  const trade = (n) => {
+    // lê de novo na hora (o Santuário pode ter mudado as moedas)
+    const g = loadGarden();
+    const cost = n * COINS_PER_DIAMOND;
+    if (!onExchange || n <= 0 || (g.coins || 0) < cost) {
+      playSound && playSound('error');
+      return;
+    }
+    saveGarden({ ...g, coins: (g.coins || 0) - cost });
+    window.dispatchEvent(new Event('orbe-garden-changed'));
+    onExchange(n, tx('{c} moedas do Santuário', { c: cost }));
+    playSound && playSound('train');
+  };
+  return (
+    <section className="dp-card dp-side dp-exchange">
+      <header>
+        <span className="dp-side-ico">🪙</span>
+        <div>
+          <b>{tx('Trocar moedas')}</b>
+          <small>{tx('{n} moedas do Santuário = 1 💎', { n: COINS_PER_DIAMOND })}</small>
+        </div>
+      </header>
+      <div className="dp-energy-num">
+        <b>{coins}</b>
+        <small>🪙</small>
+      </div>
+      <div className="dp-exchange-bar" title={tx('Falta {n} moedas para o próximo 💎', { n: COINS_PER_DIAMOND - (coins % COINS_PER_DIAMOND) })}>
+        <i style={{ width: `${pct}%` }} />
+      </div>
+      <small className="dp-exchange-hint">
+        {can > 0 ? tx('Dá para trocar por {n} 💎', { n: can }) : tx('Faltam {n} moedas para o próximo 💎', { n: COINS_PER_DIAMOND - coins })}
+      </small>
+      <div className="dp-exchange-btns">
+        <button type="button" className="dp-btn primary" disabled={can < 1} onClick={() => trade(1)}>
+          🪙 {COINS_PER_DIAMOND} → 1 💎
+        </button>
+        <button type="button" className="dp-btn" disabled={can < 2} onClick={() => trade(can)}>
+          {tx('Tudo')} {can >= 2 ? `(${can} 💎)` : ''}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds = 0, playSound, onSpend, onExchange, profileId }) {
   const [list, setList] = useState(() => readShop(profileId));
   const [editing, setEditing] = useState(null); // id ou 'new'
   const [histOpen, setHistOpen] = useState(false);
@@ -567,6 +632,7 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
           <aside className="dp-aside">
             <StreakCard diamonds={diamonds} onSpend={onSpend} playSound={playSound} />
             <EnergyCard diamonds={diamonds} onSpend={onSpend} playSound={playSound} />
+            <ExchangeCard onExchange={onExchange} playSound={playSound} />
           </aside>
         </div>
 

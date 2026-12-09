@@ -1,13 +1,15 @@
 // =========================================================
 // MÓDULOS / CURSOS DE UMA HABILIDADE (no Editar Habilidade)
 // Abas simples: clicar troca · duplo clique (ou ✎) renomeia ali mesmo ·
-// "+" cria na hora · ✕ exclui · segure e arraste para mudar a ordem
+// "+" cria na hora · ✕ exclui · segure e arraste para mudar a ordem ·
+// botão direito (no celular: segurar) → renomear, mover para outra habilidade, excluir
 // (inclusive o "Geral"; a ordem fica em skill.moduleOrder).
 // Cada aba mostra o nível do módulo.
 // O módulo aberto fica nos campos da própria habilidade (level, metas…);
 // os outros guardam os deles em skill.modules (o "Geral" em default*).
 // =========================================================
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { tx } from '../i18n/index.jsx';
 import { ask } from '../shared/Dialog.jsx';
 import './ModuleTabs.css';
@@ -104,9 +106,27 @@ function NameInput({ initial, placeholder, onDone, onCancel }) {
   );
 }
 
-export default function ModuleTabs({ skill, setSkill, playSound, tools = null }) {
+export default function ModuleTabs({ skill, setSkill, playSound, tools = null, onMoveToSkill = null }) {
   const [renaming, setRenaming] = useState(null); // id do módulo
   const [creating, setCreating] = useState(false);
+  const [menu, setMenu] = useState(null); // { tab, x, y } — botão direito numa aba
+  useEffect(() => {
+    if (!menu) return undefined;
+    const close = (e) => {
+      if (e.type === 'keydown' && e.key !== 'Escape') return;
+      if (e.type === 'pointerdown' && e.target.closest && e.target.closest('.mt-menu')) return;
+      if (e.type === 'keydown') e.stopPropagation();
+      setMenu(null);
+    };
+    window.addEventListener('pointerdown', close, true);
+    window.addEventListener('keydown', close, true);
+    window.addEventListener('wheel', close, true);
+    return () => {
+      window.removeEventListener('pointerdown', close, true);
+      window.removeEventListener('keydown', close, true);
+      window.removeEventListener('wheel', close, true);
+    };
+  }, [menu]);
   const click = (k = 'click') => playSound && playSound(k);
   const active = skill.activeModuleId || DEFAULT_ID;
   const modules = skill.modules || [];
@@ -213,6 +233,12 @@ export default function ModuleTabs({ skill, setSkill, playSound, tools = null })
               style={{ '--mt-pct': `${pct}%` }}
               onClick={() => (on ? setRenaming(t.id) : switchTo(t.id))}
               onDoubleClick={() => setRenaming(t.id)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                click();
+                setMenu({ tab: t, x: Math.min(e.clientX, window.innerWidth - 250), y: Math.min(e.clientY, window.innerHeight - 170) });
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') switchTo(t.id);
                 if (e.key === 'F2') setRenaming(t.id);
@@ -245,6 +271,26 @@ export default function ModuleTabs({ skill, setSkill, playSound, tools = null })
             </span>
           );
         })}
+        {menu && createPortal(
+          <div className="mt-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+            <b className="mt-menu-title">{menu.tab.name}</b>
+            <button type="button" role="menuitem" onClick={() => (setMenu(null), setRenaming(menu.tab.id))}>
+              ✎ {tx('Renomear')}
+            </button>
+            {menu.tab.id !== DEFAULT_ID && onMoveToSkill && (
+              <button type="button" role="menuitem" onClick={() => (setMenu(null), onMoveToSkill(menu.tab))}>
+                📦 {tx('Mover para outra habilidade…')}
+              </button>
+            )}
+            {menu.tab.id !== DEFAULT_ID && (
+              <button type="button" role="menuitem" className="danger" onClick={() => (setMenu(null), remove(menu.tab))}>
+                ✕ {tx('Excluir módulo')}
+              </button>
+            )}
+            {menu.tab.id === DEFAULT_ID && <small>{tx('O módulo “Geral” fica sempre nesta habilidade.')}</small>}
+          </div>,
+          document.body
+        )}
         {creating ? (
           <span className="mt-tab editing new">
             <NameInput initial="" placeholder={tx('Nome do novo módulo')} onDone={create} onCancel={() => setCreating(false)} />

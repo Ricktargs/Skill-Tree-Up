@@ -22,7 +22,7 @@ import LevelsPanel from './shared/LevelsPanel.jsx';
 import { useLanguage } from './atualizacao2_0/UpIdioma.jsx';
 import { SettingsModal, CommandsModal } from './atualizacao2_0/Settings.jsx';
 import SkillsManager from './atualizacao2_0/SkillsManager.jsx';
-import ModuleTabs from './atualizacao2_0/ModuleTabs.jsx';
+import ModuleTabs, { openModule } from './atualizacao2_0/ModuleTabs.jsx';
 import AppIcon from './shared/AppIcon.jsx';
 import { registerAppActions } from './shared/globalContextMenu.js';
 import { publishAppData, setBridgeActions } from './shared/appBridge.js';
@@ -45,6 +45,7 @@ import { setNotesPanelOpen, toggleNotesPanel, useNotesPanelOpen } from './shared
 import { toggleKanban } from './shared/kanbanPanel.js';
 import { useFloatingWindow, useIsMobile } from './shared/useFloatingWindow.js';
 import { restoreIndexedDb, restoreDesktopSettings } from './shared/fullBackup.js';
+import { cloudAccount } from './shared/cloud/cloudAuth.js';
 import { buildBackupZip, readBackupFile, fileToBytes, backupFileName, prettySize } from './shared/backupFile.js';
 import { hasUpdate, useUpdate, APP_VERSION } from './shared/updater.js';
 import { globalUndo, globalRedo } from './atualizacao2_0/GlobalUndo.js';
@@ -235,6 +236,8 @@ export default function App() {
     downgradeSkill,
     toggleChecktask,
     updateSkill,
+    updateSkills,
+    grantExchangeDiamonds,
     deleteSkill,
     addSkill,
     exportAllData,
@@ -1311,6 +1314,52 @@ const handleSaveMiniEdit = (idx, oldText) => {
     setIsEmojiPickerOpen(false);
   };
 
+  // 📦 Botão direito num módulo → "Mover para outra habilidade": leva as metas,
+  // tarefas e o nível dele (e os decks de flashcards ligados a ele)
+  const moveModuleToSkill = async (tab) => {
+    if (!editingSkill) return;
+    const others = skills.filter((s) => s.id !== editingSkill.id);
+    if (!others.length) {
+      await inform({ title: tx('Nenhuma outra habilidade'), message: tx('Crie outra habilidade para poder mover este módulo para ela.') });
+      return;
+    }
+    const targetId = await choose({
+      title: tx('Mover “{name}” para qual habilidade?', { name: tab.name }),
+      message: tx('As metas, as tarefas e o nível do módulo vão junto. Os decks de flashcards dele também.'),
+      options: others.map((s) => ({ value: s.id, label: s.title || s.name, hint: `${s.folder || tx('Geral')} · ${(s.modules || []).length + 1} ${tx('módulo(s)')}` }))
+    });
+    if (!targetId) return;
+    const target = skills.find((s) => s.id === targetId);
+    if (!target) return;
+    // guarda o que está aberto; se for o próprio módulo, volta para o "Geral"
+    const active = editingSkill.activeModuleId || 'default';
+    const base = openModule(editingSkill, active === tab.id ? 'default' : active);
+    const mod = (base.modules || []).find((m) => m.id === tab.id);
+    if (!mod) return;
+    const nextSrc = {
+      ...base,
+      modules: (base.modules || []).filter((m) => m.id !== tab.id),
+      moduleOrder: Array.isArray(base.moduleOrder) ? base.moduleOrder.filter((id) => id !== tab.id) : base.moduleOrder
+    };
+    const nextTarget = { ...target, modules: [...(target.modules || []), mod] };
+    updateSkills({ [nextSrc.id]: nextSrc, [nextTarget.id]: nextTarget });
+    setEditingSkill(nextSrc);
+    // decks de flashcards criados a partir deste módulo passam para a outra habilidade
+    try {
+      const fkey = `rpg_flashcards_v1__${activeProfileId}`;
+      const fc = JSON.parse(localStorage.getItem(fkey) || 'null');
+      if (fc && Array.isArray(fc.decks) && fc.decks.some((d) => d.skillId === editingSkill.id && d.moduleId === tab.id)) {
+        fc.decks = fc.decks.map((d) => (d.skillId === editingSkill.id && d.moduleId === tab.id ? { ...d, skillId: targetId } : d));
+        localStorage.setItem(fkey, JSON.stringify(fc));
+        window.dispatchEvent(new CustomEvent('rpg-undo-restore', { detail: { keys: [fkey] } }));
+      }
+    } catch {
+      /* os decks ficam onde estavam */
+    }
+    playSound('train');
+    await inform({ title: tx('Módulo movido'), message: tx('“{name}” agora está em “{skill}”.', { name: tab.name, skill: target.title || target.name }) });
+  };
+
   // 🎓 Chegou no nível máximo com "emitir sozinho" ligado: emite e comemora
   useEffect(() => {
     const ready = skills.find((s) => s.certificate && s.certificate.enabled && s.certificate.auto && !s.certificate.issuedAt && (Number(s.level) || 0) >= (Number(s.maxLevel) || 10));
@@ -1628,6 +1677,32 @@ const handleSaveEdit = (e) => {
     }
   };
 
+  // 🛡️ espaço do navegador acabando (ou acabou): avisa e oferece o backup na hora
+  const exportRef = useRef(null);
+  exportRef.current = handleExportData;
+  useEffect(() => {
+    const on = async (e) => {
+      const full = e.detail && e.detail.kind === 'full';
+      playSound('error');
+      const ok = await ask({
+        icon: '⚠️',
+        title: full ? tx('O espaço para salvar acabou') : tx('O espaço para salvar está quase cheio'),
+        message:
+          (full
+            ? tx('O navegador não deixou salvar a última mudança: as próximas também podem se perder.')
+            : tx('Já foram usados {pct}% do espaço que o navegador dá para o programa.', { pct: (e.detail && e.detail.pct) || 85 })) +
+          '\n\n' +
+          tx('Faça um backup agora e libere espaço: apague fotos grandes que não usa mais, notas antigas ou o histórico da Árvore.'),
+        yes: tx('Fazer backup agora'),
+        no: tx('Depois')
+      });
+      if (ok && exportRef.current) exportRef.current();
+    };
+    window.addEventListener('orbe-storage-warning', on);
+    return () => window.removeEventListener('orbe-storage-warning', on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ---------- Importar ----------
   const importBackupBytes = async (bytes, fileLabel = '') => {
     let parsed;
@@ -1675,15 +1750,22 @@ const handleSaveEdit = (e) => {
         title: tx('Restaurar o backup?'),
         message:
           tx('Tudo o que está no programa agora será trocado pelo que está no arquivo: perfis, habilidades, tarefas, flashcards, Neurônios, Santuário e configurações.') +
-          (when ? `\n\n${tx('Backup de')} ${when}${m.appVersion ? ` · v${m.appVersion}` : ''}` : ''),
+          (when ? `\n\n${tx('Backup de')} ${when}${m.appVersion ? ` · v${m.appVersion}` : ''}` : '') +
+          (cloudAccount() ? `\n\n☁️ ${tx('A nuvem continua conectada e também fica igual a este backup — os outros aparelhos seguem.')}` : ''),
         yes: tx('Restaurar'),
         no: tx('Cancelar')
       });
       if (!ok) return;
       if (restoreFullStorage(parsed.fullStorage)) {
-        await restoreIndexedDb(parsed.indexedDb);
+        const failed = await restoreIndexedDb(parsed.indexedDb);
         await restoreDesktopSettings(parsed.desktopSettings);
         await flushImageStore(); // fotos terminam de gravar antes de recarregar
+        if (failed.length) {
+          await inform({
+            title: tx('Backup restaurado, com um aviso'),
+            message: tx('Os seus dados voltaram, mas parte das fotos, áudios ou desenhos não pôde ser gravada neste aparelho (pouco espaço?). Se faltar alguma imagem, tente restaurar de novo depois de liberar espaço.')
+          });
+        }
         playSound('train');
         setIsSettingsModalOpen(false);
         window.location.reload();
@@ -4451,6 +4533,7 @@ editingSkill.miniMissions.map((mm, idx) => {
   skill={editingSkill}
   setSkill={setEditingSkill}
   playSound={playSound}
+  onMoveToSkill={moveModuleToSkill}
   tools={(
   <div className="mt-data" style={{ position: 'relative', display: 'inline-block' }}>
     <button
@@ -4747,6 +4830,7 @@ editingSkill.miniMissions.map((mm, idx) => {
         diamonds={diamonds}
         playSound={playSound}
         onSpend={spendDiamonds}
+        onExchange={grantExchangeDiamonds}
         profileId={activeProfileId}
       />
       {/* ============================================================ */}

@@ -217,19 +217,65 @@ export const collectFullStorage = () => {
   return all;
 };
 
+// Coisas DESTE aparelho, que não vão no arquivo de backup nem são trocadas ao
+// restaurar: o login do Google (chaves de acesso — não podem vazar num arquivo),
+// o controle da sincronização com a nuvem e as cópias automáticas.
+const DEVICE_ONLY = [/^orbe-cloud/, /^orbe-sync/, /^orbe-autobackup/, /^orbe-error-log$/];
+export const isDeviceOnlyKey = (k) => DEVICE_ONLY.some((r) => r.test(k));
+
+/** O que vai no arquivo de backup: tudo, menos as coisas deste aparelho. */
+export const collectBackupStorage = () => {
+  const all = collectFullStorage();
+  Object.keys(all).forEach((k) => isDeviceOnlyKey(k) && delete all[k]);
+  return all;
+};
+
+// Depois de restaurar, até recarregar a página, o programa que ainda está aberto
+// não pode gravar os dados antigos da memória por cima do backup (ex.: um
+// salvamento automático durante os segundos em que as fotos voltam).
+let frozen = false;
+export const isStorageFrozen = () => frozen;
+export function freezeLocalStorage() {
+  if (frozen || typeof window === 'undefined') return;
+  frozen = true;
+  const proto = Object.getPrototypeOf(window.localStorage);
+  const set = proto.setItem;
+  const rem = proto.removeItem;
+  const clr = proto.clear;
+  proto.setItem = function setItem(k, v) {
+    if (this === window.localStorage) return undefined;
+    return set.call(this, k, v);
+  };
+  proto.removeItem = function removeItem(k) {
+    if (this === window.localStorage) return undefined;
+    return rem.call(this, k);
+  };
+  proto.clear = function clear() {
+    if (this === window.localStorage) return undefined;
+    return clr.call(this);
+  };
+}
+
 // Volta tudo exatamente como estava no backup (o que não estava nele é removido).
+// As coisas deste aparelho (login e sincronização da nuvem) continuam as daqui;
+// com a nuvem ligada, o backup restaurado passa a valer também na nuvem.
 // Se não couber (falta de espaço no meio), devolve TUDO como estava antes —
 // antes apagava os dados e parava no meio.
 export let lastRestoreError = null;
 export const restoreFullStorage = (all) => {
   lastRestoreError = null;
   if (!all || typeof all !== 'object') return false;
-  const entries = Object.entries(all).filter(([, v]) => typeof v === 'string');
+  const entries = Object.entries(all).filter(([k, v]) => typeof v === 'string' && !isDeviceOnlyKey(k));
   if (!entries.length) return false;
   const before = collectFullStorage();
+  const keep = Object.entries(before).filter(([k]) => isDeviceOnlyKey(k));
   try {
     localStorage.clear();
     entries.forEach(([key, value]) => localStorage.setItem(key, value));
+    keep.forEach(([key, value]) => localStorage.setItem(key, value));
+    // nuvem ligada: na próxima sincronização ela fica igual ao backup restaurado
+    if (keep.some(([k]) => k === 'orbe-cloud-v1')) localStorage.setItem('orbe-sync-push-device', '1');
+    freezeLocalStorage();
     return true;
   } catch (e) {
     console.error('Erro ao restaurar o backup completo:', e);

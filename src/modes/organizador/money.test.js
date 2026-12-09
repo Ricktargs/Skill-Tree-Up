@@ -66,3 +66,25 @@ describe('dinheiro', () => {
   it('centavos para o campo', () => expect(centsToInput(123456)).toBe('1234,56'));
   it('venda: subtotal − desconto + frete', () => expect(saleTotal({ items: [{ qty: 3, price: 350 }, { qty: 1, price: 1200 }], discount: 200, shipping: 500 })).toBe(2550));
 });
+
+describe('Pix e cofrinho separados', () => {
+  it('banco antigo com cofrinho: o Pix continua o número digitado e o cofrinho fica à parte (uma vez só)', async () => {
+    const M = await import('./money.js');
+    const old = {
+      accounts: [{ id: 'a1', name: 'Nu', initial: 0 }],
+      txs: [
+        { id: 'x1', type: 'in', amount: 100000, accountId: 'a1', date: '2026-12-01', adj: true },
+        { id: 'p1', type: 'piggy', dir: 'in', amount: 30000, accountId: 'a1', piggyId: 'g', date: '2026-12-02' }
+      ]
+    };
+    const m = M.normalizeMoney(old);
+    expect(M.pixOf(m, 'a1')).toBe(100000);
+    expect(M.piggyBalance(m, 'a1')).toBe(30000);
+    expect(M.balanceOf(m, 'a1')).toBe(130000);
+    const again = M.normalizeMoney(M.normalizeMoney(m));
+    expect(again.txs.filter((t) => t.id === 't_pixsplit_a1').length).toBe(1);
+    const fixed = M.adjustPix(again, 'a1', 50000, '2026-12-08');
+    expect(M.pixOf(fixed, 'a1')).toBe(50000);
+    expect(M.piggyBalance(fixed, 'a1')).toBe(30000);
+  });
+});

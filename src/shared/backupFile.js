@@ -13,7 +13,7 @@
 // Importar aceita o .zip novo e os .json antigos.
 // =========================================================
 import JSZip from 'jszip';
-import { collectFullStorage } from '../atualizacao2_0/ProfileStorage.js';
+import { collectBackupStorage } from '../atualizacao2_0/ProfileStorage.js';
 import { collectIndexedDb, collectDesktopSettings } from './fullBackup.js';
 
 export const BACKUP_FORMAT = 5;
@@ -44,7 +44,7 @@ export async function buildBackupZip({ appVersion = '', platform = '' } = {}) {
 
   // ---- localStorage: tira as fotos de dentro do texto (cada foto igual 1x)
   const seen = new Map(); // base64 -> nome do arquivo
-  const storage = collectFullStorage();
+  const storage = collectBackupStorage(); // sem o login do Google e o controle da nuvem
   const allText = []; // para achar mídia que ninguém usa
   for (const [k, v] of Object.entries(storage)) {
     if (typeof v !== 'string') continue;

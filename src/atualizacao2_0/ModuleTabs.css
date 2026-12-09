@@ -218,3 +218,25 @@
 @media (max-width: 760px) {
   .mt-current { order: 3; flex-basis: 100%; font-size: 0.95rem; }
 }
+
+/* menu do botão direito numa aba */
+.mt-menu {
+  position: fixed;
+  z-index: 100000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 230px;
+  max-width: 300px;
+  padding: 6px;
+  border: 1px solid var(--theme-border, #334155);
+  border-radius: 12px;
+  background: var(--theme-modal-bg, #121927);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  animation: mt-pop 0.12s ease-out;
+}
+.mt-menu-title { padding: 4px 8px 6px; font-size: 0.78rem; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-menu button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 0.86rem; font-weight: 600; text-align: left; cursor: pointer; }
+.mt-menu button:hover { background: color-mix(in srgb, var(--mt-accent, #38bdf8) 16%, transparent); }
+.mt-menu button.danger { color: #fca5a5; }
+.mt-menu small { padding: 4px 10px 6px; font-size: 0.75rem; opacity: 0.6; line-height: 1.35; }

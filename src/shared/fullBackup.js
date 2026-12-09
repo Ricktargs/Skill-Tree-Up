@@ -153,8 +153,10 @@ const openWithStores = (name, specs) =>
     };
   });
 
+/** Devolve a lista do que NÃO deu para restaurar (vazia = tudo certo). */
 export async function restoreIndexedDb(all) {
-  if (!all || typeof all !== 'object' || typeof indexedDB === 'undefined') return;
+  const failed = [];
+  if (!all || typeof all !== 'object' || typeof indexedDB === 'undefined') return failed;
   for (const [name, dump] of Object.entries(all)) {
     if (SKIP_DBS.has(name) || !dump || typeof dump.stores !== 'object') continue;
     try {
@@ -176,8 +178,10 @@ export async function restoreIndexedDb(all) {
       db.close();
     } catch (e) {
       console.warn('[backup] não deu para restaurar', name, e);
+      failed.push(name);
     }
   }
+  return failed;
 }
 
 // ---------- Opções do app de PC ----------

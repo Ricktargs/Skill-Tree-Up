@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { askPassword } from './Dialog.jsx';
 import { captureVault, forgetVault } from './vault.js';
+import { rememberKey } from './noteCrypto.js';
 
 export const PW_RULE = /^[\p{L}\p{N}]{4,10}$/u;
 export const PW_HINT = 'De 4 a 10 caracteres: só letras, só números ou os dois.';
@@ -91,6 +92,8 @@ export const relockScope = (scope) => {
 };
 // redesenha quem usa isUnlocked quando algo é aberto/trancado
 export const useLocks = () => useSyncExternalStore(subscribe, () => ver);
+/** Avisa (fora do React) quando algo é aberto ou trancado. */
+export const onLocksChange = subscribe;
 
 // trancado E ainda não aberto agora?
 export const isClosed = (item) => Boolean(item && item.lock && !open.has(item.id));
@@ -110,6 +113,7 @@ export async function askUnlock(item, what, scope) {
   });
   if (pw == null) return false;
   captureVault(item.id, item.lock.hash, pw); // guarda no cofre (se existir)
+  await rememberKey(item.lock, pw); // 🔐 abre o texto criptografado das notas dele
   unlockId(item.id, scope);
   return true;
 }
@@ -126,6 +130,7 @@ export async function askNewLock(item, what) {
   if (pw == null) return null;
   const lock = await makeLock(pw);
   captureVault(item.id, lock.hash, pw);
+  await rememberKey(lock, pw); // 🔐 já dá para criptografar as notas com esta senha
   return lock;
 }
 
@@ -139,6 +144,7 @@ export async function askRemoveLock(item, what) {
     check: (v) => checkLock(item.lock, v)
   });
   if (pw == null) return false;
+  await rememberKey(item.lock, pw); // 🔐 o texto volta a ser normal (precisa abrir antes)
   forgetVault(item.id);
   relockId(item.id);
   return true;
@@ -188,6 +194,7 @@ export async function askChangeLock(item, what) {
   });
   if (cur == null) return null;
   captureVault(item.id, item.lock.hash, cur);
+  await rememberKey(item.lock, cur); // 🔐 abre com a senha antiga (para trocar pela nova)
   const pw = await askPassword({
     icon: '🔐',
     title: `Nova senha ${what}`,
@@ -199,6 +206,7 @@ export async function askChangeLock(item, what) {
   relockId(item.id);
   const lock = await makeLock(pw);
   captureVault(item.id, lock.hash, pw);
+  await rememberKey(lock, pw);
   return lock;
 }
 
@@ -208,3 +216,25 @@ export const relockAll = () => {
   open.clear();
   emit();
 };
+
+/**
+ * Nota trancada contando também o Kanban (é a mesma coisa dos dois lados):
+ * a nota, a pasta dela, ou um quadro com senha onde ela é um cartão
+ * (ou a pasta de quadros desse quadro). Devolve quem está trancado (ou null).
+ */
+export function noteLockerAll(note, { folders = [], boards = [], boardFolders = [] } = {}) {
+  const own = noteLocker(note, folders);
+  if (own || !note) return own;
+  for (const b of boards) {
+    if (!(b.cards || []).some((c) => c.noteId === note.id)) continue;
+    if (isClosed(b)) return b;
+    const bf = b.folderId && boardFolders.find((f) => f.id === b.folderId);
+    if (bf && isClosed(bf)) return bf;
+  }
+  // 🔐 texto ainda criptografado (ex.: a senha foi trocada ou tirada em outro
+  // aparelho): pede a senha com que ele foi trancado
+  if (note._locked && note.enc && note.enc.lock && !isUnlocked(`enc:${note.id}`)) {
+    return { id: `enc:${note.id}`, lock: note.enc.lock, title: note.title || 'Nota', name: note.title || 'Nota', encOnly: true };
+  }
+  return null;
+}

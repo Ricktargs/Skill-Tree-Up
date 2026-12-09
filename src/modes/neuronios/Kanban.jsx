@@ -5,7 +5,7 @@ import '../arvore/ui.css';
 import './neuronios.css';
 import './kanban.css';
 import { useNeuronios } from './store.js';
-import { boardLinkId } from './boardLink.js';
+import { boardIsHidden, boardLinkId } from './boardLink.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { setKanbanOpen } from '../../shared/kanbanPanel.js';
 import { openNoteInPanel, isNotesPanelOpen } from '../../shared/notesPanel.js';
@@ -549,7 +549,9 @@ function LockedBoard({ board }) {
   );
 }
 
-function OpenBoard({ board, store, index, total, boardFolders = [] }) {
+function OpenBoard({ board, store, index, total, boardFolders = [], showHidden = false }) {
+  // 🙈 nota ocultada no editor de notas: some do quadro também (o 👁 do topo mostra)
+  const visibleNote = (n) => Boolean(n) && (showHidden || !n.hidden);
   const layerHost = useContext(KbLayerHost);
   const { byId } = store;
   const update = (fn) => store.setBoards((bs) => bs.map((b) => (b.id === board.id ? fn(b) : b)));
@@ -585,7 +587,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
   const cardsOf = (gid) =>
     sortCardsBy(
       sortMode,
-      (board.cards || []).filter((c) => c.groupId === gid && byId.has(c.noteId) && (!q || (byId.get(c.noteId).title || '').toLowerCase().includes(q))),
+      (board.cards || []).filter((c) => c.groupId === gid && visibleNote(byId.get(c.noteId)) && (!q || (byId.get(c.noteId).title || '').toLowerCase().includes(q))),
       byId
     );
   const firstGroup = groups[0] && groups[0].id;
@@ -880,7 +882,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [] }) {
     };
   };
 
-  const allCards = sortCardsBy(sortMode, (board.cards || []).filter((c) => byId.has(c.noteId) && (!q || (byId.get(c.noteId).title || '').toLowerCase().includes(q))), byId);
+  const allCards = sortCardsBy(sortMode, (board.cards || []).filter((c) => visibleNote(byId.get(c.noteId)) && (!q || (byId.get(c.noteId).title || '').toLowerCase().includes(q))), byId);
 
   // Arrastar o fundo das colunas com o botão esquerdo: anda para os lados
   const panDown = (e) => {
@@ -1698,8 +1700,10 @@ export default function Kanban() {
   const hasLock = (b) => Boolean(b.lock || (folderOfBoard(b) && folderOfBoard(b).lock));
   // 🙈 pastas ocultas: somem do topo e de "Todos" (e as notas delas, do editor de notas)
   const [showHidden, setShowHidden] = useState(false);
-  const isHiddenBoard = (b) => Boolean(folderOfBoard(b) && folderOfBoard(b).hidden);
-  const hiddenCount = boardFolders.filter((f) => f.hidden).length;
+  // oculto também quando a pasta de notas ligada ao quadro foi ocultada nas notas (é a mesma coisa)
+  const isHiddenBoard = (b) => boardIsHidden(b, { boardFolders, folders: store.folders || [] });
+  const hiddenNotesCount = (store.notes || []).filter((n) => n.hidden).length;
+  const hiddenCount = boardFolders.filter((f) => f.hidden).length + boards.filter((b) => isHiddenBoard(b) && !(folderOfBoard(b) && folderOfBoard(b).hidden)).length + hiddenNotesCount;
   // quadros bloqueados sem pasta ficam na aba "🔒 Bloqueados"
   const lockedLoose = boards.filter((b) => b.lock && !folderOfBoard(b));
   const activeFolder = folder === 'all' || boardFolders.some((f) => f.id === folder && (!f.hidden || showHidden)) || (folder === 'locked' && lockedLoose.length) ? folder : 'all';
@@ -1760,7 +1764,7 @@ export default function Kanban() {
   };
   const inFolder = folderClosed
     ? []
-    : boards.filter((b) => (activeFolder === 'all' ? !hasLock(b) && !isHiddenBoard(b) : activeFolder === 'locked' ? b.lock && !folderOfBoard(b) : b.folderId === activeFolder));
+    : boards.filter((b) => (activeFolder === 'all' ? !hasLock(b) && (showHidden || !isHiddenBoard(b)) : activeFolder === 'locked' ? b.lock && !folderOfBoard(b) : b.folderId === activeFolder));
   const shown = inFolder.filter(passFilter);
   // Senha certa na pasta: tudo o que está dentro dela (quadros e notas com
   // cadeado) fica aberto junto. Saiu da pasta: tranca tudo de novo.
@@ -1920,7 +1924,7 @@ export default function Kanban() {
         <nav className="kb-folders" aria-label="Pastas de quadros">
           {[{ id: 'all', name: 'Todos' }, ...boardFolders.filter((f) => !f.hidden || showHidden), ...(lockedLoose.length ? [{ id: 'locked', name: 'Bloqueados', virtual: true }] : [])].map((f) => {
             const real = f.id !== 'all' && f.id !== 'none' && !f.virtual;
-            const count = f.id === 'all' ? boards.filter((b) => !hasLock(b) && !isHiddenBoard(b)).length : f.id === 'locked' ? lockedLoose.length : boards.filter((b) => b.folderId === f.id).length;
+            const count = f.id === 'all' ? boards.filter((b) => !hasLock(b) && (showHidden || !isHiddenBoard(b))).length : f.id === 'locked' ? lockedLoose.length : boards.filter((b) => b.folderId === f.id).length;
             if (renamingFolder && renamingFolder.id === f.id)
               return (
                 <input
@@ -1995,7 +1999,7 @@ export default function Kanban() {
               sfx.play('tick');
               setShowHidden((v) => !v);
             }}
-            title={showHidden ? `Esconder de novo as pastas ocultas (${hiddenCount})` : `Mostrar as pastas ocultas (${hiddenCount})`}
+            title={showHidden ? `Esconder de novo o que está oculto (${hiddenCount})` : `Mostrar o que está oculto: pastas, quadros e notas (${hiddenCount})`}
             aria-label={showHidden ? 'Esconder as pastas ocultas' : 'Mostrar as pastas ocultas'}
             aria-pressed={showHidden}
           >
@@ -2137,7 +2141,7 @@ export default function Kanban() {
           </div>
         )}
         {shown.map((b) => (
-          <Board key={b.id} board={b} store={store} index={boards.indexOf(b)} total={boards.length} boardFolders={boardFolders} />
+          <Board key={b.id} board={b} store={store} index={boards.indexOf(b)} total={boards.length} boardFolders={boardFolders} showHidden={showHidden} />
         ))}
         {inFolder.length > 0 && !shown.length && (
           <div className="kb-empty">

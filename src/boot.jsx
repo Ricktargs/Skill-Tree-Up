@@ -54,6 +54,9 @@ import Onboarding from './shared/Onboarding.jsx'
 import { startUpdateWatch } from './shared/updater.js'
 import { installTouch } from './shared/touch.js'
 installTouch()
+// 🛡️ avisa se o espaço do navegador acabar (antes as mudanças deixavam de ser salvas em silêncio)
+import { installStorageGuard } from './shared/storageGuard.js'
+installStorageGuard()
 import { installSwatchHints } from './shared/swatchHints.js'
 installSwatchHints()
 import { installGlobalContextMenu } from './shared/globalContextMenu.js'

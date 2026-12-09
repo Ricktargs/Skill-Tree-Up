@@ -12,7 +12,7 @@ import ColorPicker from './ColorPicker.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import { PresetEditor, createFromPreset, emptyPreset, folderPaths } from './Presets.jsx';
 import { isNeuron, plainText, tagColor, useNeuronios } from './store.js';
-import { hiddenFromNotes } from './boardLink.js';
+import { hiddenInNotes } from './boardLink.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { setNotesPanelOpen } from '../../shared/notesPanel.js';
 import { ask } from '../../shared/Dialog.jsx';
@@ -23,7 +23,7 @@ import KanbanTarget from './KanbanTarget.jsx';
 import { isNewWindowClick, openNoteWindow } from '../../shared/noteWindows.js';
 import { currentOpenPage } from '../../shared/openPage.js';
 import NoteIcon from './NoteIcon.jsx';
-import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLocker, relockId, relockScope, useLocks } from '../../shared/locks.js';
+import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLockerAll, relockId, relockScope, useLocks } from '../../shared/locks.js';
 
 // Imagem ícone da nota (a bolinha redonda, também no cartão do Kanban)
 function NoteAvatar({ id, onChange, onRemove, onCover }) {
@@ -115,11 +115,14 @@ const sortMixed = (a, b) => mixKey(a) - mixKey(b) || byTitle(a.item, b.item);
 
 export default function NotesPanel() {
   const store = useNeuronios();
-  // pastas de quadros ocultas no Kanban: as notas delas somem daqui também
+  // 🙈 ocultas: pastas de quadros ocultas no Kanban (as notas delas) e pastas/notas
+  // ocultadas aqui mesmo. Saem da lista e vão para a área "Ocultas" lá embaixo.
   const hiddenKb = useMemo(
-    () => hiddenFromNotes({ notes: store.notes, folders: store.folders, boards: store.boards, boardFolders: store.boardFolders }),
+    () => hiddenInNotes({ notes: store.notes, folders: store.folders, boards: store.boards, boardFolders: store.boardFolders }),
     [store.notes, store.folders, store.boards, store.boardFolders]
   );
+  const [hiddenOpen, setHiddenOpen] = useState(false);
+  const [hiddenFolderOpen, setHiddenFolderOpen] = useState(() => new Set());
   const notes = useMemo(() => (hiddenKb.notes.size ? store.notes.filter((n) => !hiddenKb.notes.has(n.id)) : store.notes), [store.notes, hiddenKb]);
   const folders = useMemo(() => (hiddenKb.folders.size ? store.folders.filter((f) => !hiddenKb.folders.has(f.id)) : store.folders), [store.folders, hiddenKb]);
   const dark = useUiTheme().dark;
@@ -209,11 +212,38 @@ export default function NotesPanel() {
     return () => window.removeEventListener('np-open-note', on);
   }, []);
 
-  const note = activeId && !hiddenKb.notes.has(activeId) ? store.byId.get(activeId) : null;
-  const noteBlocked = note ? noteLocker(note, folders) : null;
+  // nota oculta também abre (ex.: pelo cartão do Kanban) — antes o painel ficava vazio
+  const note = activeId ? store.byId.get(activeId) : null;
+  // senha: confere as pastas todas (inclusive as ocultas)
+  // senha da nota, da pasta dela ou do quadro do Kanban onde ela está (é a mesma coisa)
+  const noteBlocked = note ? noteLockerAll(note, { folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] }) : null;
+  const noteHidden = Boolean(note && hiddenKb.notes.has(note.id));
+  // pasta da nota para o caminho do topo (inclusive se a pasta estiver oculta)
+  const crumbFolderId = note && note.folderId && store.folders.some((f) => f.id === note.folderId) ? note.folderId : null;
+  // 🙈 ocultar / mostrar (a mesma coisa vale no Kanban: quadro ligado à pasta some junto)
+  const setHidden = (kind, id, on) => {
+    sfx.play(on ? 'tick' : 'open');
+    if (kind === 'note') store.updateNote(id, { hidden: on || undefined });
+    else store.updateFolder(id, { hidden: on || undefined });
+  };
+  const unhide = (id) => {
+    const w = hiddenKb.why.get(id);
+    if (!w) return;
+    sfx.play('open');
+    if (w.kind === 'kb') store.setBoardFolders((fs) => fs.map((x) => (x.id === w.boardFolder.id ? { ...x, hidden: false } : x)));
+    else if (store.byId.has(w.id)) store.updateNote(w.id, { hidden: undefined });
+    else store.updateFolder(w.id, { hidden: undefined });
+  };
+  const whyLabel = (id) => {
+    const w = hiddenKb.why.get(id);
+    return w && w.kind === 'kb' ? `oculta pelo Kanban · pasta “${w.boardFolder.name}”` : 'ocultada aqui nas notas';
+  };
+  const hiddenTopFolders = store.folders.filter((f) => hiddenKb.folders.has(f.id) && !(f.parentId && hiddenKb.folders.has(f.parentId)));
+  const hiddenLooseNotes = store.notes.filter((n) => hiddenKb.notes.has(n.id) && !(n.folderId && hiddenKb.folders.has(n.folderId)));
+  const hiddenTotal = hiddenLooseNotes.length + hiddenTopFolders.length;
   const unlockNote = async () => {
     if (!noteBlocked) return;
-    const ok = await askUnlock(noteBlocked, noteBlocked === note ? 'a nota' : 'a pasta', 'notes');
+    const ok = await askUnlock(noteBlocked, noteBlocked === note || noteBlocked.encOnly ? 'a nota' : noteBlocked.cards ? 'o quadro' : 'a pasta', 'notes');
     if (ok) sfx.play('open');
   };
   // Bloquear / trancar / tirar o cadeado (notas e pastas)
@@ -617,6 +647,72 @@ export default function NotesPanel() {
     </button>
   );
 
+  // pasta dentro de 🙈 Ocultas (clicar abre; com senha pede a senha)
+  const renderHiddenFolder = (f, depth) => {
+    const closed = isClosed(f);
+    const open = hiddenFolderOpen.has(f.id) && !closed;
+    const subs = store.folders.filter((x) => x.parentId === f.id);
+    const inside = store.notes.filter((n) => n.folderId === f.id);
+    return (
+      <div className="np-folder-wrap" key={f.id}>
+        <div
+          className="np-row np-folder np-hidden-row"
+          style={{ '--depth': depth }}
+          role="button"
+          tabIndex={0}
+          onClick={async () => {
+            if (closed) {
+              if (!(await askUnlock(f, 'a pasta', 'notes'))) return;
+              sfx.play('open');
+              setHiddenFolderOpen((st) => new Set(st).add(f.id));
+              return;
+            }
+            setHiddenFolderOpen((st) => {
+              const n = new Set(st);
+              if (n.has(f.id)) n.delete(f.id);
+              else n.add(f.id);
+              return n;
+            });
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu({ kind: 'folder', id: f.id, x: e.clientX, y: e.clientY });
+          }}
+          title={whyLabel(f.id)}
+        >
+          <span className="np-caret">{open ? '▾' : '▸'}</span>
+          <FolderIcon color={f.color} open={open} />
+          <span className="np-label">{f.name}</span>
+          {f.lock && <span className="np-lock">{closed ? '🔒' : '🔓'}</span>}
+          {depth === 0 && (
+            <button
+              type="button"
+              className="np-unhide"
+              onClick={(e) => {
+                e.stopPropagation();
+                unhide(f.id);
+              }}
+              title={`Mostrar de novo (${whyLabel(f.id)})`}
+            >
+              👁 Mostrar
+            </button>
+          )}
+        </div>
+        {open && (
+          <div className="np-folder-kids">
+            {subs.map((x) => renderHiddenFolder(x, depth + 1))}
+            {inside.map((n) => renderNote(n, depth + 1))}
+            {!subs.length && !inside.length && (
+              <div className="np-empty-folder" style={{ '--depth': depth + 1 }}>
+                Pasta vazia
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderFolder = (f, depth) => {
     const closed = isClosed(f);
     const isOpen = openFolders.has(f.id) && !closed;
@@ -745,7 +841,7 @@ export default function NotesPanel() {
 
   const q = query.trim().toLowerCase();
   const found = q
-    ? notes.filter((n) => !noteLocker(n, folders) && ((n.title || '').toLowerCase().includes(q) || plainText(n.content).toLowerCase().includes(q))).sort(byTitle)
+    ? notes.filter((n) => !noteLockerAll(n, { folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] }) && ((n.title || '').toLowerCase().includes(q) || plainText(n.content).toLowerCase().includes(q))).sort(byTitle)
     : null;
   const rootFolders = childrenOf('folder', null);
   const rootNotes = childrenOf('note', null);
@@ -817,9 +913,13 @@ export default function NotesPanel() {
           {note ? (
             <>
               <label className="np-crumb-folder" title="Mover esta nota para outra pasta">
-                <FolderIcon color={(folders.find((f) => f.id === folderOf(note)) || {}).color} />
-                <select className="np-move-select" value={folderOf(note) || ''} onChange={(e) => moveNoteTo(e.target.value || null)}>
+                <FolderIcon color={(store.folders.find((f) => f.id === crumbFolderId) || {}).color} />
+                <select className="np-move-select" value={crumbFolderId || ''} onChange={(e) => moveNoteTo(e.target.value || null)}>
                   <option value="">Sem pasta</option>
+                  {/* pasta oculta: aparece só para a nota dela */}
+                  {crumbFolderId && !paths.some((f) => f.id === crumbFolderId) && store.folders.some((f) => f.id === crumbFolderId) && (
+                    <option value={crumbFolderId}>🙈 {(store.folders.find((f) => f.id === crumbFolderId) || {}).name}</option>
+                  )}
                   {paths.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.label}
@@ -953,6 +1053,29 @@ export default function NotesPanel() {
               )}
             </div>
 
+            {hiddenTotal > 0 && !found && (
+              <div className="np-hidden">
+                <button type="button" className="np-presets-toggle np-hidden-toggle" onClick={() => (sfx.play('tick'), setHiddenOpen((v) => !v))} aria-expanded={hiddenOpen} title="Pastas e notas ocultas (aqui ou pelo Kanban)">
+                  <span className="np-caret">{hiddenOpen ? '▾' : '▸'}</span>
+                  <span className="np-label">🙈 Ocultas</span>
+                  <small className="np-count">{hiddenTotal}</small>
+                </button>
+                {hiddenOpen && (
+                  <div className="np-hidden-list">
+                    {hiddenTopFolders.map((f) => renderHiddenFolder(f, 0))}
+                    {hiddenLooseNotes.map((n) => (
+                      <div className="np-hidden-note" key={n.id}>
+                        {renderNote(n, 0)}
+                        <button type="button" className="np-unhide" onClick={() => unhide(n.id)} title={`Mostrar de novo (${whyLabel(n.id)})`}>
+                          👁 Mostrar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="np-presets">
               <div className="np-presets-head">
                 <button type="button" className="np-presets-toggle" onClick={() => setPresetsOpen((v) => !v)} aria-expanded={presetsOpen}>
@@ -1029,11 +1152,19 @@ export default function NotesPanel() {
               e.target.value = '';
             }}
           />
+          {note && noteHidden && (
+            <div className="np-hidden-banner">
+              🙈 Esta nota está oculta ({whyLabel(note.id)}).
+              <button type="button" onClick={() => unhide(note.id)}>
+                Mostrar de novo
+              </button>
+            </div>
+          )}
           {note && noteBlocked ? (
             <div className="np-empty np-locked">
               <div className="np-empty-ico">🔒</div>
               <p>
-                {noteBlocked === note ? 'Esta nota está bloqueada.' : `Esta nota está na pasta “${noteBlocked.name}”, que está bloqueada.`}
+                {noteBlocked === note ? 'Esta nota está bloqueada.' : noteBlocked.encOnly ? 'O texto desta nota está criptografado com a senha que ela tinha antes. Digite essa senha para abrir.' : noteBlocked.cards ? `Esta nota está no quadro “${noteBlocked.title || 'Sem nome'}” do Kanban, que tem senha.` : `Esta nota está na pasta “${noteBlocked.name}”, que está bloqueada.`}
                 <br />
                 Digite a senha para ver o conteúdo.
               </p>
@@ -1161,11 +1292,26 @@ export default function NotesPanel() {
           resetLabel="Cor padrão"
           onClose={() => setMenu(null)}
           extra={(() => {
-            const f = folders.find((x) => x.id === menu.id);
+            const f = store.folders.find((x) => x.id === menu.id);
             const on = Boolean(f && f.neuronId);
             return (
               <>
               {f && lockActions(f, 'folder', () => setMenu(null))}
+              {f &&
+                (hiddenKb.folders.has(f.id) ? (
+                  <button type="button" className="np-folder-neuron-btn" onClick={() => (setMenu(null), unhide(f.id))} title={whyLabel(f.id)}>
+                    👁 Mostrar de novo
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="np-folder-neuron-btn"
+                    onClick={() => (setMenu(null), setHidden('folder', f.id, true))}
+                    title="Some da lista (fica em 🙈 Ocultas, lá embaixo). Se a pasta virou quadro no Kanban, o quadro some junto."
+                  >
+                    🙈 Ocultar a pasta
+                  </button>
+                ))}
               <button
                 type="button"
                 className="np-folder-neuron-btn"
@@ -1219,7 +1365,27 @@ export default function NotesPanel() {
           }}
           resetLabel="Sem emoji"
           onClose={() => setMenu(null)}
-          extra={store.byId.get(menu.id) ? lockActions(store.byId.get(menu.id), 'note', () => setMenu(null)) : null}
+          extra={
+            store.byId.get(menu.id) ? (
+              <>
+                {lockActions(store.byId.get(menu.id), 'note', () => setMenu(null))}
+                {hiddenKb.notes.has(menu.id) ? (
+                  <button type="button" className="np-folder-neuron-btn" onClick={() => (setMenu(null), unhide(menu.id))} title={whyLabel(menu.id)}>
+                    👁 Mostrar de novo
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="np-folder-neuron-btn"
+                    onClick={() => (setMenu(null), setHidden('note', menu.id, true))}
+                    title="Some da lista (fica em 🙈 Ocultas, lá embaixo) e do Kanban"
+                  >
+                    🙈 Ocultar a nota
+                  </button>
+                )}
+              </>
+            ) : null
+          }
         />
       )}
     </aside>
