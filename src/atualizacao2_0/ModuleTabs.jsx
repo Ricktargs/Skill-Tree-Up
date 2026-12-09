@@ -86,7 +86,7 @@ function NameInput({ initial, placeholder, onDone, onCancel }) {
         value={value}
         placeholder={placeholder}
         size={1}
-        maxLength={48}
+        maxLength={200}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
           e.stopPropagation();

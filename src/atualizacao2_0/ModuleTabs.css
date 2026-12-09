@@ -147,7 +147,7 @@
 .mt-input-wrap {
   display: inline-grid;
   min-width: 70px;
-  max-width: 260px;
+  max-width: min(560px, 72vw); /* nomes longos (até 200 letras): o campo cresce e depois rola */
 }
 .mt-input-wrap::after,
 .mt-input {
