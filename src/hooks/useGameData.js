@@ -47,20 +47,25 @@ export const PRESET_DECKS = [
   }
 ];
 
+// XP para passar de um nível para o próximo (metade do que era: antes 500 + 200 por nível)
 export const getXpNeededForLevel = (lvl) => {
-  return 500 + (Math.max(1, lvl) - 1) * 200;
+  return 250 + (Math.max(1, lvl) - 1) * 100;
 };
+// 🔮 nível máximo: Mago Supremo
+export const MAX_PLAYER_LEVEL = 500;
 
 export const calculatePlayerLevelStats = (totalXp) => {
   let lvl = 1;
   let currentXp = Math.max(0, totalXp);
   let needed = getXpNeededForLevel(lvl);
 
-  while (currentXp >= needed) {
+  while (currentXp >= needed && lvl < MAX_PLAYER_LEVEL) {
     currentXp -= needed;
     lvl++;
     needed = getXpNeededForLevel(lvl);
   }
+  // no máximo: a barra fica cheia
+  if (lvl >= MAX_PLAYER_LEVEL) currentXp = needed;
 
   return {
     playerLevel: lvl,

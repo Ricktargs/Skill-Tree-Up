@@ -3,7 +3,6 @@ import { join, dirname, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { viteSingleFile } from 'vite-plugin-singlefile'
 
 // Versão do programa (package.json) e um carimbo de cada build.
 // O site compara o carimbo com o version.json do servidor para saber se tem atualização.
@@ -120,5 +119,8 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_ID__: JSON.stringify(BUILD_ID),
   },
-  plugins: [react(), viteSingleFile(), versionFile(), skinsPlugin()],
+  // Antes era um arquivo único (viteSingleFile): o programa inteiro (5,5 MB)
+  // carregava na abertura. Agora cada modo/janela grande é um arquivo à parte
+  // e só carrega quando é aberto.
+  plugins: [react(), versionFile(), skinsPlugin()],
 })

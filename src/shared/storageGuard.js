@@ -49,7 +49,8 @@ const warn = (kind, pct) => {
 
 export function checkStorageUsage() {
   const u = storageUsage();
-  if (u.used >= LS_LIMIT * ALMOST) warn('almost', u.pct);
+  // com a guarda nova (IndexedDB) não existe mais o limite de ~5 MB
+  if (u.used >= LS_LIMIT * ALMOST && !(typeof window !== 'undefined' && window.__orbeLsdb)) warn('almost', u.pct);
   return u;
 }
 

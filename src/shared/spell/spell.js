@@ -6,7 +6,8 @@
 // Vale em qualquer lugar onde se escreve (notas, neurônios, caixas de
 // texto, campos de uma linha) — no PC, no site e no celular.
 // =========================================================
-import SpellWorker from './spellWorker.js?worker&inline';
+// o corretor (motor + dicionários) só carrega na 1ª vez que alguém escreve
+// (antes vinha junto na abertura do programa)
 import { getLanguage } from '../../i18n/index.jsx';
 
 const PERSONAL_KEY = 'orbe-spell-personal';
@@ -26,19 +27,22 @@ const langOrder = () => {
   return ['pt', 'en', 'es'];
 };
 
-let worker = null;
+let workerP = null;
 let seq = 0;
 const pending = new Map();
 let readyLangs = new Set();
 
 function ensureWorker() {
-  if (worker) return worker;
-  try {
-    worker = new SpellWorker();
-  } catch {
-    worker = null;
-    return null;
-  }
+  if (workerP) return workerP;
+  workerP = import('./spellWorker.js?worker&inline')
+    .then(({ default: SpellWorker }) => startWorker(new SpellWorker()))
+    .catch(() => {
+      workerP = null;
+      return null;
+    });
+  return workerP;
+}
+function startWorker(worker) {
   worker.onmessage = (e) => {
     const d = e.data || {};
     if (d.type === 'ready') {
@@ -62,9 +66,9 @@ export function warmUpSpell() {
 }
 export const isSpellReady = () => readyLangs.has(langOrder()[0]);
 
-export function checkWord(word, context = '') {
-  const w = ensureWorker();
-  if (!w) return Promise.reject(new Error('sem corretor'));
+export async function checkWord(word, context = '') {
+  const w = await ensureWorker();
+  if (!w) throw new Error('sem corretor');
   const id = ++seq;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
@@ -80,9 +84,9 @@ export function checkWord(word, context = '') {
 }
 
 // pedido genérico ao corretor em segundo plano
-function ask(msg, timeout = 90000) {
-  const w = ensureWorker();
-  if (!w) return Promise.reject(new Error('sem corretor'));
+async function ask(msg, timeout = 90000) {
+  const w = await ensureWorker();
+  if (!w) throw new Error('sem corretor');
   const id = ++seq;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
@@ -112,8 +116,7 @@ export function addToDictionary(word) {
       /* sem espaço */
     }
   }
-  const wk = ensureWorker();
-  if (wk) wk.postMessage({ type: 'add', id: ++seq, word: w });
+  ensureWorker().then((wk) => wk && wk.postMessage({ type: 'add', id: ++seq, word: w }));
 }
 
 // ---------- palavra debaixo do clique ----------

@@ -21,7 +21,7 @@ export const RANKS = [
   { level: 360, rank: 'Mestre I' },
   { level: 400, rank: 'Mestre II' },
   { level: 440, rank: 'Mestre III' },
-  { level: 480, rank: 'Mago Supremo' }
+  { level: 500, rank: 'Mago Supremo' } // nível máximo
 ];
 // emblema e cor de cada família de patente
 const FAMILY = [

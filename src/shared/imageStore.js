@@ -127,6 +127,12 @@ export const flushImageStore = async () => {
     }
   }
   await writing;
+  // 🗄️ e o resto dos dados (guarda no IndexedDB) também termina de gravar
+  try {
+    if (typeof window !== 'undefined' && window.__orbeLsdb) await window.__orbeLsdb.flush();
+  } catch {
+    /* segue */
+  }
 };
 
 // apaga do IndexedDB as fotos que nenhum dado usa mais (nota apagada, backup restaurado)

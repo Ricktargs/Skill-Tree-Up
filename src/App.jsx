@@ -5,7 +5,7 @@ import { useUiTheme, toggleDark, getPadraoAccent } from './shared/uiTheme.js';
 import { accentLight, lightVars, darkNeutralVars } from './shared/lightTheme.js';
 import { tx } from './i18n/index.jsx';
 import { useGameData, PRESET_DECKS, getXpNeededForLevel, getGameDayKey } from './hooks/useGameData';
-import EmojiPicker from './shared/EmojiPickerPT.jsx';
+import EmojiPicker from './shared/EmojiPickerLazy.jsx'; // a tabela de emojis só carrega quando abre
 import confetti from 'canvas-confetti';
 import './App.css';
 import './SetMobileGrande.css';
@@ -46,7 +46,10 @@ import { toggleKanban } from './shared/kanbanPanel.js';
 import { useFloatingWindow, useIsMobile } from './shared/useFloatingWindow.js';
 import { restoreIndexedDb, restoreDesktopSettings } from './shared/fullBackup.js';
 import { cloudAccount } from './shared/cloud/cloudAuth.js';
-import { buildBackupZip, readBackupFile, fileToBytes, backupFileName, prettySize } from './shared/backupFile.js';
+import { fileToBytes, backupFileName, prettySize } from './shared/backupHelpers.js';
+// o .zip (jszip) só carrega na hora de fazer ou ler um backup
+const buildBackupZip = async (...a) => (await import('./shared/backupFile.js')).buildBackupZip(...a);
+const readBackupFile = async (...a) => (await import('./shared/backupFile.js')).readBackupFile(...a);
 import { hasUpdate, useUpdate, APP_VERSION } from './shared/updater.js';
 import { globalUndo, globalRedo } from './atualizacao2_0/GlobalUndo.js';
 import UndoToast from './atualizacao2_0/UndoToast.jsx';
@@ -154,7 +157,7 @@ const getRankTitle = (lvl) => {
   if (lvl < 360) return 'Especialista III';
   if (lvl < 400) return 'Mestre I';
   if (lvl < 440) return 'Mestre II';
-  if (lvl < 480) return 'Mestre III';
+  if (lvl < 500) return 'Mestre III';
   return 'Mago Supremo';
 };
 
@@ -2044,8 +2047,9 @@ const handleSaveEdit = (e) => {
     { level: 280, rank: 'Especialista II' },
     { level: 320, rank: 'Especialista III' },
     { level: 360, rank: 'Mestre I' },
+    { level: 400, rank: 'Mestre II' },
     { level: 440, rank: 'Mestre III' },
-    { level: 480, rank: 'Mago Supremo (Máximo)' }
+    { level: 500, rank: 'Mago Supremo (Máximo)' }
   ];
 
   const rawAvailableFolders = Array.from(

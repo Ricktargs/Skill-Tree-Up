@@ -8,7 +8,8 @@
 // - Lembra de fazer um backup em arquivo (Drive, pen drive…) quando passa
 //   de 7 dias sem fazer.
 // =========================================================
-import { buildBackupZip } from './backupFile.js';
+// o .zip só carrega na hora da cópia (não pesa na abertura do programa)
+const buildBackupZip = async (...a) => (await import('./backupFile.js')).buildBackupZip(...a);
 
 const DB = 'orbe-autobackup';
 const STORE = 'snaps';

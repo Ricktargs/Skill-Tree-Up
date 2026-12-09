@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { tx } from '../i18n/index.jsx';
-import EmojiPicker from '../shared/EmojiPickerPT.jsx';
+import EmojiPicker from '../shared/EmojiPickerLazy.jsx';
 import './Update_2.css';
 import { ClockTab, useAlarmCount, useAlarmRinging } from './AlarmClock.jsx';
 import { usePomodoro, useDraggable, ALARM_SOUNDS, DEFAULT_TIMER_EMOJI } from './Update_2.js';
