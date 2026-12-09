@@ -9,6 +9,7 @@
 ========================================================= */
 import { useSyncExternalStore } from "react";
 import { scaleNote, midiHz, startMusic, trackById } from "./music.js";
+import { IS_TOUCH } from "../../../shared/touch.js";
 
 const KEY = "eu-sou-arvore-sound";
 // Todos os sons (efeitos e ambiente) vêm ligados de padrão
@@ -437,21 +438,18 @@ function bindFirstGesture() {
 }
 bindFirstGesture();
 
-/* Fechou o programa (PC: foi para a bandeja · celular: saiu do app):
-   o som de fundo para. O alarme do Pomodoro é outro som e continua. */
+/* Celular e tablet: saiu do app (ou da aba) → o som de fundo para.
+   No PC a música continua tocando mesmo com a janela minimizada, atrás de
+   outra ou na bandeja. O alarme do Pomodoro é outro som e continua. */
 let away = false;
 function setAway(v) {
   away = v;
   if (away) stopAmbient();
   else if (settings.ambient && ctx) startAmbient();
 }
-if (typeof window !== "undefined") {
-  const desk = window.orbeDesktop;
-  if (desk && desk.onWindowVisibility) {
-    desk.onWindowVisibility((visible) => setAway(!visible));
-  } else if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
-    document.addEventListener("visibilitychange", () => setAway(document.hidden));
-  }
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  const native = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (native || IS_TOUCH) document.addEventListener("visibilitychange", () => setAway(document.hidden));
 }
 
 // a música abaixa ~35% por um instante quando um efeito toca, e volta sozinha

@@ -34,7 +34,8 @@ export function HabitLink({ m }) {
   const h = data.habits.find((x) => x.id === cur);
   return (
     <label className={`ms-hlink ${h ? 'on' : ''}`} title={h ? `Ao concluir, marca o hábito “${h.name}”` : tx('Ligar a um hábito ou criar um hábito com esta missão')} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
-      <span>{h ? `${h.emoji} ${h.name}` : '📝'}</span>
+      {/* ligado: só o emoji do hábito (o nome aparece ao passar o mouse) */}
+      <span aria-label={h ? h.name : undefined}>{h ? h.emoji || '📝' : '📝'}</span>
       <select
         value={cur || ''}
         onChange={(e) => {

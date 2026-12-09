@@ -371,3 +371,58 @@ html.is-touch #root .skills-panel .skill-card {
   content-visibility: auto;
   contain-intrinsic-size: auto 150px;
 }
+
+/* =========================================================
+   13. NEURÔNIO ABERTO = PÁGINA INTEIRA (celular e tablet)
+   O mapa some enquanto o neurônio está aberto; "←" volta ao mapa.
+   ========================================================= */
+.nr-split.narrow.with-editor .nr-editor-pane {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  margin: 0 !important;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: mb-page-in 0.2s ease-out;
+}
+/* o .arvore-root é fixo (camada própria): sobe junto, por cima da barra e dos botões */
+.arvore-root.nr-root:has(> .nr-page .nr-split.narrow.with-editor),
+.arvore-root.nr-root:has(.nr-split.narrow.with-editor) { z-index: 80 !important; }
+@keyframes mb-page-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nr-split.narrow.with-editor .nr-editor-pane { animation: none; }
+}
+html.is-touch .nr-split.narrow .nr-tabs :is(.nr-back, .nr-tab-close, .nr-close-all, button) { min-height: 36px; }
+
+/* =========================================================
+   14. CONFIGURAÇÕES no celular: a janela inteira rola (antes os cartões
+   de Atualização e Nuvem ficavam presos e a lista rolava numa faixa mínima)
+   ========================================================= */
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
+  .modal-window.st-window.st-window-grid { overflow-y: auto !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .modal-window.st-window.st-window-grid .st-tiles { flex: none !important; overflow: visible !important; max-height: none !important; }
+}
+
+/* =========================================================
+   15. FLASHCARDS no celular: a janela inteira rola uma vez só (antes a
+   lista de decks ficava presa em cima e o deck / Configurar rolava numa
+   faixa pequena, principalmente nos celulares mini)
+   ========================================================= */
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
+  .modal-window.fc-window.fc2 { overflow-y: auto !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .modal-window.fc-window.fc2 > .fc2-side { flex: none !important; }
+  .modal-window.fc-window.fc2 > .fc2-main { flex: none !important; min-height: auto !important; overflow: visible !important; }
+}
+/* cabeçalho do deck no celular: ← + ícone + nome na 1ª linha; anel e Estudar embaixo */
+@media (max-width: 520px) {
+  .fc-window.fc2 .fc2-dhead { flex-wrap: wrap; gap: 10px; }
+  .fc-window.fc2 .fc2-dtitle { flex: 1 1 calc(100% - 110px); }
+  .fc-window.fc2 .fc2-dname { font-size: 1.15rem; padding: 6px; }
+  .fc-window.fc2 .fc2-dtitle small { flex-wrap: wrap; row-gap: 2px; }
+  .fc-window.fc2 .fc2-study { flex: 1; min-height: 42px; }
+  .fc-window.fc2 .fc2-back { min-width: 36px; min-height: 36px; }
+}

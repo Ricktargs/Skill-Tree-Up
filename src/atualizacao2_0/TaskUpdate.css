@@ -1118,11 +1118,11 @@ textarea.ck-input { resize: vertical; min-height: 60px; }
 .ck2-habit-msg { padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, #40c057 16%, transparent); color: #8ce99a; font-size: 0.8rem; font-weight: 700; animation: ck2-in 0.2s ease-out; }
 
 /* =========================================================
-   📱 CELULAR: a janela inteira rola uma vez só (antes o menu da esquerda
+   📱 CELULAR E TABLET EM PÉ: a janela inteira rola uma vez só (antes o menu da esquerda
    tinha rolagem própria e a lista de tarefas outra, espremida).
    Visões (Meu dia, Atrasadas…) e listas viram fileiras que deslizam de lado.
    ========================================================= */
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .ck-window.ck2 { overflow-y: auto !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   .ck2-side { max-height: none; overflow: visible; gap: 8px; padding: 12px 12px 10px; }
   .ck2-daycard { padding: 8px 10px; }
@@ -1162,6 +1162,8 @@ textarea.ck-input { resize: vertical; min-height: 60px; }
   .ck2-addlist { height: 40px; }
   .ck2-main { flex: none; overflow: visible; padding: 12px; }
   .ck2-tasks { flex: none; overflow: visible; padding-right: 0; }
+}
+@media (max-width: 760px) {
   /* cabeçalho da lista: emoji + nome numa linha; anel e botões na de baixo */
   .ck2-hero { flex-wrap: wrap; gap: 10px; padding: 12px; }
   .ck2-hero-emo { width: 46px; height: 46px; font-size: 1.45rem; }

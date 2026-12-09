@@ -70,9 +70,10 @@ export default function Neuronios() {
   }, [mapOpen]);
   useEffect(() => saveForces(forces), [forces]);
   const [split, setSplit] = useState(() => (typeof view.split === 'number' ? view.split : 0.5));
-  const narrow = useNarrow();
   // janela do neurônio solta no PC (mover pela barra das abas, tamanho pelos cantos)
   const phoneLike = useIsMobile();
+  // celular e tablet: o neurônio aberto vira uma página inteira (o mapa volta pelo ←)
+  const narrow = useNarrow() || phoneLike;
   const editorWin = useFloatingWindow('nr-neuron-window', { disabled: narrow || phoneLike });
   const splitRef = useRef(null);
   const searchRef = useRef(null);

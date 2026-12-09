@@ -202,7 +202,9 @@ export function startMusic(c, out, id, noiseBuffer) {
   let i = 0;
   let next = c.currentTime + 0.15;
   const tick = () => {
-    while (next < c.currentTime + 0.25) {
+    // aba escondida no PC: o navegador atrasa os timers, então agenda mais à frente
+    const ahead = typeof document !== 'undefined' && document.hidden ? 3 : 0.25;
+    while (next < c.currentTime + ahead) {
       const bar = Math.floor(i / 8);
       const chord = song.chords[Math.floor(bar / song.barsPerChord) % song.chords.length];
       const swing = song.swing && i % 2 === 1 ? stepSec * song.swing : 0;
@@ -217,10 +219,13 @@ export function startMusic(c, out, id, noiseBuffer) {
   };
   tick();
   const timer = setInterval(tick, 60);
+  const onVis = () => tick();
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
   return {
     track: tr,
     stop(fade = 1) {
       clearInterval(timer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
       const t = c.currentTime;
       bus.gain.cancelScheduledValues(t);
       bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), t);

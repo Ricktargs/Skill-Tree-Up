@@ -242,7 +242,9 @@ export function renderChart(model) {
   } else {
     // barras deitadas
     const rowH = 34;
-    H = titleH + 16 + rowH * Math.max(1, items.length) + 16 + statsH;
+    // + uma faixa embaixo das barras para o total (no canto direito)
+    const totalH = items.length ? 30 : 0;
+    H = titleH + 16 + rowH * Math.max(1, items.length) + 16 + totalH + statsH;
     const labelW = 150;
     const x0 = labelW + 12;
     const x1 = W - 110;
@@ -264,6 +266,10 @@ export function renderChart(model) {
       if (vt) body += `<text x="${x0 + w + 8}" y="${y + bh / 2}" dominant-baseline="central" font-size="12" font-weight="700" fill="currentColor" ${FONT}>${esc(vt)}</text>`;
     });
     body += `<line x1="${x0}" x2="${x0}" y1="${titleH + 8}" y2="${titleH + 16 + rowH * items.length}" stroke="currentColor" stroke-opacity="0.3"/>`;
+    if (totalH) {
+      const ty = titleH + 16 + rowH * items.length + 14;
+      body += `<text x="${W - 16}" y="${ty}" text-anchor="end" dominant-baseline="central" ${FONT}><tspan font-size="12" fill="currentColor" opacity="0.65">Total </tspan><tspan font-size="17" font-weight="800" fill="currentColor">${esc(formatNum(m, st.total))}</tspan></text>`;
+    }
   }
 
   let head = '';

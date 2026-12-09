@@ -11,7 +11,15 @@ import { NBSP, insertHtmlAt, pasteHtmlFrom } from '../../shared/pasteText.js';
 import ColorPicker from './ColorPicker.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import BalloonLayer from './BalloonLayer.jsx';
-import { chartFigureHtml, decodeChart } from '../../shared/charts/chartCore.js';
+import { chartFigureHtml, chartSvg, decodeChart } from '../../shared/charts/chartCore.js';
+
+// 📊 gráficos da nota: redesenha com a versão atual do desenho (ex.: total nas barras)
+const refreshCharts = (el) =>
+  el.querySelectorAll('.nr-chart').forEach((f) => {
+    f.setAttribute('contenteditable', 'false');
+    const model = decodeChart(f.getAttribute('data-chart'));
+    if (model) f.innerHTML = chartSvg(model);
+  });
 import '../../shared/charts/charts.css';
 const ChartEditor = lazy(() => import('../../shared/charts/ChartEditor.jsx'));
 import NoteIcon from './NoteIcon.jsx';
@@ -395,7 +403,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
     });
     syncPagelinks(el);
     linkifyVideos(el, { force: true }); // endereço de vídeo vira link
-    el.querySelectorAll('.nr-chart').forEach((f) => f.setAttribute('contenteditable', 'false'));
+    refreshCharts(el);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.id, store.rev]);
 
@@ -413,7 +421,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       a.classList.toggle('broken', !target);
     });
     linkifyVideos(el, { force: true });
-    el.querySelectorAll('.nr-chart').forEach((f) => f.setAttribute('contenteditable', 'false'));
+    refreshCharts(el);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.content]);
 

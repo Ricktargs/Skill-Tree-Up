@@ -17,6 +17,7 @@ import { addTickets, loadGarden, saveGarden } from '../arvore/lib/garden.js';
 import { sfx } from '../arvore/lib/sound.js';
 import { setVideogameKeyHandler, setVideogameOpen } from '../../shared/videogamePanel.js';
 import { ENERGY_DAILY, ENERGY_MAX, readEnergy, spendEnergy } from '../../shared/rewards.js';
+import { IS_TOUCH } from '../../shared/touch.js';
 
 // tela em pixels de verdade (aumentada sem borrar, igual ao Santuário)
 const W = 480;
@@ -83,7 +84,7 @@ const GAMES = [
     icon: '💰',
     name: 'Chuva de Ouro',
     desc: 'Os guardas derrubaram o tesouro das torres! Pegue as moedas e as joias, e fuja das pedras.',
-    how: '← → (ou A D) · no celular, arraste',
+    how: '← → (ou A D) · no celular, use o joystick',
     pay: '1 ticket por moeda · joia vale 5'
   },
   {
@@ -91,7 +92,7 @@ const GAMES = [
     icon: '🐉',
     name: 'Fuga do Dragão',
     desc: 'O dragão acordou! Corra pelas muralhas: pule os barris e as estacas e abaixe dos morcegos.',
-    how: 'Pular: Espaço / ↑ · Abaixar: ↓ · no celular: toque em cima pula, embaixo abaixa',
+    how: 'Pular: Espaço / ↑ · Abaixar: ↓ · no celular: botões ⬆ e ⬇ (ou toque em cima / embaixo)',
     pay: 'Moedas pegas + 1 ticket a cada 25 m'
   },
   {
@@ -99,7 +100,7 @@ const GAMES = [
     icon: '☁️',
     name: 'Escalada das Nuvens',
     desc: 'Suba até o céu pulando de nuvem em nuvem. A cada 100 m, um nível novo — com nuvens que andam e nuvens de chuva que somem!',
-    how: '← → (ou A D) · no celular, arraste',
+    how: '← → (ou A D) · no celular, use o joystick',
     pay: 'Moedas pegas + 1 ticket a cada 20 m'
   }
 ];
@@ -342,6 +343,7 @@ function stepGold(s, dt, keys) {
   let dx = 0;
   if (keys.left) dx -= 1;
   if (keys.right) dx += 1;
+  if (keys.axis) dx = keys.axis; // 🕹️ joystick de toque
   if (dx) s.target = null;
   if (s.target != null) {
     const d = s.target - s.hx;
@@ -578,26 +580,44 @@ const SKY_ZONES = [
 ];
 const zoneAt = (m) => [...SKY_ZONES].reverse().find((z) => m >= z.from) || SKY_ZONES[0];
 const metersAt = (y) => Math.max(0, Math.floor((SKY_START - y) / 6));
+// pulo: sobe ~100 px; as nuvens são sempre geradas ao alcance da anterior
+const SKY_JUMP = 440;
+const SKY_G = 900;
+const SKY_SPEED = 210;
+const SKY_SWAY = 36; // quanto uma nuvem que anda se afasta do lugar dela
+// distância de lado que dá para alcançar subindo `gap` px (com folga)
+const skyReach = (gap) => {
+  const v = SKY_JUMP;
+  const t = (v + Math.sqrt(Math.max(0, v * v - 2 * SKY_G * gap))) / SKY_G;
+  return SKY_SPEED * t * 0.62;
+};
 const makeSky = () => {
-  const clouds = [{ x: W / 2 - 40, y: GROUND - 6, w: 80, kind: 'ground' }];
-  let y = GROUND - 50;
+  // o chão é largo: no começo não dá para cair
+  const clouds = [{ x: -40, y: GROUND - 6, w: W + 80, kind: 'ground' }];
+  let y = GROUND - 46;
+  let cx = W / 2;
+  let lastY = y;
   while (y > -60) {
-    clouds.push({ x: rnd(10, W - 70), y, w: R(rnd(48, 64)), kind: 'cloud', vx: 0 });
-    y -= rnd(34, 50);
+    const w = R(rnd(54, 68));
+    cx = clamp(cx + rnd(-90, 90), 10 + w / 2, W - 10 - w / 2);
+    clouds.push({ x: cx - w / 2, y, w, kind: 'cloud', vx: 0 });
+    lastY = y;
+    y -= rnd(32, 44);
   }
-  return { hx: W / 2, y: GROUND, vy: -420, camY: 0, clouds, coins: [], top: y, score: 0, level: 1, best: 0, target: null, left: false, air: true };
+  return { hx: W / 2, y: GROUND, vy: -SKY_JUMP, camY: 0, clouds, coins: [], top: lastY, lastX: cx, lastRain: false, score: 0, level: 1, best: 0, target: null, left: false, air: true };
 };
 function stepSky(s, dt, keys) {
   s.t += dt;
   let dx = 0;
   if (keys.left) dx -= 1;
   if (keys.right) dx += 1;
+  if (keys.axis) dx = keys.axis; // 🕹️ joystick de toque
   if (dx) s.target = null;
   if (s.target != null) {
     const d = s.target - s.hx;
     dx = Math.abs(d) < 3 ? 0 : Math.sign(d);
   }
-  s.hx += dx * 210 * dt;
+  s.hx += dx * SKY_SPEED * dt;
   if (dx) s.left = dx < 0;
   // dá a volta pelos lados
   if (s.hx < -10) s.hx += W + 20;
@@ -609,7 +629,9 @@ function stepSky(s, dt, keys) {
   s.clouds.forEach((c) => {
     if (c.vx) {
       c.x += c.vx * dt;
-      if (c.x < 4 || c.x + c.w > W - 4) c.vx *= -1;
+      const lo = c.home != null ? c.home - SKY_SWAY : 4;
+      const hi = c.home != null ? c.home + SKY_SWAY : W - 4 - c.w;
+      if ((c.x < lo && c.vx < 0) || (c.x > hi && c.vx > 0)) c.vx *= -1;
     }
   });
   // quica em cima da nuvem (só caindo)
@@ -617,7 +639,7 @@ function stepSky(s, dt, keys) {
     const c = s.clouds.find((k) => !k.gone && prev <= k.y + 1 && s.y >= k.y && s.hx > k.x - 6 && s.hx < k.x + k.w + 6);
     if (c) {
       s.y = c.y;
-      s.vy = -430;
+      s.vy = -SKY_JUMP;
       play('jump');
       if (c.kind === 'rain') {
         c.gone = true;
@@ -641,20 +663,27 @@ function stepSky(s, dt, keys) {
     s.fx.push({ x: W / 2, y: s.camY + 90, text: `Nível ${lv}!`, color: '#ffe066', t: 0, big: true });
     play('grow');
   }
-  // nuvens novas lá em cima
+  // nuvens novas lá em cima (sempre ao alcance da anterior)
   while (s.top > s.camY - 80) {
     const L = s.level;
-    const gap = Math.min(74, 34 + L * 5 + rnd(0, 16));
+    const gap = Math.min(64, 32 + L * 3 + rnd(0, 12));
     s.top -= gap;
     const roll = Math.random();
     const zone = zoneAt(metersAt(s.top)).kind;
-    // nuvem que some: chuva (e muito mais na tempestade)
-    const fragile = zone === 'storm' ? roll < 0.45 : L >= 3 && roll < 0.25;
-    const kind = fragile ? 'rain' : L >= 2 && roll < 0.55 ? 'move' : 'cloud';
-    const w = R(Math.max(34, rnd(48, 64) - L * 2));
-    const c = { x: rnd(8, W - w - 8), y: s.top, w, kind, zone, deco: Math.random(), vx: kind === 'move' ? (Math.random() < 0.5 ? -1 : 1) * (30 + L * 8) : 0 };
+    // nuvem que some: chuva (mais na tempestade) — nunca duas seguidas
+    const fragile = !s.lastRain && (zone === 'storm' ? roll < 0.35 : L >= 3 && roll < 0.2);
+    const kind = fragile ? 'rain' : L >= 2 && roll < 0.5 ? 'move' : 'cloud';
+    const w = R(Math.max(42, rnd(52, 66) - L * 1.5));
+    // de lado, no máximo o que dá para alcançar (a que anda conta o quanto ela se afasta)
+    const reach = Math.max(24, skyReach(gap) - (kind === 'move' ? SKY_SWAY : 0));
+    const cx = clamp(s.lastX + rnd(-reach, reach), 10 + w / 2, W - 10 - w / 2);
+    const x = cx - w / 2;
+    const c = { x, y: s.top, w, kind, zone, deco: Math.random(), vx: kind === 'move' ? (Math.random() < 0.5 ? -1 : 1) * Math.min(70, 26 + L * 5) : 0 };
+    if (kind === 'move') c.home = x;
     s.clouds.push(c);
-    if (Math.random() < 0.35) s.coins.push({ x: c.x + c.w / 2, y: c.y - 12, cloud: c });
+    s.lastX = cx;
+    s.lastRain = fragile;
+    if (Math.random() < 0.35) s.coins.push({ x: cx, y: c.y - 12, cloud: c });
   }
   // moedas
   s.coins.forEach((m) => {
@@ -798,6 +827,88 @@ const GAME_FNS = {
   sky: { make: makeSky, step: stepSky, draw: drawSky }
 };
 const earnedOf = (id, s) => (id === 'run' ? s.score + Math.floor(s.dist / 20 / 25) : id === 'sky' ? s.score + Math.floor(s.best / 20) : s.score);
+
+// =========================================================
+// 🕹️ CONTROLES DE TOQUE (celular e tablet)
+// =========================================================
+// joystick de lado: o polegar arrasta a bolinha; quanto mais longe, mais rápido
+function Joystick({ keys }) {
+  const baseRef = useRef(null);
+  const [knob, setKnob] = useState(0);
+  const move = (e) => {
+    const r = baseRef.current.getBoundingClientRect();
+    const radius = r.width / 2;
+    let a = (e.clientX - (r.left + radius)) / (radius * 0.75);
+    a = clamp(a, -1, 1);
+    if (Math.abs(a) < 0.12) a = 0;
+    keys.current.axis = a;
+    setKnob(a);
+  };
+  const end = () => {
+    keys.current.axis = 0;
+    setKnob(0);
+  };
+  return (
+    <div
+      ref={baseRef}
+      className="vg-joy"
+      data-no-hold=""
+      role="slider"
+      aria-label="Joystick: arraste para os lados"
+      aria-valuemin={-1}
+      aria-valuemax={1}
+      aria-valuenow={knob}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* nada */
+        }
+        move(e);
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons || e.pointerType !== 'mouse') move(e);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+    >
+      <span className="vg-joy-arrow left">◀</span>
+      <span className="vg-joy-arrow right">▶</span>
+      <span className="vg-joy-knob" style={{ transform: `translateX(${knob * 70}%)` }} />
+    </div>
+  );
+}
+// botões de pular / abaixar (Fuga do Dragão)
+function RunButtons({ keys }) {
+  const press = (k) => (e) => {
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* nada */
+    }
+    if (k === 'jump') {
+      keys.current.jump = true;
+      keys.current.hold = true;
+    } else keys.current.down = true;
+  };
+  const release = (k) => () => {
+    if (k === 'jump') keys.current.hold = false;
+    else keys.current.down = false;
+  };
+  return (
+    <>
+      <button type="button" className="vg-pad-btn" data-no-hold="" aria-label="Abaixar" onPointerDown={press('down')} onPointerUp={release('down')} onPointerCancel={release('down')}>
+        ⬇
+      </button>
+      <button type="button" className="vg-pad-btn jump" data-no-hold="" aria-label="Pular" onPointerDown={press('jump')} onPointerUp={release('jump')} onPointerCancel={release('jump')}>
+        ⬆
+      </button>
+    </>
+  );
+}
 
 // =========================================================
 // TELA DO JOGO
@@ -1058,6 +1169,7 @@ function GameStage({ id, hero, onExit }) {
           </button>
         )}
       </div>
+      <div className={`vg-play ${IS_TOUCH ? 'has-pad' : ''}`}>
       <div className="vg-stage" ref={stageRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} data-game={id}>
         <canvas ref={canvasRef} width={W} height={H} />
         <div ref={heroRef} className={`vg-hero ${pose.duck ? 'duck' : ''}`} style={{ '--vg-s': scale }}>
@@ -1120,6 +1232,12 @@ function GameStage({ id, hero, onExit }) {
             </div>
           </div>
         )}
+      </div>
+      {IS_TOUCH && (
+        <div className={`vg-pad ${phase === 'play' ? '' : 'idle'}`} data-game={id}>
+          {id === 'run' ? <RunButtons keys={keys} /> : <Joystick keys={keys} />}
+        </div>
+      )}
       </div>
     </div>
   );
