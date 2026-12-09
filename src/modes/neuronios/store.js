@@ -181,6 +181,8 @@ const getSnapshot = () => {
   ensureLoaded(getActiveProfileId());
   return shared.state;
 };
+/** Os dados mais novos (fora do React, sem esperar redesenhar). */
+export const peekNeuronios = () => getSnapshot().data;
 
 const flushSave = () => {
   clearTimeout(shared.saveTimer);

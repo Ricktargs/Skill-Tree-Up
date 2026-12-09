@@ -1,17 +1,20 @@
 // =========================================================
 // 🟩 PALAVREANDO — a palavra do dia (5 letras, 6 tentativas)
-// 🟩 letra certa no lugar certo · 🟨 a letra existe, em outro lugar ·
-// ⬛ a letra não está na palavra. Acentos não importam.
-// Uma palavra por dia (a mesma para todo mundo). Acertou: 🎟️ tickets
-// (mais rápido = mais tickets). Grátis, não gasta energia.
+// 🟩 letra certa no lugar certo · 🟨 existe em outro lugar · ⬛ não está.
+// • Escreva em qualquer ordem: clique num quadrado (ou use Tab, Espaço e as
+//   setas) e digite a letra ali.
+// • Palavra do dia: vira junto com as Missões (às 4h). Acertou: 🎟️.
+// • 🎲 Treino: quantas palavras quiser (não vale tickets).
+// • 📜 Histórico de acertos e erros · 📖 Dicionário da palavra (no fim).
 // =========================================================
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readProfileValue, writeProfileValue } from '../../../atualizacao2_0/ProfileStorage.js';
 import { getActiveProfileId } from '../../../shared/activeProfile.js';
 import { reward } from '../../../shared/rewards.js';
 import { sfx } from '../../arvore/lib/sound.js';
 import { setVideogameKeyHandler } from '../../../shared/videogamePanel.js';
-import { ALLOWED, dayKey, plain, wordOfDay } from './wordlists.js';
+import { openDictionary } from '../../../shared/spell/DictionaryWindow.jsx';
+import { ALLOWED, ANSWERS, brDay, dayKey, plain, prevDayKey, untilNextDay, wordOfDay } from './wordlists.js';
 
 const play = (n) => {
   try {
@@ -24,6 +27,7 @@ const KEY = 'orbe-jogo-palavreando-v1';
 const TRIES = 6;
 const PRIZE = [20, 16, 13, 10, 8, 6];
 const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const EMPTY = ['', '', '', '', ''];
 
 /** cores de uma tentativa (trata letras repetidas do jeito certo) */
 export function scoreGuess(guess, answer) {
@@ -45,7 +49,14 @@ export function scoreGuess(guess, answer) {
   return res;
 }
 
-const readSave = () => ({ day: '', guesses: [], status: 'playing', stats: { played: 0, won: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0, 0], lastWin: '' }, ...(readProfileValue(KEY, getActiveProfileId(), {}) || {}) });
+const readSave = () => ({
+  day: '',
+  guesses: [],
+  status: 'playing',
+  history: [],
+  stats: { played: 0, won: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0, 0], lastWin: '' },
+  ...(readProfileValue(KEY, getActiveProfileId(), {}) || {})
+});
 
 // a palavra existe? (lista própria + corretor em português; se o corretor não responder, aceita)
 async function isWord(g) {
@@ -58,28 +69,52 @@ async function isWord(g) {
     return true;
   }
 }
+const randomWord = (not) => {
+  let w = ANSWERS[Math.floor(Math.random() * ANSWERS.length)];
+  for (let i = 0; i < 6 && plain(w) === plain(not); i += 1) w = ANSWERS[Math.floor(Math.random() * ANSWERS.length)];
+  return w;
+};
 
 export default function Palavreando({ onExit }) {
   const today = dayKey();
-  const answer = useMemo(() => wordOfDay(), []);
+  const daily = useMemo(() => wordOfDay(), []);
   const [save, setSave] = useState(() => {
     const s = readSave();
     return s.day === today ? s : { ...s, day: today, guesses: [], status: 'playing' };
   });
-  const [cur, setCur] = useState('');
+  // treino: { word, guesses, status } (não vale tickets)
+  const [practice, setPractice] = useState(null);
+  // letras da linha e posição do cursor: guardadas também numa ref, para
+  // várias teclas seguidas (digitação rápida) usarem sempre o valor de agora
+  const [slots, setSlotsState] = useState(EMPTY);
+  const [cursor, setCursorState] = useState(0);
+  const slotsRef = useRef(EMPTY);
+  const cursorRef = useRef(0);
+  const setSlots = (v) => {
+    slotsRef.current = typeof v === 'function' ? v(slotsRef.current) : v;
+    setSlotsState(slotsRef.current);
+  };
+  const setCursor = (v) => {
+    cursorRef.current = typeof v === 'function' ? v(cursorRef.current) : v;
+    setCursorState(cursorRef.current);
+  };
   const [msg, setMsg] = useState('');
   const [shake, setShake] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [showHist, setShowHist] = useState(false);
+
+  const game = practice || { word: daily, guesses: save.guesses, status: save.status };
+  const answer = game.word;
   const persist = (n) => {
     writeProfileValue(KEY, getActiveProfileId(), n);
     setSave(n);
+    window.dispatchEvent(new Event('orbe-activity-changed')); // 🏆 confere as conquistas
   };
-  const scores = useMemo(() => save.guesses.map((g) => scoreGuess(g, answer)), [save.guesses, answer]);
-  // cor de cada tecla (a melhor informação que já se tem dela)
+  const scores = useMemo(() => game.guesses.map((g) => scoreGuess(g, answer)), [game.guesses, answer]);
   const keyState = useMemo(() => {
     const k = {};
     const rank = { absent: 1, present: 2, correct: 3 };
-    save.guesses.forEach((g, gi) =>
+    game.guesses.forEach((g, gi) =>
       plain(g)
         .split('')
         .forEach((ch, i) => {
@@ -88,7 +123,7 @@ export default function Palavreando({ onExit }) {
         })
     );
     return k;
-  }, [save.guesses, scores]);
+  }, [game.guesses, scores]);
 
   const flash = (t) => {
     setMsg(t);
@@ -96,11 +131,16 @@ export default function Palavreando({ onExit }) {
     setTimeout(() => setShake(false), 450);
     setTimeout(() => setMsg((m) => (m === t ? '' : m)), 2200);
   };
+  const resetRow = () => {
+    setSlots(EMPTY);
+    setCursor(0);
+  };
+  const addHistory = (s, entry) => ({ ...s, history: [entry, ...(s.history || [])].slice(0, 400) });
 
   const submit = useCallback(async () => {
-    if (save.status !== 'playing' || checking) return;
-    const g = plain(cur);
-    if (g.length < 5) return flash('A palavra tem 5 letras');
+    if (game.status !== 'playing' || checking) return;
+    if (slotsRef.current.some((x) => !x)) return flash('Preencha as 5 letras');
+    const g = slotsRef.current.join('');
     setChecking(true);
     const ok = await isWord(g);
     setChecking(false);
@@ -108,19 +148,28 @@ export default function Palavreando({ onExit }) {
       play('error');
       return flash('Palavra não reconhecida');
     }
-    const guesses = [...save.guesses, g];
+    const guesses = [...game.guesses, g];
     const won = g === plain(answer);
     const lost = !won && guesses.length >= TRIES;
-    let next = { ...save, guesses, status: won ? 'won' : lost ? 'lost' : 'playing' };
+    const status = won ? 'won' : lost ? 'lost' : 'playing';
+    resetRow();
+    const entry = { day: today, at: Date.now(), word: answer, tries: guesses.length, won, mode: practice ? 'treino' : 'dia' };
+    if (practice) {
+      setPractice({ ...practice, guesses, status });
+      if (won || lost) {
+        persist(addHistory(save, entry));
+        play(won ? 'coin' : 'fail');
+      } else play('tick');
+      return undefined;
+    }
+    let next = { ...save, guesses, status };
     if (won || lost) {
       const st = { ...save.stats, dist: [...(save.stats.dist || [0, 0, 0, 0, 0, 0])] };
       st.played += 1;
       if (won) {
         st.won += 1;
         st.dist[guesses.length - 1] += 1;
-        const y = new Date();
-        y.setDate(y.getDate() - 1);
-        st.streak = st.lastWin === dayKey(y) ? st.streak + 1 : 1;
+        st.streak = st.lastWin === prevDayKey(today) ? st.streak + 1 : 1;
         st.best = Math.max(st.best, st.streak);
         st.lastWin = today;
         reward({ tickets: PRIZE[guesses.length - 1], reason: `🟩 Palavreando (${guesses.length}/6)`, key: `palavreando-${today}` });
@@ -129,28 +178,62 @@ export default function Palavreando({ onExit }) {
         st.streak = 0;
         play('fail');
       }
-      next = { ...next, stats: st };
+      next = addHistory({ ...next, stats: st }, entry);
     } else play('tick');
     persist(next);
-    setCur('');
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cur, save, answer, checking]);
+  }, [slots, save, practice, answer, checking, game]);
 
+  // digitar / apagar / andar entre os quadrados (dá para preencher fora da ordem)
+  const typeLetter = (ch) => {
+    const cur = cursorRef.current;
+    const n = [...slotsRef.current];
+    n[cur] = ch;
+    // vai para o próximo quadrado vazio (à frente; se não tiver, o primeiro vazio)
+    let nx = n.findIndex((x, i) => i > cur && !x);
+    if (nx < 0) nx = n.findIndex((x) => !x);
+    setSlots(n);
+    setCursor(nx < 0 ? Math.min(4, cur + 1) : nx);
+  };
+  const backspace = () => {
+    const cur = cursorRef.current;
+    const n = [...slotsRef.current];
+    if (n[cur]) {
+      n[cur] = '';
+      setSlots(n);
+      return;
+    }
+    const prev = Math.max(0, cur - 1);
+    n[prev] = '';
+    setSlots(n);
+    setCursor(prev);
+  };
   const type = useCallback(
     (k) => {
-      if (save.status !== 'playing') return;
+      if (game.status !== 'playing') return undefined;
       if (k === 'ENTER') return submit();
-      if (k === 'BACK') return setCur((c) => c.slice(0, -1));
+      if (k === 'BACK') return backspace();
+      if (k === 'NEXT') return setCursor((c) => (c + 1) % 5);
+      if (k === 'PREV') return setCursor((c) => (c + 4) % 5);
       const ch = plain(k);
-      if (/^[A-Z]$/.test(ch)) setCur((c) => (c.length < 5 ? c + ch : c));
+      if (/^[A-Z]$/.test(ch)) typeLetter(ch);
       return undefined;
     },
-    [save.status, submit]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [game.status, submit, cursor]
   );
 
   // teclado do computador (pelo "porteiro" do Videogame; Esc volta aos jogos)
   useEffect(() => {
     setVideogameKeyHandler((e) => {
+      if (showHist) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowHist(false);
+        }
+        return true;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         onExit();
@@ -160,59 +243,94 @@ export default function Palavreando({ onExit }) {
       if (e.key === 'Enter') {
         e.preventDefault();
         type('ENTER');
-      } else if (e.key === 'Backspace') {
+      } else if (e.key === 'Backspace' || e.key === 'Delete') {
         e.preventDefault();
         type('BACK');
+      } else if ((e.key === 'Tab' && !e.shiftKey) || e.key === ' ' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        type('NEXT');
+      } else if ((e.key === 'Tab' && e.shiftKey) || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        type('PREV');
       } else if (e.key.length === 1 && /\p{L}/u.test(e.key)) type(e.key);
       return true;
     });
     return () => setVideogameKeyHandler(null);
-  }, [type, onExit]);
+  }, [type, onExit, showHist]);
 
-  // tempo até a próxima palavra
   const [, tick] = useState(0);
   useEffect(() => {
-    if (save.status === 'playing') return undefined;
     const t = setInterval(() => tick((x) => x + 1), 1000);
     return () => clearInterval(t);
-  }, [save.status]);
-  const until = () => {
-    const n = new Date();
-    const m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
-    const s = Math.max(0, Math.floor((m - n) / 1000));
-    return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }, []);
+
+  const newPractice = () => {
+    play('door');
+    resetRow();
+    setPractice({ word: randomWord(daily), guesses: [], status: 'playing' });
+  };
+  const backToDaily = () => {
+    play('tick');
+    resetRow();
+    setPractice(null);
   };
 
   const rows = [];
   for (let r = 0; r < TRIES; r += 1) {
-    const g = save.guesses[r];
-    const isCur = !g && r === save.guesses.length && save.status === 'playing';
-    const letters = g ? g.split('') : isCur ? cur.split('') : [];
+    const g = game.guesses[r];
+    const isCur = !g && r === game.guesses.length && game.status === 'playing';
     rows.push(
       <div key={r} className={`pv-row ${isCur && shake ? 'shake' : ''}`}>
-        {Array.from({ length: 5 }, (_, i) => (
-          <span key={i} className={`pv-cell ${g ? scores[r][i] : letters[i] ? 'filled' : ''}`} style={g ? { animationDelay: `${i * 0.12}s` } : undefined}>
-            {letters[i] || ''}
-          </span>
-        ))}
+        {Array.from({ length: 5 }, (_, i) => {
+          const letter = g ? g[i] : isCur ? slots[i] : '';
+          const cls = g ? scores[r][i] : `${letter ? 'filled' : ''} ${isCur && i === cursor ? 'cursor' : ''} ${isCur ? 'editable' : ''}`;
+          return (
+            <span
+              key={i}
+              className={`pv-cell ${cls}`}
+              style={g ? { animationDelay: `${i * 0.12}s` } : undefined}
+              onClick={isCur ? () => setCursor(i) : undefined}
+              role={isCur ? 'button' : undefined}
+              aria-label={isCur ? `Letra ${i + 1}` : undefined}
+            >
+              {letter || ''}
+            </span>
+          );
+        })}
       </div>
     );
   }
   const st = save.stats;
-  const done = save.status !== 'playing';
+  const done = game.status !== 'playing';
+  const hist = save.history || [];
+
   return (
     <div className="pw-game pv">
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={onExit}>
           ← Jogos
         </button>
-        <b className="pw-hud-title">🟩 Palavreando</b>
+        <b className="pw-hud-title">🟩 Palavreando {practice && <em className="pw-tag">treino</em>}</b>
         <span className="pw-hud-stats">
-          <span title="Dias seguidos acertando">🔥 {st.streak}</span>
-          <span title="Acertos">🏆 {st.won}/{st.played}</span>
+          <span title="Dias seguidos acertando a palavra do dia">🔥 {st.streak}</span>
+          <span title="Palavras do dia acertadas">🏆 {st.won}/{st.played}</span>
         </span>
+        <div className="pw-hud-btns">
+          <button type="button" className="pw-chip" onClick={() => (play('tick'), setShowHist(true))} title="Acertos e erros">
+            📜 Histórico
+          </button>
+          {practice ? (
+            <button type="button" className="pw-chip" onClick={backToDaily}>
+              📅 Palavra do dia
+            </button>
+          ) : (
+            <button type="button" className="pw-chip" onClick={newPractice} title="Jogar outras palavras (não vale tickets)">
+              🎲 Treinar
+            </button>
+          )}
+        </div>
       </div>
-      <p className="pw-sub">A palavra do dia tem 5 letras. Você tem 6 tentativas — acento não importa.</p>
+      <p className="pw-sub">{practice ? 'Treino: palavra aleatória, não vale tickets. ' : 'A palavra do dia tem 5 letras e 6 tentativas. '}Clique num quadrado (ou Tab/Espaço) para escrever fora da ordem. Acento não importa.</p>
       <div className="pv-msg" aria-live="polite">
         {checking ? 'Conferindo…' : msg}
       </div>
@@ -220,24 +338,37 @@ export default function Palavreando({ onExit }) {
 
       {done ? (
         <div className="pv-end">
-          {save.status === 'won' ? (
+          {game.status === 'won' ? (
             <p>
-              🎉 Acertou em <b>{save.guesses.length}</b>/6! <span className="pv-ans">{answer.toUpperCase()}</span> · 🎟️ +{PRIZE[save.guesses.length - 1]}
+              🎉 Acertou em <b>{game.guesses.length}</b>/6! <span className="pv-ans">{answer.toUpperCase()}</span>
+              {!practice && <> · 🎟️ +{PRIZE[game.guesses.length - 1]}</>}
             </p>
           ) : (
             <p>
-              A palavra era <span className="pv-ans">{answer.toUpperCase()}</span>. Amanhã tem outra!
+              A palavra era <span className="pv-ans">{answer.toUpperCase()}</span>.
             </p>
           )}
-          <div className="pv-dist">
-            {(st.dist || []).map((n, i) => (
-              <div key={i} className={save.status === 'won' && save.guesses.length === i + 1 ? 'me' : ''}>
-                <small>{i + 1}</small>
-                <i style={{ width: `${Math.max(6, (n / Math.max(1, ...(st.dist || [1]))) * 100)}%` }}>{n}</i>
-              </div>
-            ))}
+          <div className="pv-end-btns">
+            <button type="button" className="vg-btn" onClick={() => openDictionary(answer)}>
+              📖 Dicionário: “{answer}”
+            </button>
+            <button type="button" className="vg-btn primary" onClick={newPractice}>
+              🎲 {practice ? 'Outra palavra' : 'Treinar outras palavras'}
+            </button>
           </div>
-          <small className="pv-next">Próxima palavra em {until()}</small>
+          {!practice && (
+            <>
+              <div className="pv-dist">
+                {(st.dist || []).map((n, i) => (
+                  <div key={i} className={game.status === 'won' && game.guesses.length === i + 1 ? 'me' : ''}>
+                    <small>{i + 1}</small>
+                    <i style={{ width: `${Math.max(6, (n / Math.max(1, ...(st.dist || [1]))) * 100)}%` }}>{n}</i>
+                  </div>
+                ))}
+              </div>
+              <small className="pv-next">Próxima palavra do dia em {untilNextDay()} (vira junto com as Missões)</small>
+            </>
+          )}
         </div>
       ) : (
         <div className="pv-keys">
@@ -262,7 +393,48 @@ export default function Palavreando({ onExit }) {
           ))}
         </div>
       )}
-      <p className="pw-foot">Grátis · uma palavra por dia · acertando você ganha de 6 a 20 🎟️ (quanto antes, mais).</p>
+      <p className="pw-foot">Grátis · palavra do dia: de 6 a 20 🎟️ (quanto antes, mais) · treino à vontade (sem tickets).</p>
+
+      {showHist && (
+        <div className="pw-modal" onPointerDown={(e) => e.target === e.currentTarget && setShowHist(false)}>
+          <div className="pw-modal-box">
+            <header>
+              <b>📜 Histórico do Palavreando</b>
+              <button type="button" className="pw-chip" onClick={() => setShowHist(false)}>
+                ✕
+              </button>
+            </header>
+            <div className="pw-hist-stats">
+              <span>
+                <b>{hist.filter((h) => h.won).length}</b> acertos
+              </span>
+              <span>
+                <b>{hist.filter((h) => !h.won).length}</b> erros
+              </span>
+              <span>
+                <b>{st.best}</b> melhor sequência 🔥
+              </span>
+            </div>
+            {hist.length === 0 ? (
+              <p className="pw-sub">Nenhuma partida ainda.</p>
+            ) : (
+              <ul className="pw-hist">
+                {hist.map((h, i) => (
+                  <li key={i} className={h.won ? 'won' : 'lost'}>
+                    <span className="pw-hist-day">{brDay(h.day)}</span>
+                    <span className={`pw-tag ${h.mode === 'treino' ? '' : 'day'}`}>{h.mode === 'treino' ? 'treino' : 'do dia'}</span>
+                    <b className="pw-hist-word">{h.word.toUpperCase()}</b>
+                    <span>{h.won ? `✅ ${h.tries}/6` : '❌ não acertou'}</span>
+                    <button type="button" className="pw-chip" onClick={() => openDictionary(h.word)} title="Ver no dicionário">
+                      📖
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

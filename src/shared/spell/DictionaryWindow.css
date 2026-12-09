@@ -10,7 +10,7 @@
   right: 88px;
   width: 360px;
   height: min(660px, calc(100vh - 100px));
-  z-index: 9600;
+  z-index: 9750; /* por cima do Videogame (o dicionário abre pelos jogos de palavras) */
   display: flex;
   flex-direction: column;
   border-radius: 18px;

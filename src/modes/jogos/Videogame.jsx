@@ -19,11 +19,13 @@ import { setVideogameKeyHandler, setVideogameOpen } from '../../shared/videogame
 import { ENERGY_DAILY, ENERGY_MAX, readEnergy, spendEnergy } from '../../shared/rewards.js';
 import { IS_TOUCH } from '../../shared/touch.js';
 import './palavras/palavras.css';
+import './palavras/palavras-extra.css';
 // ⌨️ 🟩 🔎 jogos de palavras: grátis (sem energia), dão só tickets — carregam quando abre
 const Digitacao = React.lazy(() => import('./palavras/Digitacao.jsx'));
 const Palavreando = React.lazy(() => import('./palavras/Palavreando.jsx'));
 const CacaPalavras = React.lazy(() => import('./palavras/CacaPalavras.jsx'));
-const FREE_GAMES = { digitacao: Digitacao, palavreando: Palavreando, caca: CacaPalavras };
+const Adedonha = React.lazy(() => import('./palavras/Adedonha.jsx'));
+const FREE_GAMES = { digitacao: Digitacao, palavreando: Palavreando, caca: CacaPalavras, adedonha: Adedonha };
 
 // tela em pixels de verdade (aumentada sem borrar, igual ao Santuário)
 const W = 480;
@@ -129,8 +131,16 @@ const GAMES = [
     id: 'caca',
     icon: '🔎',
     name: 'Caça-palavras do dia',
-    desc: 'Um tema novo por dia com 8 palavras escondidas em todas as direções.',
-    pay: 'Grátis · 1 por dia · 15 tickets',
+    desc: 'Um tema novo por dia com 8 palavras escondidas em todas as direções. Tem dica e treino com outros temas.',
+    pay: 'Grátis · 1 por dia · 15 tickets (sem dica)',
+    free: true
+  },
+  {
+    id: 'adedonha',
+    icon: '✋',
+    name: 'Adedonha',
+    desc: 'Sorteie a letra e preencha Nome, Cidade, Cor, Animal, Comida, MSE e mais, contra o relógio. 3 modos de tempo com ranking.',
+    pay: 'Grátis · 1 ticket a cada 30 pontos',
     free: true
   }
 ];
@@ -1326,11 +1336,20 @@ export default function Videogame() {
               <p>
                 Escolha um desafio, aventureiro! Cada jogo dá <b>🎟️ tickets</b>. Na vila do <b>Santuário</b>, o <b>Alberto, o Anfíbio</b> troca 10 tickets por 1 🪙 moeda.
                 <br />
-                Cada partida gasta <b>⚡ 1 de energia</b>: ganhe energia (e mais tickets) terminando Pomodoros, tarefas, níveis de habilidade e flashcards.
+                No <b>Fliperama</b>, cada partida gasta <b>⚡ 1 de energia</b> (ganhe energia terminando Pomodoros, tarefas, níveis e flashcards). Os jogos de <b>Palavras e estudo</b> são grátis.
               </p>
             </div>
+            {[
+              { id: 'arcade', title: '🕹️ Fliperama do Reino', sub: 'Jogos de ação com o seu personagem · cada partida gasta ⚡ 1', list: GAMES.filter((g) => !g.free) },
+              { id: 'words', title: '🧠 Palavras e estudo', sub: 'Treine a mente e o vocabulário · grátis, não gasta energia', list: GAMES.filter((g) => g.free) }
+            ].map((grp) => (
+            <section key={grp.id} className={`vg-group ${grp.id}`}>
+              <div className="vg-group-head">
+                <h3>{grp.title}</h3>
+                <small>{grp.sub}</small>
+              </div>
             <div className="vg-list">
-              {GAMES.map((g) => (
+              {grp.list.map((g) => (
                 <button
                   key={g.id}
                   type="button"
@@ -1352,6 +1371,8 @@ export default function Videogame() {
                 </button>
               ))}
             </div>
+            </section>
+            ))}
           </div>
         )}
       </div>

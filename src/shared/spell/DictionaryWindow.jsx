@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { lookupWord, looksAdjective, looksVerb } from './dictionaryOrbe.js';
 import { useFloatingWindow, useIsMobile } from '../useFloatingWindow.js';
+import { raiseWindow } from '../windowManager.js';
 import './DictionaryWindow.css';
 
 export const openDictionary = (word) => window.dispatchEvent(new CustomEvent('orbe-dictionary', { detail: { word } }));
@@ -230,6 +231,10 @@ export function DictionaryHost() {
     return () => window.removeEventListener('orbe-dictionary', on);
   }, []);
 
+  // abriu (ou trocou de palavra): vem para a frente das outras janelas (ex.: Videogame)
+  useEffect(() => {
+    if (word) requestAnimationFrame(() => raiseWindow('.dic-window'));
+  }, [word]);
   useEffect(() => {
     if (!word) return undefined;
     let alive = true;

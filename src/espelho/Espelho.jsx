@@ -5,7 +5,7 @@
 // =========================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './espelho.css';
-import { REFLEXAO_TAG, espelhoStreak, questionsForToday, readEspelho, setEspelhoOpen, skillsMentioned, useEspelhoOpen, writeEspelho } from './espelho.js';
+import { REFLEXAO_TAG, espelhoStreak, organizeReflections, questionsForToday, readEspelho, reflexaoFolder, setEspelhoOpen, skillsMentioned, useEspelhoOpen, writeEspelho } from './espelho.js';
 import { useNeuronios, escapeHtml, plainText } from '../modes/neuronios/store.js';
 import { dayKey, readProfile } from '../shared/activity.js';
 import { openNoteInPanel } from '../shared/notesPanel.js';
@@ -62,6 +62,11 @@ function EspelhoWindow() {
     [store.notes]
   );
 
+  // reflexões antigas (que eram neurônios soltos) vão para a pasta
+  useEffect(() => {
+    organizeReflections(store);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
@@ -93,13 +98,16 @@ function EspelhoWindow() {
       .map((p) => `<p>${escapeHtml(p)}</p>`)
       .join('');
     const skillLine = linked.length ? `<p><small>🎯 ${linked.map((s) => escapeHtml(s.title || s.name)).join(' · ')}</small></p>` : '';
+    // fica no editor de notas, na pasta "🪞 Reflexões" (fora do mapa dos Neurônios)
     const note = store.addNote({
       title: `Reflexão · ${brDate(new Date())}`,
       emoji: '🪞',
       tags: [REFLEXAO_TAG],
+      isNeuron: false,
+      folderId: reflexaoFolder(store).id,
       content: `<blockquote><b>${escapeHtml(q.text)}</b></blockquote>${paras}${skillLine}`
     });
-    if (linked[0]) store.updateNote(note.id, { skillId: linked[0].id });
+    store.updateNote(note.id, { keepNote: true, ...(linked[0] ? { skillId: linked[0].id } : {}) });
     const cur = readEspelho();
     const first = !cur.days[today];
     writeEspelho({ ...cur, days: { ...cur.days, [today]: { q: q.text, noteId: note.id, at: new Date().toISOString(), n: ((cur.days[today] && cur.days[today].n) || 0) + 1 } } });

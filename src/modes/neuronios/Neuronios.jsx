@@ -1,4 +1,5 @@
-import { useFloatingWindow, useIsMobile } from '../../shared/useFloatingWindow.js';
+import { useFloatingWindow } from '../../shared/useFloatingWindow.js';
+import { IS_TOUCH } from '../../shared/touch.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 // Mesmo sistema de design da Árvore (papel, nanquim e aquarela)
 import '../arvore/App.css';
@@ -11,6 +12,8 @@ import SearchBox from './SearchBox.jsx';
 import { openNoteInPanel } from '../../shared/notesPanel.js';
 import { DEFAULT_FORCES, FORCE_LIMITS, glowColor, glowSize, loadForces, richness, saveForces } from './forces.js';
 import { isNeuron, plainText, tagColor, useNeuronios } from './store.js';
+import { hiddenInNotes } from './boardLink.js';
+import { REFLEXAO_TAG } from '../../espelho/espelho.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { registerModeActions } from '../../shared/modeBridge.js';
 // mesmos sons do Santuário (respeitam "Efeitos sonoros" nas Configurações)
@@ -19,6 +22,93 @@ import { noteLockerAll, relockScope, useLocks } from '../../shared/locks.js';
 
 const isTyping = (el) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+
+// 🏷️ faixa de tags que desliza: setas ◀ ▶ quando não cabe, roda do mouse anda
+// para o lado e dá para arrastar com o mouse (no toque, o dedo já desliza)
+function TagScroller({ children }) {
+  const wrapRef = useRef(null);
+  const [edge, setEdge] = useState({ left: false, right: false });
+  const listOf = () => wrapRef.current && wrapRef.current.querySelector('.nr-tag-filter');
+  const update = () => {
+    const el = listOf();
+    if (!el) return;
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    // só muda o estado se mudou de verdade (senão redesenha sem parar)
+    setEdge((e) => (e.left === left && e.right === right ? e : { left, right }));
+  };
+  // tags mudaram (filtro, nova tag): recalcula as setas
+  useEffect(() => {
+    update();
+  });
+  useEffect(() => {
+    const el = listOf();
+    if (!el) return undefined;
+    update();
+    const onWheel = (e) => {
+      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    // arrastar com o mouse (sem disparar o clique na tag se arrastou)
+    let drag = null;
+    const down = (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      drag = { x: e.clientX, sl: el.scrollLeft, moved: false };
+    };
+    const move = (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      if (!drag.moved && Math.abs(dx) < 5) return;
+      drag.moved = true;
+      el.scrollLeft = drag.sl - dx;
+      el.classList.add('dragging');
+    };
+    const up = () => {
+      if (drag && drag.moved) {
+        const stop = (ev) => {
+          ev.stopPropagation();
+          ev.preventDefault();
+        };
+        el.addEventListener('click', stop, { capture: true, once: true });
+        setTimeout(() => el.removeEventListener('click', stop, { capture: true }), 0);
+      }
+      drag = null;
+      el.classList.remove('dragging');
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('scroll', update, { passive: true });
+    el.addEventListener('pointerdown', down);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('scroll', update);
+      el.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      ro.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const nudge = (dir) => {
+    const el = listOf();
+    if (el) el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.7), behavior: 'smooth' });
+  };
+  return (
+    <div ref={wrapRef} className={`nr-tags-row ${edge.left ? 'can-left' : ''} ${edge.right ? 'can-right' : ''}`}>
+      <button type="button" className="nr-tags-arrow left" onClick={() => nudge(-1)} aria-label="Tags anteriores" tabIndex={edge.left ? 0 : -1}>
+        ‹
+      </button>
+      {children}
+      <button type="button" className="nr-tags-arrow right" onClick={() => nudge(1)} aria-label="Mais tags" tabIndex={edge.right ? 0 : -1}>
+        ›
+      </button>
+    </div>
+  );
+}
 
 const useNarrow = () => {
   const [narrow, setNarrow] = useState(() => window.innerWidth < 760);
@@ -32,7 +122,7 @@ const useNarrow = () => {
 
 export default function Neuronios() {
   const store = useNeuronios();
-  const { notes, tags, links, view, setView } = store;
+  const { notes, links, view, setView } = store;
   // notas com senha: no mapa aparecem só como 🔒 até desbloquear
   const lockVer = useLocks();
   useEffect(() => () => relockScope('nr'), []);
@@ -70,11 +160,11 @@ export default function Neuronios() {
   }, [mapOpen]);
   useEffect(() => saveForces(forces), [forces]);
   const [split, setSplit] = useState(() => (typeof view.split === 'number' ? view.split : 0.5));
-  // janela do neurônio solta no PC (mover pela barra das abas, tamanho pelos cantos)
-  const phoneLike = useIsMobile();
-  // celular e tablet: o neurônio aberto vira uma página inteira (o mapa volta pelo ←)
-  const narrow = useNarrow() || phoneLike;
-  const editorWin = useFloatingWindow('nr-neuron-window', { disabled: narrow || phoneLike });
+  // celular e tablet (toque): o neurônio aberto vira uma página inteira (o mapa volta pelo ←).
+  // No PC com mouse — mesmo com a janela estreita — continua a janela de sempre,
+  // igual à de uma nota (mover pela barra das abas, tamanho pelos cantos).
+  const narrow = useNarrow() || IS_TOUCH;
+  const editorWin = useFloatingWindow('nr-neuron-window', { disabled: narrow });
   const splitRef = useRef(null);
   const searchRef = useRef(null);
 
@@ -200,9 +290,24 @@ export default function Neuronios() {
     setView({ tags: next });
   };
 
+  // 🙈 o que não aparece no mapa: notas ocultas (nas notas ou pelo Kanban) e reflexões
+  const mapHidden = useMemo(
+    () => hiddenInNotes({ notes, folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] }).notes,
+    [notes, store.folders, store.boards, store.boardFolders]
+  );
+  const onMap = (n) => isNeuron(n) && !mapHidden.has(n.id) && !(n.tags || []).includes(REFLEXAO_TAG);
+  // tags do topo: só as dos neurônios que aparecem no mapa
+  const mapTags = useMemo(() => {
+    const count = new Map();
+    notes.forEach((n) => onMap(n) && (n.tags || []).forEach((t) => count.set(t, (count.get(t) || 0) + 1)));
+    return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, c]) => ({ tag, count: c }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notes, mapHidden]);
+
   const graph = useMemo(() => {
-    // Notas do editor geral que ainda não são neurônios ficam fora do mapa
-    let visible = notes.filter(isNeuron);
+    // Notas do editor geral que ainda não são neurônios ficam fora do mapa,
+    // e também as ocultas (🙈) e as reflexões do 🪞 Espelho
+    let visible = notes.filter(onMap);
     if (selectedTags.length) {
       visible = visible.filter((n) =>
         matchAll ? selectedTags.every((t) => (n.tags || []).includes(t)) : selectedTags.some((t) => (n.tags || []).includes(t))
@@ -253,7 +358,7 @@ export default function Neuronios() {
     noteLinks = noteLinks.map((l) => ({ ...l }));
     return { nodes, links: noteLinks };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as cores das tags mudam o desenho
-  }, [notes, links, selectedTags, matchAll, tagNodes, hideOrphans, activeId, store.view.tagColors, lockVer, store.folders, store.boards, store.boardFolders]);
+  }, [notes, links, selectedTags, matchAll, tagNodes, hideOrphans, activeId, store.view.tagColors, lockVer, store.folders, store.boards, store.boardFolders, mapHidden]);
 
   // Busca: destaca os neurônios encontrados (os outros ficam claros)
   const highlightIds = useMemo(() => {
@@ -404,9 +509,10 @@ export default function Neuronios() {
               openNoteInPanel(id);
             }}
           />
+          <TagScroller>
           <div className="nr-tag-filter" role="group" aria-label="Filtrar por tags">
-            {tags.length === 0 && <span className="muted small">Sem tags ainda</span>}
-            {tags.map(({ tag, count }) => (
+            {mapTags.length === 0 && <span className="muted small">Sem tags ainda</span>}
+            {mapTags.map(({ tag, count }) => (
               <button
                 key={tag}
                 type="button"
@@ -423,6 +529,7 @@ export default function Neuronios() {
               </button>
             ))}
           </div>
+          </TagScroller>
           {selectedTags.length > 1 && (
             <button type="button" className="btn small" onClick={() => setView({ matchAll: !matchAll })} title="Como combinar as tags">
               {matchAll ? 'Todas as tags' : 'Qualquer tag'}
@@ -472,7 +579,7 @@ export default function Neuronios() {
               onOpen={(id, newTab) => open(id, newTab)}
               onDelete={deleteNeuron}
               onBackToMap={narrow ? () => setActiveId(null) : null}
-              fw={{ ...editorWin, enabled: !narrow && !phoneLike }}
+              fw={{ ...editorWin, enabled: !narrow }}
             />
           )}
         </div>

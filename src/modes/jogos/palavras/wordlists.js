@@ -11,9 +11,36 @@ export const plain = (s) =>
     .replace(/[̀-ͯ]/g, '')
     .toUpperCase();
 
-/* ---------- dia de hoje (mesmo para todo mundo, muda à meia-noite) ---------- */
-export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const dayNumber = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+/* ---------- dia do jogo: vira junto com as Missões (às 4h da manhã) ---------- */
+export const DAY_START_HOUR = 4;
+const gameDate = (d = new Date()) => {
+  const x = new Date(d);
+  x.setHours(x.getHours() - DAY_START_HOUR);
+  return x;
+};
+export const dayKey = (d = new Date()) => {
+  const x = gameDate(d);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+};
+export const dayNumber = (d = new Date()) => {
+  const x = gameDate(d);
+  return Math.floor(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 86400000);
+};
+/** quanto falta para a próxima virada (texto 00:00:00) */
+export const untilNextDay = (now = new Date()) => {
+  const next = new Date(now);
+  next.setHours(DAY_START_HOUR, 0, 0, 0);
+  if (next <= now) next.setDate(next.getDate() + 1);
+  const s = Math.max(0, Math.floor((next - now) / 1000));
+  return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+/** dia anterior (chave), para a sequência 🔥 */
+export const prevDayKey = (key) => {
+  const [y, m, d] = key.split('-').map(Number);
+  const x = new Date(y, m - 1, d - 1);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+};
+export const brDay = (key) => key.split('-').reverse().join('/');
 /** sorteio que sempre dá o mesmo resultado para a mesma semente */
 export function seeded(seed) {
   let a = seed >>> 0;

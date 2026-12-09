@@ -1214,3 +1214,58 @@ a.nr-video-link.nr-yt:hover { background: color-mix(in srgb, currentColor 10%, t
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+
+/* =========================================================
+   🔎 BUSCA CENTRALIZADA + 🏷️ TAGS QUE DESLIZAM
+   (antes a busca ficava no canto esquerdo, embaixo dos botões)
+   ========================================================= */
+.nr-tags-row { position: relative; display: flex; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.nr-tags-row .nr-tag-filter { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap !important; scroll-behavior: auto; cursor: grab; user-select: none; padding: 3px 2px; }
+.nr-tags-row .nr-tag-filter.dragging { cursor: grabbing; }
+.nr-tags-row .nr-tag-filter.dragging .nr-filter-chip { pointer-events: none; }
+/* esmaece a borda quando tem mais tags escondidas daquele lado */
+.nr-tags-row.can-left .nr-tag-filter { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px); mask-image: linear-gradient(90deg, transparent, #000 28px); }
+.nr-tags-row.can-right .nr-tag-filter { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.nr-tags-row.can-left.can-right .nr-tag-filter { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+.nr-tags-arrow {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.nr-tags-arrow:hover { background: var(--surface-2); border-color: var(--accent); }
+.nr-tags-row.can-left .nr-tags-arrow.left,
+.nr-tags-row.can-right .nr-tags-arrow.right { visibility: visible; opacity: 1; }
+
+@media (min-width: 761px) {
+  .tree-page.nr-page > .nr-filters,
+  .nr-filters {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    /* longe dos botões dos cantos (esquerda: perfil/pomodoro/espelho · direita: mapa/tema) */
+    padding: 0 190px 10px 170px;
+  }
+  .nr-filters .nr-search-wrap { width: min(480px, 100%); }
+  .nr-filters .nr-search { width: 100% !important; }
+  .nr-filters .nr-tags-row { width: auto; }
+  /* o editor do neurônio começa abaixo da busca e das tags */
+  .tree-page.nr-page .nr-split .nr-editor-pane { margin-top: 176px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .tree-page.nr-page > .nr-filters,
+  .nr-filters { padding: 0 120px 10px 120px; }
+}
+/* no toque o dedo já desliza: sem setas */
+html.is-touch .nr-tags-arrow { display: none; }

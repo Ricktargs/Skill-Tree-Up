@@ -13,6 +13,7 @@ import EmojiPicker from './EmojiPicker.jsx';
 import { PresetEditor, createFromPreset, emptyPreset, folderPaths } from './Presets.jsx';
 import { isNeuron, plainText, tagColor, useNeuronios } from './store.js';
 import { hiddenInNotes } from './boardLink.js';
+import { organizeReflections } from '../../espelho/espelho.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { setNotesPanelOpen } from '../../shared/notesPanel.js';
 import { ask } from '../../shared/Dialog.jsx';
@@ -129,6 +130,11 @@ export default function NotesPanel() {
   useLocks();
   // fechou as notas: o que foi desbloqueado aqui volta a ficar trancado
   useEffect(() => () => relockScope('notes'), []);
+  // 🪞 reflexões antigas (neurônios soltos) vão para a pasta "🪞 Reflexões"
+  useEffect(() => {
+    organizeReflections(store);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [activeId, setActiveId] = useState(() => readJSON(ACTIVE_KEY, null));
   const [openFolders, setOpenFolders] = useState(() => new Set(readJSON(OPEN_KEY, [])));
   const [selectedFolder, setSelectedFolder] = useState(null); // onde entram notas/pastas novas

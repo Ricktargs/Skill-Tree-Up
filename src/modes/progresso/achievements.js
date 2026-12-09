@@ -8,6 +8,8 @@
 import { lifetime, readActivity, readProfile, writeActivity } from '../../shared/activity.js';
 import { reward } from '../../shared/rewards.js';
 import { loadGarden } from '../arvore/lib/garden.js';
+import { readProfileValue } from '../../atualizacao2_0/ProfileStorage.js';
+import { getActiveProfileId } from '../../shared/activeProfile.js';
 
 export const GROUPS = [
   ['foco', '⏱️', 'Foco'],
@@ -16,7 +18,8 @@ export const GROUPS = [
   ['hab', '⬆️', 'Habilidades'],
   ['estudo', '🎴', 'Estudo'],
   ['santuario', '🌳', 'Santuário'],
-  ['jogos', '🎮', 'Videogame']
+  ['jogos', '🎮', 'Videogame'],
+  ['palavras', '🧠', 'Palavras']
 ];
 
 // Cada conquista é uma trilha com níveis (I, II, III…): [meta, tickets] de cada nível.
@@ -41,8 +44,46 @@ export const ACHIEVEMENTS = [
   F('partidas', 'jogos', '🕹️', 'Jogador', 'Jogue {n} partidas no Videogame', (c) => c.t.games, [[10, 10], [50, 30], [100, 50]]),
   F('ouro', 'jogos', '🪙', 'Mão de ouro', 'Faça {n} tickets numa Chuva de Ouro', (c) => c.best.gold || 0, [[10, 5], [20, 10], [30, 20]]),
   F('dragao', 'jogos', '🐉', 'Mais rápido que o dragão', 'Faça {n} tickets numa Fuga do Dragão', (c) => c.best.run || 0, [[10, 5], [20, 10], [30, 20]]),
-  F('ceu', 'jogos', '🌌', 'Até o espaço', 'Faça {n} tickets numa Escalada das Nuvens', (c) => c.best.sky || 0, [[15, 10], [25, 20], [40, 40]])
+  F('ceu', 'jogos', '🌌', 'Até o espaço', 'Faça {n} tickets numa Escalada das Nuvens', (c) => c.best.sky || 0, [[15, 10], [25, 20], [40, 40]]),
+  // 🧠 jogos de palavras e estudo (fixas)
+  F('pv_acertos', 'palavras', '🟩', 'Desvendador', 'Acerte {n} palavras do dia no Palavreando', (c) => c.w.pvWins, [[1, 5], [10, 20], [50, 60], [150, 150]]),
+  F('pv_seq', 'palavras', '📅', 'Vocabulário em dia', 'Acerte a palavra do dia {n} dias seguidos', (c) => c.w.pvBestStreak, [[3, 10], [7, 30], [30, 100]]),
+  F('pv_mosca', 'palavras', '🎯', 'Na mosca', 'Acerte a palavra do dia em até 2 tentativas {n} vezes', (c) => c.w.pvFast, [[1, 10], [5, 30], [20, 80]]),
+  F('cp_dias', 'palavras', '🔎', 'Olho de águia', 'Complete {n} caça-palavras do dia sem dica', (c) => c.w.cpNoHint, [[1, 5], [10, 25], [50, 80]]),
+  F('cp_veloz', 'palavras', '⚡', 'Caçador veloz', 'Complete o caça-palavras do dia em menos de 2 minutos {n} vezes', (c) => c.w.cpFast, [[1, 15], [10, 40]]),
+  F('dg_frases', 'palavras', '⌨️', 'Dedos ágeis', 'Digite {n} frases na Digitação', (c) => c.w.dgRounds, [[10, 10], [100, 30], [500, 80]]),
+  F('dg_ppm', 'palavras', '🔥', 'Teclado de fogo', 'Chegue a {n} palavras por minuto na Digitação', (c) => c.w.dgBest, [[40, 10], [60, 25], [80, 60], [100, 120]]),
+  F('dg_perfeito', 'palavras', '💯', 'Sem errar uma letra', 'Digite {n} frases sem nenhum erro', (c) => c.w.dgPerfect, [[5, 10], [50, 30], [200, 80]]),
+  F('ad_partidas', 'palavras', '✋', 'Stop!', 'Jogue {n} partidas de Adedonha', (c) => c.w.adGames, [[1, 5], [25, 25], [100, 60]]),
+  F('ad_pontos', 'palavras', '👑', 'Rei da Adedonha', 'Faça {n} pontos numa partida de Adedonha', (c) => c.w.adBest, [[80, 10], [110, 25], [130, 60]]),
+  F('ad_completa', 'palavras', '🧾', 'Tudo preenchido', 'Preencha as 12 categorias da Adedonha {n} vezes', (c) => c.w.adFull, [[1, 10], [10, 30], [50, 80]])
 ];
+
+// números dos jogos de palavras (cada jogo guarda o seu histórico no perfil)
+function wordGames() {
+  const pid = getActiveProfileId();
+  const get = (k) => readProfileValue(k, pid, {}) || {};
+  const pv = get('orbe-jogo-palavreando-v1');
+  const pvDaily = (pv.history || []).filter((h) => h.mode !== 'treino');
+  const cp = get('orbe-jogo-caca-v1');
+  const cpDaily = (cp.history || []).filter((h) => h.mode !== 'treino' && !h.hint);
+  const dg = get('orbe-jogo-digitacao-v1');
+  const ad = get('orbe-jogo-adedonha-v1');
+  const adLog = ad.log || [];
+  return {
+    pvWins: (pv.stats && pv.stats.won) || pvDaily.filter((h) => h.won).length,
+    pvBestStreak: (pv.stats && pv.stats.best) || 0,
+    pvFast: pvDaily.filter((h) => h.won && h.tries <= 2).length,
+    cpNoHint: cpDaily.length,
+    cpFast: cpDaily.filter((h) => h.ms < 120000).length,
+    dgRounds: dg.rounds || 0,
+    dgBest: dg.best || 0,
+    dgPerfect: (dg.log || []).filter((r) => r.perfect).length,
+    adGames: adLog.length,
+    adBest: adLog.reduce((n, r) => Math.max(n, r.score || 0), 0),
+    adFull: adLog.filter((r) => r.filled >= 12).length
+  };
+}
 // texto do primeiro nível quando a meta é 1 (fica no singular)
 const ONE = {
   pomos: 'Termine seu primeiro Pomodoro',
@@ -52,7 +93,13 @@ const ONE = {
   niveis: 'Suba uma habilidade de nível',
   mestria: 'Leve uma habilidade até o nível máximo',
   flash: 'Faça sua primeira sessão de flashcards',
-  pesca: 'Pesque seu primeiro peixe'
+  pesca: 'Pesque seu primeiro peixe',
+  pv_acertos: 'Acerte sua primeira palavra do dia no Palavreando',
+  pv_mosca: 'Acerte a palavra do dia em até 2 tentativas',
+  cp_dias: 'Complete um caça-palavras do dia sem dica',
+  cp_veloz: 'Complete o caça-palavras do dia em menos de 2 minutos',
+  ad_partidas: 'Jogue sua primeira partida de Adedonha',
+  ad_completa: 'Preencha as 12 categorias da Adedonha'
 };
 export const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 export const TOTAL_TIERS = ACHIEVEMENTS.reduce((n, a) => n + a.tiers.length, 0);
@@ -78,6 +125,7 @@ export function buildContext() {
   return {
     t: life.totals,
     best: readBest(),
+    w: wordGames(),
     // níveis: o maior entre o histórico e os níveis de agora (para quem já tinha antes)
     levels: Math.max(life.totals.levels, skills.reduce((n, s) => n + lvlOf(s), 0)),
     skillsStarted: skills.filter((s) => lvlOf(s) >= 1).length,

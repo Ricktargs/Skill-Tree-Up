@@ -1,8 +1,11 @@
 // =========================================================
-// ⌨️ DIGITAÇÃO — digite a frase sem errar
+// ⌨️ DIGITAÇÃO — digite a frase (ou o texto) sem errar
 // Grátis (não gasta energia), joga quantas vezes quiser, dá só 🎟️ tickets.
-// As frases vêm de onde você escolher: Flashcards, Notas, Habilidades ou
-// frases do ORBE-G (bom para treinar o que você estuda).
+// • Frases de: Flashcards, Notas, Habilidades ou do ORBE-G.
+// • Frases curtas ou textos (várias frases seguidas).
+// • Chegou ao fim, mesmo com erros, passa — ou repita a mesma.
+// • ⏱ tempo correndo e 📈 histórico: palavras/min, precisão e erros por
+//   dia, semana, mês e ano (para ver a evolução).
 // =========================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { readProfileValue, writeProfileValue } from '../../../atualizacao2_0/ProfileStorage.js';
@@ -12,6 +15,7 @@ import { reward } from '../../../shared/rewards.js';
 import { sfx } from '../../arvore/lib/sound.js';
 import { setVideogameKeyHandler } from '../../../shared/videogamePanel.js';
 import { ORBE_PHRASES, plain } from './wordlists.js';
+import { PeriodHistory } from './PeriodHistory.jsx';
 
 const play = (n) => {
   try {
@@ -27,6 +31,10 @@ const SOURCES = [
   { id: 'habilidades', icon: '🎯', name: 'Habilidades' },
   { id: 'orbe', icon: '✨', name: 'Frases do ORBE-G' }
 ];
+const LENGTHS = [
+  { id: 'curtas', icon: '✏️', name: 'Frases curtas' },
+  { id: 'textos', icon: '📄', name: 'Textos' }
+];
 
 const stripHtml = (html) =>
   String(html || '')
@@ -37,64 +45,95 @@ const stripHtml = (html) =>
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"');
-// texto → frases boas para digitar (nem curtas nem enormes)
-const sentences = (text) =>
-  String(text || '')
+const tidy = (s) =>
+  String(s || '')
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, '-')
-    .replace(/…/g, '...')
+    .replace(/…/g, '...');
+// texto → frases boas para digitar
+const sentences = (text) =>
+  tidy(text)
     .split(/\n+|(?<=[.!?])\s+/)
     .map((s) => s.replace(/\s+/g, ' ').replace(/^[•\-*\d.)\s]+/, '').trim())
     .filter((s) => s.length >= 12 && s.length <= 180 && /[A-Za-zÀ-ú]/.test(s));
-
-function phrasesFrom(source) {
-  const pid = getActiveProfileId();
+// grupos de frases seguidas (para "Textos")
+const blocksOf = (text) => {
+  const ss = sentences(text);
   const out = [];
+  let cur = '';
+  ss.forEach((s) => {
+    cur = cur ? `${cur} ${s}` : s;
+    if (cur.length >= 220) {
+      out.push(cur.slice(0, 420));
+      cur = '';
+    }
+  });
+  if (cur.length >= 120) out.push(cur);
+  return out;
+};
+
+function phrasesFrom(source, length) {
+  const pid = getActiveProfileId();
+  const texts = [];
   try {
     if (source === 'flash') {
       const fc = readProfileValue('rpg_flashcards_v1', pid, {}) || {};
-      // as cartas ficam numa lista só (cada uma com o deckId)
-      [...(fc.cards || []), ...(fc.decks || []).flatMap((d) => d.cards || [])].forEach((c) => c && out.push(...sentences(c.front), ...sentences(c.back)));
+      [...(fc.cards || []), ...(fc.decks || []).flatMap((d) => d.cards || [])].forEach((c) => c && texts.push(`${tidy(c.front)}${/[.!?]$/.test(c.front || '') ? '' : '.'} ${tidy(c.back)}`));
     } else if (source === 'notas') {
       const nr = readProfileValue('neuronios-v1', pid, {}) || {};
       const lockedFolders = new Set((nr.folders || []).filter((f) => f.lock).map((f) => f.id));
-      // notas com senha (ou criptografadas) ficam de fora
       (nr.notes || [])
         .filter((n) => !n.lock && !n.enc && !n.hidden && !(n.folderId && lockedFolders.has(n.folderId)))
         .forEach((n) => {
-          out.push(...sentences(stripHtml(n.content)));
-          Object.values(n.pages || {}).forEach((pg) => out.push(...sentences(stripHtml(pg && pg.content))));
+          texts.push(stripHtml(n.content));
+          Object.values(n.pages || {}).forEach((pg) => texts.push(stripHtml(pg && pg.content)));
         });
     } else if (source === 'habilidades') {
       (readProfile().skills || []).forEach((s) => {
-        Object.values(s.levelDescriptions || {}).forEach((t) => out.push(...sentences(t)));
-        Object.values(s.levelInfos || {}).forEach((t) => out.push(...sentences(t)));
-        (s.miniMissions || []).forEach((m) => out.push(...sentences(typeof m === 'string' ? m : m && m.text)));
+        const parts = [...Object.values(s.levelDescriptions || {}), ...Object.values(s.levelInfos || {}), ...(s.miniMissions || []).map((m) => (typeof m === 'string' ? m : m && m.text))];
+        texts.push(parts.filter(Boolean).map((p) => (/[.!?]$/.test(String(p).trim()) ? p : `${p}.`)).join(' '));
       });
+    } else {
+      // frases do ORBE-G: em "textos", junta algumas
+      if (length === 'textos') {
+        const sh = [...ORBE_PHRASES].sort(() => Math.random() - 0.5);
+        for (let i = 0; i + 3 <= sh.length; i += 3) texts.push(sh.slice(i, i + 3).join(' '));
+        return texts;
+      }
+      return ORBE_PHRASES;
     }
   } catch {
-    /* sem dados: usa as frases do ORBE-G */
+    /* sem dados */
   }
+  const out = length === 'textos' ? texts.flatMap(blocksOf) : texts.flatMap(sentences);
   return [...new Set(out)];
 }
 
-const readSave = () => ({ source: 'orbe', easy: false, best: 0, rounds: 0, ...(readProfileValue(KEY, getActiveProfileId(), {}) || {}) });
-const writeSave = (v) => writeProfileValue(KEY, getActiveProfileId(), v);
+const readSave = () => ({ source: 'orbe', length: 'curtas', easy: false, best: 0, rounds: 0, log: [], ...(readProfileValue(KEY, getActiveProfileId(), {}) || {}) });
+const writeSave = (v) => {
+  writeProfileValue(KEY, getActiveProfileId(), v);
+  window.dispatchEvent(new Event('orbe-activity-changed')); // 🏆 confere as conquistas
+};
+const fmtTime = (ms) => {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
 export default function Digitacao({ onExit }) {
   const [save, setSave] = useState(readSave);
   const update = (patch) =>
     setSave((s) => {
-      const n = { ...s, ...patch };
+      const n = typeof patch === 'function' ? patch(s) : { ...s, ...patch };
       writeSave(n);
       return n;
     });
   const pool = useMemo(() => {
-    const list = save.source === 'orbe' ? ORBE_PHRASES : phrasesFrom(save.source);
-    return list.length ? list : ORBE_PHRASES;
-  }, [save.source]);
-  const usingFallback = save.source !== 'orbe' && pool === ORBE_PHRASES;
+    const list = phrasesFrom(save.source, save.length);
+    if (list.length) return list;
+    return save.length === 'textos' ? phrasesFrom('orbe', 'textos') : ORBE_PHRASES;
+  }, [save.source, save.length]);
+  const usingFallback = useMemo(() => save.source !== 'orbe' && !phrasesFrom(save.source, save.length).length, [save.source, save.length]);
   const pick = () => pool[Math.floor(Math.random() * pool.length)];
   const [phrase, setPhrase] = useState(() => pick());
   const [typed, setTyped] = useState('');
@@ -103,17 +142,46 @@ export default function Digitacao({ onExit }) {
   const [start, setStart] = useState(0);
   const [result, setResult] = useState(null);
   const [session, setSession] = useState({ rounds: 0, tickets: 0 });
+  const [showHist, setShowHist] = useState(false);
   const inputRef = useRef(null);
-
-  // teclado pelo "porteiro" do Videogame: Enter = próxima frase, Esc = volta aos jogos
-  // (as letras continuam chegando no campo normalmente)
   const resultRef = useRef(null);
   resultRef.current = result;
+
+  const norm = (s) => (save.easy ? plain(s).toLowerCase() : s);
+  const target = norm(phrase);
+
+  function restart(p) {
+    setPhrase(p);
+    setTyped('');
+    setErrors(0);
+    setKeys(0);
+    setStart(0);
+    setResult(null);
+    setTimeout(() => inputRef.current && inputRef.current.focus(), 30);
+  }
+  function next() {
+    let p = pick();
+    if (pool.length > 1) for (let i = 0; i < 5 && p === phrase; i += 1) p = pick();
+    restart(p);
+  }
+  const repeat = () => {
+    play('tick');
+    restart(phrase);
+  };
+
+  // trocou a fonte ou o tamanho: frase nova
+  useEffect(() => {
+    next();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pool]);
+
+  // teclado pelo "porteiro" do Videogame: Enter = próxima, Esc = volta
   useEffect(() => {
     setVideogameKeyHandler((e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onExit();
+        if (showHist) setShowHist(false);
+        else onExit();
         return true;
       }
       if (e.key === 'Enter') {
@@ -124,34 +192,20 @@ export default function Digitacao({ onExit }) {
     });
     return () => setVideogameKeyHandler(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onExit]);
+  }, [onExit, showHist]);
 
-  // trocou a fonte: frase nova
+  // relógio
+  const [, tick] = useState(0);
   useEffect(() => {
-    next();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool]);
-
-  const norm = (s) => (save.easy ? plain(s).toLowerCase() : s);
-  const target = norm(phrase);
-
-  function next() {
-    let p = pick();
-    if (pool.length > 1) for (let i = 0; i < 5 && p === phrase; i += 1) p = pick();
-    setPhrase(p);
-    setTyped('');
-    setErrors(0);
-    setKeys(0);
-    setStart(0);
-    setResult(null);
-    setTimeout(() => inputRef.current && inputRef.current.focus(), 30);
-  }
+    if (!start || result) return undefined;
+    const t = setInterval(() => tick((x) => x + 1), 250);
+    return () => clearInterval(t);
+  }, [start, result]);
 
   const onChange = (e) => {
     if (result) return;
-    const v = e.target.value;
+    const v = e.target.value.replace(/\n/g, ' ');
     if (!start) setStart(Date.now());
-    // só conta o que acabou de digitar (apagar não conta como erro)
     if (v.length > typed.length) {
       const added = v.slice(typed.length);
       let errs = 0;
@@ -165,24 +219,32 @@ export default function Digitacao({ onExit }) {
         play('tick');
       }
     }
-    const val = v.slice(0, phrase.length + 5);
+    const val = v.slice(0, phrase.length);
     setTyped(val);
-    if (norm(val) === target) finish(val);
+    // chegou ao fim (mesmo com erros): termina a fase
+    if (val.length >= phrase.length) finish(val);
   };
 
   function finish(val) {
-    const secs = Math.max(1, (Date.now() - (start || Date.now())) / 1000);
-    const wpm = Math.round((val.length / 5) / (secs / 60));
+    const ms = Math.max(1000, Date.now() - (start || Date.now()));
+    let wrongLeft = 0;
+    for (let i = 0; i < phrase.length; i += 1) if (norm(val[i] || '') !== target[i]) wrongLeft += 1;
+    const wpm = Math.round(val.length / 5 / (ms / 60000));
     const totalKeys = Math.max(keys + 1, val.length);
-    const acc = Math.max(0, Math.round(((totalKeys - errors) / totalKeys) * 100));
+    const acc = Math.max(0, Math.min(100, Math.round(((totalKeys - errors) / totalKeys) * 100)));
     let tickets = 0;
-    if (acc >= 90) tickets = Math.max(1, Math.round(phrase.length / 45)) + (errors === 0 ? 1 : 0);
+    if (acc >= 90 && wrongLeft === 0) tickets = Math.max(1, Math.round(phrase.length / 45)) + (errors === 0 ? 1 : 0);
     if (tickets) reward({ tickets, reason: '⌨️ Digitação' });
-    play(tickets ? 'coin' : 'tick');
-    const best = Math.max(save.best || 0, acc >= 90 ? wpm : 0);
-    update({ best, rounds: (save.rounds || 0) + 1 });
+    play(tickets ? 'coin' : wrongLeft ? 'fail' : 'tick');
+    const record = acc >= 90 && wrongLeft === 0 && wpm > (save.best || 0);
+    update((s) => ({
+      ...s,
+      best: record ? wpm : s.best || 0,
+      rounds: (s.rounds || 0) + 1,
+      log: [{ at: Date.now(), wpm, acc, errors, chars: phrase.length, ms, mode: s.length, source: s.source, perfect: errors === 0 }, ...(s.log || [])].slice(0, 3000)
+    }));
     setSession((s) => ({ rounds: s.rounds + 1, tickets: s.tickets + tickets }));
-    setResult({ wpm, acc, tickets, record: acc >= 90 && wpm > (save.best || 0) });
+    setResult({ wpm, acc, tickets, record, ms, wrongLeft });
   }
 
   const shown = [...phrase].map((ch, i) => {
@@ -197,6 +259,7 @@ export default function Digitacao({ onExit }) {
     );
   });
   const progress = Math.min(100, Math.round((typed.length / phrase.length) * 100));
+  const elapsed = result ? result.ms : start ? Date.now() - start : 0;
 
   return (
     <div className="pw-game dg">
@@ -206,10 +269,16 @@ export default function Digitacao({ onExit }) {
         </button>
         <b className="pw-hud-title">⌨️ Digitação</b>
         <span className="pw-hud-stats">
+          <span title="Tempo desta frase">⏱ {fmtTime(elapsed)}</span>
           <span title="Frases nesta sessão">📝 {session.rounds}</span>
           <span title="Tickets nesta sessão">🎟️ +{session.tickets}</span>
           <span title="Recorde de palavras por minuto">🏆 {save.best || 0} ppm</span>
         </span>
+        <div className="pw-hud-btns">
+          <button type="button" className="pw-chip" onClick={() => (play('tick'), setShowHist(true))}>
+            📈 Histórico
+          </button>
+        </div>
       </div>
 
       <div className="dg-options">
@@ -219,17 +288,25 @@ export default function Digitacao({ onExit }) {
             {s.icon} {s.name}
           </button>
         ))}
+      </div>
+      <div className="dg-options">
+        <span className="dg-lbl">Tamanho:</span>
+        {LENGTHS.map((s) => (
+          <button key={s.id} type="button" className={`dg-src ${save.length === s.id ? 'on' : ''}`} onClick={() => (play('tick'), update({ length: s.id }))}>
+            {s.icon} {s.name}
+          </button>
+        ))}
         <label className="dg-easy" title="Não diferencia acento nem maiúscula">
           <input type="checkbox" checked={save.easy} onChange={(e) => update({ easy: e.target.checked })} /> Sem acento/maiúscula
         </label>
       </div>
-      {usingFallback && <p className="dg-note">Ainda não há frases em “{SOURCES.find((s) => s.id === save.source).name}”: usando as frases do ORBE-G.</p>}
+      {usingFallback && <p className="dg-note">Ainda não há {save.length === 'textos' ? 'textos' : 'frases'} em “{SOURCES.find((s) => s.id === save.source).name}”: usando as do ORBE-G.</p>}
 
       <div className="dg-board" onClick={() => inputRef.current && inputRef.current.focus()}>
         <div className="dg-bar">
           <i style={{ width: `${progress}%` }} />
         </div>
-        <p className="dg-phrase" aria-label={phrase}>
+        <p className={`dg-phrase ${save.length === 'textos' ? 'long' : ''}`} aria-label={phrase}>
           {shown}
         </p>
         <textarea
@@ -239,22 +316,23 @@ export default function Digitacao({ onExit }) {
           onChange={onChange}
           onPaste={(e) => e.preventDefault()}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              if (result) next();
-            }
+            if (e.key === 'Enter') e.preventDefault();
           }}
           autoFocus
           spellCheck={false}
           autoCorrect="off"
           autoCapitalize="off"
           autoComplete="off"
-          aria-label="Digite a frase aqui"
-          placeholder={start ? '' : 'Comece a digitar…'}
+          aria-label="Digite aqui"
           rows={2}
         />
         <div className="dg-live">
           <span className={errors ? 'bad' : ''}>❌ {errors} erro{errors === 1 ? '' : 's'}</span>
+          {!result && typed.length > 0 && (
+            <button type="button" className="pw-chip" onClick={(e) => (e.stopPropagation(), repeat())}>
+              ↺ Recomeçar
+            </button>
+          )}
         </div>
       </div>
 
@@ -269,15 +347,38 @@ export default function Digitacao({ onExit }) {
             <small>precisão</small>
           </div>
           <div>
-            <b>🎟️ +{result.tickets}</b>
-            <small>{result.tickets ? (result.record ? '🏆 novo recorde!' : 'tickets') : 'acerte 90% para ganhar'}</small>
+            <b>{fmtTime(result.ms)}</b>
+            <small>tempo</small>
           </div>
-          <button type="button" className="vg-btn primary" onClick={next}>
-            Próxima frase (Enter)
-          </button>
+          <div>
+            <b>🎟️ +{result.tickets}</b>
+            <small>{result.tickets ? (result.record ? '🏆 novo recorde!' : 'tickets') : result.wrongLeft ? `${result.wrongLeft} letra(s) erradas no fim` : 'acerte 90% para ganhar'}</small>
+          </div>
+          <div className="dg-result-btns">
+            <button type="button" className="vg-btn" onClick={repeat}>
+              ↺ Repetir esta
+            </button>
+            <button type="button" className="vg-btn primary" onClick={next}>
+              Próxima (Enter)
+            </button>
+          </div>
         </div>
       )}
-      <p className="pw-foot">Grátis: jogue quantas vezes quiser. Com 90% de precisão você ganha tickets (+1 se não errar nada).</p>
+      <p className="pw-foot">Grátis: jogue quanto quiser. Chegou ao fim, passa — mesmo com erros. Tickets: 90% de precisão e sem letras erradas no fim (+1 sem nenhum erro).</p>
+
+      {showHist && (
+        <PeriodHistory
+          title="📈 Sua evolução na Digitação"
+          onClose={() => setShowHist(false)}
+          log={save.log || []}
+          metrics={[
+            { id: 'wpm', label: 'palavras/min (média)', get: (rows) => Math.round(rows.reduce((n, r) => n + r.wpm, 0) / rows.length), better: 'up' },
+            { id: 'acc', label: 'precisão média', get: (rows) => Math.round(rows.reduce((n, r) => n + r.acc, 0) / rows.length), suffix: '%', better: 'up' },
+            { id: 'err', label: 'erros a cada 100 letras', get: (rows) => Math.round((rows.reduce((n, r) => n + r.errors, 0) / Math.max(1, rows.reduce((n, r) => n + r.chars, 0))) * 1000) / 10, better: 'down' },
+            { id: 'n', label: 'frases', get: (rows) => rows.length }
+          ]}
+        />
+      )}
     </div>
   );
 }

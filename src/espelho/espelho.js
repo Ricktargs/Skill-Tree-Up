@@ -12,6 +12,7 @@ import { readActivity, readProfile, dayKey } from '../shared/activity.js';
 import { getDueInfo, isTaskDone, isRecurringDueOn } from '../atualizacao2_0/TaskUpdate.js';
 import { OG_KEY, normalize } from '../modes/organizador/store.js';
 import { habitDone, isFrozen, plannedOn } from '../modes/organizador/habits.js';
+import { peekNeuronios } from '../modes/neuronios/store.js';
 
 export const ESPELHO_KEY = 'orbe-espelho-v1';
 export const REFLEXAO_TAG = 'reflexão';
@@ -225,4 +226,35 @@ export function skillsMentioned(text) {
     const n = String(s.title || s.name || '').trim().toLowerCase();
     return n.length >= 3 && low.includes(n);
   });
+}
+
+/* ---------- 📁 pasta das reflexões (no editor de notas, fora do mapa) ---------- */
+export const REFLEXAO_FOLDER = '🪞 Reflexões';
+/** Pasta "🪞 Reflexões" (cria se não existir). store = useNeuronios() */
+export function reflexaoFolder(store) {
+  // lê os dados mais novos (duas chamadas seguidas não criam duas pastas)
+  const data = peekNeuronios();
+  const all = (data.folders || []).filter((x) => x.reflexoes || x.name === REFLEXAO_FOLDER);
+  if (all.length) {
+    const main = all[0];
+    // pastas repetidas: as notas vão para a primeira e as outras saem
+    all.slice(1).forEach((dup) => {
+      (data.notes || []).filter((n) => n.folderId === dup.id).forEach((n) => store.updateNote(n.id, { folderId: main.id }));
+      store.deleteFolder(dup.id);
+    });
+    return main;
+  }
+  const nf = store.addFolder(REFLEXAO_FOLDER);
+  store.updateFolder(nf.id, { reflexoes: true, color: '#9775fa' });
+  return nf;
+}
+/** Reflexões antigas (que eram neurônios soltos): vão para a pasta e saem do mapa. */
+export function organizeReflections(store) {
+  const data = peekNeuronios();
+  const f = (data.notes || []).some((n) => (n.tags || []).includes(REFLEXAO_TAG)) || (data.folders || []).filter((x) => x.reflexoes).length > 1 ? reflexaoFolder(store) : null;
+  if (!f) return;
+  const fresh = peekNeuronios();
+  (fresh.notes || [])
+    .filter((n) => (n.tags || []).includes(REFLEXAO_TAG) && (n.isNeuron !== false || !n.folderId))
+    .forEach((n) => store.updateNote(n.id, { isNeuron: false, keepNote: true, folderId: n.folderId || f.id }));
 }
