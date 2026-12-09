@@ -711,6 +711,8 @@ const actions = {
   setBoardPresets: (fn) => setData((d) => ({ ...d, boardPresets: fn(d.boardPresets || []) })),
   setBoardPresetId: (id) => setData((d) => ({ ...d, boardPresetId: id || null }))
 };
+/** As mesmas ações, para quem está fora do React (ex.: 💭 balão de pensamentos). */
+export const neuroniosActions = actions;
 
 // =========================================================
 // HOOK (mesma interface de antes, agora com dados compartilhados)

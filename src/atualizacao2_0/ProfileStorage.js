@@ -25,6 +25,7 @@ export const PER_PROFILE_KEYS = [
   'orbe-planilhas-v1', // Planilhas
   'orbe-certificados-v1', // 🎓 certificados: nome completo e quem assina
   'orbe-espelho-v1', // 🪞 Espelho: perguntas do dia já respondidas
+  'orbe-mood-log-v1', // 📓 diário de humor (balão de pensamentos)
   // Árvore
   'eu-sou-arvore-tree',
   'eu-sou-arvore-records',

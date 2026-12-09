@@ -7,6 +7,8 @@
 // • Clique: menu "Como você está?" com humores prontos (com nome),
 //   os últimos usados e a tabela completa de emojis. Escolher solta
 //   uma chuvinha do emoji.
+// • 💭 Campo rápido no topo: a ideia vai para a pasta 💭 Pensamentos (Notas).
+// • 📓 Diário: calendário do humor e o que ele mostra sobre os seus dias.
 // =========================================================
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -15,6 +17,8 @@ import EmojiTableButton from '../shared/EmojiTableButton.jsx';
 import MoodIcon from '../shared/MoodIcon.jsx';
 import { useOrbDrag } from '../shared/useOrbDrag.jsx';
 import { importPhoto } from '../profiles/ProfilePhoto.jsx';
+import { logMood } from './moodLog.js';
+import { MoodDiary, ThoughtCapture, ThoughtsView } from './MoodDiary.jsx';
 import './ThoughtBubble.css';
 
 const MOODS = [
@@ -60,7 +64,8 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
   const [hover, setHover] = useState(false);
   const [rain, setRain] = useState(null); // { e, key }
   const [recent, setRecent] = useState(readRecent);
-  const [view, setView] = useState('moods'); // 'moods' | 'phrases'
+  const [view, setView] = useState('moods'); // 'moods' | 'diary' | 'thoughts' | 'phrases'
+  const [thoughtsRev, setThoughtsRev] = useState(0);
   const [draft, setDraft] = useState('');
   const cfg = phrases || {};
   const every = Number(cfg.every) >= 0 ? Number(cfg.every) : 16; // segundos (0 = não pensa sozinho)
@@ -151,6 +156,8 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
     if (!e) return;
     playSound && playSound('train');
     onPick(e);
+    // 📓 guarda no diário de humor
+    logMood(e, ((moods.find((m) => m[0] === e) || [])[1] || '').slice(0, 30));
     setOpen(false);
     setRain({ e, key: Date.now() });
     setTimeout(() => setRain(null), 1600);
@@ -241,15 +248,24 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
                   <small>{mood ? tx('Agora: {m}', { m: tx(mood[1]) }) : tx('Escolha o humor do seu herói')}</small>
                 </div>
               </div>
-              <div className="tb-tabs" role="tablist">
-                <button type="button" role="tab" aria-selected={view === 'moods'} className={view === 'moods' ? 'on' : ''} onClick={() => (click(), setView('moods'))}>
-                  {tx('Humor')}
-                </button>
-                <button type="button" role="tab" aria-selected={view === 'phrases'} className={view === 'phrases' ? 'on' : ''} onClick={() => (click(), setView('phrases'))}>
-                  ✎ {tx('Frases do balão')}
-                </button>
+              <ThoughtCapture mood={emoji} playSound={playSound} onSaved={() => setThoughtsRev((r) => r + 1)} />
+              <div className="tb-tabs four" role="tablist">
+                {[
+                  ['moods', tx('Humor')],
+                  ['diary', `📓 ${tx('Diário')}`],
+                  ['thoughts', `💭 ${tx('Ideias')}`],
+                  ['phrases', `✎ ${tx('Frases')}`]
+                ].map(([id, label]) => (
+                  <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'on' : ''} onClick={() => (click(), setView(id))}>
+                    {label}
+                  </button>
+                ))}
               </div>
-              {view === 'moods' ? (
+              {view === 'diary' ? (
+                <MoodDiary moods={moods} />
+              ) : view === 'thoughts' ? (
+                <ThoughtsView rev={thoughtsRev} playSound={playSound} />
+              ) : view === 'moods' ? (
                 <>
                 {recent.length > 0 && (
                   <>

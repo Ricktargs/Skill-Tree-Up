@@ -369,6 +369,28 @@ export default function App() {
   }, [hero]);
   const pomodoroToggleRef = useRef(null);
   pomodoroToggleRef.current = pomodoro.toggleModal;
+  // 💭 pensamento do balão → tarefa (lista aberta) ou flashcard (deck "💭 Pensamentos")
+  const thoughtTargetsRef = useRef(null);
+  thoughtTargetsRef.current = { taskState, flashcards };
+  useEffect(() => {
+    const on = (ev) => {
+      const { kind, text, back } = ev.detail || {};
+      const { taskState: ts, flashcards: fc } = thoughtTargetsRef.current || {};
+      if (!text) return;
+      if (kind === 'task' && ts) ts.addTask(String(text).slice(0, 200));
+      if (kind === 'flash' && fc) {
+        const deck = (fc.decks || []).find((d) => d.thoughts || d.name === '💭 Pensamentos');
+        const card = { front: text, back: back || '' };
+        if (deck) fc.addCards(deck.id, [card]);
+        else {
+          const id = fc.addDeck({ name: '💭 Pensamentos', emoji: '💭', cards: [card] });
+          fc.updateDeck(id, { thoughts: true });
+        }
+      }
+    };
+    window.addEventListener('orbe-thought-to', on);
+    return () => window.removeEventListener('orbe-thought-to', on);
+  }, []);
   useEffect(() => {
     const onHero = () => setIsHeroMenuOpen(true);
     const onNotes = () => setNotesPanelOpen(true);
