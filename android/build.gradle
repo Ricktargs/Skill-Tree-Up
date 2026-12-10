@@ -5,6 +5,8 @@ buildscript {
     repositories {
         google()
         mavenCentral()
+        // reserva: espelho do Maven Central (Google), se o principal falhar no build
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.13.0'
@@ -21,6 +23,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // reserva: espelho do Maven Central (Google), se o principal falhar no build
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
     }
 }
 
