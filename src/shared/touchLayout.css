@@ -141,7 +141,7 @@
    [📋 ✒️ 🎴]  [O K Q] [Neurônios | Habilidades | Santuário] [🎮 🏆 📈]
    (antes, no tablet, o 🎴 ficava em cima do "O")
    --------------------------------------------------------- */
-@media (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
   html {
     --mb-btn: 34px;
     --mb-gap: 3px;
@@ -227,7 +227,7 @@
 }
 
 /* tablet: botões maiores e a barra não se estica demais nas telas grandes */
-@media (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
   html {
     --mb-btn: 40px;
     --mb-gap: 5px;
@@ -360,7 +360,7 @@ html.is-touch .og-root .og-nav > button { min-height: 36px; min-width: 36px; }
 
 /* Planilha no celular/tablet: as colunas ficam com a largura delas e a grade
    desliza de lado (antes as 26 colunas eram espremidas na tela, ~18px cada) */
-@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
   html .pl-table { width: max-content; }
   html .pl-table th, html .pl-table td { height: 32px; }
 }

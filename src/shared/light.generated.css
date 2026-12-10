@@ -3862,13 +3862,13 @@
 }
 
 /* ===== src/mobile.css ===== */
-@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
     :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .full-screen-edit > .modal-header-row {
         background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%)) !important;
         border-bottom: 1px solid var(--theme-border, var(--nq-line-strong)) !important
     }
 }
-@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
     :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .full-screen-edit > .modal-actions-bar {
         background: var(--theme-modal-bg, color-mix(in srgb, var(--nq-paper), var(--nq-paper-3) 32%)) !important;
         border-top: 1px solid var(--theme-border, var(--nq-line-strong)) !important
@@ -3889,12 +3889,12 @@
     color: var(--nq-ink);
     box-shadow: 0 4px 14px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.088)
 }
-@media (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
     :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .modal-backdrop:has(> .full-screen-edit) {
         background: rgb(var(--nq-shade-rgb) / 0.099) !important
     }
 }
-@media (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
     :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .modal-window.full-screen-edit {
         border: 1px solid var(--theme-border, var(--nq-line-strong)) !important;
         box-shadow: 0 24px 60px rgb(var(--nq-glow-rgb, var(--nq-shade-rgb)) / 0.158) !important
@@ -4472,7 +4472,7 @@
 :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .nr-page-neuron:hover {
     background: var(--wash-strong, rgb(var(--nq-shade-rgb) / 0.014))
 }
-@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
     :is(html[data-ui-light='true'], html[data-ui-style='padrao']) .np-switch {
         border: 1px solid var(--theme-accent, var(--line-strong));
         background: color-mix(in srgb, var(--theme-accent, rgb(56, 189, 248)) 16%, var(--surface))

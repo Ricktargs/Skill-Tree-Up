@@ -2,7 +2,7 @@
 // ⌨️ DIGITAÇÃO — digite a frase (ou o texto) sem errar
 // Grátis (não gasta energia), joga quantas vezes quiser, dá só 🎟️ tickets.
 // • Frases de: Flashcards, Notas, Habilidades ou do ORBE-G.
-// • Frases curtas ou textos (várias frases seguidas).
+// • Frases curtas ou textos (umas 8 linhas de frases seguidas).
 // • Chegou ao fim, mesmo com erros, passa — ou repita a mesma.
 // • ⏱ tempo correndo e 📈 histórico: palavras/min, precisão e erros por
 //   dia, semana, mês e ano (para ver a evolução).
@@ -57,19 +57,30 @@ const sentences = (text) =>
     .split(/\n+|(?<=[.!?])\s+/)
     .map((s) => s.replace(/\s+/g, ' ').replace(/^[•\-*\d.)\s]+/, '').trim())
     .filter((s) => s.length >= 12 && s.length <= 180 && /[A-Za-zÀ-ú]/.test(s));
-// grupos de frases seguidas (para "Textos")
-const blocksOf = (text) => {
-  const ss = sentences(text);
+// "Textos": frases seguidas até dar umas 8 linhas na tela de quem joga
+// (letra de largura fixa, 17 px ≈ 10,2 px por letra; a caixa tem no máximo ~964 px)
+const textSize = () => {
+  const w = typeof window === 'undefined' ? 964 : Math.min(964, Math.max(260, window.innerWidth - 110));
+  const perLine = Math.floor(w / 10.2);
+  const target = Math.max(220, Math.min(820, perLine * 8));
+  return { min: Math.round(target * 0.9), max: Math.round(target * 1.08) };
+};
+const blocksOf = (ss) => {
+  const { min: TEXT_MIN, max: TEXT_MAX } = textSize();
   const out = [];
   let cur = '';
   ss.forEach((s) => {
+    if (cur && cur.length + s.length + 1 > TEXT_MAX) {
+      if (cur.length >= TEXT_MIN - 120) out.push(cur);
+      cur = '';
+    }
     cur = cur ? `${cur} ${s}` : s;
-    if (cur.length >= 220) {
-      out.push(cur.slice(0, 420));
+    if (cur.length >= TEXT_MIN) {
+      out.push(cur);
       cur = '';
     }
   });
-  if (cur.length >= 120) out.push(cur);
+  if (cur.length >= TEXT_MIN - 120) out.push(cur);
   return out;
 };
 
@@ -95,18 +106,19 @@ function phrasesFrom(source, length) {
         texts.push(parts.filter(Boolean).map((p) => (/[.!?]$/.test(String(p).trim()) ? p : `${p}.`)).join(' '));
       });
     } else {
-      // frases do ORBE-G: em "textos", junta algumas
+      // frases do ORBE-G: em "textos", junta várias (embaralhadas, 3 vezes para variar)
       if (length === 'textos') {
-        const sh = [...ORBE_PHRASES].sort(() => Math.random() - 0.5);
-        for (let i = 0; i + 3 <= sh.length; i += 3) texts.push(sh.slice(i, i + 3).join(' '));
-        return texts;
+        const out = [];
+        for (let k = 0; k < 3; k += 1) out.push(...blocksOf([...ORBE_PHRASES].sort(() => Math.random() - 0.5)));
+        return out;
       }
       return ORBE_PHRASES;
     }
   } catch {
     /* sem dados */
   }
-  const out = length === 'textos' ? texts.flatMap(blocksOf) : texts.flatMap(sentences);
+  // textos: as frases na ordem em que aparecem (notas curtas se juntam com as seguintes)
+  const out = length === 'textos' ? blocksOf(texts.flatMap(sentences)) : texts.flatMap(sentences);
   return [...new Set(out)];
 }
 

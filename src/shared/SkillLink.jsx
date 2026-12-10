@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import { useModeActions } from './modeBridge.js';
 import './SkillLink.css';
 
-export default function SkillLink({ value, onChange, className = '' }) {
+export default function SkillLink({ value, onChange, className = '', compact = false }) {
   const skills = useModeActions('skills');
   const list = useMemo(() => skills?.list || [], [skills]);
   const linked = value ? list.find((s) => s.id === value) : null;
@@ -56,7 +56,7 @@ export default function SkillLink({ value, onChange, className = '' }) {
   if (value) {
     // Cartão da habilidade em miniatura (mesma aparência do modo Habilidades)
     const mini = linked && skills && skills.renderMini ? skills.renderMini(linked.id) : null;
-    if (mini)
+    if (mini && !compact)
       return (
         <span className={`skill-link-mini ${className}`}>
           {/* caixa do tamanho do cartão: o × fica no canto DELE (antes ia para o fim da linha) */}

@@ -1269,3 +1269,91 @@ a.nr-video-link.nr-yt:hover { background: color-mix(in srgb, currentColor 10%, t
 }
 /* no toque o dedo já desliza: sem setas */
 html.is-touch .nr-tags-arrow { display: none; }
+
+/* =========================================================
+   📝 NOTA ESTILO NOTION (vale nas notas e nas janelas de neurônio)
+   ícone em cima · título grande · propriedades em linhas · texto
+========================================================= */
+.nr-note-head { flex-direction: column !important; align-items: stretch !important; gap: 2px !important; }
+.nr-icon-line { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.nr-icon-line .nr-emoji-btn { width: auto; min-width: 46px; height: 46px; padding: 0 4px; border: none !important; background: transparent !important; border-radius: 10px; font-size: 34px; line-height: 1; display: grid; place-items: center; transition: background 0.15s; }
+.nr-icon-line .nr-emoji-btn:not(.has) { font-size: 18px; min-width: 32px; height: 32px; opacity: 0.55; }
+.nr-icon-line .nr-emoji-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent) !important; opacity: 1; }
+.nr-icon-line .nr-emoji-btn img { width: 40px; height: 40px; border-radius: 9px; object-fit: cover; }
+.nr-icon-line .nr-color-btn { order: 2; width: 13px !important; height: 13px !important; min-width: 0; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 25%, transparent) !important; }
+.nr-icon-line .nr-emoji-btn { order: 1; }
+.nr-del-ghost { order: 3; margin-left: auto; display: grid; place-items: center; width: 30px; height: 30px; border: none; border-radius: 7px; background: none; color: var(--muted); opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s; cursor: pointer; }
+.nr-editor:hover .nr-del-ghost, .nr-del-ghost:focus-visible { opacity: 0.8; }
+.nr-del-ghost:hover { background: color-mix(in srgb, #fa5252 16%, transparent); color: #ff6b6b; opacity: 1; }
+.nr-note-head .nr-title,
+.nr-note-head .title-input.nr-title { width: 100%; padding: 2px 0 !important; border: none !important; border-bottom: none !important; background: transparent !important; text-align: left !important; font-size: clamp(24px, 3.2vw, 34px) !important; font-weight: 800 !important; letter-spacing: -0.015em; line-height: 1.2; box-shadow: none !important; }
+.nr-note-head .nr-title::placeholder { color: color-mix(in srgb, var(--text) 30%, transparent); }
+
+.nr-props { display: flex; flex-direction: column; gap: 1px; margin: 6px 0 4px; padding-bottom: 10px; border-bottom: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+.nr-prop { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: center; min-height: 32px; border-radius: 7px; transition: background 0.12s; }
+.nr-prop:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.nr-prop-k { display: flex; align-items: center; gap: 7px; padding-left: 6px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.nr-prop-v { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; padding: 3px 4px; }
+.nr-tags-line .nr-tag-input { flex: 1; min-width: 90px; border: none !important; background: transparent !important; box-shadow: none !important; padding: 3px 4px !important; font-size: 13px; color: var(--text); outline: none; }
+.nr-tags-line .nr-tag-input::placeholder { color: color-mix(in srgb, var(--text) 35%, transparent); }
+.nr-prop-v .skill-link-add, .nr-prop-v .nr-link-btn, .nr-prop-v > button { border-style: dashed !important; }
+@media (max-width: 760px) {
+  .nr-prop { grid-template-columns: 92px minmax(0, 1fr); }
+  .nr-prop-k { font-size: 12px; }
+}
+
+/* barra de formatação: uma linha só, rola para o lado se faltar espaço */
+.nr-toolbar { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.nr-toolbar::-webkit-scrollbar { display: none; }
+.nr-toolbar > * { flex-shrink: 0; }
+.nr-text :is(h1, h2, h3, h4) { text-align: left; }
+/* sem caixa em volta do texto também nas janelas de neurônio (igual às notas) */
+.nr-editor .nr-editor-wrap,
+.nr-editor .editor-wrap { border: none !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+.nr-editor .nr-text { padding-left: 2px !important; padding-right: 2px !important; }
+.nr-editor .nr-text :is(h1, h2, h3) { color: var(--text) !important; }
+.nr-editor .nr-text blockquote { background: transparent !important; border-left: 3px solid color-mix(in srgb, var(--text) 65%, transparent) !important; border-radius: 0 !important; }
+.nr-editor .nr-toolbar { border-radius: 9px; border: 1px solid color-mix(in srgb, var(--text) 9%, transparent) !important; }
+.nr-editor .nr-bar-show { background: transparent !important; color: var(--muted) !important; opacity: 0.7; }
+.nr-editor .nr-bar-show:hover { opacity: 1; color: var(--text) !important; }
+/* barra de formatação: mostra TODOS os botões; se faltar espaço, quebra em linhas compactas */
+.nr-toolbar { flex-wrap: wrap !important; overflow: visible !important; row-gap: 2px !important; }
+.nr-toolbar .tool { height: 28px; min-width: 28px; padding: 0 6px !important; }
+.nr-toolbar .toolbar-sep { height: 18px; }
+
+/* =========================================================
+   Janela do neurônio (mapa) e janelas extras: o MESMO layout das notas
+   (página inteira rolando, coluna central, barra presa no topo, página
+   aberta do tamanho da janela)
+========================================================= */
+:is(.nr-editor-pane, .nw-win .nw-body) { position: relative; }
+:is(.nr-editor-pane, .nw-win .nw-body) > .nr-editor { display: block !important; position: static !important; overflow-y: auto; overflow-x: hidden; padding: 0 !important; flex: 1; min-height: 0; }
+:is(.nr-editor-pane, .nw-win .nw-body) .nr-editor > *:not(.nr-page-window) { width: min(100% - 2 * clamp(14px, 4vw, 48px), 760px); margin-left: auto; margin-right: auto; }
+:is(.nr-editor-pane, .nw-win .nw-body) .nr-editor > .nr-note-head { padding-top: 14px; }
+:is(.nr-editor-pane, .nw-win .nw-body) .nr-editor-wrap { display: block; min-height: 0; margin-top: 4px; }
+:is(.nr-editor-pane, .nw-win .nw-body) .nr-toolbar { position: sticky !important; top: 0; z-index: 5; padding: 5px 6px !important; margin: 0 0 6px; background: color-mix(in srgb, var(--surface, #1b1530) 94%, transparent) !important; }
+:is(.nr-editor-pane, .nw-win .nw-body) :is(.nr-text, .editor.nr-text) { overflow: visible !important; height: auto !important; max-height: none !important; min-height: 35vh; padding: 6px 2px 30px !important; }
+:is(.nr-editor-pane, .nw-win .nw-body) .nr-footer { padding: 8px 0 12px; }
+:is(.nr-editor-pane, .nw-win .nw-body) .nr-page-window { position: absolute !important; inset: 0 !important; width: auto !important; margin: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; background: var(--surface) !important; animation: np-page-in 0.18s ease-out; }
+:is(.nr-editor-pane, .nw-win .nw-body) .nr-page-window > .nr-editor { height: 100%; padding: 0 !important; }
+.nr-editor-pane { display: flex; flex-direction: column; }
+.nw-win .nw-body { display: flex; flex-direction: column; min-height: 0; }
+
+/* arrastar aba para fora */
+.nr-tab.dragging { opacity: 0.45; }
+.nr-tab-ghost { position: fixed; z-index: 99999; pointer-events: none; translate: 12px 10px; padding: 6px 12px; border-radius: 8px; border: 2px solid var(--br-ink, #000); background: var(--br-btn, #2f1a4d); color: var(--br-text, #fff); font: 700 12.5px system-ui, sans-serif; box-shadow: 3px 3px 0 var(--br-ink, #000); white-space: nowrap; }
+.nr-tab-ghost.out { background: var(--br-pink, #ff4fa3); color: var(--br-ink, #000); }
+@keyframes np-page-in { from { opacity: 0; transform: translateX(14px); } }
+
+/* o cabeçalho da nota acompanha o tamanho DA JANELA (não da tela):
+   margens, título e coluna das propriedades crescem/diminuem com ela */
+.nr-editor { container-type: inline-size; container-name: nota; }
+:is(.np-panel, .nr-editor-pane, .nw-win .nw-body) .nr-editor > *:not(.nr-page-window) { width: min(100% - 2 * clamp(12px, 6cqi, 72px), 780px) !important; }
+.nr-note-head .nr-title,
+.nr-note-head .title-input.nr-title { font-size: clamp(20px, 5.2cqi, 36px) !important; }
+.nr-icon-line .nr-emoji-btn.has { font-size: clamp(24px, 5.5cqi, 36px); }
+.nr-prop { grid-template-columns: clamp(78px, 20cqi, 124px) minmax(0, 1fr); }
+@container nota (max-width: 420px) {
+  .nr-prop-k { font-size: 11.5px; gap: 4px; padding-left: 2px; }
+  .nr-prop-k svg { display: none; }
+}

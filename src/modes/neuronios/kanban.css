@@ -403,7 +403,7 @@ body:has(.kb-mode-full) .notes-dock { visibility: hidden; }
 /* com o Kanban aberto, o mapa dos Neurônios não fica por cima */
 
 /* ---------- Celular e tablet: tela cheia ---------- */
-@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
   .kb-root { inset: 0 !important; width: auto !important; height: auto !important; border: none; border-radius: 0; box-shadow: none; z-index: 9400; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
   .kb-top { padding: 10px 12px 6px 14px; gap: 8px; }
   .kb-top small { display: none; }

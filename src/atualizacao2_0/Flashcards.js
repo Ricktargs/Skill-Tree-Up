@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteMedia } from '../shared/mediaStore.js';
 import { useProfileStoredState } from './ProfileStorage.js';
+import { gameNow } from '../shared/gameDay.js';
 
 // =========================================================
 // FLASHCARDS — repetição espaçada (estilo SM-2 simplificado)
@@ -24,7 +25,8 @@ export const NO_GROUP = '__none';
 export const uid = (prefix) => `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 // ---------- Datas (fuso local) ----------
-export const toDayKey = (d = new Date()) => {
+// sem data = hoje no dia do ORBE-G (vira às 04:00)
+export const toDayKey = (d = gameNow()) => {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -507,7 +509,7 @@ export function useFlashcards(profileId, { onReward } = {}) {
         // Menos de um dia: guarda a hora exata em que volta
         if (next.interval > 0 && next.interval < 1) {
           const at = Date.now() + next.interval * 86400000;
-          return { ...c, ...next, due: toDayKey(new Date(at)), dueAt: at, lastReview: new Date().toISOString() };
+          return { ...c, ...next, due: toDayKey(gameNow(at)), dueAt: at, lastReview: new Date().toISOString() };
         }
         return { ...c, ...next, due: addDays(day, Math.round(next.interval)), dueAt: null, lastReview: new Date().toISOString() };
       });

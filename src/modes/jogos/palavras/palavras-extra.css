@@ -111,3 +111,7 @@
   .ad-grid { grid-template-columns: 1fr 1fr; }
   .ad-rows li { grid-template-columns: 80px 1fr auto; }
 }
+
+/* 💡 letra dada pela dica (Palavreando) */
+.pv-cell.hinted { border-style: dashed !important; border-color: #fcc419 !important; color: #fcc419; }
+.pw-chip:disabled { opacity: 0.4; cursor: default; }

@@ -1328,25 +1328,30 @@ export default function Videogame() {
         ) : playing ? (
           <GameStage id={playing} hero={hero} onExit={exitGame} />
         ) : (
-          <div className="vg-menu">
-            <div className="vg-intro">
-              <div className="vg-intro-hero">
-                <HeroModel hero={hero} size={0.62} />
+          <div className="vg-menu vg-compact">
+            {/* faixa fina: o herói e as regras em uma linha */}
+            <div className="vg-strip">
+              <div className="vg-strip-hero">
+                <HeroModel hero={hero} size={0.4} />
               </div>
-              <p>
-                Escolha um desafio, aventureiro! Cada jogo dá <b>🎟️ tickets</b>. Na vila do <b>Santuário</b>, o <b>Alberto, o Anfíbio</b> troca 10 tickets por 1 🪙 moeda.
-                <br />
-                No <b>Fliperama</b>, cada partida gasta <b>⚡ 1 de energia</b> (ganhe energia terminando Pomodoros, tarefas, níveis e flashcards). Os jogos de <b>Palavras e estudo</b> são grátis.
-              </p>
+              <span className="vg-strip-txt">
+                <b>Escolha um desafio!</b>
+                <small>Cada jogo dá 🎟️ tickets · no Santuário, o Alberto 🐸 troca 10 🎟️ por 1 🪙</small>
+              </span>
+              <span className="vg-strip-chip" title="Ganhe energia terminando Pomodoros, tarefas, níveis e flashcards">
+                ⚡ Fliperama gasta 1
+              </span>
+              <span className="vg-strip-chip free">🧠 Palavras: grátis</span>
             </div>
             {[
-              { id: 'arcade', title: '🕹️ Fliperama do Reino', sub: 'Jogos de ação com o seu personagem · cada partida gasta ⚡ 1', list: GAMES.filter((g) => !g.free) },
-              { id: 'words', title: '🧠 Palavras e estudo', sub: 'Treine a mente e o vocabulário · grátis, não gasta energia', list: GAMES.filter((g) => g.free) }
+              { id: 'arcade', title: '🕹️ Fliperama do Reino', sub: 'ação com o seu personagem', tag: '⚡ 1 por partida', list: GAMES.filter((g) => !g.free) },
+              { id: 'words', title: '🧠 Palavras e estudo', sub: 'mente e vocabulário', tag: 'grátis', list: GAMES.filter((g) => g.free) }
             ].map((grp) => (
             <section key={grp.id} className={`vg-group ${grp.id}`}>
               <div className="vg-group-head">
                 <h3>{grp.title}</h3>
                 <small>{grp.sub}</small>
+                <em className="vg-group-tag">{grp.tag}</em>
               </div>
             <div className="vg-list">
               {grp.list.map((g) => (
@@ -1362,12 +1367,19 @@ export default function Videogame() {
                   <span className="vg-game-icon" aria-hidden="true">
                     {g.icon}
                   </span>
-                  <b>{g.name}</b>
-                  <span className="vg-game-desc">{g.desc}</span>
-                  <span className="vg-game-pay">🎟️ {g.pay}</span>
-                  {!g.free && <span className="vg-game-best">{best[g.id] ? `🏆 Recorde: ${best[g.id]} tickets` : 'Ainda sem recorde'}</span>}
-                  {g.free && <span className="vg-game-best vg-free">🆓 Não gasta energia</span>}
-                  <span className="vg-game-go">Jogar ▶</span>
+                  <span className="vg-game-txt">
+                    <b>{g.name}</b>
+                    <span className="vg-game-desc" title={g.desc}>
+                      {g.desc}
+                    </span>
+                    <span className="vg-game-chips">
+                      <span className="vg-game-pay">🎟️ {g.pay}</span>
+                      {!g.free && best[g.id] ? <span className="vg-game-best">🏆 {best[g.id]}</span> : null}
+                    </span>
+                  </span>
+                  <span className="vg-game-go" aria-hidden="true">
+                    ▶
+                  </span>
                 </button>
               ))}
             </div>

@@ -12,6 +12,7 @@
 // money.goals     metas/cofrinhos (quanto falta para juntar)
 // =========================================================
 import { parseDateKey, toDateKey } from '../../atualizacao2_0/TaskUpdate.js';
+import { gameNow } from '../../shared/gameDay.js';
 
 const mk = (id, name, emoji, color, type) => ({ id, name, emoji, color, type });
 export const DEFAULT_MONEY = {
@@ -81,23 +82,48 @@ const splitPixFromPiggy = (accounts, txs) => {
     const id = `t_pixsplit_${a.id}`;
     if (saved > 0 && !txs.some((x) => x && x.id === id)) {
       extra = extra || [];
-      extra.push({ id, type: 'in', amount: saved, note: 'Cofrinho separado do Pix', catId: null, accountId: a.id, date: toDateKey(new Date()), at: 0, adj: true });
+      extra.push({ id, type: 'in', amount: saved, note: 'Cofrinho separado do Pix', catId: null, accountId: a.id, date: toDateKey(gameNow()), at: 0, adj: true });
     }
     return { ...a, pixSplit: true };
   });
   return { accounts: accs, txs: extra ? [...txs, ...extra] : txs };
 };
 
+// 🔁 GASTOS RECORRENTES DO CARTÃO (assinaturas: streaming, academia…)
+// card.recurring = [{ id, note, emoji, amount, catId, from: 'AAAA-MM', skip: ['AAAA-MM'] }]
+// Cada fatura, desde `from` até a fatura aberta de agora, ganha o lançamento
+// sozinho (id fixo: não duplica). Apagar o de um mês só pula aquele mês.
+export const recurringTxId = (r, inv) => `t_rec_${r.id}_${inv}`;
+function withRecurring(cards, txs) {
+  const extra = [];
+  const has = new Set(txs.map((t) => t.id));
+  const today = toDateKey();
+  cards.forEach((card) =>
+    arr(card.recurring).forEach((r) => {
+      if (!r || !r.id || !r.from || !(r.amount > 0)) return;
+      const cur = invoiceOf(card, today);
+      const last = r.from > cur ? r.from : cur;
+      for (let inv = r.from, n = 0; inv <= last && n < 240; inv = addYm(inv, 1), n += 1) {
+        const id = recurringTxId(r, inv);
+        if (has.has(id) || (r.skip || []).includes(inv) || (r.until && inv > r.until)) continue;
+        extra.push({ id, type: 'out', amount: r.amount, note: r.note || '', emoji: r.emoji || '', catId: r.catId || null, accountId: card.accountId, cardId: card.id, date: invoiceClose(card, inv), at: 0, recId: r.id, recInv: inv });
+      }
+    })
+  );
+  return extra.length ? [...txs, ...extra] : txs;
+}
+
 export const normalizeMoney = (m) => {
   const r = m && typeof m === 'object' ? m : {};
   const split = splitPixFromPiggy(Array.isArray(r.accounts) && r.accounts.length ? r.accounts : DEFAULT_MONEY.accounts, arr(r.txs));
+  const cards = arr(r.cards);
   return {
     accounts: split.accounts,
     cats: withStoreCats(Array.isArray(r.cats) ? r.cats : DEFAULT_MONEY.cats),
     store: normalizeStore(r.store),
-    cards: arr(r.cards),
+    cards,
     debts: arr(r.debts),
-    txs: split.txs,
+    txs: withRecurring(cards, split.txs),
     bills: arr(r.bills),
     goals: arr(r.goals),
     budgets: r.budgets && typeof r.budgets === 'object' ? r.budgets : {}

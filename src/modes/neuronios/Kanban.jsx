@@ -20,6 +20,7 @@ import WindowSizes from '../../shared/WindowSizes.jsx';
 import { sfx } from '../arvore/lib/sound.js';
 import { PresetEditor, createFromPreset, emptyPreset } from './Presets.jsx';
 import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLocker, relockId, relockScope, unlockId, useLocks } from '../../shared/locks.js';
+import ToolIcon from '../../shared/ToolIcon.jsx';
 
 // =========================================================
 // KANBAN (K) — quadros no estilo do Notion, feitos das suas notas
@@ -1896,7 +1897,7 @@ export default function Kanban() {
         }}
         title={isMobile || view === 'full' ? undefined : 'Arraste para mover · duplo clique: tela cheia'}
       >
-        <span className="kb-logo">K</span>
+        <span className="kb-logo"><ToolIcon id="K" size={16} /></span>
         <h1>Kanban</h1>
         <span className="kb-top-gap" />
         <button type="button" className="kb-add-board" onClick={addBoard} title={boardPreset ? `Novo quadro (presset “${boardPreset.name}”)` : 'Novo quadro'}>

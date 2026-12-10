@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { registerModeActions } from './shared/modeBridge.js';
 import { getMode, isSkillsMode, useMode } from './modes/modeState.js';
-import { useUiTheme, toggleDark, getPadraoAccent } from './shared/uiTheme.js';
+import { useUiTheme, toggleDark, getPadraoAccent, setStyle as setUiStyle } from './shared/uiTheme.js';
 import { accentLight, lightVars, darkNeutralVars } from './shared/lightTheme.js';
 import { tx } from './i18n/index.jsx';
 import { useGameData, PRESET_DECKS, getXpNeededForLevel, getGameDayKey } from './hooks/useGameData';
@@ -35,7 +35,7 @@ import { DEFAULT_HERO } from './atualizacao2_0/HeroModels.js';
 import { useCustomThemes, getThemeById, onAccentColor, makePadraoTheme } from './atualizacao2_0/Themes.js';
 import { useProfileStoredState, applyBackupExtras, restoreFullStorage, lastRestoreError } from './atualizacao2_0/ProfileStorage.js';
 import { flushImageStore } from './shared/imageStore.js';
-import { setOrganizadorOpen, toggleOrganizador } from './shared/organizadorPanel.js';
+import { setOrganizadorOpen, toggleOrganizador, toggleHabits } from './shared/organizadorPanel.js';
 import { toggleQuadro } from './shared/quadroPanel.js';
 import { sfx, uiSound } from './modes/arvore/lib/sound.js';
 import HackCoins from './shared/HackCoins.jsx';
@@ -136,6 +136,46 @@ function closeTopmostWindow() {
   }
   const btn = top.el.querySelector(top.close);
   if (btn) btn.click();
+  return true;
+}
+
+// 🌐 REGRA GLOBAL: clicar fora das janelas fecha todas as janelas abertas.
+// "Fora" = no fundo do programa (mapa, Santuário, tela de habilidades…).
+// Não conta: clicar dentro de qualquer janela, em botões/campos, ou em menus e
+// janelinhas que estão por cima das janelas (emojis, dicionário, diálogos…).
+const ANY_WINDOW =
+  '.modal-backdrop, .nw-win, .np-panel, .kb-root, .pl-root, .og-root, .vg-root, .pg-root, .qd-root, .floating-window, .nr-map-float, .modal-window, .nt-window, .np-preset-window, .pw-panel, [role="dialog"], [role="menu"], [role="listbox"]';
+const INTERACTIVE = 'button, a, input, textarea, select, label, [contenteditable="true"], [role="button"], [role="tab"], summary';
+function closeAllWindows() {
+  let n = 0;
+  document.querySelectorAll('.modal-backdrop').forEach((el) => {
+    const btn = [...el.querySelectorAll(CLOSE_BUTTON_SELECTOR)].find((b) => b.closest('.modal-backdrop') === el);
+    (btn || el).click();
+    n += 1;
+  });
+  // janelas de nota/neurônio soltas (.nw-win) ficam abertas: são para deixar lado a lado
+  PANEL_WINDOWS.filter(([sel]) => sel !== '.nw-win').forEach(([sel, close]) =>
+    document.querySelectorAll(sel).forEach((el) => {
+      const btn = el.querySelector(close);
+      if (btn) {
+        btn.click();
+        n += 1;
+      }
+    })
+  );
+  return n;
+}
+function isOutsideClick(target) {
+  if (!(target instanceof Element) || !document.contains(target)) return false;
+  if (target.closest(ANY_WINDOW) || target.closest(INTERACTIVE)) return false;
+  const top = topmostWindow();
+  if (!top) return false;
+  // algo solto (fixo) que está por cima das janelas: é um menu/popup, não o fundo
+  const topZ = zOf(top.el);
+  for (let el = target; el && el !== document.body; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    if (cs.position === 'fixed' && (parseInt(cs.zIndex, 10) || 0) >= topZ) return false;
+  }
   return true;
 }
 
@@ -367,6 +407,38 @@ export default function App() {
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('orbe-hero-changed', { detail: hero }));
   }, [hero]);
+  useEffect(() => {
+    const onDown = (e) => {
+      if (e.button !== 0 || !isOutsideClick(e.target)) return;
+      if (closeAllWindows()) playSound('click');
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, []);
+  // 🐸 o Sapo da vila troca moedas por diamantes (mesma regra da janela dos diamantes)
+  const exchangeRef = useRef(null);
+  exchangeRef.current = grantExchangeDiamonds;
+  useEffect(() => {
+    const on = (e) => {
+      const { n, reason } = e.detail || {};
+      if (n > 0 && exchangeRef.current) exchangeRef.current(n, reason);
+    };
+    window.addEventListener('orbe-exchange-diamonds', on);
+    return () => window.removeEventListener('orbe-exchange-diamonds', on);
+  }, []);
+  // 🌅 v3.13: o visual novo (Retrowave Brutal) entra uma vez para todo mundo;
+  // depois é só trocar no menu de temas, se quiser
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('orbe-retrowave-intro-v1')) return;
+      localStorage.setItem('orbe-retrowave-intro-v1', '1');
+    } catch {
+      return;
+    }
+    setUiStyle('gamificado');
+    setCurrentTheme('retro_retrowave');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const pomodoroToggleRef = useRef(null);
   pomodoroToggleRef.current = pomodoro.toggleModal;
   // 💭 pensamento do balão → tarefa (lista aberta) ou flashcard (deck "💭 Pensamentos")
@@ -1049,6 +1121,8 @@ const handleSaveMiniEdit = (idx, oldText) => {
       // Planilha na frente: o desfazer é o dela
       if (isCtrlOrCmd && !e.altKey && (keyLower === 'z' || keyLower === 'y') && !isEditingText) {
         const top = topmostWindow();
+        // Árvore/Santuário sem janela por cima: quem desfaz é o histórico da própria Árvore
+        if (!top && getMode() === 'arvore') return;
         if (top && (top.kind === '.pl-root' || (top.kind === '.og-root' && top.el.querySelector('.pl-embed')))) {
           e.preventDefault();
           e.stopPropagation();
@@ -1093,6 +1167,14 @@ const handleSaveMiniEdit = (idx, oldText) => {
         e.preventDefault();
         playSound('click');
         toggleOrganizador();
+        return;
+      }
+      // H: Hábitos · P: Espelho (a pergunta do dia)
+      if ((keyLower === 'h' || keyLower === 'p') && !isCtrlOrCmd && !e.altKey && !e.shiftKey && !isEditingText) {
+        e.preventDefault();
+        playSound('click');
+        if (keyLower === 'h') toggleHabits();
+        else setEspelhoOpen((v) => !v);
         return;
       }
 
@@ -1271,6 +1353,10 @@ const handleSaveMiniEdit = (idx, oldText) => {
     html.setProperty('--theme-accent-src', activeThemePreset.color);
     html.setProperty('--g-box', activeThemePreset.boxBg || activeThemePreset.modalBg);
     html.setProperty('--g-on-accent', onAccentColor(activeThemePreset.color));
+    // 🌅 design do programa inteiro (qualquer tema): contorno grosso e sombra dura (shared/brutal.css).
+    // Cada tema só dá as cores; o Retrowave usa o trio rosa/roxo/ciano dele
+    document.documentElement.setAttribute('data-ui-brutal', 'true');
+    document.documentElement.setAttribute('data-ui-trio', activeThemePreset.brutal ? 'retro' : 'tema');
     // Modo claro: o tema ganha a versão clara (papel com o tom do tema, destaque mais escuro)
     if (!uiTheme.dark) {
       const vars = lightVars(activeThemePreset);
@@ -2239,19 +2325,6 @@ if (folderSortOrder === 'a-z') {
             <AppIcon name="pomodoro" />
           </button>
 
-          <button
-            className="top-icon-button espelho-btn"
-            title={tx("Espelho: a pergunta do dia")}
-            aria-label={tx("Espelho")}
-            onClick={() => {
-              playSound('click');
-              setEspelhoOpen((v) => !v);
-            }}
-            style={{ position: 'relative' }}
-          >
-            <AppIcon name="mirror" />
-            {espelhoPending && <span className="es-dot" aria-hidden="true" />}
-          </button>
 
         </div>
 
@@ -2275,6 +2348,40 @@ if (folderSortOrder === 'a-z') {
         {/* Canto inferior esquerdo, em qualquer modo (no <body>, para ficar por
             cima do painel de notas): Tarefas em cima do ✒️ Editor de notas e
             Flashcards do lado direito dele */}
+        {/* Canto inferior direito: 📝 Hábitos (H) e 🪞 Espelho (P) */}
+        {createPortal(
+          <div className="corner-br-dock">
+            <button
+              type="button"
+              className="top-icon-button habits-btn"
+              title={tx('Hábitos (H)')}
+              aria-label={tx('Hábitos')}
+              onClick={() => {
+                playSound('click');
+                toggleHabits();
+              }}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 16a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM5.5 6.5l1 1 2-2M13 6h7M13 17h7M13 10h4M13 21h4" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="top-icon-button espelho-btn"
+              title={tx('Espelho: a pergunta do dia (P)')}
+              aria-label={tx('Espelho')}
+              onClick={() => {
+                playSound('click');
+                setEspelhoOpen((v) => !v);
+              }}
+              style={{ position: 'relative' }}
+            >
+              <AppIcon name="mirror" />
+              {espelhoPending && <span className="es-dot" aria-hidden="true" />}
+            </button>
+          </div>,
+          document.body
+        )}
         {createPortal(
           <div className="notes-dock">
             <button

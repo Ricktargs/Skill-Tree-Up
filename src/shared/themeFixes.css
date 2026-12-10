@@ -251,7 +251,7 @@ html .notes-dock .top-icon-button.is-on {
   /* controle do Santuário acima do dock */
   html .sanc-pad { bottom: calc(172px + env(safe-area-inset-bottom, 0px)) !important; }
 }
-@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
+@media (max-width: 760px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px) {
   body:has(.modal-backdrop) .notes-dock,
   body:has(.ui-dialog-backdrop) .notes-dock,
   body:has(.np-panel) .notes-dock { display: none !important; }
@@ -479,3 +479,19 @@ body.fw-dragging, body.fw-dragging * { user-select: none !important; }
 .wm-window.wm-moved { overflow: auto; }
 body.wm-moving, body.wm-moving * { cursor: move !important; user-select: none !important; }
 body.wm-resizing, body.wm-resizing * { user-select: none !important; }
+
+/* canto inferior direito: 📝 Hábitos e 🪞 Espelho (acima da barra de baixo no celular) */
+.corner-br-dock {
+  position: fixed;
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 59;
+  display: flex;
+  gap: 0.6rem;
+  align-items: end;
+  flex-direction: row-reverse; /* 📝 Hábitos no canto, 🪞 Espelho ao lado */
+}
+@media (max-width: 760px) {
+  .corner-br-dock { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); }
+}
+body:has(.np-panel.np-mode-full) .corner-br-dock { display: none; }

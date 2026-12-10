@@ -348,3 +348,23 @@ html[data-ui-dark='false'] .tb-th-done { color: #2b8a3e; }
 .tb-insights .tb-ins-ic { font-size: 17px; flex: none; }
 .tb-insights li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .tb-insights .mood-img { width: 18px; height: 18px; border-radius: 5px; }
+
+/* rola sem mostrar a barra de rolagem */
+.tb-pop { scrollbar-width: none; -ms-overflow-style: none; }
+.tb-pop::-webkit-scrollbar { display: none; }
+
+/* 📓 linha do tempo do humor no dia */
+.tb-mood-line { list-style: none; margin: 2px 0 0; padding: 0 0 0 4px; display: flex; flex-direction: column; gap: 0; }
+.tb-mood-line li { position: relative; display: grid; grid-template-columns: 40px 26px 1fr auto; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; }
+.tb-mood-line li::before { content: ''; position: absolute; left: 52px; top: -4px; bottom: -4px; width: 2px; background: color-mix(in srgb, var(--tb-a) 35%, transparent); z-index: 0; }
+.tb-mood-line li:first-child::before { top: 50%; }
+.tb-mood-line li:last-child::before { bottom: 50%; }
+.tb-mood-line li:only-child::before { display: none; }
+.tb-mood-line small { color: var(--tx3, #94a3b8); font-variant-numeric: tabular-nums; font-size: 11px; }
+.tb-ml-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--theme-modal-bg, #1b1530); font-size: 15px; }
+.tb-ml-dot .mood-img { width: 18px; height: 18px; border-radius: 50%; }
+.tb-mood-line li.main .tb-ml-dot { box-shadow: 0 0 0 2px var(--tb-a); }
+.tb-ml-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-mood-line em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--tx2, #cbd5e1); }
+.tb-day-main { margin-top: 4px; color: var(--tx2, #cbd5e1); font-size: 11.5px; }
+.tb-day-main .mood-img { width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; }

@@ -7,10 +7,19 @@ import { dailyStats, dayKey } from '../shared/activity.js';
 import { openNoteInPanel } from '../shared/notesPanel.js';
 import { moodByDay, moodInsights, readMoodLog } from './moodLog.js';
 import { addThought, deleteThought, recentThoughts, thoughtTo, thoughtToNeuron } from './thoughts.js';
+import { gameNow } from '../shared/gameDay.js';
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const hhmm = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const brDate = (k) => k.split('-').reverse().join('/');
+// "2 h 15 min", "40 min", "agora"
+const dur = (ms) => {
+  const m = Math.round((ms || 0) / 60000);
+  if (m < 1) return 'agora';
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+};
 
 /* ---------- 💭 campo rápido (fica no topo do balão) ---------- */
 export function ThoughtCapture({ mood, onSaved, playSound }) {
@@ -77,7 +86,7 @@ export function ThoughtsView({ rev, playSound }) {
           </div>
           <div className="tb-th-meta">
             <small>
-              {dayKey(new Date(t.at)) === dayKey() ? `hoje ${hhmm(t.at)}` : `${brDate(dayKey(new Date(t.at))).slice(0, 5)} ${hhmm(t.at)}`}
+              {dayKey(gameNow(t.at)) === dayKey() ? `hoje ${hhmm(t.at)}` : `${brDate(dayKey(gameNow(t.at))).slice(0, 5)} ${hhmm(t.at)}`}
             </small>
             <div className="tb-th-btns">
               <button type="button" title="Virar tarefa (na lista aberta do Checklist)" disabled={t.done.includes('task')} onClick={() => (click(), thoughtTo('task', t.id, t.text), again())}>
@@ -137,7 +146,7 @@ export function MoodDiary({ moods }) {
     return () => window.removeEventListener('orbe-mood-changed', on);
   }, []);
   const [month, setMonth] = useState(() => {
-    const d = new Date();
+    const d = gameNow();
     return { y: d.getFullYear(), m: d.getMonth() };
   });
   const [sel, setSel] = useState(dayKey());
@@ -155,7 +164,7 @@ export function MoodDiary({ moods }) {
   const cells = [...Array(first.getDay()).fill(null), ...Array.from({ length: daysIn }, (_, i) => dayKey(new Date(month.y, month.m, i + 1)))];
   const today = dayKey();
   const go = (n) => setMonth(({ y, m }) => ({ y: m + n < 0 ? y - 1 : m + n > 11 ? y + 1 : y, m: (m + n + 12) % 12 }));
-  const isNow = month.y === new Date().getFullYear() && month.m === new Date().getMonth();
+  const isNow = month.y === gameNow().getFullYear() && month.m === gameNow().getMonth();
 
   // humor mais comum do mês
   const monthDays = cells.filter((k) => k && byDay[k]);
@@ -204,13 +213,24 @@ export function MoodDiary({ moods }) {
       <div className="tb-day">
         <b>{sel === today ? 'Hoje' : brDate(sel)}</b>
         {day ? (
-          <div className="tb-day-moods">
-            {day.entries.map((x, i) => (
-              <span key={i} title={nameOf(x.e, x.name)}>
-                <MoodIcon value={x.e} /> <small>{hhmm(x.at)}</small>
-              </span>
-            ))}
-          </div>
+          <>
+            {/* linha do tempo do humor no dia: horário, emoji e quanto tempo durou */}
+            <ol className="tb-mood-line">
+              {day.entries.map((x, i) => (
+                <li key={i} className={x.e === day.e ? 'main' : ''} title={nameOf(x.e, x.name)}>
+                  <small>{hhmm(x.at)}</small>
+                  <span className="tb-ml-dot">
+                    <MoodIcon value={x.e} />
+                  </span>
+                  <span className="tb-ml-name">{nameOf(x.e, x.name)}</span>
+                  <em>{dur(x.ms)}</em>
+                </li>
+              ))}
+            </ol>
+            <small className="tb-day-main">
+              Humor do dia: <MoodIcon value={day.e} /> {nameOf(day.e, day.name)} · o que ficou mais tempo
+            </small>
+          </>
         ) : (
           <small className="tb-day-none">{sel === today ? 'Escolha um humor na aba Humor para marcar o dia.' : 'Nenhum humor marcado neste dia.'}</small>
         )}

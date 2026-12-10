@@ -9,6 +9,7 @@
 import { readProfileValue, writeProfileValue } from './ProfileStorage.js';
 import { getActiveProfileId } from '../shared/activeProfile.js';
 import { dailyStats, dayKey } from '../shared/activity.js';
+import { gameNow } from '../shared/gameDay.js';
 
 export const MOOD_LOG_KEY = 'orbe-mood-log-v1';
 const CAP = 4000;
@@ -31,19 +32,36 @@ export function logMood(e, name) {
   window.dispatchEvent(new Event('orbe-mood-changed'));
 }
 
-/** { 'aaaa-mm-dd': { e, name, entries: [...] } } */
+/**
+ * { 'aaaa-mm-dd': { e, name, entries: [{ at, e, name, ms }] } }
+ * Cada humor vale do momento em que foi escolhido até a próxima troca
+ * (ou até o fim do dia do ORBE-G, às 04:00; hoje: até agora).
+ * O humor do dia é o que ficou MAIS TEMPO escolhido.
+ */
+const DAY_MS = 24 * 3600 * 1000;
+const dayEnd = (k) => new Date(`${k}T04:00:00`).getTime() + DAY_MS; // 04:00 do dia seguinte
 export function moodByDay(log = readMoodLog()) {
   const out = {};
   log.forEach((x) => {
-    const k = dayKey(new Date(x.at));
-    (out[k] = out[k] || { entries: [] }).entries.push(x);
+    const k = dayKey(gameNow(x.at));
+    (out[k] = out[k] || { entries: [] }).entries.push({ ...x });
   });
-  Object.values(out).forEach((d) => {
-    const count = new Map();
-    d.entries.forEach((x, i) => count.set(x.e, { n: ((count.get(x.e) || {}).n || 0) + 1, last: i, name: x.name }));
-    const [e, best] = [...count.entries()].sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last)[0];
+  const now = Date.now();
+  Object.entries(out).forEach(([k, d]) => {
+    d.entries.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    const end = Math.min(dayEnd(k), now);
+    const time = new Map();
+    d.entries.forEach((x, i) => {
+      const from = new Date(x.at).getTime();
+      const to = i + 1 < d.entries.length ? new Date(d.entries[i + 1].at).getTime() : Math.max(from, end);
+      x.ms = Math.max(0, to - from);
+      const t = time.get(x.e) || { ms: 0, name: x.name, last: i };
+      time.set(x.e, { ms: t.ms + x.ms, name: x.name || t.name, last: i });
+    });
+    const [e, best] = [...time.entries()].sort((a, b) => b[1].ms - a[1].ms || b[1].last - a[1].last)[0];
     d.e = e;
     d.name = best.name;
+    d.time = Object.fromEntries([...time.entries()].map(([em, v]) => [em, v.ms]));
   });
   return out;
 }

@@ -5,87 +5,120 @@
 ========================================================= */
 import { CAN_COLORS, CAN_PIXELS, hasSkin, itemSkinPath, skinUrl } from "../../../shared/skins.js";
 
-const HAND = { c: 35, r: 32 }; // logo ao lado da mão direita (fora do corpo), como a espada do guerreiro
-const COL = { S: "#cbd5e1", D: "#64748b", w: "#8b5a2b", W: "#5a3820", L: "#e5e7eb", k: "#1f2937" };
-
-// picareta, machado e vara de pesca: retângulos [x, y, w, h, cor] a partir da mão,
-// com contorno escuro para aparecer bem
+// ponto onde a mão segura (a mão direita do desenho fica em c 29–30, r 31–32)
+const HAND = { c: 30, r: 32 };
 const K = "#1f130a";
-function toolParts(id) {
-  const c = HAND.c;
-  const r = HAND.r;
-  if (id === "pick") {
-    return [
-      [c, r - 18, 2, 20, COL.w],
-      [c - 7, r - 20, 16, 3, COL.S],
-      [c - 7, r - 17, 2, 3, COL.D],
-      [c + 7, r - 17, 2, 3, COL.D],
-      [c - 1, r - 21, 4, 2, COL.D]
-    ];
+
+// Ferramentas em pé na mão (uma letra = um quadradinho). `grip` = o quadradinho
+// que fica dentro da mão; o resto se desenha a partir dele. "D" é o contorno.
+const TOOL_COL = { D: "#1f130a", S: "#9ca3af", s: "#e5e7eb", K: "#475569", W: "#a0703d", w: "#6b4423", L: "#f1f5f9", R: "#ef4444", G: "#cbd5e1" };
+const TOOLS = {
+  // picareta: cabeça de aço curvada em cima, cabo de madeira descendo até a mão
+  pick: {
+    grip: [7, 14],
+    rows: [
+      "...DDDDDDDDD...",
+      ".DDSsssssssSDD.",
+      "DSsSDDDKDDDSsSD",
+      "DSDD..DKD..DDSD",
+      "DD....DWD....DD",
+      "D.....DWD.....D",
+      "......DWD......",
+      "......DWD......",
+      "......DwD......",
+      "......DWD......",
+      "......DWD......",
+      "......DwD......",
+      "......DWD......",
+      "......DWD......",
+      "......DWD......",
+      "......DwD......",
+      "......DDD......"
+    ]
+  },
+  // machado: lâmina larga para a frente
+  axe: {
+    grip: [6, 14],
+    rows: [
+      "......DDD......",
+      "......DWDDDDD..",
+      "......DWDSssSD.",
+      "......DWDSsssSD",
+      "......DWDSsssSD",
+      "......DWDSssSD.",
+      "......DWDDDDD..",
+      "......DWD......",
+      "......DwD......",
+      "......DWD......",
+      "......DWD......",
+      "......DwD......",
+      "......DWD......",
+      "......DWD......",
+      "......DWD......",
+      "......DwD......",
+      "......DDD......"
+    ]
+  },
+  // vara de pesca: inclinada para a frente, com a linha e a boia na ponta
+  rod: {
+    grip: [4, 20],
+    rows: [
+      ".............DD.",
+      "............DWDD",
+      "............DWDG",
+      "...........DWD.G",
+      "...........DWD.G",
+      "..........DWD..G",
+      "..........DWD..G",
+      ".........DWD...G",
+      ".........DWD..RR",
+      "........DWD.....",
+      "........DWD.....",
+      ".......DWD......",
+      ".......DWD......",
+      "......DWD.......",
+      "......DwD.......",
+      ".....DwD........",
+      ".....DwD........",
+      "....DwD.........",
+      "....DwD.........",
+      "...DwD..........",
+      "...DwD..........",
+      "..DwD...........",
+      "..DDD..........."
+    ]
   }
-  if (id === "axe") {
-    return [
-      [c, r - 18, 2, 20, COL.w],
-      [c + 2, r - 19, 6, 8, COL.S],
-      [c + 7, r - 20, 2, 10, COL.L],
-      [c - 2, r - 18, 2, 4, COL.D]
-    ];
-  }
-  // vara de pesca: sobe inclinada, com a linha caindo da ponta
+};
+function spriteRects(id) {
+  const t = TOOLS[id];
+  const x0 = HAND.c - t.grip[0];
+  const y0 = HAND.r - t.grip[1];
   const out = [];
-  for (let k = 0; k < 11; k++) out.push([c + Math.round(k * 0.8), r - k * 2, 2, 2, k < 3 ? COL.W : COL.w]);
-  out.push([c + 8, r - 22, 1, 14, COL.L]);
-  out.push([c + 7, r - 9, 3, 2, "#ef4444"]);
+  t.rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (!TOOL_COL[ch]) return;
+      // linha e boia da vara somem enquanto pesca (o lago desenha a linha de verdade)
+      const line = id === "rod" && (ch === "G" || ch === "R");
+      out.push(<rect key={`${x},${y}`} className={line ? "pw-rod-line" : undefined} x={x0 + x} y={y0 + y} width={1.02} height={1.02} fill={TOOL_COL[ch]} />);
+    })
+  );
   return out;
 }
-// picareta deitada: cabo de madeira saindo da mão para a frente e a cabeça
-// de aço curvada na ponta (uma letra = um quadradinho)
-const PICK_ROWS = [
-  "...................DD.",
-  "..................DLSD",
-  ".................DLSSD",
-  ".................DLSD.",
-  "................DLSSD.",
-  "................DLSD..",
-  "...............DLSSD..",
-  "..............DKKKKD..",
-  "WwwwwwwwwwwwwwwKBBKD..",
-  "WWwwWwwwwWwwwwwKBBKD..",
-  "..............DKKKKD..",
-  "...............DSSSD..",
-  "................DSSD..",
-  "................DSSSD.",
-  ".................DSSD.",
-  ".................DSSSD",
-  "..................DSSD",
-  "...................DD."
-];
-const PICK_COL = { S: "#9ca3af", L: "#f1f5f9", D: "#334155", K: "#475569", B: "#94a3b8", W: "#5a3820", w: "#a0703d" };
-function pickRects() {
-  const x0 = HAND.c - 4;
-  const y0 = HAND.r - 9;
-  const px = [];
-  PICK_ROWS.forEach((row, y) => [...row].forEach((ch, x) => PICK_COL[ch] && px.push([x0 + x, y0 + y, PICK_COL[ch]])));
-  return [
-    ...px.map(([x, y], i) => <rect key={`o${i}`} x={x - 0.5} y={y - 0.5} width={2} height={2} fill={K} />),
-    ...px.map(([x, y, col], i) => <rect key={`f${i}`} x={x} y={y} width={1.02} height={1.02} fill={col} />)
-  ];
-}
+/** Ponta da vara (na grade do personagem), para a linha do lago sair dela. */
+export const ROD_TIP = { c: HAND.c + 1 + (15 - 4) * 1.3, r: HAND.r + (2 - 20) * 1.3 };
 
+// ferramentas um pouco maiores que o desenho (1,3×), crescendo a partir da mão
+const TOOL_SCALE = 1.3;
 function toolRects(id) {
-  if (id === "pick") return pickRects();
-  const parts = toolParts(id);
-  return [
-    ...parts.map(([x, y, w, h], i) => <rect key={`o${i}`} x={x - 0.6} y={y - 0.6} width={w + 1.2} height={h + 1.2} fill={K} />),
-    ...parts.map(([x, y, w, h, col], i) => <rect key={`f${i}`} x={x} y={y} width={w} height={h} fill={col} />)
-  ];
+  const { c, r } = HAND;
+  return <g transform={`translate(${c + 1} ${r}) scale(${TOOL_SCALE}) translate(${-c} ${-r})`}>{spriteRects(id)}</g>;
 }
 
 function canRects() {
   const out = [];
   CAN_PIXELS.forEach((row, y) =>
     [...row].forEach((ch, x) => {
-      if (CAN_COLORS[ch]) out.push(<rect key={`c${x},${y}`} x={HAND.c - 2 + x} y={HAND.r - 5 + y} width={1} height={1.02} fill={CAN_COLORS[ch]} />);
+      if (CAN_COLORS[ch]) out.push(<rect key={`c${x},${y}`} x={HAND.c - 1 + x} y={HAND.r - 7 + y} width={1} height={1.02} fill={CAN_COLORS[ch]} />);
     })
   );
   return out;
@@ -99,20 +132,20 @@ export function heldDrawing(h, seedIcon) {
   if (!h || h.id === "weapon" || h.id === "empty" || h.id === "hand") return null;
   if (h.id === "pick" || h.id === "axe" || h.id === "rod") {
     const path = itemSkinPath(h.id);
-    if (hasSkin(path)) return <image href={skinUrl(path)} x={HAND.c - 7} y={HAND.r - 20} width={18} height={22} style={{ imageRendering: "pixelated" }} />;
+    if (hasSkin(path)) return <image href={skinUrl(path)} x={HAND.c - 7} y={HAND.r - 18} width={18} height={22} style={{ imageRendering: "pixelated" }} />;
     return toolRects(h.id);
   }
   if (h.id === "can") {
     const path = itemSkinPath("can");
-    if (hasSkin(path)) return <image href={skinUrl(path)} x={HAND.c - 3} y={HAND.r - 7} width={12} height={9} style={{ imageRendering: "pixelated" }} />;
+    if (hasSkin(path)) return <image href={skinUrl(path)} x={HAND.c - 2} y={HAND.r - 8} width={12} height={9} style={{ imageRendering: "pixelated" }} />;
     return canRects();
   }
   const id = h.id === "seed" ? seedIcon.id : h.item.id;
   const icon = h.id === "seed" ? seedIcon.icon : h.info.icon;
   const path = itemSkinPath(id);
-  if (hasSkin(path)) return <image href={skinUrl(path)} x={HAND.c - 3} y={HAND.r - 8} width={10} height={10} style={{ imageRendering: "pixelated" }} />;
+  if (hasSkin(path)) return <image href={skinUrl(path)} x={HAND.c - 2} y={HAND.r - 6} width={9} height={9} style={{ imageRendering: "pixelated" }} />;
   return (
-    <text x={HAND.c + 2} y={HAND.r + 1} fontSize={9} textAnchor="middle">
+    <text x={HAND.c + 2} y={HAND.r + 2} fontSize={8} textAnchor="middle">
       {icon}
     </text>
   );

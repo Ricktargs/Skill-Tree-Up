@@ -44,6 +44,7 @@ import './shared/padrao.css'
 import './mobile.css'
 // fundo embaçado só nas Configurações (as outras janelas abrem sem desfoque) — sempre por último
 import './shared/noBlur.css'
+import './shared/brutal.css'
 // celular e tablet: barra de baixo única, toques fáceis e sem efeitos pesados — sempre por último
 import './shared/touchLayout.css'
 import { installNanquimInline } from './shared/nanquimInline.js'

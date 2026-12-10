@@ -24,6 +24,8 @@ import { tx, useLanguage } from "../../../i18n/index.jsx";
 import { sfx } from "../lib/sound";
 import { CAN_COLORS, CAN_PIXELS, EXTRA_SCENES, imageToCanvas, itemSkinPath, loadSkinImage, npcSkinPath, sceneSkinPath, skinImg, skinUrl, hasSkin } from "../../../shared/skins.js";
 import { SEASONS, seasonOf, setSanctuary } from "./Sanctuary.jsx";
+import { useMode } from "../../modeState.js";
+import { COINS_PER_DIAMOND } from "../../../atualizacao2_0/DiamondHistory.jsx";
 import { arcLayout } from "./TouchPad.jsx";
 import PixelSceneEditor from "./PixelSceneEditor.jsx";
 import { artKey, blobToCanvas, loadDevData, solidKey, spotsKey } from "./sanctuaryDevStore.js";
@@ -33,7 +35,7 @@ import { itemName } from "../../../shared/names.js";
 import { ORES, TOOL_LEVELS, WOODS, chopTree, mineOre, minedToday, oreHits, plantTree, sellToSmith, smithPrice, todayKey, toolLevel, treeHits, treeStage, upgradeTool, woodsTrees, oreTypeAt } from "../lib/garden.js";
 import { FORGE_X, SMITH, buildForge, buildForgeFront } from "./villageWorld.js";
 import { IN as ZIN, ORE_SPOTS, TREE_SPOTS, ZH, ZONE_EXIT_Y, ZONE_START, ZW, buildMine, buildWoods, drawOre, drawTorchFlames, drawWoodTree, isZoneGate, oreAt, treeAt, zoneSolid } from "./zonesWorld.js";
-import { heldDrawing } from "./heldItems.jsx";
+import { heldDrawing, ROD_TIP } from "./heldItems.jsx";
 import { HOT_SIZE, TICKETS_PER_COIN, chestToSlot, tradeTickets } from "../lib/garden.js";
 import { PixelIcon, hasPixelIcon } from "./pixelIcons.jsx";
 import { CAN_MAX, CROPS, CROP_IDS, FISH, FISH_IDS, INV_SIZE, ORBS, ORB_IDS, addFish, buySeed, equipRing, giveOrb, pickFish, sellItem, countItem, harvestAt, isWet, itemInfo, loadGarden, moveSlot, nextSeed, plantAt, refillCan, saveGarden, sell, stageOf, tickGarden, waterAt } from "../lib/garden.js";
@@ -112,10 +114,10 @@ const MAX_SPEED = 84;
 const ACCEL = 640;
 const DECEL = 820;
 const AIR_CONTROL = 0.6;
-const JUMP_SPEED = 232;
+const JUMP_SPEED = 262; // pulo um pouco maior
 const GRAVITY = 720;
 const FALL_MULT = 1.5;
-const CUT_JUMP = 0.45;
+const CUT_JUMP = 0.38; // soltar cedo = pulinho; segurar = pulo alto
 const COYOTE = 0.1;
 const BUFFER = 0.12;
 const CLIMB_TIME = 0.85;
@@ -265,6 +267,13 @@ export default function PixelSanctuary({ prefs }) {
   const kind = SCENES[prefs.scene] ? prefs.scene : "campo";
   const season = seasonOf(prefs.season);
   const night = isNightNow(prefs.night);
+  // "Dia"/"Noite" fixados (ou ao dormir) voltam ao relógio depois de 2 horas
+  useEffect(() => {
+    if (prefs.night === "auto") return undefined;
+    const left = (prefs.nightUntil || 0) - Date.now();
+    const t = setTimeout(() => setSanctuary({ night: "auto" }), Math.max(0, left));
+    return () => clearTimeout(t);
+  }, [prefs.night, prefs.nightUntil]);
 
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -987,13 +996,16 @@ export default function PixelSanctuary({ prefs }) {
   };
   const hotLabelRef = useRef(() => "");
 
-  // joystick: limpa os botões de baixo
+  // joystick: limpa os botões de baixo — só enquanto o Santuário está na tela
+  // (o Santuário continua montado ao trocar de modo; antes a barra de baixo sumia)
+  const appMode = useMode();
   useEffect(() => {
     const html = document.documentElement;
-    html.classList.toggle("pw-joy-on", joy);
-    html.classList.toggle("pw-sanct-touch", IS_TOUCH);
+    const here = appMode === "arvore";
+    html.classList.toggle("pw-joy-on", joy && here);
+    html.classList.toggle("pw-sanct-touch", IS_TOUCH && here);
     return () => html.classList.remove("pw-joy-on", "pw-sanct-touch");
-  }, [joy]);
+  }, [joy, appMode]);
 
   /* ---------- ações (fora e dentro de casa) ---------- */
   const act = useCallback(
@@ -1475,7 +1487,8 @@ export default function PixelSanctuary({ prefs }) {
   /* ---------- teclado ---------- */
   useEffect(() => {
     const blocked = (e) => e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target) || isTyping(document.activeElement) || modalOpen();
-    const MOVE = { a: "a", d: "d", arrowleft: "a", arrowright: "d", w: "w", s: "s", arrowup: "w", arrowdown: "s" };
+    // ← → não andam (só A e D): com a vara de maçãs inclinam; com arma/equipamento viram o personagem
+    const MOVE = { a: "a", d: "d", w: "w", s: "s", arrowup: "w", arrowdown: "s" };
     // teclado da direita (Num): ações · 1 a 9 e 0 de cima: escolhem o item da barra
     // toque duplo na mesma direção: corre
     let lastTap = { k: "", t: 0 };
@@ -1615,7 +1628,18 @@ export default function PixelSanctuary({ prefs }) {
         keys.current.add(raw === "arrowleft" ? "tl" : "tr");
         return;
       }
-      const k = { a: "a", d: "d", arrowleft: "a", arrowright: "d" }[raw];
+      // ← → : vira para o lado (mirar com o arco/arma sem sair do lugar)
+      if (raw === "arrowleft" || raw === "arrowright") {
+        stop();
+        st.current.face = raw === "arrowleft" ? -1 : 1;
+        return;
+      }
+      const k = { a: "a", d: "d" }[raw];
+      // pescando: o personagem fica parado (andar não atrapalha a vara)
+      if (k && fishing.current.phase !== "idle") {
+        stop();
+        return;
+      }
       if (k) {
         stop();
         if (!e.repeat) tapRun(k);
@@ -2291,9 +2315,10 @@ export default function PixelSanctuary({ prefs }) {
             const face = p.face || 1;
             const hx2 = Math.round(p.x) + ox;
             const hy2 = Math.round(p.y);
-            const tipX = hx2 + face * 20;
-            const tipY = hy2 - 46;
-            for (let k = 0; k < 24; k++) px(gf, hx2 + face * Math.round(3 + k * 0.72), hy2 - 21 - k, k < 6 ? "#5a3820" : "#a8743e");
+            // ponta da vara que está na mão (grade do personagem: 1 quadradinho = 1 px;
+            // centro do desenho em c 17,5 e os pés na linha 39)
+            const tipX = hx2 + Math.round(face * (ROD_TIP.c - 17.5));
+            const tipY = hy2 - (39 - ROD_TIP.r);
             if (F.phase === "charge") {
               const pw = 0.5 - 0.5 * Math.cos((t - F.t0) * 3.4);
               rect(gf, hx2 - face * 18 - 2, hy2 - 54, 5, 28, "#1f130a");
@@ -2314,10 +2339,13 @@ export default function PixelSanctuary({ prefs }) {
               rect(gf, bx - 1, by - 2, 3, 2, "#ef4444");
               rect(gf, bx - 1, by, 3, 1, "#ffffff");
               if (F.phase === "bite") {
-                rect(gf, hx2 - 3, hy2 - 76, 7, 12, "#1f130a");
-                rect(gf, hx2 - 2, hy2 - 75, 5, 8, "#facc15");
-                rect(gf, hx2 - 3, hy2 - 62, 7, 6, "#1f130a");
-                rect(gf, hx2 - 2, hy2 - 61, 5, 4, "#facc15");
+                // "!" grande, pulando e piscando (vermelho/amarelo) para chamar atenção
+                const jy = Math.round(Math.abs(Math.sin(t * 9)) * -4);
+                const colB = Math.sin(t * 14) > 0 ? "#facc15" : "#ff6b6b";
+                rect(gf, hx2 - 6, hy2 - 92 + jy, 13, 20, "#1f130a");
+                rect(gf, hx2 - 4, hy2 - 90 + jy, 9, 16, colB);
+                rect(gf, hx2 - 6, hy2 - 69 + jy, 13, 10, "#1f130a");
+                rect(gf, hx2 - 4, hy2 - 67 + jy, 9, 6, colB);
               }
             }
           }
@@ -2477,6 +2505,7 @@ export default function PixelSanctuary({ prefs }) {
         const sp = isTop(where0) ? (p.moving ? (p.run ? 1.4 : 1) : 0) : Math.min(1.4, Math.abs(p.vx) / MAX_SPEED);
         heroEl.style.setProperty("--walk-dur", `${(0.5 - sp * 0.16).toFixed(3)}s`);
         heroEl.classList.toggle("swimming", Boolean(p.swim));
+        heroEl.classList.toggle("fishing", fishing.current.phase !== "idle");
         heroEl.classList.toggle("sitting", Boolean(p.sitting));
         heroEl.style.setProperty("--pw-lit", isTop(where0) ? "0" : litAt(hx, hy - 20).toFixed(2));
         heroEl.style.opacity = String(Math.max(0, 1 - ease * 1.4));
@@ -2765,7 +2794,7 @@ export default function PixelSanctuary({ prefs }) {
     ) : null;
 
   return (
-    <div ref={wrapRef} className={`pw-wrap ${night ? "is-night" : ""} ${dragging ? "dragging" : ""} ${inTop ? "in-farm" : ""}`} onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => IS_TOUCH && e.preventDefault()}>
+    <div ref={wrapRef} className={`pw-wrap ${night ? "is-night" : ""} ${dragging ? "dragging" : ""} ${inTop ? "in-farm" : ""} ${!gazing && hotOn ? "hot-on" : ""}`} onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => IS_TOUCH && e.preventDefault()}>
       <canvas ref={canvasRef} className="pw-canvas" />
 
       {where === "village" &&
@@ -3696,6 +3725,14 @@ function TicketPanel({ garden, update, onClose }) {
       setMsg(`+🪙 ${n}! ${tx("Croac! Volte sempre!")}`);
     } else setMsg(tx("Croac... faltam tickets. Jogue mais no Videogame!"));
   };
+  const toDiamonds = (n) => {
+    const cost = n * COINS_PER_DIAMOND;
+    const r = update((g) => ((g.coins || 0) < cost ? { g, ok: false } : { g: { ...g, coins: (g.coins || 0) - cost }, ok: true }));
+    if (!r.ok) return setMsg(tx("Croac... faltam moedas."));
+    window.dispatchEvent(new CustomEvent("orbe-exchange-diamonds", { detail: { n, reason: `${cost} moedas do Santuário (com o Alberto)` } }));
+    sfx.play("coin");
+    setMsg(`+💎 ${n}! ${tx("Croac! Brilha que é uma beleza!")}`);
+  };
   return (
     <div className="pw-shop" onPointerDown={(e) => e.stopPropagation()}>
       <div className="pw-shop-box">
@@ -3710,7 +3747,7 @@ function TicketPanel({ garden, update, onClose }) {
           <div className="pw-shop-portrait">
             <HeroModel hero={FROG.hero} cls={FROG.hero.cls} skinPath={npcSkinPath(FROG.id)} size={0.6} />
           </div>
-          <p>{msg || tx("Croac! Os tickets que você ganha no Videogame valem moedas comigo: 10 tickets, 1 moeda.")}</p>
+          <p>{msg || tx("Croac! Os tickets que você ganha no Videogame valem moedas comigo: 10 tickets, 1 moeda. E 500 moedas viram 1 💎!")}</p>
         </div>
         <div className="pw-shop-list">
           {[1, 5].map((n) => (
@@ -3725,6 +3762,21 @@ function TicketPanel({ garden, update, onClose }) {
                 </small>
               </span>
               <button type="button" disabled={can < n} onClick={() => trade(n)}>
+                {tx("Trocar")}
+              </button>
+            </div>
+          ))}
+          {/* 🪙 moedas → 💎 diamantes (500 = 1, igual à janela dos diamantes) */}
+          {[1, Math.floor((garden.coins || 0) / COINS_PER_DIAMOND)].filter((n, i) => i === 0 || n > 1).map((n) => (
+            <div key={`d${n}`} className={`pw-shop-row ${(garden.coins || 0) < n * COINS_PER_DIAMOND ? "dim" : ""}`}>
+              <span className="pw-shop-icon">💎</span>
+              <span className="pw-shop-name">
+                <b>
+                  🪙 {n * COINS_PER_DIAMOND} → 💎 {n}
+                </b>
+                <small>{n > 1 ? tx("Trocar todas as moedas que dá") : `${tx("Você tem")} 🪙 ${garden.coins || 0}`}</small>
+              </span>
+              <button type="button" disabled={(garden.coins || 0) < n * COINS_PER_DIAMOND} onClick={() => toDiamonds(n)}>
                 {tx("Trocar")}
               </button>
             </div>

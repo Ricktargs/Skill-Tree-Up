@@ -12,11 +12,12 @@
 import { useEffect, useState } from 'react';
 import { loadGarden, saveGarden } from '../modes/arvore/lib/garden.js';
 import { logActivity } from './activity.js';
+import { gameNow } from './gameDay.js';
 
 export const ENERGY_MAX = 20;
 export const ENERGY_DAILY = 3;
 const today = () => {
-  const d = new Date();
+  const d = gameNow(); // vira às 04:00
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 };
 

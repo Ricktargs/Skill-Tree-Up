@@ -1400,3 +1400,78 @@ button.og-cash-row:disabled { opacity: 1; cursor: default; }
 .og-skill-chips button.on { border-color: var(--sc); background: color-mix(in srgb, var(--sc) 20%, transparent); color: var(--text); }
 .og-habit-kind { align-items: center; flex-wrap: wrap; gap: 8px; }
 .og-habit-warn { margin: 0; color: #e0a400 !important; font-size: 11.5px; }
+
+/* 🔁 gasto recorrente e emoji próprio nas faturas */
+.og-inv-emo { min-width: 34px; height: 30px; padding: 0 4px !important; justify-content: center; font-size: 17px; border-style: dashed !important; }
+.og-inv-items .og-inv-emo { min-width: 28px; height: 26px; font-size: 15px; border-color: transparent !important; background: none !important; }
+.og-inv-items .og-inv-emo:hover { border-color: var(--og-line, #334155) !important; }
+.og-inv-rec { display: flex; align-items: center; gap: 9px; margin: 6px 0; padding: 8px 10px; border-radius: 10px; border: 1px dashed color-mix(in srgb, #7950f2 45%, transparent); cursor: pointer; }
+.og-inv-rec input { width: 16px; height: 16px; accent-color: #7950f2; }
+.og-inv-rec b { display: block; font-size: 12.5px; }
+.og-inv-rec small { opacity: 0.7; font-size: 11px; }
+.og-inv-recs { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, #7950f2 8%, transparent); }
+.og-inv-recrow { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.og-inv-recrow b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-inv-recrow small { opacity: 0.65; }
+.og-inv-recrow em { font-style: normal; font-weight: 800; }
+
+/* 🐷 porquinho de vidro enchendo de dinheiro */
+.og-piggy-hero { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.og-piggy-hero > span { display: flex; flex-direction: column; gap: 2px; }
+.og-piggy-hero b { font-size: 18px; }
+.og-piggy-hero small { opacity: 0.7; font-size: 11.5px; }
+.og-piggy-art { flex: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.25)); }
+
+/* =========================================================
+   📝 HÁBITOS — visual novo (a grade de semana/mês com bolinhas continua)
+========================================================= */
+.og-hsum { display: grid; grid-template-columns: minmax(200px, 1.4fr) repeat(3, minmax(130px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.og-hsum > div { display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--br-ink, #000); background: color-mix(in srgb, var(--og-a) 7%, var(--og-card, transparent)); box-shadow: 3px 3px 0 var(--br-ink, #000); min-width: 0; }
+.og-hsum small { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.og-hsum b { font-size: 20px; font-weight: 900; line-height: 1.1; }
+.og-hsum em { font-style: normal; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.og-hsum-today { flex-direction: row !important; align-items: center; gap: 12px !important; }
+.og-hsum-today > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.og-hsum-today > span:last-child small { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; }
+.og-hsum-ring { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--og-a) var(--p), color-mix(in srgb, var(--text) 12%, transparent) 0); border: 2px solid var(--br-ink, #000); }
+.og-hsum-ring b { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--og-card, #1b1530); font-size: 13px !important; }
+.og-hsum-bar { display: block; height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
+.og-hsum-bar em { display: block; height: 100%; background: var(--og-a); border-radius: inherit; transition: width 0.4s; }
+.og-hsum-stat.bonus.got { background: color-mix(in srgb, #12b886 16%, transparent); }
+@media (max-width: 760px) { .og-hsum { grid-template-columns: 1fr 1fr; } .og-hsum-today { grid-column: 1 / -1; } }
+
+.og-htools { gap: 8px; margin-bottom: 6px; }
+.og-freeze-btn.on { background: color-mix(in srgb, #74c0fc 25%, transparent) !important; border-color: #74c0fc !important; color: #a5d8ff !important; }
+.og-freeze-tip { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; border: 2px dashed #74c0fc; background: color-mix(in srgb, #74c0fc 10%, transparent); font-size: 12.5px; line-height: 1.45; }
+.og-hdot.can-freeze { cursor: cell; border-style: dashed; border-color: #74c0fc; }
+
+/* linhas: selo do emoji, nome e barrinha da semana */
+.og-habits-card .og-hrow:not(.head) { padding: 5px 4px; border-radius: 10px; }
+.og-habits-card .og-hrow.cat:not(.head) { background: color-mix(in srgb, var(--c) 5%, transparent); }
+.og-hemoji { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--c) 22%, transparent); border: 2px solid color-mix(in srgb, var(--c) 70%, #000); font-size: 16px !important; }
+.og-hrow.sub .og-hemoji { width: 24px; height: 24px; font-size: 13px !important; border-radius: 7px; }
+.og-hlabel-v2 { gap: 9px !important; }
+.og-hlabel-v2 .og-hlabel-name { font-size: 13.5px; font-weight: 800; }
+.og-hweekbar { display: block; height: 4px; margin-top: 3px; width: 100%; max-width: 140px; border-radius: 99px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.og-hweekbar em { display: block; height: 100%; background: var(--c); border-radius: inherit; }
+.og-habits.month .og-hweekbar { display: none; }
+
+/* coluna de hoje em destaque */
+.og-habits-card .today-col { position: relative; }
+.og-habits-card .og-hcell.today-col::before { content: ''; position: absolute; inset: -5px 2px; border-radius: 8px; background: color-mix(in srgb, var(--og-a) 9%, transparent); pointer-events: none; }
+.og-habits-card .og-hrow.head span.today { background: var(--og-a); color: var(--theme-on-accent, #000) !important; border-radius: 8px; padding: 2px 0; border: 2px solid var(--br-ink, #000); }
+.og-habits-card .og-hrow.head span.today b { color: inherit !important; }
+
+/* bolinhas um pouco maiores e com contorno firme */
+.og-habits-card .og-habits.week .og-hdot { width: 31px; height: 31px; border-width: 2.5px; }
+.og-habits-card .og-hdot.on { border-color: color-mix(in srgb, var(--c) 65%, #000); box-shadow: 0 2px 0 color-mix(in srgb, var(--c) 50%, #000); }
+
+/* números do lado: 🔥 aceso quando tem sequência */
+.og-hstreak.hot { color: #ff922b; }
+.og-hstreak.hot::before { content: '🔥'; font-size: 10px; margin-right: 1px; }
+
+/* legenda */
+.og-hlegend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--text) 14%, transparent); font-size: 11.5px; color: var(--muted); }
+.og-hlegend > span { display: inline-flex; align-items: center; gap: 6px; }
+.og-hlegend .og-hdot { width: 18px !important; height: 18px !important; font-size: 9px !important; border-width: 2px; font-style: normal; cursor: default; }
+.og-hlegend-tip { margin-left: auto; font-style: italic; }

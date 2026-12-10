@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 export const MOBILE_MQ =
-  '(max-width: 760px), (max-height: 520px) and (orientation: landscape), (min-width: 761px) and (max-width: 1100px) and (min-height: 521px), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px)';
+  '(max-width: 760px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px)';
 
 const read = (key) => {
   try {

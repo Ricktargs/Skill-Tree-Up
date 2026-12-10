@@ -155,7 +155,10 @@ export const THEME_CATEGORIES = [
     id: 'retro',
     icon: '🌅',
     name: 'Retrô & Synthwave',
-    themes: build('retro', [
+    themes: [
+      // 🌅 Retrowave Brutal: contorno preto grosso e sombra dura (shared/brutal.css)
+      { id: 'retro_retrowave', name: 'Retrowave Brutal', color: '#ff4fa3', base: '#140b24', bg: '#140b24', modalBg: '#22123b', boxBg: '#2f1a4d', border: '#07030f', brutal: true },
+      ...build('retro', [
       ['outrun', 'Outrun 1984', '#f472b6', '#1a0533'],
       ['miami', 'Noites de Miami', '#22d3ee', '#2a0a2e'],
       ['vapor', 'Vaporwave', '#c084fc', '#1f0f33'],
@@ -168,7 +171,8 @@ export const THEME_CATEGORIES = [
       ['toquio', 'Tóquio Neon', '#f43f5e', '#0a0a1f'],
       ['pordosol', 'Pôr do Sol Digital', '#fb7185', '#2a0a1f'],
       ['cromado', 'Cromado Futurista', '#cbd5e1', '#111827']
-    ])
+      ])
+    ]
   }
 ];
 

@@ -25,6 +25,7 @@ import { isNewWindowClick, openNoteWindow } from '../../shared/noteWindows.js';
 import { currentOpenPage } from '../../shared/openPage.js';
 import NoteIcon from './NoteIcon.jsx';
 import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLockerAll, relockId, relockScope, useLocks } from '../../shared/locks.js';
+import ToolIcon from '../../shared/ToolIcon.jsx';
 
 // Imagem ícone da nota (a bolinha redonda, também no cartão do Kanban)
 function NoteAvatar({ id, onChange, onRemove, onCover }) {
@@ -794,7 +795,7 @@ export default function NotesPanel() {
                   kanbanFromFolder(f);
                 }}
               >
-                ▦
+                <ToolIcon id="K" size={14} />
               </button>
               <button
                 type="button"
@@ -948,22 +949,22 @@ export default function NotesPanel() {
 
         {note && !noteBlocked && (
           <button type="button" className="np-icon-btn" onClick={() => kanbanFromNote(note)} title="Transformar em Kanban (títulos viram colunas, itens viram cartões)" aria-label="Transformar em Kanban">
-            ▦
+            <ToolIcon id="K" size={16} />
           </button>
         )}
         {note && !noteBlocked && (
           <button type="button" className="np-icon-btn" onClick={() => setTransfer({ tab: 'export', noteId: note.id, pageId: currentOpenPage(note.id) })} title="Exportar esta nota (PDF, Word, EPUB, HTML, TXT)" aria-label="Exportar esta nota">
-            ⤓
+            <ToolIcon id="download" size={16} />
           </button>
         )}
         {note && !noteBlocked && !note.cover && (
           <button type="button" className="np-icon-btn np-cover-btn" onClick={pickCover} title="Adicionar foto de capa (aparece também no Kanban)" aria-label="Adicionar capa">
-            🖼
+            <ToolIcon id="image" size={16} />
           </button>
         )}
         {note && !noteBlocked && !note.avatar && (
           <button type="button" className="np-icon-btn np-avatar-btn" onClick={pickAvatar} title="Imagem ícone da nota (a bolinha redonda na capa e no Kanban)" aria-label="Imagem ícone da nota">
-            ◉
+            <ToolIcon id="avatar" size={16} />
           </button>
         )}
         {note && !noteBlocked && (

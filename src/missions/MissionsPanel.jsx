@@ -21,6 +21,7 @@ import {
 import OddsEditor, { OddsBar, oddsSummary } from './OddsEditor.jsx';
 import MissionHabits, { HabitLink, useHabitsToday } from './MissionHabits.jsx';
 import './Missions.css';
+import { gameNow } from '../shared/gameDay.js';
 
 const TAB_KEY = 'orbe-missions-tab';
 const DAILY_FLOAT = ['📜', '💎', '✨', '⭐', '🎯', '📅', '🔥', '💎'];
@@ -387,7 +388,7 @@ export default function MissionsPanel({
   };
 
   // ---------- números ----------
-  const todayKey = dayKey(new Date());
+  const todayKey = dayKey(gameNow());
   const doneDaily = dailyMissions.filter((m) => m.completed).length;
   const totalDaily = dailyMissions.length;
   const allDone = totalDaily > 0 && doneDaily === totalDaily;
@@ -397,14 +398,14 @@ export default function MissionsPanel({
   const doneMilesCount = milestones.filter((m) => m.completed).length;
   const doneMiles = milestones.filter((m) => m.completed && !m.repeat).sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')));
   const missionGems = (e) => e.source === 'mission' || e.source === 'bonus' || e.source === 'milestone';
-  const gemsToday = diamondLog.filter((e) => missionGems(e) && e.at && dayKey(new Date(e.at)) === todayKey).reduce((n, e) => n + (e.amount || 0), 0);
+  const gemsToday = diamondLog.filter((e) => missionGems(e) && e.at && dayKey(gameNow(e.at)) === todayKey).reduce((n, e) => n + (e.amount || 0), 0);
   const gemsAll = diamondLog.filter(missionGems).reduce((n, e) => n + (e.amount || 0), 0);
   const pendingDailyGems = dailyMissions.filter((m) => !m.completed).reduce((n, m) => n + (m.rewardDiamonds || 1), 0) + (allDone ? 0 : totalDaily ? 1 : 0);
   const pendingMileGems = pendingMiles.reduce((n, m) => n + (m.rewardDiamonds || 4), 0);
   const isDaily = tab === 'daily';
   const isHabits = tab === 'habitos';
   const missionGemsH = (e) => e.source === 'habit';
-  const habitGemsToday = diamondLog.filter((e) => missionGemsH(e) && e.at && dayKey(new Date(e.at)) === todayKey).reduce((n, e) => n + (e.amount || 0), 0);
+  const habitGemsToday = diamondLog.filter((e) => missionGemsH(e) && e.at && dayKey(gameNow(e.at)) === todayKey).reduce((n, e) => n + (e.amount || 0), 0);
   const tabIdx = isDaily ? 0 : isHabits ? 1 : 2;
 
   const doRefresh = () => {

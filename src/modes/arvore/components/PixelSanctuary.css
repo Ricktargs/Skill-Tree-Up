@@ -1091,3 +1091,99 @@ html.pw-sanct-touch .pw-wrap * {
 .pw-inv-hotrow .pw-inv-slot > img,
 .pw-inv-hotrow .pw-inv-slot > svg { width: 76% !important; height: 76% !important; }
 .pw-wrap.is-night .pw-btn-wood { color: #2a1a0c !important; }
+
+/* janela de cenário no modo noturno (segue o tema do app) */
+html:not([data-ui-dark='false']) .pw-wrap .pw-panel { background: #1f1a14; border-color: #000; box-shadow: 0 5px 0 #000; color: #f3e6cc !important; }
+html:not([data-ui-dark='false']) .pw-wrap .pw-panel button { color: #f3e6cc !important; }
+html:not([data-ui-dark='false']) .pw-wrap .pw-scenes > button,
+html:not([data-ui-dark='false']) .pw-wrap .pw-chips button { background: #2b241b; border-color: #4a3d2c; }
+html:not([data-ui-dark='false']) .pw-wrap .pw-scenes > button.on,
+html:not([data-ui-dark='false']) .pw-wrap .pw-chips button.on { background: #5c4515; border-color: #fcc419; box-shadow: 0 3px 0 #000; }
+html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
+
+/* pescando: a linha e a boia da vara na mão somem (o lago desenha a linha lançada) */
+.pw-hero.fishing .pw-rod-line { display: none; }
+
+/* 🏊 nadando: braçada (braços giram para a frente e para trás, alternados),
+   pernas batendo rápido, corpo boiando e inclinado; vence a animação de andar */
+.pw-hero.swimming .h2d-model .h2d-svg g { transition: none; }
+.pw-hero.swimming .h2d-model .h2d-armL { animation: pwSwimArm 0.9s ease-in-out infinite !important; }
+.pw-hero.swimming .h2d-model .h2d-armR { animation: pwSwimArm 0.9s ease-in-out infinite !important; animation-delay: -0.45s !important; }
+.pw-hero.swimming .h2d-model .h2d-legL { animation: pwSwimKick 0.36s ease-in-out infinite !important; }
+.pw-hero.swimming .h2d-model .h2d-legR { animation: pwSwimKick 0.36s ease-in-out infinite !important; animation-delay: -0.18s !important; }
+.pw-hero.swimming .h2d-model .h2d-body,
+.pw-hero.swimming .h2d-model .h2d-head { animation: pwSwimBob 1.8s ease-in-out infinite !important; }
+.pw-hero.swimming .h2d-model .h2d-head .h2d-blink { animation: h2dBlink 7.5s infinite !important; }
+.pw-hero.swimming .h2d-model .h2d-shadow { display: none; }
+.pw-hero.swimming .h2d-flip { animation: pwSwimTilt 1.8s ease-in-out infinite; transform-origin: 50% 70%; }
+@keyframes pwSwimArm {
+  0% { transform: translate(1.4px, 0.6px); }
+  25% { transform: translate(0.6px, -2.4px); }
+  50% { transform: translate(-1.2px, -1.2px); }
+  75% { transform: translate(-0.6px, 1px); }
+  100% { transform: translate(1.4px, 0.6px); }
+}
+@keyframes pwSwimKick {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.1px); }
+}
+@keyframes pwSwimBob {
+  0%, 100% { transform: translateY(0.3px); }
+  50% { transform: translateY(-0.9px); }
+}
+@keyframes pwSwimTilt {
+  0%, 100% { rotate: 4deg; }
+  50% { rotate: 7deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pw-hero.swimming .h2d-model *, .h2d-blink { animation: none !important; }
+}
+.pw-hero.swimming .h2d-flip.left { animation-name: pwSwimTiltL; }
+@keyframes pwSwimTiltL {
+  0%, 100% { rotate: -4deg; }
+  50% { rotate: -7deg; }
+}
+
+/* avisos (itens coletados etc.): embaixo, no centro; com a barra de itens aberta, logo acima dela */
+.pw-wrap .pw-toast { top: auto; bottom: 22px; }
+.pw-wrap.hot-on .pw-toast { bottom: 148px; }
+@media (max-width: 760px) { .pw-wrap.hot-on .pw-toast { bottom: 132px; } }
+
+/* 🏊 nadar (melhor): crawl — um braço passa por cima da cabeça enquanto o outro puxa,
+   pernas batendo, corpo deitado na água e balançando; em quadros (mais leve) */
+.pw-hero.swimming .h2d-model .h2d-armL { animation: pwCrawl 1s steps(10) infinite !important; }
+.pw-hero.swimming .h2d-model .h2d-armR { animation: pwCrawl 1s steps(10) infinite !important; animation-delay: -0.5s !important; }
+.pw-hero.swimming .h2d-model .h2d-legL { animation: pwSwimKick 0.4s steps(4) infinite !important; }
+.pw-hero.swimming .h2d-model .h2d-legR { animation: pwSwimKick 0.4s steps(4) infinite !important; animation-delay: -0.2s !important; }
+.pw-hero.swimming .h2d-model .h2d-body,
+.pw-hero.swimming .h2d-model .h2d-head { animation: pwSwimBob 1s steps(8) infinite !important; }
+.pw-hero.swimming .h2d-flip { animation: pwSwimTilt 2s steps(10) infinite; }
+.pw-hero.swimming .h2d-flip.left { animation-name: pwSwimTiltL; }
+@keyframes pwCrawl {
+  0% { transform: translate(1.6px, 1px); }
+  20% { transform: translate(1.2px, -3px); }
+  40% { transform: translate(-0.4px, -5px); }
+  60% { transform: translate(-1.8px, -2.4px); }
+  80% { transform: translate(-1px, 1.4px); }
+  100% { transform: translate(1.6px, 1px); }
+}
+@keyframes pwSwimKick {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.4px); }
+}
+@keyframes pwSwimBob {
+  0%, 100% { transform: translate(0, 0.4px); }
+  50% { transform: translate(0.5px, -0.8px); }
+}
+@keyframes pwSwimTilt {
+  0%, 100% { rotate: 9deg; }
+  50% { rotate: 14deg; }
+}
+@keyframes pwSwimTiltL {
+  0%, 100% { rotate: -9deg; }
+  50% { rotate: -14deg; }
+}
+
+/* ⚡ desempenho: moradores da vila não piscam nem respiram (são muitos desenhos animados ao mesmo tempo) */
+.pw-npc .h2d-blink { animation: none !important; opacity: 0; }
+.pw-npc .h2d-model:not(.pose-walk) .h2d-svg g { animation: none !important; }

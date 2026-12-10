@@ -110,7 +110,9 @@ const read = () => {
     season: v.season,
     // santuário em pixel art: cenário e céu (os 3 layouts antigos viram os 3 cenários)
     scene: ["campo", "ilha", "praia"].includes(v.scene) ? v.scene : ["campo", "ilha", "praia"][active],
-    night: ["auto", "dia", "noite"].includes(v.night) ? v.night : "auto",
+    // passou das 2 horas: o céu volta a seguir o relógio
+    night: ["dia", "noite"].includes(v.night) && Number(v.nightUntil) > Date.now() ? v.night : "auto",
+    nightUntil: Number(v.nightUntil) || 0,
     grass: v.grass !== false,
     layouts,
     active,
@@ -131,8 +133,10 @@ const notify = () => listeners.forEach((l) => l());
 export const getSanctuaryPrefs = () => get();
 export function setSanctuary(patch) {
   state = { ...get(), ...patch };
-  const { on, lanterns, season, layouts, active, grass, scene, night } = state;
-  saveJSON(KEY, { on, lanterns, season, layouts, active, grass, scene, night });
+  // céu "Dia"/"Noite" (escolhido ou ao dormir) vale por 2 horas; depois volta ao relógio
+  if (patch && patch.night !== undefined) state.nightUntil = patch.night === "auto" ? 0 : Date.now() + 2 * 3600 * 1000;
+  const { on, lanterns, season, layouts, active, grass, scene, night, nightUntil } = state;
+  saveJSON(KEY, { on, lanterns, season, layouts, active, grass, scene, night, nightUntil });
   notify();
 }
 /** Muda sem salvar (enquanto arrasta). */
@@ -223,10 +227,13 @@ export const SEASONS = [
 ];
 export function seasonOf(choice) {
   if (choice && choice !== "auto") return choice;
-  const m = new Date().getMonth(); // 0 = janeiro
-  if (m === 11 || m <= 1) return "verao";
-  if (m <= 4) return "outono";
-  if (m <= 7) return "inverno";
+  // pela data do calendário (hemisfério sul): verão 21/12, outono 20/03,
+  // inverno 21/06, primavera 22/09
+  const d = new Date();
+  const md = (d.getMonth() + 1) * 100 + d.getDate();
+  if (md >= 1221 || md < 320) return "verao";
+  if (md < 621) return "outono";
+  if (md < 922) return "inverno";
   return "primavera";
 }
 

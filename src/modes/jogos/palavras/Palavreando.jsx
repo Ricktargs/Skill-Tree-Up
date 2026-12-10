@@ -6,6 +6,8 @@
 // • Palavra do dia: vira junto com as Missões (às 4h). Acertou: 🎟️.
 // • 🎲 Treino: quantas palavras quiser (não vale tickets).
 // • 📜 Histórico de acertos e erros · 📖 Dicionário da palavra (no fim).
+// • 💡 Dica: mostra uma letra certa no lugar dela (até 3 por partida).
+//   Na palavra do dia, quem usa dica não ganha os 🎟️ daquele dia.
 // =========================================================
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { readProfileValue, writeProfileValue } from '../../../atualizacao2_0/ProfileStorage.js';
@@ -14,6 +16,7 @@ import { reward } from '../../../shared/rewards.js';
 import { sfx } from '../../arvore/lib/sound.js';
 import { setVideogameKeyHandler } from '../../../shared/videogamePanel.js';
 import { openDictionary } from '../../../shared/spell/DictionaryWindow.jsx';
+import { ask } from '../../../shared/Dialog.jsx';
 import { ALLOWED, ANSWERS, brDay, dayKey, plain, prevDayKey, untilNextDay, wordOfDay } from './wordlists.js';
 
 const play = (n) => {
@@ -28,6 +31,9 @@ const TRIES = 6;
 const PRIZE = [20, 16, 13, 10, 8, 6];
 const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const EMPTY = ['', '', '', '', ''];
+const MAX_HINTS = 3;
+// linha nova já com as letras das dicas no lugar
+const rowWith = (hints, word) => EMPTY.map((x, i) => ((hints || []).includes(i) ? plain(word)[i] : ''));
 
 /** cores de uma tentativa (trata letras repetidas do jeito certo) */
 export function scoreGuess(guess, answer) {
@@ -80,7 +86,7 @@ export default function Palavreando({ onExit }) {
   const daily = useMemo(() => wordOfDay(), []);
   const [save, setSave] = useState(() => {
     const s = readSave();
-    return s.day === today ? s : { ...s, day: today, guesses: [], status: 'playing' };
+    return s.day === today ? s : { ...s, day: today, guesses: [], status: 'playing', hints: [], hintUsed: false };
   });
   // treino: { word, guesses, status } (não vale tickets)
   const [practice, setPractice] = useState(null);
@@ -103,7 +109,8 @@ export default function Palavreando({ onExit }) {
   const [checking, setChecking] = useState(false);
   const [showHist, setShowHist] = useState(false);
 
-  const game = practice || { word: daily, guesses: save.guesses, status: save.status };
+  const game = practice || { word: daily, guesses: save.guesses, status: save.status, hints: save.hints || [] };
+  const hints = game.hints || [];
   const answer = game.word;
   const persist = (n) => {
     writeProfileValue(KEY, getActiveProfileId(), n);
@@ -131,10 +138,17 @@ export default function Palavreando({ onExit }) {
     setTimeout(() => setShake(false), 450);
     setTimeout(() => setMsg((m) => (m === t ? '' : m)), 2200);
   };
-  const resetRow = () => {
-    setSlots(EMPTY);
-    setCursor(0);
+  // linha nova: as letras das dicas já vêm no lugar; o cursor vai para o primeiro vazio
+  const resetRow = (h = hints, word = answer) => {
+    const row = rowWith(h, word);
+    setSlots(row);
+    setCursor(Math.max(0, row.findIndex((x) => !x)));
   };
+  // abriu o jogo do dia com dicas já usadas: elas aparecem na linha
+  useEffect(() => {
+    if (hints.length && game.status === 'playing') resetRow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const addHistory = (s, entry) => ({ ...s, history: [entry, ...(s.history || [])].slice(0, 400) });
 
   const submit = useCallback(async () => {
@@ -153,7 +167,7 @@ export default function Palavreando({ onExit }) {
     const lost = !won && guesses.length >= TRIES;
     const status = won ? 'won' : lost ? 'lost' : 'playing';
     resetRow();
-    const entry = { day: today, at: Date.now(), word: answer, tries: guesses.length, won, mode: practice ? 'treino' : 'dia' };
+    const entry = { day: today, at: Date.now(), word: answer, tries: guesses.length, won, mode: practice ? 'treino' : 'dia', ...(hints.length ? { hint: true } : {}) };
     if (practice) {
       setPractice({ ...practice, guesses, status });
       if (won || lost) {
@@ -172,7 +186,7 @@ export default function Palavreando({ onExit }) {
         st.streak = st.lastWin === prevDayKey(today) ? st.streak + 1 : 1;
         st.best = Math.max(st.best, st.streak);
         st.lastWin = today;
-        reward({ tickets: PRIZE[guesses.length - 1], reason: `🟩 Palavreando (${guesses.length}/6)`, key: `palavreando-${today}` });
+        if (!save.hintUsed) reward({ tickets: PRIZE[guesses.length - 1], reason: `🟩 Palavreando (${guesses.length}/6)`, key: `palavreando-${today}` });
         play('coin');
       } else {
         st.streak = 0;
@@ -266,13 +280,44 @@ export default function Palavreando({ onExit }) {
 
   const newPractice = () => {
     play('door');
-    resetRow();
-    setPractice({ word: randomWord(daily), guesses: [], status: 'playing' });
+    const word = randomWord(daily);
+    resetRow([], word);
+    setPractice({ word, guesses: [], status: 'playing', hints: [] });
   };
   const backToDaily = () => {
     play('tick');
-    resetRow();
+    resetRow(save.hints || [], daily);
     setPractice(null);
+  };
+
+  // 💡 dica: uma letra certa no lugar dela (uma que você ainda não descobriu)
+  const giveHint = async () => {
+    if (game.status !== 'playing' || checking) return;
+    const known = new Set();
+    scores.forEach((row) => row.forEach((sc, i) => sc === 'correct' && known.add(i)));
+    const free = [0, 1, 2, 3, 4].filter((i) => !known.has(i) && !hints.includes(i));
+    if (hints.length >= MAX_HINTS) return flash(`Já usou as ${MAX_HINTS} dicas desta palavra`);
+    if (!free.length) return flash('Você já sabe todas as letras!');
+    if (!practice && !save.hintUsed) {
+      const ok = await ask({
+        icon: '💡',
+        title: 'Usar uma dica?',
+        message: 'Na palavra do dia, quem usa dica não ganha os 🎟️ de hoje (a sequência de dias continua valendo). As outras dicas de hoje ficam liberadas.',
+        yes: 'Usar a dica'
+      });
+      if (!ok) return;
+    }
+    const pos = free[Math.floor(Math.random() * free.length)];
+    const next = [...hints, pos];
+    play('tick');
+    if (practice) setPractice({ ...practice, hints: next });
+    else persist({ ...save, hints: next, hintUsed: true });
+    // põe a letra na linha de agora (sem apagar o que você já escreveu nos outros quadrados)
+    const row = [...slotsRef.current];
+    row[pos] = plain(answer)[pos];
+    setSlots(row);
+    const empty = row.findIndex((x) => !x);
+    if (empty >= 0) setCursor(empty);
   };
 
   const rows = [];
@@ -283,7 +328,7 @@ export default function Palavreando({ onExit }) {
       <div key={r} className={`pv-row ${isCur && shake ? 'shake' : ''}`}>
         {Array.from({ length: 5 }, (_, i) => {
           const letter = g ? g[i] : isCur ? slots[i] : '';
-          const cls = g ? scores[r][i] : `${letter ? 'filled' : ''} ${isCur && i === cursor ? 'cursor' : ''} ${isCur ? 'editable' : ''}`;
+          const cls = g ? scores[r][i] : `${letter ? 'filled' : ''} ${isCur && i === cursor ? 'cursor' : ''} ${isCur ? 'editable' : ''} ${isCur && hints.includes(i) && letter === plain(answer)[i] ? 'hinted' : ''}`;
           return (
             <span
               key={i}
@@ -319,6 +364,15 @@ export default function Palavreando({ onExit }) {
           <button type="button" className="pw-chip" onClick={() => (play('tick'), setShowHist(true))} title="Acertos e erros">
             📜 Histórico
           </button>
+          <button
+            type="button"
+            className="pw-chip"
+            onClick={giveHint}
+            disabled={done || hints.length >= MAX_HINTS}
+            title={practice ? 'Mostra uma letra certa no lugar dela' : 'Mostra uma letra certa no lugar dela (na palavra do dia, perde os 🎟️ de hoje)'}
+          >
+            💡 Dica{hints.length ? ` ${hints.length}/${MAX_HINTS}` : ''}
+          </button>
           {practice ? (
             <button type="button" className="pw-chip" onClick={backToDaily}>
               📅 Palavra do dia
@@ -330,7 +384,6 @@ export default function Palavreando({ onExit }) {
           )}
         </div>
       </div>
-      <p className="pw-sub">{practice ? 'Treino: palavra aleatória, não vale tickets. ' : 'A palavra do dia tem 5 letras e 6 tentativas. '}Clique num quadrado (ou Tab/Espaço) para escrever fora da ordem. Acento não importa.</p>
       <div className="pv-msg" aria-live="polite">
         {checking ? 'Conferindo…' : msg}
       </div>

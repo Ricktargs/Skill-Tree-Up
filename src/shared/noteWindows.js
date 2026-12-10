@@ -19,7 +19,7 @@ export const useNoteWindows = () => useSyncExternalStore(subscribe, snapshot);
 
 let seq = 0;
 /** Abre a nota numa janela extra (se já estiver aberta numa, traz ela para frente) */
-export function openNoteWindow(id) {
+export function openNoteWindow(id, at = null) {
   if (!id) return;
   const found = wins.find((w) => w.id === id);
   if (found) {
@@ -39,8 +39,9 @@ export function openNoteWindow(id) {
       id,
       width,
       height,
-      left: Math.max(10, Math.min(W - width - 10, W - width - 40 - n * 28)),
-      top: Math.max(10, Math.min(H - height - 10, 40 + n * 28))
+      // solta pela aba arrastada: a janela nasce onde o mouse soltou
+      left: at ? Math.max(10, Math.min(W - width - 10, at.x - 60)) : Math.max(10, Math.min(W - width - 10, W - width - 40 - n * 28)),
+      top: at ? Math.max(10, Math.min(H - height - 10, at.y - 18)) : Math.max(10, Math.min(H - height - 10, 40 + n * 28))
     }
   ];
   emit();

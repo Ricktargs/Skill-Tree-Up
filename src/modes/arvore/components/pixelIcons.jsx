@@ -57,8 +57,8 @@ export const PIXEL_ICONS = {
     { P: '#a855f7', p: '#7e22ce', W: '#f5d0fe', G: '#a16207' }
   ),
   pick: S(
-    ['.SSSSSSSS...', 'SsssssssSS..', 'S....WW..SS.', '.....WW...S.', '....WW......', '....WW......', '...WW.......', '...WW.......', '..WW........', '..WW........'],
-    { S: '#9ca3af', s: '#e5e7eb', W: '#92400e' }
+    ['..DDDDDDDD..', '.DSssssssSD.', 'DSsDDKKDDsSD', 'DSD.DWWD.DSD', 'DD..DWWD..DD', 'D...DWWD...D', '....DWWD....', '....DwWD....', '....DWWD....', '....DWwD....', '....DWWD....', '....DDDD....'],
+    { D: '#1f130a', S: '#9ca3af', s: '#e5e7eb', K: '#475569', W: '#a0703d', w: '#6b4423' }
   ),
   axe: S(
     ['......SSS...', '.....SssSS..', '....WSsssS..', '...WWSSssS..', '...W..SSS...', '..WW........', '..W.........', '.WW.........', '.W..........', 'WW..........'],

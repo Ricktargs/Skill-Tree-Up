@@ -16,6 +16,7 @@ import { useNoteWindows } from '../shared/noteWindows.js';
 import { useQuadroRefs } from '../shared/quadroRefs.js';
 import { sfx } from './arvore/lib/sound.js';
 import { tx, useLanguage } from '../i18n/index.jsx';
+import ToolIcon from '../shared/ToolIcon.jsx';
 
 // A Árvore só carrega quando for aberta (e sai da memória ao trocar de modo)
 const ArvoreApp = lazy(() => import('./arvore/App.jsx'));
@@ -211,7 +212,7 @@ function ModeSwitcher({ mode, kanbanOpen, quadroOpen, organizadorOpen, videogame
             aria-label={`${tx(name)} (${key})`}
             aria-pressed={on}
           >
-            {key}
+            <ToolIcon id={key} />
           </button>
         ))}
       </div>
@@ -240,16 +241,16 @@ function ModeSwitcher({ mode, kanbanOpen, quadroOpen, organizadorOpen, videogame
           aria-label={tx('Videogame')}
           aria-pressed={videogameOpen}
         >
-          🎮
+          <ToolIcon id="game" />
         </button>
         {[
-          ['conquistas', '🏆', 'Conquistas'],
-          ['estatisticas', '📈', 'Estatísticas']
+          ['conquistas', 'trophy', 'Conquistas'],
+          ['estatisticas', 'stats', 'Estatísticas']
         ].map(([id, icon, name]) => (
           <button
             key={id}
             type="button"
-            className={`mode-tool mode-progress ${progressPanel === id ? 'active' : ''}`}
+            className={`mode-tool mode-progress mode-${id} ${progressPanel === id ? 'active' : ''}`}
             onClick={() => {
               sfx.play('tick');
               toggleProgressPanel(id);
@@ -258,7 +259,7 @@ function ModeSwitcher({ mode, kanbanOpen, quadroOpen, organizadorOpen, videogame
             aria-label={tx(name)}
             aria-pressed={progressPanel === id}
           >
-            {icon}
+            <ToolIcon id={icon} />
           </button>
         ))}
       </div>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { globalUndo, globalRedo, useGlobalUndo, useUndoRestore } from './GlobalUndo.js';
 import { tx } from '../i18n/index.jsx';
 import { readProfileValue, writeProfileValue, useProfileStoredState } from './ProfileStorage.js';
+import { gameNow } from '../shared/gameDay.js';
 
 // Mesmas chaves de antes: os dados salvos e o backup continuam compatíveis
 const STORAGE_KEY_LISTS = 'task_update_lists_v1';
@@ -14,7 +15,8 @@ const DEFAULT_LISTS = [{ id: 'list_default', title: 'Geral', tasks: [] }];
 
 // ---------- Datas (sempre no fuso local) ----------
 // Antes usava toISOString(), que é UTC: no Brasil o "dia" virava às 21h.
-export const toDateKey = (date = new Date()) => {
+// sem data = hoje no dia do ORBE-G (vira às 04:00)
+export const toDateKey = (date = gameNow()) => {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');

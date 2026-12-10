@@ -1,8 +1,8 @@
 /* =========================================================
-   FUNDO EMBAÇADO SÓ NAS CONFIGURAÇÕES
+   REGRA GLOBAL: NENHUMA JANELA DEIXA O FUNDO EMBAÇADO
    Toda janela que abre por cima (modais, diálogos, perfis, Progresso,
-   Videogame, tabela de emojis…) fica com o fundo sem desfoque.
-   Só a janela das Configurações (.st-blur) continua com o fundo embaçado.
+   Videogame, tabela de emojis, Configurações…) fica com o fundo sem desfoque.
+   Qualquer fundo novo com "backdrop"/"overlay" no nome também entra.
    Carregado por último (boot.jsx) e com :is(#root, body) para vencer
    os temas gerados.
    ========================================================= */
@@ -21,8 +21,12 @@ html :is(#root, body) :is(
     .vg-root,
     .ck-editor-backdrop,
     .og-shop-modal-bg,
-    .sb-box
-  ):not(.st-blur):not(.zz-keep-blur) {
+    .sb-box,
+    .st-blur,
+    [class*='backdrop'],
+    [class*='overlay'],
+    [class*='modal-bg']
+  ) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

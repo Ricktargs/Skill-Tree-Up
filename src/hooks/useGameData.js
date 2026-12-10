@@ -4,6 +4,7 @@ import { DAILY_DEFAULT_ODDS, MILESTONE_DEFAULT_ODDS, rollOdds, normalizeOdds } f
 import { STARTER_FOLDERS, seedStarterProfile, starterSkills } from '../shared/starterProfile.js';
 import { publishActiveProfile } from '../shared/activeProfile.js';
 import { useUndoRestore } from '../atualizacao2_0/GlobalUndo.js';
+import { DAY_START_HOUR, gameDayKey } from '../shared/gameDay.js';
 
 export const PRESET_DECKS = [
   {
@@ -100,15 +101,8 @@ export const calculateTotalXpFromSkills = (skillsList) => {
 
 // Dia do jogo: horário LOCAL, virando às 04:00 (antes cada parte usava um fuso/hora
 // diferente e as missões chegavam a ser sorteadas duas vezes por dia)
-export const GAME_DAY_START_HOUR = 4;
-export const getGameDayKey = (date = new Date()) => {
-  const d = new Date(date);
-  d.setHours(d.getHours() - GAME_DAY_START_HOUR);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-};
+export const GAME_DAY_START_HOUR = DAY_START_HOUR;
+export const getGameDayKey = (date = new Date()) => gameDayKey(date);
 
 const logId = () => `dl_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 

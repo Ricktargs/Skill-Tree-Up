@@ -45,6 +45,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
   const rows = groupedHabits(data.habits);
   const [edit, setEdit] = useState(null);
   const [open, setOpen] = useState(null); // hábito com o mapa aberto
+  const [freezeMode, setFreezeMode] = useState(false); // ❄️ clique congela em vez de marcar
   const setHabits = (fn) => update((x) => ({ ...x, habits: fn(x.habits) }));
 
   // o anel e o bônus contam as categorias (a subcategoria cumprida já marca a categoria)
@@ -53,9 +54,17 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
   const bonusGot = Boolean((data.habitBonus || {})[today]);
 
   const hit = (h, dk, e) => {
+    if (freezeMode) return freezeDay(h, dk);
     const r = changeHabit(pid, h.id, dk, { delta: e && e.shiftKey ? -1 : 1, ...(h.goal && habitValue(h, dk) >= h.goal && !(e && e.shiftKey) ? { set: 0 } : {}) });
     const t = rewardText(r, h.name);
     if (t) flash(t);
+  };
+  const freezeDay = (h, dk) => {
+    if (habitDone(h, dk)) return flash('Esse dia já foi feito: não precisa congelar.');
+    const was = isFrozen(h, dk);
+    if (!toggleFreeze(pid, h.id, dk)) flash(`Você já usou os 2 ❄️ deste mês em “${h.name}”.`);
+    else flash(was ? `Dia descongelado em “${h.name}”.` : `❄️ Dia congelado: a sequência de “${h.name}” não quebra.`);
+    return undefined;
   };
   const rightClick = (h, dk, e) => {
     e.preventDefault();
@@ -63,10 +72,16 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
       changeHabit(pid, h.id, dk, { delta: -1 });
       return;
     }
-    if (habitDone(h, dk)) return;
-    if (!toggleFreeze(pid, h.id, dk)) flash(`Você já usou os ${2} ❄️ deste mês em “${h.name}”.`);
-    else if (!isFrozen(h, dk)) flash(`❄️ Dia congelado: a sequência de “${h.name}” não quebra.`);
+    freezeDay(h, dk);
   };
+  // números do topo
+  const mains = data.habits.filter((h) => !h.parentId);
+  const weekPlanned = mains.reduce((n, h) => n + week.filter((dk) => dk <= today && plannedOn(h, dk)).length, 0);
+  const weekDone = mains.reduce((n, h) => n + week.filter((dk) => dk <= today && plannedOn(h, dk) && (habitDone(h, dk) || isFrozen(h, dk))).length, 0);
+  const weekPct = weekPlanned ? Math.round((weekDone / weekPlanned) * 100) : 0;
+  const topStreak = mains.map((h) => ({ h, s: streakOf(h, today, p.weekStart) })).sort((a, b) => b.s.n - a.s.n)[0];
+  const allPct = todayList.length ? (todayDone / todayList.length) * 100 : 0;
+  const cheer = !todayList.length ? 'Nada marcado para hoje.' : todayDone === todayList.length ? 'Dia completo! 🎉' : todayDone === 0 ? 'Bora começar o dia?' : `Faltam ${todayList.length - todayDone} para fechar o dia.`;
   const saveHabit = () => {
     const name = edit.name.trim();
     if (!name) return;
@@ -119,27 +134,39 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
 
   return (
     <section className="og-card og-habits-card">
-      <div className="og-card-head">
-        <h3>📝 Hábitos</h3>
-        {todayList.length > 0 && (
-          <span className="og-ring" style={{ '--p': `${(todayDone / todayList.length) * 100}%` }} title="Hábitos de hoje">
+      {/* topo: o dia de hoje, a semana, a maior sequência e o ❄️ */}
+      <div className="og-hsum">
+        <div className="og-hsum-today" style={{ '--p': `${allPct}%` }}>
+          <span className="og-hsum-ring">
             <b>
               {todayDone}/{todayList.length}
             </b>
-            <small>hoje</small>
           </span>
-        )}
-        {todayList.length > 0 && (
-          <span className={`og-hbonus ${bonusGot ? 'got' : ''}`} title="Complete todos os hábitos de hoje">
-            {bonusGot ? '🎉 Bônus de hoje: +5 💎' : '⭐ A cada 2 = +1 💎 · todos de hoje = +5 💎'}
+          <span>
+            <b>Hoje</b>
+            <small>{cheer}</small>
           </span>
-        )}
-        <span className="og-gap" />
-        {onReport && (
-          <button type="button" className={`og-btn ${reportOpen ? 'on' : ''}`} onClick={onReport} title="Histórico e relatório (semana, mês, ano)">
-            📊 Relatório
-          </button>
-        )}
+        </div>
+        <div className="og-hsum-stat">
+          <small>Esta semana</small>
+          <b>{weekPct}%</b>
+          <i className="og-hsum-bar">
+            <em style={{ width: `${weekPct}%` }} />
+          </i>
+        </div>
+        <div className="og-hsum-stat">
+          <small>Maior sequência</small>
+          <b>🔥 {topStreak ? topStreak.s.n : 0}</b>
+          <em>{topStreak && topStreak.s.n ? `${topStreak.h.emoji} ${topStreak.h.name}` : 'marque hoje para começar'}</em>
+        </div>
+        <div className={`og-hsum-stat bonus ${bonusGot ? 'got' : ''}`}>
+          <small>Bônus</small>
+          <b>{bonusGot ? '+5 💎' : '💎'}</b>
+          <em>{bonusGot ? 'todos de hoje feitos!' : 'a cada 2 = +1 · todos = +5'}</em>
+        </div>
+      </div>
+
+      <div className="og-card-head og-htools">
         <div className="og-seg og-hview">
           <button type="button" className={view === 'week' ? 'on' : ''} onClick={() => setView('week')}>
             Semana
@@ -148,10 +175,29 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
             Mês
           </button>
         </div>
+        <button
+          type="button"
+          className={`og-btn og-freeze-btn ${freezeMode ? 'on' : ''}`}
+          onClick={() => setFreezeMode((v) => !v)}
+          title="Congelar: protege a sequência num dia que não deu (2 por mês em cada hábito)"
+        >
+          ❄️ {freezeMode ? 'Congelando…' : 'Congelar'}
+        </button>
+        <span className="og-gap" />
+        {onReport && (
+          <button type="button" className={`og-btn ${reportOpen ? 'on' : ''}`} onClick={onReport} title="Histórico e relatório (semana, mês, ano)">
+            📊 Relatório
+          </button>
+        )}
         <button type="button" className="og-btn primary" onClick={() => newHabit(null)}>
           ＋ Hábito
         </button>
       </div>
+      {freezeMode && (
+        <p className="og-freeze-tip">
+          ❄️ <b>Modo congelar:</b> clique num dia que <b>não deu</b> para proteger a sequência 🔥 (ela não zera). São 2 por mês em cada hábito. Clique de novo num dia congelado para desfazer.
+        </p>
+      )}
 
       {edit && (
         <HabitForm
@@ -181,7 +227,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                 {cols.map((dk) => {
                   const d = parseDateKey(dk);
                   return (
-                    <span key={dk} className={dk === today ? 'today' : ''}>
+                    <span key={dk} className={dk === today ? 'today today-col' : ''}>
                       {view === 'week' ? WD_SHORT[d.getDay()] : WD_SHORT[d.getDay()].charAt(0)}
                       <b>{d.getDate()}</b>
                     </span>
@@ -208,8 +254,8 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                           </button>
                         </span>
                         {depth > 0 && <span className="og-hbranch" aria-hidden="true">↳</span>}
-                        <button type="button" className="og-hlabel" onClick={() => setEdit({ ...h, mode: h.mode || 'days', times: h.times || 3, useGoal: Boolean(h.goal), goal: h.goal || 8, unit: h.unit || '', time: h.time || '', triggers: h.triggers || [], parentId: h.parentId || null })} title="Editar">
-                          <span>{h.emoji}</span>
+                        <button type="button" className="og-hlabel og-hlabel-v2" onClick={() => setEdit({ ...h, mode: h.mode || 'days', times: h.times || 3, useGoal: Boolean(h.goal), goal: h.goal || 8, unit: h.unit || '', time: h.time || '', triggers: h.triggers || [], parentId: h.parentId || null })} title="Editar">
+                          <span className="og-hemoji">{h.emoji}</span>
                           <span className="og-hlabel-txt">
                             <span className="og-hlabel-name">
                               {h.name}
@@ -221,6 +267,15 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                               {h.time ? ` · ⏰ ${h.time}` : ''}
                               {wc != null ? ` · ${wc}/${h.times || 1} na semana` : ''}
                             </small>
+                            {(() => {
+                              const pl = week.filter((dk) => plannedOn(h, dk)).length || 1;
+                              const dn = week.filter((dk) => habitDone(h, dk) || isFrozen(h, dk)).length;
+                              return (
+                                <i className="og-hweekbar" title={`Semana: ${dn}/${pl}`}>
+                                  <em style={{ width: `${Math.min(100, (dn / pl) * 100)}%` }} />
+                                </i>
+                              );
+                            })()}
                           </span>
                         </button>
                         {depth === 0 && (
@@ -236,13 +291,13 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                         const frozen = isFrozen(h, dk);
                         const future = dk > today;
                         const before = h.created && dk < h.created && !done;
-                        if (!planned && !done) return <span key={dk} className="og-hcell"><i className="og-hoff" /></span>;
+                        if (!planned && !done) return <span key={dk} className={`og-hcell ${dk === today ? 'today-col' : ''}`}><i className="og-hoff" /></span>;
                         const pct = h.goal ? Math.min(100, (v / h.goal) * 100) : done ? 100 : 0;
                         return (
-                          <span key={dk} className="og-hcell">
+                          <span key={dk} className={`og-hcell ${dk === today ? 'today-col' : ''}`}>
                             <button
                               type="button"
-                              className={`og-hdot ${done ? 'on' : ''} ${dk === today ? 'today' : ''} ${frozen ? 'frozen' : ''} ${before ? 'before' : ''} ${h.goal && v > 0 && !done ? 'part' : ''}`}
+                              className={`og-hdot ${freezeMode && !done ? 'can-freeze' : ''} ${done ? 'on' : ''} ${dk === today ? 'today' : ''} ${frozen ? 'frozen' : ''} ${before ? 'before' : ''} ${h.goal && v > 0 && !done ? 'part' : ''}`}
                               style={h.goal && !done && v > 0 ? { '--fill': `${pct}%` } : undefined}
                               disabled={future}
                               onClick={(e) => hit(h, dk, e)}
@@ -254,7 +309,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                           </span>
                         );
                       })}
-                      <span className="og-hstat" title={`${st.n} ${st.unit}`}>
+                      <span className={`og-hstat og-hstreak ${st.n ? 'hot' : ''}`} title={`Sequência: ${st.n} ${st.unit}`}>
                         {st.n}
                         {h.mode === 'times' && <small>sem</small>}
                       </span>
@@ -268,7 +323,13 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                 );
               })}
             </div>
-            <p className="og-hhint">＋ ao lado da categoria cria uma subcategoria (cumprir a sub marca a categoria) · ⚡ = feito sozinho por missão, habilidade, tarefa… · Clique para marcar{data.habits.some((h) => h.goal) ? ' (com meta: cada clique soma 1)' : ''} · botão direito: ❄️ congelar um dia que não deu (2 por mês) · clique na % para ver o mapa do ano.</p>
+<div className="og-hlegend">
+              <span><i className="og-hdot on" style={{ '--c': '#12b886' }}>✓</i> feito</span>
+              <span><i className="og-hdot on" style={{ '--c': '#12b886' }}>⚡</i> feito sozinho (missão, tarefa…)</span>
+              <span><i className="og-hdot part" style={{ '--c': '#12b886', '--fill': '50%' }} /> meta pela metade</span>
+              <span><i className="og-hdot frozen" style={{ '--c': '#74c0fc' }}>❄️</i> congelado</span>
+              <span className="og-hlegend-tip">clique marca · botão direito ❄️ · % abre o mapa do ano · ＋ cria sub-hábito</span>
+            </div>
           </>
         )
       )}

@@ -6,9 +6,11 @@
 // Fica no localStorage: entra no backup.
 // =========================================================
 import { getActiveProfileId } from './activeProfile.js';
+import { gameNow } from './gameDay.js';
 
 const keyOf = (pid) => `orbe-activity-v1__${pid || getActiveProfileId() || 'profile_default'}`;
-export const dayKey = (d = new Date()) => {
+// sem data = hoje no dia do ORBE-G (vira às 04:00)
+export const dayKey = (d = gameNow()) => {
   const x = d instanceof Date ? d : new Date(d);
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
 };
@@ -46,9 +48,11 @@ export function logActivity(add) {
 
 /* ---------- histórico de XP do perfil (tarefas, níveis, flashcards) ---------- */
 // datas salvas como "dd/mm/aaaa, hh:mm:ss" (pt-BR)
+// (com a hora, quando tem: o que foi feito antes das 04:00 conta no dia anterior)
 const parseBr = (s) => {
-  const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s || ''));
-  return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+  const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2}):(\d{2}))?/.exec(String(s || ''));
+  if (!m) return null;
+  return m[4] !== undefined ? gameNow(new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5])) : new Date(+m[3], +m[2] - 1, +m[1]);
 };
 export function readProfile(pid) {
   try {
@@ -80,7 +84,7 @@ export function dailyStats(pid) {
   // 💎 diamantes ganhos e gastos (registro com data ISO)
   (prof.diamondLog || []).forEach((e) => {
     if (!e || !e.at) return;
-    const k = dayKey(new Date(e.at));
+    const k = dayKey(gameNow(e.at));
     const o = (out[k] = out[k] || {});
     const n = Number(e.amount) || 0;
     if (n > 0) o.diamonds = (o.diamonds || 0) + n;
@@ -102,7 +106,7 @@ export function streaks(days, prot = readActivity().protected || {}) {
   const real = Object.keys(days).filter((k) => activeDay(days[k]));
   const set = new Set([...real, ...Object.keys(prot)]);
   let cur = 0;
-  const d = new Date();
+  const d = gameNow();
   if (!set.has(dayKey(d))) d.setDate(d.getDate() - 1);
   while (set.has(dayKey(d))) {
     cur += 1;

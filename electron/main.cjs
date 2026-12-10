@@ -9,6 +9,8 @@
 const { app, BrowserWindow, Menu, Tray, ipcMain, shell, nativeImage } = require('electron');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const { spawn } = require('child_process');
 
 // O som da abertura toca sem precisar de clique (no navegador isso é bloqueado)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -480,6 +482,65 @@ const sendUpdate = (patch) => {
   if (win && !win.isDestroyed()) win.webContents.send('orbe:update-state', updateState);
 };
 const canSelfUpdate = () => app.isPackaged && process.platform === 'win32';
+// ---------- telinha "Atualizando…" (fica na tela enquanto o instalador roda, até o app abrir de novo) ----------
+// O app fecha para o instalador trocar os arquivos, então a telinha é um processo à parte
+// (PowerShell + WinForms, sem nada para instalar). O app novo, ao abrir, avisa por um arquivo
+// e ela some. Se algo der errado, some sozinha depois de 3 minutos.
+const SPLASH_DONE = () => path.join(os.tmpdir(), 'orbe-update-done.flag');
+const SPLASH_PENDING = () => path.join(os.tmpdir(), 'orbe-update-pending.flag');
+function showUpdateSplash(version) {
+  if (process.platform !== 'win32') return;
+  try {
+    const icon = path.join(os.tmpdir(), 'orbe-update-icon.png');
+    fs.writeFileSync(icon, fs.readFileSync(path.join(__dirname, 'icon-256.png')));
+    try {
+      fs.unlinkSync(SPLASH_DONE());
+    } catch {
+      /* não existia */
+    }
+    fs.writeFileSync(SPLASH_PENDING(), String(Date.now()));
+    const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+    const ps = `
+Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing
+$f = New-Object Windows.Forms.Form
+$f.FormBorderStyle = 'None'; $f.StartPosition = 'CenterScreen'; $f.TopMost = $true; $f.ShowInTaskbar = $false
+$f.Size = New-Object Drawing.Size(340, 92); $f.BackColor = [Drawing.Color]::FromArgb(7,3,15)
+$in = New-Object Windows.Forms.Panel; $in.Location = New-Object Drawing.Point(2,2); $in.Size = New-Object Drawing.Size(336,88); $in.BackColor = [Drawing.Color]::FromArgb(34,18,59); $f.Controls.Add($in)
+$pic = New-Object Windows.Forms.PictureBox; $pic.Image = [Drawing.Image]::FromFile(${q(path.join(os.tmpdir(), 'orbe-update-icon.png'))}); $pic.SizeMode = 'Zoom'; $pic.Location = New-Object Drawing.Point(16,18); $pic.Size = New-Object Drawing.Size(52,52); $in.Controls.Add($pic)
+$t = New-Object Windows.Forms.Label; $t.Text = ${q('Atualizando o ORBE-G')}; $t.ForeColor = [Drawing.Color]::FromArgb(243,233,255); $t.Font = New-Object Drawing.Font('Segoe UI', 11, [Drawing.FontStyle]::Bold); $t.Location = New-Object Drawing.Point(82,16); $t.AutoSize = $true; $in.Controls.Add($t)
+$s = New-Object Windows.Forms.Label; $s.Text = ${q(version ? `versão ${version} · já volta sozinho` : 'já volta sozinho')}; $s.ForeColor = [Drawing.Color]::FromArgb(165,140,201); $s.Font = New-Object Drawing.Font('Segoe UI', 8.5); $s.Location = New-Object Drawing.Point(83,38); $s.AutoSize = $true; $in.Controls.Add($s)
+$track = New-Object Windows.Forms.Panel; $track.Location = New-Object Drawing.Point(84,60); $track.Size = New-Object Drawing.Size(232,8); $track.BackColor = [Drawing.Color]::FromArgb(47,26,77); $in.Controls.Add($track)
+$bar = New-Object Windows.Forms.Panel; $bar.Location = New-Object Drawing.Point(0,0); $bar.Size = New-Object Drawing.Size(70,8); $bar.BackColor = [Drawing.Color]::FromArgb(255,79,163); $track.Controls.Add($bar)
+$script:x = -70; $script:start = Get-Date
+$tm = New-Object Windows.Forms.Timer; $tm.Interval = 30
+$tm.Add_Tick({
+  $script:x += 5; if ($script:x -gt 232) { $script:x = -70 }; $bar.Left = $script:x
+  if ((Test-Path ${q(SPLASH_DONE())}) -or (((Get-Date) - $script:start).TotalSeconds -gt 180)) {
+    $tm.Stop(); Remove-Item ${q(SPLASH_DONE())} -ErrorAction SilentlyContinue; Remove-Item ${q(SPLASH_PENDING())} -ErrorAction SilentlyContinue; $f.Close()
+  }
+})
+$tm.Start(); [Windows.Forms.Application]::Run($f)
+`;
+    spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch {
+    /* sem a telinha: a atualização continua igual */
+  }
+}
+// o app (novo) abriu: a telinha de "Atualizando…" pode sumir
+function closeUpdateSplash() {
+  try {
+    if (fs.existsSync(SPLASH_PENDING())) fs.writeFileSync(SPLASH_DONE(), '1');
+  } catch {
+    /* nada */
+  }
+}
+function installUpdateNow() {
+  quitting = true;
+  showUpdateSplash(updateState.version);
+  // true = instalação silenciosa (/S do NSIS: sem perguntas), true = abre o app de novo no fim
+  setTimeout(() => updater.quitAndInstall(true, true), 350);
+}
+
 function setupUpdater() {
   if (!canSelfUpdate()) return;
   try {
@@ -499,11 +560,7 @@ function setupUpdater() {
   updater.on('update-downloaded', (info) => {
     sendUpdate({ status: 'ready', version: info.version });
     if (updateState.installNow) {
-      setTimeout(() => {
-        quitting = true;
-        // true = silent install (usa /S do NSIS), true = force restart
-        updater.quitAndInstall(true, true);
-      }, 600);
+      setTimeout(installUpdateNow, 600);
     }
   });
   updater.on('error', (err) => sendUpdate({ status: 'error', error: String((err && err.message) || err).slice(0, 200) }));
@@ -549,9 +606,7 @@ ipcMain.handle('orbe:update-check', async () => {
 ipcMain.handle('orbe:update-install', async () => {
   if (!updater) return { status: 'unsupported' };
   if (updateState.status === 'ready') {
-    quitting = true;
-    // true = silent install (usa /S do NSIS)
-    updater.quitAndInstall(true, true);
+    installUpdateNow();
     return updateState;
   }
   sendUpdate({ status: 'downloading', progress: 0, installNow: true });
@@ -565,6 +620,7 @@ app.on('before-quit', () => {
 });
 
 app.whenReady().then(() => {
+  closeUpdateSplash();
   loadSettings();
   createTray();
   setupUpdater();

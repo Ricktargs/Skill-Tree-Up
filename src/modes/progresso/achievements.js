@@ -73,7 +73,7 @@ function wordGames() {
   return {
     pvWins: (pv.stats && pv.stats.won) || pvDaily.filter((h) => h.won).length,
     pvBestStreak: (pv.stats && pv.stats.best) || 0,
-    pvFast: pvDaily.filter((h) => h.won && h.tries <= 2).length,
+    pvFast: pvDaily.filter((h) => h.won && h.tries <= 2 && !h.hint).length,
     cpNoHint: cpDaily.length,
     cpFast: cpDaily.filter((h) => h.ms < 120000).length,
     dgRounds: dg.rounds || 0,

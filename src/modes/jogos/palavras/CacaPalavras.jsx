@@ -326,9 +326,6 @@ export default function CacaPalavras({ onExit }) {
           )}
         </div>
       </div>
-      <p className="pw-sub">
-        {practice ? 'Treino: tema aleatório, não vale tickets. ' : save.hintUsed ? 'Você usou dica hoje: este não vale tickets. ' : ''}Arraste de uma ponta à outra da palavra (ou toque na primeira letra e depois na última). Vale em qualquer direção.
-      </p>
       <div className="cp-body">
         <div ref={gridRef} className={`cp-grid ${wrong ? 'wrong' : ''}`} style={{ '--n': SIZE }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => ((dragging.current = false), setSel(null))}>
           {puzzle.grid.map((row, r) =>

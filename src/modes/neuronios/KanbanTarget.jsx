@@ -9,6 +9,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isClosed } from '../../shared/locks.js';
 import './KanbanTarget.css';
+import ToolIcon from '../../shared/ToolIcon.jsx';
 
 const norm = (s) =>
   String(s || '')
@@ -58,7 +59,7 @@ export default function KanbanTarget({ store, note, newHint, onPick, onClose }) 
     <div className="kbt-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="kbt-win" role="dialog" aria-label="Para onde vai a nota?">
         <div className="kbt-head">
-          <span className="kbt-logo">▦</span>
+          <span className="kbt-logo"><ToolIcon id="K" size={15} /></span>
           <div className="kbt-titles">
             <strong>Para onde vai a nota?</strong>
             <small>“{note.title || 'Sem título'}”</small>
@@ -110,7 +111,7 @@ export default function KanbanTarget({ store, note, newHint, onPick, onClose }) 
           )}
           {shownBoards.map((b) => (
             <button key={b.id} type="button" className="kbt-item" onClick={() => onPick({ type: 'board', boardId: b.id })}>
-              <span className="kbt-ico">▦</span>
+              <span className="kbt-ico"><ToolIcon id="K" size={14} /></span>
               <span className="kbt-text">
                 <b>{b.title || 'Quadro'}</b>
                 <small>

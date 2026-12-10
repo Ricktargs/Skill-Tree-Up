@@ -285,8 +285,12 @@ const SOUNDS = {
     tone(c, { freq: 1400, to: 600, type: "sine", decay: 0.3, gain: 0.03 });
   },
   bite(c) {
-    tone(c, { freq: 1046.5, type: "triangle", decay: 0.08, gain: 0.1 });
-    tone(c, { freq: 1567.98, type: "triangle", start: 0.08, decay: 0.12, gain: 0.1 });
+    // alerta: "plim-plim-PLIM" subindo + estalo na água
+    noise(c, { type: "bandpass", freq: 900, decay: 0.08, gain: 0.12 });
+    tone(c, { freq: 1046.5, type: "square", decay: 0.07, gain: 0.07 });
+    tone(c, { freq: 1318.5, type: "square", start: 0.08, decay: 0.07, gain: 0.07 });
+    tone(c, { freq: 1568, type: "triangle", start: 0.16, decay: 0.28, gain: 0.2 });
+    tone(c, { freq: 2093, type: "sine", start: 0.16, decay: 0.32, gain: 0.1 });
   },
   reel(c) {
     for (let i = 0; i < 4; i++) tone(c, { freq: 1800, type: "square", start: i * 0.03, decay: 0.015, gain: 0.015 });

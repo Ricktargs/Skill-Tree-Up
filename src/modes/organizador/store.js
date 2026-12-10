@@ -15,6 +15,7 @@ import { setOrganizerRaw, useOrganizerExternalSync, useOrganizerRaw } from '../.
 import { bridgeActions, useAppData } from '../../shared/appBridge.js';
 import { normalizeMoney } from './money.js';
 import { isRecurringDueOn, parseDateKey, toDateKey } from '../../atualizacao2_0/TaskUpdate.js';
+import { gameNow } from '../../shared/gameDay.js';
 
 export const OG_KEY = 'orbe-organizador-v1';
 export const uid = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -58,7 +59,7 @@ export const FIXED_HABITS = [
 // Depois disso são hábitos normais: dá para excluir, virar sub-hábito etc.
 function withFixedHabits(raw) {
   if (Array.isArray(raw)) return raw.map(({ locked: _l, ...h }) => h);
-  const today = toDateKey(new Date());
+  const today = toDateKey(gameNow());
   return FIXED_HABITS.map((f) => ({ ...f, mode: 'days', days: ALL_DAYS, created: today, log: {} }));
 }
 
@@ -94,7 +95,8 @@ export function useOrganizer(pid) {
 }
 
 // ---------- datas ----------
-export const todayKey = () => toDateKey(new Date());
+// dia do ORBE-G: vira às 04:00
+export const todayKey = () => toDateKey(gameNow());
 export const addDays = (dk, n) => {
   const d = parseDateKey(dk);
   return toDateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));

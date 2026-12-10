@@ -10,6 +10,7 @@
 ========================================================= */
 import { loadJSON, saveJSON } from "./storage";
 import { rainIntervals } from "./weather.js";
+import { gameNow } from '../../../shared/gameDay.js';
 
 const KEY = "eu-sou-arvore-canteiro";
 export const BED_COLS = 4;
@@ -408,9 +409,9 @@ export function fromChest(g, id, n = 1) {
 }
 
 /* ---------------- mina ---------------- */
-/** Dia de hoje (como as missões: vira à meia-noite). */
+/** Dia de hoje (como as missões: vira às 04:00). */
 export const todayKey = (now = Date.now()) => {
-  const d = new Date(now);
+  const d = gameNow(now);
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 };
 const hash = (str) => {

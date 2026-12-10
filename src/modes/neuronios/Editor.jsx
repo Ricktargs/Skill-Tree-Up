@@ -1,9 +1,11 @@
+import { createPortal } from 'react-dom';
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getMediaUrl, putMedia } from '../../shared/mediaStore.js';
 // Estúdio de imagem (cortar, girar, grifar, texto…): só carrega quando é aberto
 const ImageStudio = lazy(() => import('./ImageStudio.jsx'));
 import { ask } from '../../shared/Dialog.jsx';
 import SkillLink from '../../shared/SkillLink.jsx';
+import ToolIcon from '../../shared/ToolIcon.jsx';
 import { sfx } from '../arvore/lib/sound.js';
 import { cleanHtml, escapeHtml, linksIn, noteLinks, normalizeTag, pagelinkHtml, pagesIn, plainText, tagColor, wikilinkHtml } from './store.js';
 import LinkPicker from './LinkPicker.jsx';
@@ -218,6 +220,39 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
     if (blocked) await askUnlock(blocked, blocked === note || blocked.encOnly ? 'a nota' : blocked.cards ? 'o quadro' : 'a pasta', 'nr');
   };
   const paneRef = useRef(null);
+  // 🪟 arrastar uma aba para FORA da janela: ela vira uma janela própria
+  // (dá para ter 2, 3… neurônios abertos lado a lado). Soltar dentro = só um clique.
+  const [ghost, setGhost] = useState(null); // { id, title, x, y, out }
+  const startTabDrag = (e, id, title) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.stopPropagation(); // não arrasta a janela inteira
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    let moved = false;
+    const outside = (x, y) => {
+      const r = paneRef.current && paneRef.current.getBoundingClientRect();
+      return !r || x < r.left - 12 || x > r.right + 12 || y < r.top - 12 || y > r.bottom + 12;
+    };
+    const move = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return;
+      moved = true;
+      setGhost({ id, title, x: ev.clientX, y: ev.clientY, out: outside(ev.clientX, ev.clientY) });
+    };
+    const up = (ev) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      setGhost(null);
+      if (!moved) return onActivate(id);
+      if (outside(ev.clientX, ev.clientY)) {
+        sfx.play('open');
+        openNoteWindow(id, { x: ev.clientX, y: ev.clientY });
+        onCloseTab(id);
+      }
+      return undefined;
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
 
   return (
     <section ref={paneRef} className={`nr-editor-pane ${fw && fw.floating ? 'fw-floating' : ''}`} style={fw ? fw.style : undefined}>
@@ -247,10 +282,10 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
               key={id}
               role="tab"
               aria-selected={id === activeId}
-              className={`nr-tab ${id === activeId ? 'active' : ''}`}
-              onClick={() => onActivate(id)}
+              className={`nr-tab ${id === activeId ? 'active' : ''} ${ghost && ghost.id === id ? 'dragging' : ''}`}
+              onPointerDown={(e) => startTabDrag(e, id, n.title || 'Sem título')}
               onAuxClick={(e) => e.button === 1 && onCloseTab(id)}
-              title={noteLockerAll(n, lockCtx) ? 'Bloqueada' : n.title}
+              title={noteLockerAll(n, lockCtx) ? 'Bloqueada' : `${n.title} · arraste para fora para abrir numa janela própria`}
             >
               <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />
               <span>{noteLockerAll(n, lockCtx) ? '🔒 Bloqueada' : n.title || 'Sem título'}</span>
@@ -288,6 +323,13 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
       ) : (
         <div className="empty nr-empty">Clique num neurônio do mapa para abrir aqui.</div>
       )}
+      {ghost &&
+        createPortal(
+          <div className={`nr-tab-ghost ${ghost.out ? 'out' : ''}`} style={{ left: ghost.x, top: ghost.y }}>
+            {ghost.out ? '🪟 Soltar: abre numa janela própria' : `↔ ${ghost.title}`}
+          </div>,
+          document.body
+        )}
     </section>
   );
 }
@@ -1486,6 +1528,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
         </div>
       )}
       <div className="nr-note-head">
+        <div className="nr-icon-line">
         {!page && (
           <button
             type="button"
@@ -1511,6 +1554,26 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
         >
           <NoteIcon note={doc} fallback={page ? '📄' : '☺'} />
         </button>
+        {!page && (
+          <button
+            type="button"
+            className="nr-del-ghost"
+            onClick={async () => {
+              const ok = await ask({
+                title: 'Excluir este neurônio?',
+                message: `“${note.title || 'Sem título'}” será apagado. As ligações para ele ficam marcadas como quebradas.`,
+                yes: 'Excluir',
+                danger: true
+              });
+              if (ok) onDelete(note);
+            }}
+            title="Excluir"
+            aria-label="Excluir"
+          >
+            <ToolIcon id="trash" size={15} />
+          </button>
+        )}
+        </div>
         <input
           ref={titleRef}
           className="title-input nr-title"
@@ -1533,31 +1596,15 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             }
           }}
         />
-        {!page && (
-        <div className="nr-note-actions">
-          <button
-            type="button"
-            className="tool danger"
-            onClick={async () => {
-              const ok = await ask({
-                title: 'Excluir este neurônio?',
-                message: `“${note.title || 'Sem título'}” será apagado. As ligações para ele ficam marcadas como quebradas.`,
-                yes: 'Excluir',
-                danger: true
-              });
-              if (ok) onDelete(note);
-            }}
-            title="Excluir neurônio"
-          >
-            🗑
-          </button>
-        </div>
-        )}
       </div>
 
-      {/* Tags (nota ou página) */}
-      {(
-      <div className="nr-tags-row">
+      {/* Propriedades (estilo Notion): Tags · Habilidade · Ligações, uma por linha */}
+      <div className="nr-props">
+      <div className="nr-prop">
+        <span className="nr-prop-k">
+          <ToolIcon id="tag" size={14} stroke={2} /> Tags
+        </span>
+      <div className="nr-prop-v nr-tags-line">
         {(doc.tags || []).map((t) => (
           <span key={t} className="nr-tag" style={{ '--tag': tagColor(t) }}>
             <button
@@ -1601,14 +1648,28 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             <option key={t} value={t} />
           ))}
         </datalist>
-        {/* Ligação com uma habilidade, ao lado das tags */}
+      </div>
+      </div>
+      <div className="nr-prop">
+        <span className="nr-prop-k">
+          <ToolIcon id="sword" size={14} stroke={2} /> Habilidade
+        </span>
+        <div className="nr-prop-v">
         <SkillLink
+          compact
           value={doc.skillId || null}
           onChange={(skillId) => {
             sfx.play(skillId ? 'branch' : 'tick');
             update({ skillId: skillId || null });
           }}
         />
+        </div>
+      </div>
+      <div className="nr-prop">
+        <span className="nr-prop-k">
+          <ToolIcon id="link" size={14} stroke={2} /> Ligações
+        </span>
+        <div className="nr-prop-v">
         {/* Ligações com qualquer nota ou neurônio (o mesmo que [[ ]]) */}
         <LinkPicker
           notes={store.notes}
@@ -1619,8 +1680,9 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
           onToggle={toggleLink}
           onCreate={(title) => toggleLink(store.addNote({ title, tags: [] }))}
         />
+        </div>
       </div>
-      )}
+      </div>
 
       {/* Barra de formatação */}
       <div className={`editor-wrap nr-editor-wrap ${toolbarHidden ? 'nr-bar-hidden' : ''}`}>

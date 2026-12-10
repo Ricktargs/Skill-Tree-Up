@@ -14,6 +14,43 @@ import { loadGarden } from '../arvore/lib/garden.js';
 import { sfx } from '../arvore/lib/sound.js';
 import { CertPreview, certContext, downloadCert } from '../../certificados/CertificateEditor.jsx';
 import '../../certificados/certificate.css';
+import { readProfileValue } from '../../atualizacao2_0/ProfileStorage.js';
+import { getActiveProfileId } from '../../shared/activeProfile.js';
+import { gameNow } from '../../shared/gameDay.js';
+import { OG_KEY, normalize } from '../organizador/store.js';
+import { habitDone } from '../organizador/habits.js';
+import { readEspelho } from '../../espelho/espelho.js';
+import { peekNeuronios } from '../neuronios/store.js';
+import { moodByDay } from '../../atualizacao2_0/moodLog.js';
+import MoodIcon from '../../shared/MoodIcon.jsx';
+
+// Números das partes novas, por dia: hábitos feitos, reflexões do Espelho e ideias (💭)
+function extraDays() {
+  const out = {};
+  const add = (k, f) => {
+    const o = (out[k] = out[k] || {});
+    o[f] = (o[f] || 0) + 1;
+  };
+  try {
+    const og = normalize(readProfileValue(OG_KEY, getActiveProfileId(), null));
+    (og.habits || [])
+      .filter((h) => !h.parentId)
+      .forEach((h) => Object.keys(h.log || {}).forEach((dk) => habitDone(h, dk) && add(dk, 'habits')));
+  } catch {
+    /* sem hábitos */
+  }
+  try {
+    Object.keys(readEspelho().days || {}).forEach((dk) => add(dk, 'reflex'));
+  } catch {
+    /* sem Espelho */
+  }
+  try {
+    (peekNeuronios().notes || []).filter((n) => n.thought && n.createdAt).forEach((n) => add(dayKey(gameNow(n.createdAt)), 'ideas'));
+  } catch {
+    /* sem notas */
+  }
+  return out;
+}
 
 const fmtMin = (m) => {
   const h = Math.floor(m / 60);
@@ -319,7 +356,14 @@ function Estatisticas() {
   const energy = useEnergy();
   const life = useMemo(() => lifetime(), [tick]);
   const g = useMemo(() => loadGarden(), [tick]);
-  const days = life.days;
+  // junta as partes novas (hábitos, Espelho, ideias) aos números de cada dia
+  const days = useMemo(() => {
+    const ex = extraDays();
+    const d = { ...life.days };
+    Object.entries(ex).forEach(([k, v]) => (d[k] = { ...(d[k] || {}), ...v }));
+    return d;
+  }, [life]);
+  const moods = useMemo(() => moodByDay(), [tick]);
   // "Tudo": do primeiro dia com algo registrado até hoje
   const firstKey = Object.keys(days).sort()[0];
   const allN = firstKey ? Math.max(7, Math.round((Date.now() - new Date(`${firstKey}T12:00:00`)) / 86400000) + 1) : 7;
@@ -333,8 +377,19 @@ function Estatisticas() {
     ['levels', '⬆️', 'Níveis', fmtNum],
     ['flash', '🎴', 'Flashcards', fmtNum],
     ['xp', '✨', 'XP ganho', fmtNum],
-    ['diamonds', '💎', 'Diamantes', fmtNum]
+    ['diamonds', '💎', 'Diamantes', fmtNum],
+    ['games', '🎮', 'Partidas', fmtNum],
+    ['habits', '📝', 'Hábitos feitos', fmtNum],
+    ['reflex', '🪞', 'Reflexões', fmtNum],
+    ['ideas', '💭', 'Ideias anotadas', fmtNum]
   ];
+  // humor mais comum no período (o "humor do dia" de cada dia)
+  const moodCount = new Map();
+  list.forEach((d) => {
+    const m = moods[dayKey(d)];
+    if (m) moodCount.set(m.e, { n: ((moodCount.get(m.e) || {}).n || 0) + 1, name: m.name });
+  });
+  const topMood = [...moodCount.entries()].sort((a, b) => b[1].n - a[1].n)[0];
   // XP por categoria no período
   const cats = {};
   list.forEach((d) => {
@@ -385,6 +440,11 @@ function Estatisticas() {
             </div>
           );
         })}
+        <div className="pg-kpi">
+          <small>😊 Humor mais comum</small>
+          <b>{topMood ? <MoodIcon value={topMood[0]} /> : '—'}</b>
+          <span className="pg-delta">{topMood ? `${topMood[1].name || ''} · ${topMood[1].n} ${topMood[1].n === 1 ? 'dia' : 'dias'}` : 'marque no balão do herói'}</span>
+        </div>
         <div className="pg-kpi streak">
           <small>🔥 Sequência</small>
           <b>

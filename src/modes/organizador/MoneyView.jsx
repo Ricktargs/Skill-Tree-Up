@@ -15,6 +15,7 @@ import { ask, askText } from '../../shared/Dialog.jsx';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import Pop from './Pop.jsx';
 import { BankLogo, BankLogoPicker } from './BankLogo.jsx';
+import PiggyArt from './PiggyArt.jsx';
 import { COLORS, todayKey, uid } from './store.js';
 import { cardUsedRaw, debtsOn, installmentTxs, splitAmount, shiftMonths, adjustPix, availableOf, piggyBalance, pixUntil, piggyMoves, cardInvoices, chipBg, balanceOf, billActive, billDue, billPaidTx, cardOf, cardUsed, centsToInput, csvOfMonth, decodeSource, encodeSource, fmtBRL, inMonth, invoiceClose, invoiceDue, invoiceItems, invoiceOf, invoicePaid, invoiceTotal, invoicesDueIn, isCreditTx, monthTotals, parseMoney, spendByCat, totalBalance } from './money.js';
 
@@ -80,7 +81,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return money.txs
-      .filter((t) => inMonth(t.date, ym))
+      .filter((t) => inMonth(t.date, ym) && t.type !== 'piggy')
       .filter((t) => !fCat || t.catId === fCat)
       .filter((t) => !fAcc || t.accountId === fAcc || t.toAccountId === fAcc)
       .filter((t) => !s || `${t.note || ''} ${(catOf(t.catId) || {}).name || ''}`.toLowerCase().includes(s))
@@ -130,7 +131,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
             {debt > 0 && <em>{fmtBRL(debt)}</em>}
           </button>
           <button type="button" role="tab" aria-selected={sub === 'bancos'} className={sub === 'bancos' ? 'on' : ''} onClick={() => setSub('bancos')}>
-            🏦 Bancos
+            🏦 Bancos e Cofrinhos
           </button>
           <button type="button" role="tab" aria-selected={sub === 'calendario'} className={sub === 'calendario' ? 'on' : ''} onClick={() => setSub('calendario')}>
             📆 Calendário
@@ -230,7 +231,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
                       </button>
                     ) :
                     <button key={t.id} type="button" className={`og-tx ${t.type}`} style={{ '--c': t.type === 'move' || t.type === 'cardpay' ? (card ? card.color : '#868e96') : c ? c.color : '#868e96' }} onClick={(e) => setPop({ kind: 'tx', anchor: anchorOf(e), tx: t })}>
-                      <span className="og-tx-ico">{t.type === 'move' ? '⇄' : t.type === 'cardpay' ? '💳' : c ? c.emoji : '•'}</span>
+                      <span className="og-tx-ico">{t.type === 'move' ? '⇄' : t.type === 'cardpay' ? '💳' : t.emoji || (c ? c.emoji : '•')}</span>
                       <span className="og-tx-txt">
                         <b>{t.adj ? '✎ Ajuste de saldo' : t.note || (t.type === 'move' ? 'Transferência' : t.type === 'cardpay' ? 'Pagamento de fatura' : c ? c.name : 'Sem categoria')}</b>
                         <small>
@@ -444,7 +445,7 @@ function payInvoice(setMoney, money, card, inv, amount, today) {
 function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
   const card = cardOf(money, cardId);
   const [adding, setAdding] = useState(false);
-  const [nf, setNf] = useState({ note: '', amt: '', catId: 'm_compras', parts: 1, perPart: false });
+  const [nf, setNf] = useState({ note: '', amt: '', catId: 'm_compras', parts: 1, perPart: false, emoji: '', rec: false });
   const [editId, setEditId] = useState(null);
   const [ef, setEf] = useState({ note: '', amt: '' });
   if (!card) return null;
@@ -458,11 +459,20 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
   const addHere = () => {
     const c = parseMoney(nf.amt) || 0;
     if (c <= 0) return;
+    // 🔁 recorrente: entra nesta fatura e em todas as próximas, sozinho
+    if (nf.rec) {
+      const r = { id: uid('rec'), note: nf.note.trim(), emoji: nf.emoji || '', amount: c, catId: nf.catId, from: inv, skip: [] };
+      setMoney((m) => ({ ...m, cards: m.cards.map((cd) => (cd.id === card.id ? { ...cd, recurring: [...(cd.recurring || []), r] } : cd)) }));
+      setNf({ note: '', amt: '', catId: nf.catId, parts: 1, perPart: nf.perPart, emoji: '', rec: false });
+      setAdding(false);
+      flash(`🔁 “${r.note || 'Gasto'}” vai entrar sozinho em toda fatura do ${card.name}.`);
+      return;
+    }
     // dia do fechamento desta fatura: a compra cai nela
-    const base = { id: uid('t'), type: 'out', amount: c, note: nf.note.trim(), catId: nf.catId, accountId: card.accountId, cardId: card.id, date: invoiceClose(card, inv), at: Date.now() };
+    const base = { id: uid('t'), type: 'out', amount: c, note: nf.note.trim(), ...(nf.emoji ? { emoji: nf.emoji } : {}), catId: nf.catId, accountId: card.accountId, cardId: card.id, date: invoiceClose(card, inv), at: Date.now() };
     const add = nf.parts > 1 ? installmentTxs(base, nf.parts, { perPart: nf.perPart }) : [base];
     setMoney((m) => ({ ...m, txs: [...m.txs, ...add] }));
-    setNf({ note: '', amt: '', catId: nf.catId, parts: 1, perPart: nf.perPart });
+    setNf({ note: '', amt: '', catId: nf.catId, parts: 1, perPart: nf.perPart, emoji: '', rec: false });
     setAdding(false);
     flash(nf.parts > 1 ? `Parcelado em ${nf.parts}x a partir desta fatura.` : 'Gasto adicionado nesta fatura.');
   };
@@ -573,12 +583,17 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
             );
           return (
             <li key={t.id}>
-              <span>{c ? c.emoji : '•'}</span>
+              <EmojiTableButton
+                className="og-inv-emo"
+                label={<span>{t.emoji || (c ? c.emoji : '•')}</span>}
+                onPick={(v) => setMoney((m) => ({ ...m, txs: m.txs.map((x) => (x.id === t.id ? { ...x, emoji: v } : x)), cards: t.recId ? m.cards.map((cd) => (cd.id === t.cardId ? { ...cd, recurring: (cd.recurring || []).map((r) => (r.id === t.recId ? { ...r, emoji: v } : r)) } : cd)) : m.cards }))}
+              />
               <button type="button" className="og-inv-desc" onClick={() => (setEditId(t.id), setEf({ note: t.note || '', amt: centsToInput(t.amount) }))} title="Clique para editar">
                 {t.note || (c ? c.name : 'Compra')}
                 <small>
                   {parseDateKey(t.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
                   {t.inst ? ` · parcela ${t.inst.i}/${t.inst.n}` : ''}
+                  {t.recId ? ' · 🔁 todo mês' : ''}
                 </small>
               </button>
               <b>{fmtBRL(t.amount)}</b>
@@ -589,7 +604,18 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
                 <button type="button" onClick={() => moveTx(t, 1)} title="Mandar para a próxima fatura">
                   ›
                 </button>
-                <button type="button" className="og-x" onClick={() => setMoney((m) => ({ ...m, txs: m.txs.filter((x) => x.id !== t.id) }))} title="Excluir">
+                <button
+                  type="button"
+                  className="og-x"
+                  onClick={() =>
+                    setMoney((m) => ({
+                      ...m,
+                      txs: m.txs.filter((x) => x.id !== t.id),
+                      cards: t.recId ? m.cards.map((cd) => (cd.id === t.cardId ? { ...cd, recurring: (cd.recurring || []).map((r) => (r.id === t.recId ? { ...r, skip: [...(r.skip || []), t.recInv] } : r)) } : cd)) : m.cards
+                    }))
+                  }
+                  title={t.recId ? 'Excluir só deste mês (o gasto recorrente continua nos próximos)' : 'Excluir'}
+                >
                   ✕
                 </button>
               </span>
@@ -597,10 +623,43 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
           );
         })}
       </ul>
+      {(card.recurring || []).length > 0 && (
+        <div className="og-inv-recs">
+          <span className="og-lbl">🔁 Recorrentes deste cartão</span>
+          {(card.recurring || []).map((r) => {
+            const c = money.cats.find((v) => v.id === r.catId);
+            return (
+              <div key={r.id} className="og-inv-recrow">
+                <span>{r.emoji || (c ? c.emoji : '🔁')}</span>
+                <b>{r.note || (c ? c.name : 'Gasto')}</b>
+                <small>desde {cap(parseDateKey(`${r.from}-01`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }))}</small>
+                <em>{fmtBRL(r.amount)}/mês</em>
+                <button
+                  type="button"
+                  className="og-x"
+                  title="Parar de repetir (os meses que já entraram continuam)"
+                  onClick={async () => {
+                    if (!(await ask({ title: `Parar “${r.note || 'gasto'}”?`, message: 'Ele não entra mais nas próximas faturas. Os meses que já entraram continuam.', yes: 'Parar' }))) return;
+                    setMoney((m) => ({ ...m, cards: m.cards.map((cd) => (cd.id === card.id ? { ...cd, recurring: (cd.recurring || []).filter((x) => x.id !== r.id) } : cd)) }));
+                    flash(`“${r.note || 'Gasto'}” não vai mais repetir.`);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {adding ? (
         <div className="og-inv-add">
           <span className="og-lbl">Novo gasto nesta fatura ({cap(parseDateKey(`${inv}-01`).toLocaleDateString('pt-BR', { month: 'long' }))})</span>
           <div className="og-row">
+            <EmojiTableButton
+              className="og-inv-emo pick"
+              label={<span>{nf.emoji || (money.cats.find((c) => c.id === nf.catId) || {}).emoji || '🙂'}</span>}
+              onPick={(v) => setNf((x) => ({ ...x, emoji: v }))}
+            />
             <input value={nf.note} onChange={(e) => setNf((x) => ({ ...x, note: e.target.value }))} placeholder="Com o quê?" autoFocus style={{ flex: 1 }} />
             <input inputMode="decimal" value={nf.amt} onChange={(e) => setNf((x) => ({ ...x, amt: e.target.value }))} placeholder={nf.parts > 1 && nf.perPart ? 'cada parcela' : 'valor total'} style={{ width: 110 }} onKeyDown={(e) => e.key === 'Enter' && addHere()} />
           </div>
@@ -614,15 +673,22 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
                   </option>
                 ))}
             </select>
-            <select value={nf.parts} onChange={(e) => setNf((x) => ({ ...x, parts: Number(e.target.value) }))} title="Parcelas">
+            {!nf.rec && <select value={nf.parts} onChange={(e) => setNf((x) => ({ ...x, parts: Number(e.target.value) }))} title="Parcelas">
               {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
                   {n === 1 ? 'À vista' : `${n}x`}
                 </option>
               ))}
-            </select>
+            </select>}
           </div>
-          <PartsPreview cents={parseMoney(nf.amt) || 0} parts={nf.parts} perPart={nf.perPart} onPerPart={(v) => setNf((x) => ({ ...x, perPart: v }))} firstYm={inv} />
+          <label className="og-inv-rec">
+            <input type="checkbox" checked={nf.rec} onChange={(e) => setNf((x) => ({ ...x, rec: e.target.checked, parts: 1 }))} />
+            <span>
+              <b>🔁 Gasto recorrente</b>
+              <small>Entra sozinho nesta fatura e em todas as próximas (assinaturas, academia…)</small>
+            </span>
+          </label>
+          {!nf.rec && <PartsPreview cents={parseMoney(nf.amt) || 0} parts={nf.parts} perPart={nf.perPart} onPerPart={(v) => setNf((x) => ({ ...x, perPart: v }))} firstYm={inv} />}
           <div className="og-actions">
             <span className="og-gap" />
             <button type="button" onClick={() => setAdding(false)}>
@@ -761,36 +827,11 @@ function BanksStrip({ money, setMoney, setPop, today }) {
             </div>
             {(() => {
               const saved = piggyBalance(money, acc.id);
-              const piggies = acc.piggies || [];
               return (
                 <>
-                  {/* Pix = dinheiro solto (igual ao app do banco); o cofrinho fica à parte */}
+                  {/* Pix = dinheiro solto (igual ao app do banco); o cofrinho fica só em “Bancos e Cofrinhos” */}
                   <small className="og-bank-lbl">Saldo atual (Pix / conta)</small>
                   <BalanceEdit value={v - saved} onSave={(c) => setMoney((m) => adjustPix(m, acc.id, c, today))} />
-                  <button type="button" className={`og-bank-piggy ${piggies.length ? '' : 'empty'}`} onClick={(e) => setPop({ kind: 'piggy', anchor: a(e), accId: acc.id })} title="Cofrinho: dinheiro guardado neste banco">
-                    <span className="og-piggy-head">
-                      <span>🐷 Cofrinho</span>
-                      <b>{fmtBRL(saved)}</b>
-                    </span>
-                    {piggies.slice(0, 3).map((pg) => {
-                      const pv = piggyBalance(money, acc.id, pg.id);
-                      return (
-                        <span key={pg.id} className="og-piggy-mini" style={{ '--pc': pg.color || '#e64980' }}>
-                          <span>
-                            {pg.emoji || '🐷'} {pg.name}
-                          </span>
-                          <small>{fmtBRL(pv)}</small>
-                          {pg.target > 0 && (
-                            <i>
-                              <em style={{ width: `${Math.min(100, (pv / pg.target) * 100)}%` }} />
-                            </i>
-                          )}
-                        </span>
-                      );
-                    })}
-                    {piggies.length > 3 && <small className="og-piggy-more">+{piggies.length - 3} cofrinhos</small>}
-                    {!piggies.length && <small className="og-piggy-more">Guarde dinheiro separado do Pix</small>}
-                  </button>
                 </>
               );
             })()}
@@ -2257,6 +2298,15 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
     const shown = events.filter(FILTERS[filter] || FILTERS.all);
     return (
       <div key={pg.id} className={`og-piggy-row ${depth ? 'sub' : ''} ${isOpen ? 'open' : ''}`} style={{ '--pc': pg.color || '#e64980' }}>
+        {!depth && (
+          <div className="og-piggy-hero" title={pg.target ? `${pct}% da meta` : 'Sem meta: defina uma no ✎ para ver o porquinho enchendo'}>
+            <PiggyArt pct={pg.target ? tv / pg.target : tv > 0 ? 0.12 : 0} color={pg.color || '#e64980'} size={92} label={pg.target > 0} />
+            <span>
+              <b>{fmtBRL(tv)}</b>
+              <small>{pg.target ? `meta ${fmtBRL(pg.target)} · faltam ${fmtBRL(Math.max(0, pg.target - tv))}` : 'sem meta'}</small>
+            </span>
+          </div>
+        )}
         <div className="og-piggy-top">
           <EmojiTableButton className="og-piggy-emo" label={<span>{pg.emoji || '🐷'}</span>} onPick={(v) => v !== pg.emoji && setPiggies((l) => l.map((x) => (x.id === pg.id ? { ...withLog(x, `Trocou o emoji: ${pg.emoji || '🐷'} → ${v}`), emoji: v } : x)))} />
           <button type="button" className="og-piggy-name" onClick={() => setOpen(isOpen ? null : pg.id)} title={isOpen ? 'Fechar detalhes' : 'Ver dinheiro, meta e movimentação'}>
@@ -2567,7 +2617,7 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
 
         <div className="og-bank-page-grid">
           <section className="og-bank-box og-bank-box-pig">
-            <h4>🐷 Cofrinho</h4>
+            <h4>🐷 Cofrinhos</h4>
             <PiggyPanel money={money} setMoney={setMoney} accId={acc.id} flash={flash} />
           </section>
 

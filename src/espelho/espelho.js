@@ -13,6 +13,7 @@ import { getDueInfo, isTaskDone, isRecurringDueOn } from '../atualizacao2_0/Task
 import { OG_KEY, normalize } from '../modes/organizador/store.js';
 import { habitDone, isFrozen, plannedOn } from '../modes/organizador/habits.js';
 import { peekNeuronios } from '../modes/neuronios/store.js';
+import { gameNow } from '../shared/gameDay.js';
 
 export const ESPELHO_KEY = 'orbe-espelho-v1';
 export const REFLEXAO_TAG = 'reflexão';
@@ -50,7 +51,7 @@ export const answeredToday = () => Boolean(readEspelho().days[dayKey()]);
 /** Sequência de dias seguidos com reflexão (hoje conta se já respondeu). */
 export function espelhoStreak(days = readEspelho().days) {
   let n = 0;
-  const d = new Date();
+  const d = gameNow();
   if (!days[dayKey(d)]) d.setDate(d.getDate() - 1);
   while (days[dayKey(d)]) {
     n += 1;

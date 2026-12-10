@@ -35,6 +35,7 @@ import MoneyView from './MoneyView.jsx';
 import StoreView from './StoreView.jsx';
 import Planilhas from '../planilha/Planilhas.jsx';
 import { COLORS, DEFAULT_PREFS, MONTHS, WD_SHORT, addDays, addMonths, startOfWeek, todayKey, uid, useOrganizer, useTaskLists } from './store.js';
+import ToolIcon from '../../shared/ToolIcon.jsx';
 
 const TABS = [
   ['week', '📅', 'Semana'],
@@ -69,6 +70,12 @@ export default function Organizador() {
   const [data, update] = useOrganizer(pid);
   const tasks = useTaskLists(pid);
   const [tab, setTabRaw] = useState(readTab);
+  // botão H (Hábitos) com o Organizador já aberto: troca de aba
+  useEffect(() => {
+    const on = (e) => e.detail && e.detail.tab && setTabRaw(e.detail.tab);
+    window.addEventListener('og-set-tab', on);
+    return () => window.removeEventListener('og-set-tab', on);
+  }, []);
   const setTab = (t) => {
     sfx.play('tick');
     setTabRaw(t);
@@ -261,7 +268,7 @@ export default function Organizador() {
           changeView(view === 'full' ? win.lastWin.current : 'full');
         }}
       >
-        <span className="og-logo">O</span>
+        <span className="og-logo"><ToolIcon id="O" size={16} /></span>
         <h1>Organizador</h1>
         <nav className="og-tabs" role="tablist">
           {TABS.map(([k, ico, name]) => (
