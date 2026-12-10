@@ -69,7 +69,7 @@ export function ImageViewer({ src, alt = '', onClose }) {
 }
 
 /** Menu do botão direito em cima da foto. */
-export function ImageMenu({ x, y, src, onView, onClose }) {
+export function ImageMenu({ x, y, src, onView, onClose, onCover, onIcon }) {
   const ref = useRef(null);
   const [msg, setMsg] = useState('');
   useEffect(() => {
@@ -100,10 +100,20 @@ export function ImageMenu({ x, y, src, onView, onClose }) {
     }
   };
   return createPortal(
-    <div ref={ref} className="iv-menu" style={{ left: Math.min(x, window.innerWidth - 200), top: Math.min(y, window.innerHeight - 110) }} role="menu">
+    <div ref={ref} className="iv-menu" style={{ left: Math.min(x, window.innerWidth - 200), top: Math.min(y, window.innerHeight - 190) }} role="menu">
       <button type="button" onClick={copy}>
         📋 Copiar imagem
       </button>
+      {onCover && (
+        <button type="button" onClick={() => (onClose(), onCover(src))}>
+          🖼 Colocar como capa
+        </button>
+      )}
+      {onIcon && (
+        <button type="button" onClick={() => (onClose(), onIcon(src))}>
+          ◉ Colocar como ícone
+        </button>
+      )}
       <button
         type="button"
         onClick={() => {

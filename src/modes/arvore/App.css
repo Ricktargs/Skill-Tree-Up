@@ -1,15 +1,22 @@
 /* Copiado de "Eu Sou Árvore" — estilos isolados dentro de .arvore-root */
-.arvore-root {
 
-  /* --- Neutraliza estilos globais do SkillTree que vazariam aqui dentro --- */
-  & *,
-  & *::before,
-  & *::after {
-    margin: revert;
-    padding: revert;
-    border: revert;
-    outline: revert;
-  }
+/* --- Neutraliza estilos globais do SkillTree que vazariam aqui dentro ---
+   Com :where() + :not(_) esta regra tem a força de um elemento (0,0,1):
+   ainda vence regras genéricas (button, h1…) que vazariam, mas o estilo de cada botão/campo
+   (Kanban, notas, neurônios…) sempre ganha, em qualquer ordem de carregamento.
+   (Antes tinha a mesma força de uma classe; no app empacotado este arquivo
+   carregava depois do Kanban e devolvia a borda padrão do navegador:
+   contornos brancos grossos nos botões.) */
+:where(.arvore-root) *:not(_),
+:where(.arvore-root) *:not(_)::before,
+:where(.arvore-root) *:not(_)::after {
+  margin: revert;
+  padding: revert;
+  border: revert;
+  outline: revert;
+}
+
+.arvore-root {
   & .icon-button {
     width: auto;
     color: inherit;

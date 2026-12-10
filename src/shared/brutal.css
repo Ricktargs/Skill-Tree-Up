@@ -92,10 +92,10 @@ html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool
 html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-planilha { background: var(--br-pink) !important; }
 html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-kanban { background: var(--br-violet) !important; }
 html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-quadro { background: var(--br-cyan) !important; }
-/* do outro lado: 🎮 Videogame, 🏆 Conquistas e 📈 Estatísticas na MESMA ordem de cores (1ª, 2ª, 3ª) */
-html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-videogame { background: var(--br-pink) !important; }
+/* do outro lado: 🎮 Videogame, 🏆 Conquistas e 📈 Estatísticas em ESPELHO (3ª, 2ª, 1ª): 1-2-3 [modos] 3-2-1 */
+html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-videogame { background: var(--br-cyan) !important; }
 html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-conquistas { background: var(--br-violet) !important; }
-html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-estatisticas { background: var(--br-cyan) !important; }
+html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-estatisticas { background: var(--br-pink) !important; }
 html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--br-ink) !important; }
 html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.active { box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.45) !important; transform: translate(1px, 1px); }
 html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool svg { width: 16px; height: 16px; }
@@ -133,6 +133,6 @@ html[data-ui-brutal='true'][data-ui-dark='false'] :is(#root, body):not(#__b) .mo
 html[data-ui-brutal='true'][data-ui-dark='false'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-kanban { background: color-mix(in srgb, var(--br-violet) 38%, #fff) !important; }
 html[data-ui-brutal='true'][data-ui-dark='false'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-quadro { background: color-mix(in srgb, var(--br-cyan) 38%, #fff) !important; }
 html[data-ui-brutal='true'][data-ui-dark='false'] :is(#root, body):not(#__b) .top-icon-button:hover { background: color-mix(in srgb, var(--br-violet) 35%, #fff) !important; }
-html[data-ui-brutal='true'][data-ui-dark='false'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-videogame { background: color-mix(in srgb, var(--br-pink) 38%, #fff) !important; }
+html[data-ui-brutal='true'][data-ui-dark='false'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-videogame { background: color-mix(in srgb, var(--br-cyan) 38%, #fff) !important; }
 html[data-ui-brutal='true'][data-ui-dark='false'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-conquistas { background: color-mix(in srgb, var(--br-violet) 38%, #fff) !important; }
-html[data-ui-brutal='true'][data-ui-dark='false'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-estatisticas { background: color-mix(in srgb, var(--br-cyan) 38%, #fff) !important; }
+html[data-ui-brutal='true'][data-ui-dark='false'] :is(#root, body):not(#__b) .mode-switcher .mode-tool.mode-estatisticas { background: color-mix(in srgb, var(--br-pink) 38%, #fff) !important; }

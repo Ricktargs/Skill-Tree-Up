@@ -22,6 +22,13 @@ import { PresetEditor, createFromPreset, emptyPreset } from './Presets.jsx';
 import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLocker, relockId, relockScope, unlockId, useLocks } from '../../shared/locks.js';
 import ToolIcon from '../../shared/ToolIcon.jsx';
 
+// capa do grupo (coluna): faixa de imagem no topo
+function GroupCover({ id }) {
+  const url = useMediaUrl(id);
+  if (!url) return null;
+  return <div className="kb-group-cover" style={{ backgroundImage: `url("${url}")` }} />;
+}
+
 // =========================================================
 // KANBAN (K) — quadros no estilo do Notion, feitos das suas notas
 // Cada quadro tem grupos (colunas coloridas) e cartões. Cartão = nota:
@@ -651,6 +658,21 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
     coverFor.current = { id: noteId, field };
     fileRef.current?.click();
   };
+  // capa do GRUPO (faixa de imagem no topo da coluna)
+  const pickGroupCover = (groupId) => {
+    coverFor.current = { group: groupId, field: 'cover' };
+    fileRef.current?.click();
+  };
+  const setGroupCover = async (groupId, file) => {
+    try {
+      const id = await putMedia(await shrinkImage(file, 900));
+      updateGroup(groupId, { cover: id });
+      sfx.play('grow');
+    } catch {
+      /* sem armazenamento de imagens */
+    }
+  };
+  const [groupIconPick, setGroupIconPick] = useState(null); // { id, x, y }
 
   // ---------- Grupos ----------
   const addGroup = () => {
@@ -1153,7 +1175,9 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                 style={{ '--kb': g.color }}
                 {...columnDrop(g.id)}
               >
+                {g.cover && <GroupCover id={g.cover} />}
                 <div className="kb-col-head" {...groupDrag(g.id)}>
+                  {(g.emoji || g.icon) && <span className="kb-group-icon">{g.icon ? <img src={g.icon} alt="" draggable={false} /> : g.emoji}</span>}
                   {renamingGroup && renamingGroup.id === g.id ? (
                     <input
                       className="kb-group-input"
@@ -1210,7 +1234,8 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
         hidden
         onChange={(e) => {
           const file = e.target.files && e.target.files[0];
-          if (file && coverFor.current) setCover(coverFor.current.id, file, coverFor.current.field);
+          if (file && coverFor.current && coverFor.current.group) setGroupCover(coverFor.current.group, file);
+          else if (file && coverFor.current) setCover(coverFor.current.id, file, coverFor.current.field);
           e.target.value = '';
         }}
       />
@@ -1297,6 +1322,31 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
           })()}
         </Pop>
       )}
+      {groupIconPick && (
+        <EmojiPicker
+          x={groupIconPick.x}
+          y={groupIconPick.y}
+          title="Ícone do grupo"
+          value={(groups.find((g) => g.id === groupIconPick.id) || {}).emoji}
+          onPick={(em) => {
+            sfx.play('tick');
+            updateGroup(groupIconPick.id, { emoji: em, icon: null });
+            setGroupIconPick(null);
+          }}
+          onIcon={(icon) => {
+            sfx.play('tick');
+            updateGroup(groupIconPick.id, { icon, emoji: null });
+            setGroupIconPick(null);
+          }}
+          onReset={() => {
+            sfx.play('tick');
+            updateGroup(groupIconPick.id, { emoji: null, icon: null });
+            setGroupIconPick(null);
+          }}
+          resetLabel="Sem ícone"
+          onClose={() => setGroupIconPick(null)}
+        />
+      )}
       {menu && menu.kind === 'group' && groups.find((g) => g.id === menu.id) && (
         <Pop x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
           {(() => {
@@ -1307,6 +1357,17 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               <>
                 <button type="button" onClick={() => (setRenamingGroup({ id: g.id, name: g.name }), close())}>
                   ✎ Renomear
+                </button>
+                <button type="button" onClick={() => (close(), pickGroupCover(g.id))}>
+                  🖼 {g.cover ? 'Trocar a capa' : 'Adicionar capa'}
+                </button>
+                {g.cover && (
+                  <button type="button" onClick={() => (updateGroup(g.id, { cover: null }), close())}>
+                    ✕ Tirar a capa
+                  </button>
+                )}
+                <button type="button" onClick={() => (setGroupIconPick({ id: g.id, x: menu.x, y: menu.y }), close())}>
+                  ☺ {g.emoji || g.icon ? 'Trocar o ícone' : 'Adicionar ícone'}
                 </button>
                 <div className="kb-pop-sep">Cor</div>
                 <div className="kb-swatches">

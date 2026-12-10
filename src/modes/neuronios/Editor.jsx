@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getMediaUrl, putMedia } from '../../shared/mediaStore.js';
+import { getMediaUrl, putMedia, shrinkImage } from '../../shared/mediaStore.js';
 // Estúdio de imagem (cortar, girar, grifar, texto…): só carrega quando é aberto
 const ImageStudio = lazy(() => import('./ImageStudio.jsx'));
 import { ask } from '../../shared/Dialog.jsx';
@@ -24,7 +24,7 @@ const refreshCharts = (el) =>
   });
 import '../../shared/charts/charts.css';
 const ChartEditor = lazy(() => import('../../shared/charts/ChartEditor.jsx'));
-import NoteIcon from './NoteIcon.jsx';
+import NoteIcon, { fileToIcon } from './NoteIcon.jsx';
 import { ImageMenu, ImageViewer } from './ImageViewer.jsx';
 import { askOpenVideo, isVideoUrl, linkifyVideos } from '../../shared/videoLinks.js';
 import { isNewWindowClick, openNoteWindow } from '../../shared/noteWindows.js';
@@ -2053,7 +2053,36 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
           />
         )}
         {imgView && <ImageViewer src={imgView.src} alt={imgView.alt} onClose={() => setImgView(null)} />}
-        {imgMenu && <ImageMenu x={imgMenu.x} y={imgMenu.y} src={imgMenu.src} onView={() => setImgView({ src: imgMenu.src, alt: imgMenu.alt })} onClose={() => setImgMenu(null)} />}
+        {imgMenu && (
+          <ImageMenu
+            x={imgMenu.x}
+            y={imgMenu.y}
+            src={imgMenu.src}
+            onView={() => setImgView({ src: imgMenu.src, alt: imgMenu.alt })}
+            onClose={() => setImgMenu(null)}
+            onCover={async (src) => {
+              // a foto vira a capa da nota (aparece também no Kanban)
+              try {
+                const blob = await (await fetch(src)).blob();
+                const id = await putMedia(await shrinkImage(blob, 1100));
+                store.updateNote(note.id, { cover: id });
+                sfx.play('grow');
+              } catch {
+                /* não deu para ler a foto */
+              }
+            }}
+            onIcon={async (src) => {
+              // a foto vira o ícone (em cima do título, na lista e no Kanban)
+              try {
+                const blob = await (await fetch(src)).blob();
+                update({ icon: await fileToIcon(blob), emoji: null });
+                sfx.play('grow');
+              } catch {
+                /* não deu para ler a foto */
+              }
+            }}
+          />
+        )}
         {emojiPick && (
           <EmojiPicker
             x={emojiPick.x}
