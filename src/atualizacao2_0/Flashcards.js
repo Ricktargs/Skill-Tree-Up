@@ -278,7 +278,7 @@ export const cardMediaIds = (c) => (c ? [c.frontImg, c.backImg, c.frontAudio, c.
 // um lado vale se tiver texto, imagem ou áudio
 export const sideHasContent = (c, side) => Boolean(String((c && c[side]) || '').trim() || (c && (c[`${side}Img`] || c[`${side}Audio`])));
 
-export function useFlashcards(profileId, { onReward } = {}) {
+export function useFlashcards(profileId, { onReward, onStudied } = {}) {
   const [rawData, setRawData] = useProfileStoredState(STORAGE_KEY_FLASH, profileId, EMPTY);
   const data = useMemo(() => sanitize(rawData), [rawData]);
   const [isOpen, setIsOpen] = useState(false);
@@ -532,7 +532,9 @@ export function useFlashcards(profileId, { onReward } = {}) {
   };
 
   // XP ao terminar uma sessão (com teto diário para não virar "farm")
-  const finishSession = ({ results, deck, skill }) => {
+  const finishSession = ({ results, deck, skill, deckIds = [] }) => {
+    // estudou: avisa sempre (mesmo com o XP do dia já no teto)
+    if (results.length && onStudied) onStudied(deck, deckIds);
     const day = toDayKey();
     const earned = results.reduce((n, r) => n + (r === 1 ? 0 : r === 2 ? 1 : 2), 0) + (results.length >= 5 ? 5 : 0);
     const already = (data.stats.daily[day] && data.stats.daily[day].xp) || 0;

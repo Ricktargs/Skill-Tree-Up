@@ -80,6 +80,7 @@ export function normalize(raw) {
     money: normalizeMoney(r.money),
     habitBonus: r.habitBonus && typeof r.habitBonus === 'object' ? r.habitBonus : {},
     habitPairs: r.habitPairs && typeof r.habitPairs === 'object' ? r.habitPairs : {},
+    habitPaid: r.habitPaid && typeof r.habitPaid === 'object' ? r.habitPaid : {},
     prefs
   };
 }

@@ -112,6 +112,31 @@ describe('restaurar', () => {
     expect(localStorage.getItem('orbe-sync-push-device')).toBe('1');
   });
 
+  it('diário de humor: o que foi anotado depois do backup não some', async () => {
+    const { restoreFullStorage } = await load();
+    const k = 'orbe-mood-log-v1__p1';
+    const [x, y, z] = ['09', '10', '11'].map((d) => ({ at: `2026-12-${d}T12:00:00.000Z`, e: d }));
+    localStorage.setItem(k, JSON.stringify([x, z]));
+    restoreFullStorage({ a: '1', [k]: JSON.stringify([x, y]) });
+    expect(JSON.parse(localStorage.getItem(k))).toEqual([x, y, z]);
+  });
+
+  it('ranking e histórico dos jogos: restaurar um backup antigo não apaga', async () => {
+    const { restoreFullStorage } = await load();
+    const at = (n) => ({ at: n, score: n });
+    localStorage.setItem('orbe-videogame-best-v2', '{"sky":21,"run":10}');
+    localStorage.setItem('orbe-jogo-adedonha-v1__p1', JSON.stringify({ mode: 120, log: [at(95)] }));
+    localStorage.setItem('orbe-jogo-palavreando-v1__p1', JSON.stringify({ day: '2026-12-10', guesses: ['NOITE'], history: [at(3), at(2)], stats: { played: 3, won: 3 } }));
+    restoreFullStorage({
+      'orbe-videogame-best-v2': '{"sky":4,"run":38,"rain":7}',
+      'orbe-jogo-palavreando-v1__p1': JSON.stringify({ day: '2026-12-09', guesses: ['LOUSA'], history: [at(1)], stats: { played: 1, won: 1 } })
+    });
+    const get = (k) => JSON.parse(localStorage.getItem(k));
+    expect(get('orbe-videogame-best-v2')).toEqual({ sky: 21, run: 38, rain: 7 });
+    expect(get('orbe-jogo-adedonha-v1__p1').log).toEqual([at(95)]);
+    expect(get('orbe-jogo-palavreando-v1__p1')).toEqual({ day: '2026-12-10', guesses: ['NOITE'], history: [at(3), at(2), at(1)], stats: { played: 3, won: 3 } });
+  });
+
   it('sem nuvem conectada, não marca envio para a nuvem', async () => {
     const { restoreFullStorage } = await load();
     expect(restoreFullStorage({ a: '1' })).toBe(true);

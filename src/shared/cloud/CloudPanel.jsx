@@ -203,6 +203,7 @@ export function CloudBanner() {
   const st = useCloudStatus();
   const [busy, setBusy] = useState(false);
   const [hideErr, setHideErr] = useState('');
+  const [hideClick, setHideClick] = useState(false); // ✕ no "Toque para continuar": some até abrir o programa de novo
   if (!cloudAccount()) return null;
   const go = async (fn) => {
     setBusy(true);
@@ -223,12 +224,15 @@ export function CloudBanner() {
         </button>
       </div>
     );
-  if (st.state === 'needs-click')
+  if (st.state === 'needs-click' && !hideClick)
     return (
       <div className="cl-banner soft">
         <span>☁️ Toque para continuar sincronizando</span>
         <button type="button" onClick={() => go(() => syncNow({ interactive: true }))} disabled={busy}>
           {busy ? '⏳' : 'Sincronizar'}
+        </button>
+        <button type="button" className="x" onClick={() => setHideClick(true)} title="Esconder este aviso (dá para sincronizar depois nas Configurações)" aria-label="Fechar">
+          ✕
         </button>
       </div>
     );

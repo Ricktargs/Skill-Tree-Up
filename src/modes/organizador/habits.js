@@ -10,7 +10,7 @@
 //   time         → lembrete no horário (HH:MM)
 //   log {dia: true | número} · freeze {dia: true} (❄️ não quebra a sequência)
 //   xp {dia} (XP já dado) · awards {7: true…} (conquistas já pagas)
-// Recompensas: 1 XP por dia cumprido · a cada 2 hábitos feitos no dia: +1 💎 ·
+// Recompensas: 1 XP por dia cumprido · a cada 2 hábitos feitos no dia: soma os 💎 dos dois ·
 // todos os hábitos de hoje: +5 💎 (uma vez por dia) · sequência de 7/30/100/365: 1/3/10/25 💎.
 // =========================================================
 import { getOrganizerRaw, setOrganizerRaw } from '../../shared/organizerData.js';
@@ -25,7 +25,28 @@ export const MILESTONES = [
 ];
 export const FREEZES_PER_MONTH = 2;
 export const ALL_DONE_GEMS = 5; // todos os hábitos do dia
-export const PAIR_GEMS = 1; // a cada 2 hábitos feitos no dia
+// 💎 de cada hábito (h.gems, escolhido no formulário). Sem escolher: ½, ou seja, dois no padrão = 1 💎
+export const DEFAULT_HABIT_GEMS = 0.5;
+export const MAX_HABIT_GEMS = 100;
+export const habitGems = (h) => (h.gems === null || h.gems === undefined || h.gems === '' ? DEFAULT_HABIT_GEMS : Math.max(0, Math.min(MAX_HABIT_GEMS, Math.round(Number(h.gems)) || 0)));
+/**
+ * Recompensa de 2 em 2: cada par de hábitos feitos hoje (que ainda não pagou) soma os 💎 dos dois.
+ * `paid` = ids que já pagaram hoje (desmarcar e marcar de novo não paga outra vez);
+ * `before` = ids que já estavam feitos (formam par primeiro, o último marcado completa).
+ */
+export function payPairs(habits, today, paid = [], before = []) {
+  const done = habits.filter((h) => habitDone(h, today) && !paid.includes(h.id));
+  const wait = [...done.filter((h) => before.includes(h.id)), ...done.filter((h) => !before.includes(h.id))];
+  let gems = 0;
+  let pairs = 0;
+  const now = [...paid];
+  for (let i = 0; i + 1 < wait.length; i += 2) {
+    gems += Math.floor(habitGems(wait[i]) + habitGems(wait[i + 1]));
+    pairs += 1;
+    now.push(wait[i].id, wait[i + 1].id);
+  }
+  return { gems, pairs, paid: now };
+}
 
 const val = (h, dk) => {
   const v = (h.log || {})[dk];
@@ -34,12 +55,26 @@ const val = (h, dk) => {
 export const habitValue = val;
 export const habitDone = (h, dk) => (h.goal ? val(h, dk) >= h.goal : Boolean((h.log || {})[dk]));
 export const isFrozen = (h, dk) => Boolean((h.freeze || {})[dk]);
+// folga (F na bolinha): segura a sequência como o ❄️, mas sem limite e o dia ainda pode ser marcado
+export const isDayOff = (h, dk) => Boolean((h.off || {})[dk]);
+/** O dia está protegido (❄️ ou folga): não fazer não quebra a sequência.
+ *  Só isso: NÃO conta como feito (nem nas porcentagens, nem no bônus do dia). */
+export const isHeld = (h, dk) => isFrozen(h, dk) || isDayOff(h, dk);
+/** Dia protegido e não feito: fica fora das contas (não soma nem cobra) */
+export const skippedOn = (h, dk) => isHeld(h, dk) && !habitDone(h, dk);
 export const plannedOn = (h, dk) => (h.mode === 'times' ? true : (h.days || []).includes(dowOf(dk)));
 export const weekCount = (h, dk, weekStart = 1) => {
   const ws = startOfWeek(dk, weekStart);
   let n = 0;
   for (let i = 0; i < 7; i += 1) if (habitDone(h, addDays(ws, i))) n += 1;
   return n;
+};
+// X por semana: com folgas, não dá para pedir mais dias do que os que sobraram na semana
+const weekGoal = (h, dk, weekStart = 1) => {
+  const ws = startOfWeek(dk, weekStart);
+  let free = 7;
+  for (let i = 0; i < 7; i += 1) if (isDayOff(h, addDays(ws, i))) free -= 1;
+  return Math.min(h.times || 1, free);
 };
 /** Aparece na lista de hoje? (dias fixos: se hoje é dia dele · X por semana: se ainda falta na semana, ou se já fez hoje) */
 export const dueToday = (h, dk, weekStart = 1) => (h.mode === 'times' ? habitDone(h, dk) || weekCount(h, dk, weekStart) < (h.times || 1) : plannedOn(h, dk));
@@ -53,8 +88,9 @@ export function streakOf(h, today = todayKey(), weekStart = 1) {
     for (let i = 0; i < 260; i += 1) {
       ws = addDays(ws, -7);
       if (h.created && addDays(ws, 6) < h.created) break;
-      if (weekCount(h, ws, weekStart) >= (h.times || 1)) n += 1;
-      else break;
+      const c = weekCount(h, ws, weekStart);
+      if (c >= (h.times || 1)) n += 1;
+      else if (c < weekGoal(h, ws, weekStart)) break; // com folgas, cumpriu o que dava: só segura
     }
     return { n, unit: n === 1 ? 'semana' : 'semanas' };
   }
@@ -64,7 +100,7 @@ export function streakOf(h, today = todayKey(), weekStart = 1) {
     if (h.created && dk < h.created) break;
     if (plannedOn(h, dk)) {
       if (habitDone(h, dk)) n += 1;
-      else if (!isFrozen(h, dk)) break;
+      else if (!isHeld(h, dk)) break;
     }
     dk = addDays(dk, -1);
   }
@@ -83,8 +119,10 @@ export function rateOf(h, today = todayKey(), weekStart = 1) {
     for (let i = 0; i < 4; i += 1) {
       ws = addDays(ws, -7);
       if (h.created && addDays(ws, 6) < h.created) break;
+      const c = weekCount(h, ws, weekStart);
+      if (c >= (h.times || 1)) hit += 1;
+      else if (c >= weekGoal(h, ws, weekStart)) continue; // semana segurada pelas folgas: fora da conta
       tot += 1;
-      if (weekCount(h, ws, weekStart) >= (h.times || 1)) hit += 1;
     }
     return tot ? Math.round((hit / tot) * 100) : weekCount(h, today, weekStart) >= (h.times || 1) ? 100 : 0;
   }
@@ -95,8 +133,9 @@ export function rateOf(h, today = todayKey(), weekStart = 1) {
     if (h.created && dk < h.created) break;
     if (!plannedOn(h, dk)) continue;
     if (i === 0 && !habitDone(h, dk)) continue; // hoje ainda está valendo
+    if (skippedOn(h, dk)) continue;
     plan += 1;
-    if (habitDone(h, dk) || isFrozen(h, dk)) done += 1;
+    if (habitDone(h, dk)) done += 1;
   }
   return plan ? Math.round((done / plan) * 100) : 0;
 }
@@ -131,6 +170,7 @@ export function changeHabit(pid, id, dk, { delta, set, src } = {}) {
     const ti = at(id);
     if (ti < 0) return raw;
     const today = todayKey();
+    const before = habits.filter((x) => habitDone(x, today)).map((x) => x.id);
 
     // marca/desmarca um hábito e paga XP/conquistas na primeira vez do dia
     const setVal = (i, next, { manual, from, addSrc } = {}) => {
@@ -212,15 +252,18 @@ export function changeHabit(pid, id, dk, { delta, set, src } = {}) {
     }
 
     let bonus = data.habitBonus || {};
-    let pairs = data.habitPairs || {};
+    let pairs = data.habitPairs || {}; // 💎 que os pares renderam em cada dia
+    let paidMap = data.habitPaid || {}; // { hoje: [ids que já pagaram] }
     if (dk === today) {
-      // a cada 2 hábitos feitos hoje (categorias e subcategorias): +1 💎 (pago uma vez)
-      const doneToday = habits.filter((x) => habitDone(x, today)).length;
-      const got = Math.floor(doneToday / 2);
-      if (got > (pairs[today] || 0)) {
-        result.gems += got - (pairs[today] || 0);
-        result.pairs = got - (pairs[today] || 0);
-        pairs = { ...pairs, [today]: got };
+      // a cada 2 hábitos feitos hoje (categorias e subcategorias): soma os 💎 dos dois (pago uma vez)
+      // (dia que começou na versão antiga: os pares que já pagaram saem da fila)
+      const old = paidMap[today] || before.slice(0, (pairs[today] || 0) * 2);
+      const r = payPairs(habits, today, old, before);
+      if (r.pairs) {
+        result.gems += r.gems;
+        result.pairs = r.pairs;
+        pairs = { ...pairs, [today]: (pairs[today] || 0) + r.gems };
+        paidMap = { [today]: r.paid };
       }
       // todos os hábitos de hoje: +5 💎 (uma vez por dia)
       const list = habits.filter((x) => !x.parentId && dueToday(x, today, ws));
@@ -231,7 +274,7 @@ export function changeHabit(pid, id, dk, { delta, set, src } = {}) {
         result.allDone = true;
       }
     }
-    return { ...data, habits, habitBonus: bonus, habitPairs: pairs };
+    return { ...data, habits, habitBonus: bonus, habitPairs: pairs, habitPaid: paidMap };
   });
   result.paid.forEach((h) => skillCats(h).forEach((cat) => bridgeActions.grantXp && bridgeActions.grantXp(1, `📝 Hábito: ${h.name}`, cat)));
   if (result.gems) {
@@ -250,12 +293,25 @@ export const TRIGGERS = [
   ['pomodoro', '🍅 Terminar um Pomodoro'],
   ['flashcards', '🎴 Estudar flashcards']
 ];
+const has = (l) => Array.isArray(l) && l.length > 0;
+/**
+ * O que aconteceu serve para este hábito? Sem escolher nada, qualquer um vale.
+ *   habilidade: skillIds · tarefa: onlyTasks (tarefas) ou onlyLists (listas inteiras) · flashcards: onlyDecks
+ */
+export function triggerMatches(h, kind, { skillId, taskId, listId, deckIds = [] } = {}) {
+  if (!(h.triggers || []).includes(kind)) return false;
+  if (kind === 'skill') return !skillIdsOf(h).length || skillIdsOf(h).includes(skillId);
+  if (kind === 'task') return (!has(h.onlyTasks) && !has(h.onlyLists)) || (h.onlyTasks || []).includes(taskId) || (h.onlyLists || []).includes(listId);
+  if (kind === 'flashcards') return !has(h.onlyDecks) || deckIds.some((d) => h.onlyDecks.includes(d));
+  return true;
+}
 /** Algo aconteceu no app (kind: skill/task/pomodoro/flashcards): marca os hábitos ligados. */
-export function triggerHabits(pid, kind, { skillId, label } = {}) {
+export function triggerHabits(pid, kind, info = {}) {
+  const { label } = info;
   const data = normalize(getOrganizerRaw(pid));
   const today = todayKey();
   data.habits
-    .filter((h) => (h.triggers || []).includes(kind) && (kind !== 'skill' || !skillIdsOf(h).length || skillIdsOf(h).includes(skillId)))
+    .filter((h) => triggerMatches(h, kind, info))
     .forEach((h) => {
       if (habitDone(h, today) && !h.goal) return;
       changeHabit(pid, h.id, today, { src: label || kind });
@@ -302,6 +358,28 @@ export function toggleFreeze(pid, id, dk) {
     };
   });
   return ok;
+}
+
+/** Põe (ou tira) folga num dia, em todos os hábitos. Devolve true se o dia ficou de folga. */
+export function toggleDayOff(pid, dk) {
+  let on = false;
+  setOrganizerRaw(pid, (raw) => {
+    const data = normalize(raw);
+    on = !data.habits.some((h) => isDayOff(h, dk));
+    return {
+      ...data,
+      habits: data.habits.map((h) => {
+        const off = { ...(h.off || {}) };
+        const freeze = { ...(h.freeze || {}) };
+        if (on) {
+          off[dk] = true;
+          delete freeze[dk]; // a folga já protege: devolve o ❄️ do mês
+        } else delete off[dk];
+        return { ...h, off, freeze };
+      })
+    };
+  });
+  return on;
 }
 
 export const describeFreq = (h) => {

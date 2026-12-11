@@ -24,6 +24,7 @@
 import { getImageById, imageIdsIn, putImagesById, rawGetItem, rawSetItem, flushImageStore } from '../imageStore.js';
 import { cloudAccount, cloudHasFreshToken, cloudPlatform, cloudSignIn, cloudSignOut, cloudToken, preloadCloudAuth, setCloudAccount } from './cloudAuth.js';
 import { decideUnit, isIdListValue } from './cloudMerge.js';
+import { isLogKey } from '../logMerge.js';
 import { driveAbout, driveDelete, driveList, driveMeta, driveRead, driveWrite, gunzip, gzip } from './drive.js';
 
 const STATE = 'orbe-state.json.gz';
@@ -595,7 +596,7 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
         const L = local.get(id);
         const B = base[id];
         const R = remote.units[id];
-        const take = decideUnit({ L, B, R, mode, now, baseVal: baseVals.get(id) ?? null });
+        const take = decideUnit({ L, B, R, mode, now, baseVal: baseVals.get(id) ?? null, log: isLogKey(id) ? { key: keyOf(id), field: id.startsWith('lf:') ? id.slice(id.indexOf(SEP) + 1) : '' } : null });
         if (take === 'same') {
           if (L) newBase[id] = [L.h, (R && R.t) || L.t || 0];
           else delete newBase[id];

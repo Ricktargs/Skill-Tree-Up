@@ -5,7 +5,7 @@
 // mostra as subcategorias dela; cumprir uma sub marca a categoria.
 // Cada missão diária pode ser ligada a um hábito (📝 no cartão da
 // missão): concluir a missão marca o hábito sozinho.
-// Recompensas: +1 XP por hábito · a cada 2 feitos: +1 💎 · todos os de hoje: +5 💎 ·
+// Recompensas: +1 XP por hábito · a cada 2 feitos: a soma dos 💎 deles · todos os de hoje: +5 💎 ·
 // sequência de 7/30/100/365 dias: 1/3/10/25 💎.
 // =========================================================
 import React, { useEffect } from 'react';
@@ -13,7 +13,7 @@ import { tx } from '../i18n/index.jsx';
 import { useActiveProfileId } from '../shared/activeProfile.js';
 import { bridgeActions } from '../shared/appBridge.js';
 import { addDays, startOfWeek, todayKey, useOrganizer } from '../modes/organizador/store.js';
-import { MILESTONES, habitFromNewMission, changeHabit, describeFreq, dueToday, groupedHabits, habitDone, habitOfMission, habitValue, isFrozen, linkMission, plannedOn, streakOf, weekCount } from '../modes/organizador/habits.js';
+import { MILESTONES, habitFromNewMission, changeHabit, describeFreq, dueToday, groupedHabits, habitDone, habitOfMission, habitValue, isHeld, linkMission, plannedOn, streakOf, weekCount } from '../modes/organizador/habits.js';
 import { rewardText } from '../modes/organizador/HabitsBoard.jsx';
 
 export function useHabitsToday() {
@@ -147,7 +147,7 @@ export default function MissionHabits({ playSound, burst, setToast }) {
         </div>
         <div className={`ms-habit-week ${view}`} style={{ '--n': days.length }}>
           {days.map((dk) => (
-            <i key={dk} title={dk.split('-').reverse().slice(0, 2).join('/')} className={`${habitDone(h, dk) ? 'on' : ''} ${isFrozen(h, dk) ? 'fr' : ''} ${dk === today ? 'today' : ''} ${plannedOn(h, dk) ? '' : 'off'}`} />
+            <i key={dk} title={dk.split('-').reverse().slice(0, 2).join('/')} className={`${habitDone(h, dk) ? 'on' : ''} ${isHeld(h, dk) ? 'fr' : ''} ${dk === today ? 'today' : ''} ${plannedOn(h, dk) ? '' : 'off'}`} />
           ))}
         </div>
         {next && (
@@ -174,7 +174,7 @@ export default function MissionHabits({ playSound, burst, setToast }) {
       <header className="ms-section-head">
         <div>
           <h3>📝 {tx('Hábitos')}</h3>
-          <p>{tx('Categorias e subcategorias. Ligue uma missão a um hábito pelo 📝 no cartão da missão: concluir a missão marca o hábito. Estudos se completa sozinho ao subir uma habilidade. A cada 2 hábitos feitos: +1 💎. Todos os de hoje: +5 💎.')}</p>
+          <p>{tx('Categorias e subcategorias. Ligue uma missão a um hábito pelo 📝 no cartão da missão: concluir a missão marca o hábito. Estudos se completa sozinho ao subir uma habilidade. A cada 2 hábitos feitos, você ganha a soma dos 💎 deles. Todos os de hoje: +5 💎.')}</p>
         </div>
         <div className="ms-habit-tools">
           <div className="ms-hview">
@@ -212,7 +212,7 @@ export default function MissionHabits({ playSound, burst, setToast }) {
         <div className={`ms-bonus ${bonus ? 'done' : ''}`}>
           <span className="ms-bonus-ico">{bonus ? '🎉' : '⭐'}</span>
           <div className="ms-bonus-body">
-            <b>{bonus ? tx('Bônus dos hábitos resgatado: +5 💎') : tx('Bônus dos hábitos: faça todos os de hoje e ganhe +5 💎 (e +1 💎 a cada 2 feitos)')}</b>
+            <b>{bonus ? tx('Bônus dos hábitos resgatado: +5 💎') : tx('Bônus dos hábitos: faça todos os de hoje e ganhe +5 💎 (e a cada 2 feitos, a soma dos 💎 deles)')}</b>
             <div className="ms-bonus-steps">
               {list.map((h) => (
                 <i key={h.id} className={habitDone(h, today) ? 'on' : ''} />

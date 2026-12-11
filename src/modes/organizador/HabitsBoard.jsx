@@ -5,18 +5,19 @@
 // • "X vezes por semana" além de dias fixos;
 // • habilidade (o XP vai para ela) e lembrete no horário;
 // • ❄️ congelar um dia (botão direito, 2 por mês) sem quebrar a sequência;
+// • folga num dia (F na bolinha): segura a sequência e ainda dá para marcar;
 // • 🔥 sequência, 🏆 recorde, % dos últimos 30 dias, mapa do ano;
-// • conquistas de 7/30/100/365 dias, +1 💎 a cada 2 feitos e +5 💎 ao completar todos do dia.
+// • conquistas de 7/30/100/365 dias, a cada 2 feitos soma os 💎 deles (cada hábito tem o seu valor) e +5 💎 ao completar todos do dia.
 // Os mesmos hábitos aparecem na janela de Missões (aba 📝 Hábitos).
 // =========================================================
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import EmojiTableButton from '../../shared/EmojiTableButton.jsx';
 import { useAppData } from '../../shared/appBridge.js';
 import { ask } from '../../shared/Dialog.jsx';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { ColorRow, DaysPick } from './Editors.jsx';
 import { WD_SHORT, addDays, dowOf, startOfWeek, todayKey, uid } from './store.js';
-import { MILESTONES, TRIGGERS, bestStreak, changeHabit, skillIdsOf, describeFreq, dueToday, freezesLeft, groupedHabits, habitDone, habitValue, isFrozen, plannedOn, rateOf, streakOf, toggleFreeze, weekCount } from './habits.js';
+import { DEFAULT_HABIT_GEMS, MAX_HABIT_GEMS, MILESTONES, TRIGGERS, bestStreak, changeHabit, skillIdsOf, describeFreq, dueToday, freezesLeft, groupedHabits, habitDone, habitGems, habitValue, isDayOff, isFrozen, isHeld, plannedOn, rateOf, skippedOn, streakOf, toggleDayOff, toggleFreeze, weekCount } from './habits.js';
 
 export function rewardText(r, name) {
   const parts = [];
@@ -46,6 +47,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
   const [edit, setEdit] = useState(null);
   const [open, setOpen] = useState(null); // hábito com o mapa aberto
   const [freezeMode, setFreezeMode] = useState(false); // ❄️ clique congela em vez de marcar
+  const [offPick, setOffPick] = useState(false); // escolhendo o dia de folga
   const setHabits = (fn) => update((x) => ({ ...x, habits: fn(x.habits) }));
 
   // o anel e o bônus contam as categorias (a subcategoria cumprida já marca a categoria)
@@ -61,6 +63,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
   };
   const freezeDay = (h, dk) => {
     if (habitDone(h, dk)) return flash('Esse dia já foi feito: não precisa congelar.');
+    if (isDayOff(h, dk)) return flash('Esse dia já é de folga (F): a sequência está protegida.');
     const was = isFrozen(h, dk);
     if (!toggleFreeze(pid, h.id, dk)) flash(`Você já usou os 2 ❄️ deste mês em “${h.name}”.`);
     else flash(was ? `Dia descongelado em “${h.name}”.` : `❄️ Dia congelado: a sequência de “${h.name}” não quebra.`);
@@ -76,17 +79,27 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
   };
   // números do topo
   const mains = data.habits.filter((h) => !h.parentId);
-  const weekPlanned = mains.reduce((n, h) => n + week.filter((dk) => dk <= today && plannedOn(h, dk)).length, 0);
-  const weekDone = mains.reduce((n, h) => n + week.filter((dk) => dk <= today && plannedOn(h, dk) && (habitDone(h, dk) || isFrozen(h, dk))).length, 0);
+  const weekPlanned = mains.reduce((n, h) => n + week.filter((dk) => dk <= today && plannedOn(h, dk) && !skippedOn(h, dk)).length, 0);
+  const weekDone = mains.reduce((n, h) => n + week.filter((dk) => dk <= today && plannedOn(h, dk) && habitDone(h, dk)).length, 0);
   const weekPct = weekPlanned ? Math.round((weekDone / weekPlanned) * 100) : 0;
   const topStreak = mains.map((h) => ({ h, s: streakOf(h, today, p.weekStart) })).sort((a, b) => b.s.n - a.s.n)[0];
   const allPct = todayList.length ? (todayDone / todayList.length) * 100 : 0;
-  const cheer = !todayList.length ? 'Nada marcado para hoje.' : todayDone === todayList.length ? 'Dia completo! 🎉' : todayDone === 0 ? 'Bora começar o dia?' : `Faltam ${todayList.length - todayDone} para fechar o dia.`;
+  // feito hoje e ainda sem par (falta mais um para pagar os 💎)
+  const paidToday = (data.habitPaid || {})[today] || [];
+  const waiting = data.habits.filter((h) => habitDone(h, today) && !paidToday.includes(h.id));
+  const pairWait = waiting.length === 1 ? waiting[0] : null;
+  const offDay = (dk) => data.habits.some((h) => isDayOff(h, dk));
+  const pickOff = (dk) => {
+    const d = parseDateKey(dk).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+    flash(toggleDayOff(pid, dk) ? `Folga em ${d}: as sequências estão seguras.` : `Folga tirada de ${d}.`);
+  };
+  const cheer = !todayList.length ? 'Nada marcado para hoje.' : todayDone === todayList.length ? 'Dia completo! 🎉' : offDay(today) ? 'Dia de folga: marque só se quiser.' : todayDone === 0 ? 'Bora começar o dia?' : `Faltam ${todayList.length - todayDone} para fechar o dia.`;
   const saveHabit = () => {
     const name = edit.name.trim();
     if (!name) return;
     const clean = { ...edit, name, goal: edit.useGoal ? Math.max(1, Number(edit.goal) || 1) : null, unit: edit.useGoal ? (edit.unit || '').trim() : '' };
     delete clean.useGoal;
+    clean.gems = edit.gems === null || edit.gems === undefined || edit.gems === '' ? null : habitGems(edit);
     if (clean.time && typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     delete clean.locked;
     clean.skillId = null; // agora é a lista skillIds
@@ -94,6 +107,8 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
     setHabits((l) => {
       const old = l.find((v) => v.id === edit.id);
       if (old) {
+        // o que foi marcado enquanto o formulário estava aberto não volta atrás
+        ['log', 'src', 'xp', 'manual', 'autoFrom', 'freeze', 'off', 'awards', 'best'].forEach((k) => delete clean[k]);
         // virou sub-hábito sendo principal com subs: os subs dele viram principais
         let next = clean.parentId && !old.parentId ? l.map((v) => (v.parentId === old.id ? { ...v, parentId: null } : v)) : l;
         const merged = { ...old, ...clean };
@@ -106,7 +121,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
         return [...next.slice(0, at + 1), merged, ...next.slice(at + 1)];
       }
       // nova subcategoria entra logo depois da categoria (e das irmãs)
-      const item = { ...clean, created: today, log: {} };
+      const item = { ...clean, created: today, log: {}, off: { ...((l[0] || {}).off || {}) } };
       if (!clean.parentId) return [...l, item];
       let at = l.findIndex((v) => v.id === clean.parentId);
       while (at + 1 < l.length && l[at + 1].parentId === clean.parentId) at += 1;
@@ -129,7 +144,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
     });
   const newHabit = (parentId = null) => {
     const parent = parentId ? data.habits.find((v) => v.id === parentId) : null;
-    setEdit({ id: uid('h'), name: '', emoji: parent ? parent.emoji : '✨', color: parent ? parent.color : '#12b886', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], times: 3, useGoal: false, goal: 8, unit: '', skillId: null, skillIds: parent ? skillIdsOf(parent) : [], time: '', parentId, triggers: [] });
+    setEdit({ id: uid('h'), name: '', emoji: parent ? parent.emoji : '✨', color: parent ? parent.color : '#12b886', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], times: 3, useGoal: false, goal: 8, unit: '', gems: null, skillId: null, skillIds: parent ? skillIdsOf(parent) : [], time: '', parentId, triggers: [] });
   };
 
   return (
@@ -162,7 +177,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
         <div className={`og-hsum-stat bonus ${bonusGot ? 'got' : ''}`}>
           <small>Bônus</small>
           <b>{bonusGot ? '+5 💎' : '💎'}</b>
-          <em>{bonusGot ? 'todos de hoje feitos!' : 'a cada 2 = +1 · todos = +5'}</em>
+          <em>{bonusGot ? 'todos de hoje feitos!' : pairWait ? `${pairWait.emoji} ${pairWait.name} espera um par` : 'de 2 em 2: soma os 💎 · todos = +5'}</em>
         </div>
       </div>
 
@@ -184,6 +199,9 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
           ❄️ {freezeMode ? 'Congelando…' : 'Congelar'}
         </button>
         <span className="og-gap" />
+        <button type="button" className={`og-btn og-folga-btn ${offPick ? 'on' : ''}`} onClick={() => setOffPick((v) => !v)} aria-expanded={offPick} title="Folga: segura a sequência de todos os hábitos num dia, e ainda dá para marcar">
+          <b className="og-folga-badge" aria-hidden="true">F</b> Folga
+        </button>
         {onReport && (
           <button type="button" className={`og-btn ${reportOpen ? 'on' : ''}`} onClick={onReport} title="Histórico e relatório (semana, mês, ano)">
             📊 Relatório
@@ -193,6 +211,24 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
           ＋ Hábito
         </button>
       </div>
+      {offPick && (
+        <div className="og-off-pick">
+          <b>Adicionar folga no dia…</b>
+          <div className="og-off-days">
+            {cols.map((dk) => {
+              const d = parseDateKey(dk);
+              const on = offDay(dk);
+              return (
+                <button key={dk} type="button" className={on ? 'on' : ''} aria-pressed={on} disabled={!data.habits.length} onClick={() => pickOff(dk)} title={on ? 'Tirar a folga' : 'Pôr folga neste dia'}>
+                  {view === 'week' ? `${WD_SHORT[d.getDay()]} ${d.getDate()}` : d.getDate()}
+                  {on && <i>F</i>}
+                </button>
+              );
+            })}
+          </div>
+          <small>O F aparece em todos os hábitos do dia e só segura a sequência 🔥: não conta como feito. Se fizer algum mesmo assim, é só marcar. Clique de novo para tirar.</small>
+        </div>
+      )}
       {freezeMode && (
         <p className="og-freeze-tip">
           ❄️ <b>Modo congelar:</b> clique num dia que <b>não deu</b> para proteger a sequência 🔥 (ela não zera). São 2 por mês em cada hábito. Clique de novo num dia congelado para desfazer.
@@ -265,11 +301,12 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                               {describeFreq(h)}
                               {h.goal ? ` · meta ${h.goal}${h.unit ? ` ${h.unit}` : ''}` : ''}
                               {h.time ? ` · ⏰ ${h.time}` : ''}
+                              {habitGems(h) !== DEFAULT_HABIT_GEMS ? ` · 💎 ${habitGems(h)}` : ''}
                               {wc != null ? ` · ${wc}/${h.times || 1} na semana` : ''}
                             </small>
                             {(() => {
-                              const pl = week.filter((dk) => plannedOn(h, dk)).length || 1;
-                              const dn = week.filter((dk) => habitDone(h, dk) || isFrozen(h, dk)).length;
+                              const pl = week.filter((dk) => plannedOn(h, dk) && !skippedOn(h, dk)).length || 1;
+                              const dn = week.filter((dk) => habitDone(h, dk)).length;
                               return (
                                 <i className="og-hweekbar" title={`Semana: ${dn}/${pl}`}>
                                   <em style={{ width: `${Math.min(100, (dn / pl) * 100)}%` }} />
@@ -289,6 +326,8 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                         const done = habitDone(h, dk);
                         const v = habitValue(h, dk);
                         const frozen = isFrozen(h, dk);
+                        const off = isDayOff(h, dk);
+                        const mark = frozen ? '❄️' : done ? (((h.src || {})[dk] || []).length ? '⚡' : '✓') : h.goal && v > 0 ? v : '';
                         const future = dk > today;
                         const before = h.created && dk < h.created && !done;
                         if (!planned && !done) return <span key={dk} className={`og-hcell ${dk === today ? 'today-col' : ''}`}><i className="og-hoff" /></span>;
@@ -297,14 +336,21 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                           <span key={dk} className={`og-hcell ${dk === today ? 'today-col' : ''}`}>
                             <button
                               type="button"
-                              className={`og-hdot ${freezeMode && !done ? 'can-freeze' : ''} ${done ? 'on' : ''} ${dk === today ? 'today' : ''} ${frozen ? 'frozen' : ''} ${before ? 'before' : ''} ${h.goal && v > 0 && !done ? 'part' : ''}`}
+                              className={`og-hdot ${freezeMode && !done ? 'can-freeze' : ''} ${done ? 'on' : ''} ${dk === today ? 'today' : ''} ${frozen ? 'frozen' : ''} ${off ? 'folga' : ''} ${before ? 'before' : ''} ${h.goal && v > 0 && !done ? 'part' : ''}`}
                               style={h.goal && !done && v > 0 ? { '--fill': `${pct}%` } : undefined}
                               disabled={future}
                               onClick={(e) => hit(h, dk, e)}
                               onContextMenu={(e) => rightClick(h, dk, e)}
-                              title={`${parseDateKey(dk).toLocaleDateString('pt-BR')}${h.goal ? ` · ${v}/${h.goal}${h.unit ? ` ${h.unit}` : ''}` : ''}${frozen ? ' · congelado ❄️' : ''}${((h.src || {})[dk] || []).length ? `\nFeito por: ${(h.src || {})[dk].join(' · ')}` : ''}\nClique: ${h.goal ? '+1' : 'marcar'} · botão direito: ${h.goal ? '−1 / ' : ''}❄️ congelar`}
+                              title={`${parseDateKey(dk).toLocaleDateString('pt-BR')}${h.goal ? ` · ${v}/${h.goal}${h.unit ? ` ${h.unit}` : ''}` : ''}${frozen ? ' · congelado ❄️' : ''}${off ? ' · folga (F)' : ''}${((h.src || {})[dk] || []).length ? `\nFeito por: ${(h.src || {})[dk].join(' · ')}` : ''}\nClique: ${h.goal ? '+1' : 'marcar'} · botão direito: ${h.goal ? '−1 / ' : ''}❄️ congelar`}
                             >
-                              {frozen ? '❄️' : done ? (((h.src || {})[dk] || []).length ? '⚡' : '✓') : h.goal && v > 0 ? v : ''}
+                              {off ? (
+                                <>
+                                  <b className="og-folga-f">F</b>
+                                  {mark !== '' && <i className="og-folga-mark">{mark}</i>}
+                                </>
+                              ) : (
+                                mark
+                              )}
                             </button>
                           </span>
                         );
@@ -328,6 +374,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
               <span><i className="og-hdot on" style={{ '--c': '#12b886' }}>⚡</i> feito sozinho (missão, tarefa…)</span>
               <span><i className="og-hdot part" style={{ '--c': '#12b886', '--fill': '50%' }} /> meta pela metade</span>
               <span><i className="og-hdot frozen" style={{ '--c': '#74c0fc' }}>❄️</i> congelado</span>
+              <span><i className="og-hdot folga" style={{ '--c': '#12b886' }}><b className="og-folga-f">F</b></i> folga</span>
               <span className="og-hlegend-tip">clique marca · botão direito ❄️ · % abre o mapa do ano · ＋ cria sub-hábito</span>
             </div>
           </>
@@ -337,8 +384,138 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
   );
 }
 
+const flip = (l, id) => ((l || []).includes(id) ? l.filter((x) => x !== id) : [...(l || []), id]);
+
+// Escolher exatamente o que completa o hábito (habilidades, tarefas/listas ou decks)
+function TriggerPick({ hint, empty, groups, value, whole = [], onToggle, onWhole, onSplit, onDrop, names = ['escolhida', 'escolhidas'] }) {
+  const [q, setQ] = useState('');
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+  const s = q.trim().toLowerCase();
+  const known = new Set(groups.flatMap((g) => [g.id, ...g.items.map((i) => i.id)]));
+  const gone = [...value, ...whole].filter((id) => !known.has(id)); // escolhidos que foram apagados
+  const shown = groups
+    .map((g) => ({ ...g, items: s && !(g.title || '').toLowerCase().includes(s) ? g.items.filter((i) => String(i.label).toLowerCase().includes(s)) : g.items }))
+    .filter((g) => g.items.length || (onWhole && !s));
+  return (
+    <div className="og-trig-pick">
+      <small className="og-muted">{hint}</small>
+      {(value.length > 0 || whole.length > 0) && (
+        <small>
+          <b>Vale: {[whole.length ? `${whole.length} ${whole.length > 1 ? 'listas inteiras' : 'lista inteira'}` : '', value.length ? `${value.length} ${value.length > 1 ? names[1] : names[0]}` : ''].filter(Boolean).join(' + ')}</b>
+        </small>
+      )}
+      {total > 12 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar…" aria-label="Procurar" />}
+      <div className="og-trig-list">
+        {shown.map((g) => {
+          const all = whole.includes(g.id);
+          return (
+            <div key={g.id} className="og-trig-group">
+              {onWhole && (
+                <label className="og-switch og-trig-list-name">
+                  <input type="checkbox" checked={all} onChange={() => onWhole(g.id)} />
+                  <b>📋 {g.title}</b> <small>lista inteira</small>
+                </label>
+              )}
+              <div className="og-skill-chips">
+                {g.items.map((i) => {
+                  const on = all || value.includes(i.id);
+                  return (
+                    <button key={i.id} type="button" className={on ? 'on' : ''} aria-pressed={on} style={{ '--sc': i.color || 'var(--og-a)' }} onClick={() => (all ? onSplit(g, i.id) : onToggle(i.id))} title={all ? `${i.label} · clique para tirar só esta` : i.label}>
+                      {on ? '✓ ' : '☐ '}
+                      {i.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        {!total && <small className="og-muted">{empty}</small>}
+        {total > 0 && s && !shown.length && <small className="og-muted">Nada com esse nome.</small>}
+      </div>
+      {gone.length > 0 && (
+        <small className="og-muted">
+          {gone.length} {gone.length > 1 ? 'escolhidos foram apagados' : 'escolhido foi apagado'} do programa.{' '}
+          <button type="button" className="og-link" onClick={() => onDrop(gone)}>
+            Tirar
+          </button>
+        </small>
+      )}
+    </div>
+  );
+}
+
+// 💎 quanto o hábito rende: ½ (padrão), 1, 2 ou um valor à escolha
+function GemPick({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState(false);
+  const ref = useRef(null);
+  const now = value === null || value === undefined || value === '' ? null : value;
+  const other = custom || (now !== null && now !== 1 && now !== 2);
+  useEffect(() => {
+    if (!open) return undefined;
+    const down = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    const key = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      e.preventDefault();
+      setOpen(false);
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key, true);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('keydown', key, true);
+    };
+  }, [open]);
+  const pick = (v) => {
+    setCustom(false);
+    onChange(v);
+    setOpen(false);
+  };
+  return (
+    <span className="og-gem" ref={ref}>
+      <button type="button" className={`og-btn og-gem-btn ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} aria-expanded={open} title="Diamantes deste hábito (a cada 2 hábitos feitos no dia, soma os dois)" aria-label={`Diamantes deste hábito: ${now === null ? '½' : now}`}>
+        💎 {now === null ? '½' : now}
+      </button>
+      {open && (
+        <span className="og-gem-pop">
+          <span className="og-gem-opts">
+            {[
+              [null, '½'],
+              [1, '1'],
+              [2, '2']
+            ].map(([v, n]) => (
+              <button key={n} type="button" className={!other && now === v ? 'on' : ''} onClick={() => pick(v)}>
+                {n}
+              </button>
+            ))}
+            <button type="button" className={other ? 'on' : ''} onClick={() => setCustom(true)}>
+              Escolher
+            </button>
+          </span>
+          {other && (
+            <input
+              type="number"
+              min={0}
+              max={MAX_HABIT_GEMS}
+              autoFocus
+              value={now === null ? '' : now}
+              placeholder={`0 a ${MAX_HABIT_GEMS}`}
+              aria-label="Quantos diamantes"
+              onChange={(e) => onChange(e.target.value === '' ? null : Math.max(0, Math.min(MAX_HABIT_GEMS, Math.round(Number(e.target.value)) || 0)))}
+              onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), setOpen(false))}
+            />
+          )}
+          <small>A cada 2 hábitos feitos no dia, você ganha a soma dos 💎 dos dois.</small>
+        </span>
+      )}
+    </span>
+  );
+}
+
 function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits }) {
-  const { skills } = useAppData();
+  const { skills, taskLists, decks } = useAppData();
   const set = (patch) => setEdit((h) => ({ ...h, ...patch }));
   const ok = edit.name.trim() && (edit.mode === 'times' || edit.days.length);
   return (
@@ -365,6 +542,7 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
             Sub-hábito
           </button>
         </div>
+        <GemPick value={edit.gems} onChange={(v) => set({ gems: v })} />
         {edit.parentId && (
           <select className="og-skill-sel" style={{ flex: 1 }} value={edit.parentId} onChange={(e) => set({ parentId: e.target.value || null })} title="Dentro de qual hábito">
             {habits
@@ -419,33 +597,6 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
           )}
         </div>
         <div>
-          <span className="og-lbl">Habilidades (o XP vai para elas)</span>
-          <div className="og-skill-chips">
-            {skills.map((sk) => {
-              const on = skillIdsOf(edit).includes(sk.id);
-              return (
-                <button
-                  key={sk.id}
-                  type="button"
-                  className={on ? 'on' : ''}
-                  style={{ '--sc': sk.color || '#7950f2' }}
-                  onClick={() =>
-                    // a partir do estado mais novo: cliques rápidos não se atropelam
-                    setEdit((h) => {
-                      const cur = skillIdsOf(h);
-                      return { ...h, skillId: null, skillIds: cur.includes(sk.id) ? cur.filter((x) => x !== sk.id) : [...cur, sk.id] };
-                    })
-                  }
-                >
-                  {on ? '✓ ' : ''}
-                  {sk.title}
-                </button>
-              );
-            })}
-            {!skills.length && <small className="og-muted">Nenhuma habilidade criada ainda.</small>}
-          </div>
-        </div>
-        <div>
           <span className="og-lbl">Lembrete</span>
           <div className="og-row">
             <input type="time" value={edit.time || ''} onChange={(e) => set({ time: e.target.value })} />
@@ -459,13 +610,65 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
       </div>
       <span className="og-lbl">⚡ Completa sozinho quando…</span>
       <div className="og-triggers">
-        {TRIGGERS.map(([k, n]) => (
-          <label key={k} className="og-switch">
-            <input type="checkbox" checked={(edit.triggers || []).includes(k)} onChange={(e) => set({ triggers: e.target.checked ? [...(edit.triggers || []), k] : (edit.triggers || []).filter((x) => x !== k) })} />
-            {n}
-            {k === 'skill' && skillIdsOf(edit).length ? ` (só ${skillIdsOf(edit).length > 1 ? 'as habilidades escolhidas' : 'a habilidade escolhida'})` : ''}
-          </label>
-        ))}
+        {TRIGGERS.map(([k, n]) => {
+          const on = (edit.triggers || []).includes(k);
+          return (
+            <React.Fragment key={k}>
+              <label className="og-switch">
+                <input type="checkbox" checked={on} onChange={(e) => set({ triggers: e.target.checked ? [...(edit.triggers || []), k] : (edit.triggers || []).filter((x) => x !== k) })} />
+                {n}
+              </label>
+              {/* habilidades já escolhidas continuam à vista: o XP do hábito vai para elas */}
+              {k === 'skill' && (on || skillIdsOf(edit).length > 0) && (
+                <TriggerPick
+                  hint={on ? 'Quais habilidades? Sem escolher, vale qualquer uma. O XP do hábito vai para as escolhidas.' : 'O XP deste hábito vai para estas habilidades:'}
+                  empty="Nenhuma habilidade criada ainda."
+                  groups={[{ id: 'sk', items: skills.map((sk) => ({ id: sk.id, label: sk.title, color: sk.color })) }]}
+                  names={['habilidade', 'habilidades']}
+                  value={skillIdsOf(edit)}
+                  onToggle={(id) => setEdit((h) => ({ ...h, skillId: null, skillIds: flip(skillIdsOf(h), id) }))}
+                  onDrop={(gone) => setEdit((h) => ({ ...h, skillId: null, skillIds: skillIdsOf(h).filter((x) => !gone.includes(x)) }))}
+                />
+              )}
+              {k === 'task' && on && (
+                <TriggerPick
+                  hint="Quais tarefas? Sem escolher, vale qualquer uma. Clique nas tarefas que você quer ou marque a lista inteira."
+                  empty="Nenhuma tarefa no Checklist ainda."
+                  groups={taskLists.map((l) => ({
+                    id: l.id,
+                    title: l.title || 'Lista',
+                    items: (l.tasks || []).filter((t) => t.isRecurring || !t.completed || (edit.onlyTasks || []).includes(t.id)).map((t) => ({ id: t.id, label: `${t.isRecurring ? '🔁 ' : ''}${t.title}` }))
+                  }))}
+                  value={edit.onlyTasks || []}
+                  whole={edit.onlyLists || []}
+                  onToggle={(id) => setEdit((h) => ({ ...h, onlyTasks: flip(h.onlyTasks, id) }))}
+                  names={['tarefa', 'tarefas']}
+                  onWhole={(id) => {
+                    // a lista inteira já inclui as tarefas dela
+                    const inside = ((taskLists.find((l) => l.id === id) || {}).tasks || []).map((t) => t.id);
+                    setEdit((h) => ({ ...h, onlyLists: flip(h.onlyLists, id), onlyTasks: (h.onlyTasks || []).filter((t) => !inside.includes(t)) }));
+                  }}
+                  onSplit={(g, id) =>
+                    // tirar uma tarefa da lista inteira: ficam escolhidas as outras
+                    setEdit((h) => ({ ...h, onlyLists: (h.onlyLists || []).filter((x) => x !== g.id), onlyTasks: [...new Set([...(h.onlyTasks || []), ...(taskLists.find((l) => l.id === g.id)?.tasks || []).filter((t) => t.isRecurring || !t.completed).map((t) => t.id)])].filter((x) => x !== id) }))
+                  }
+                  onDrop={(gone) => setEdit((h) => ({ ...h, onlyTasks: (h.onlyTasks || []).filter((x) => !gone.includes(x)), onlyLists: (h.onlyLists || []).filter((x) => !gone.includes(x)) }))}
+                />
+              )}
+              {k === 'flashcards' && on && (
+                <TriggerPick
+                  hint="Quais decks? Sem escolher, vale estudar qualquer um."
+                  empty="Nenhum deck de flashcards ainda."
+                  groups={[{ id: 'dk', items: (decks || []).map((d) => ({ id: d.id, label: `${d.emoji || '🎴'} ${d.name}` })) }]}
+                  names={['deck', 'decks']}
+                  value={edit.onlyDecks || []}
+                  onToggle={(id) => setEdit((h) => ({ ...h, onlyDecks: flip(h.onlyDecks, id) }))}
+                  onDrop={(gone) => setEdit((h) => ({ ...h, onlyDecks: (h.onlyDecks || []).filter((x) => !gone.includes(x)) }))}
+                />
+              )}
+            </React.Fragment>
+          );
+        })}
         <small className="og-muted">🎯 Missões: ligue cada missão a um hábito pelo 📝 no cartão da missão (janela de Missões).</small>
       </div>
       <span className="og-lbl">Cor</span>
@@ -502,8 +705,8 @@ function HabitMap({ h, today, weekStart }) {
             {col.map((dk) => {
               const done = habitDone(h, dk);
               const part = h.goal && !done && habitValue(h, dk) > 0;
-              const fr = isFrozen(h, dk);
-              return <i key={dk} className={`${done ? 'on' : ''} ${part ? 'part' : ''} ${fr ? 'fr' : ''} ${dk > today ? 'fut' : ''} ${plannedOn(h, dk) ? '' : 'off'}`} title={`${parseDateKey(dk).toLocaleDateString('pt-BR')}${done ? ' ✓' : fr ? ' ❄️' : ''}`} />;
+              const fr = isHeld(h, dk);
+              return <i key={dk} className={`${done ? 'on' : ''} ${part ? 'part' : ''} ${fr ? 'fr' : ''} ${dk > today ? 'fut' : ''} ${plannedOn(h, dk) ? '' : 'off'}`} title={`${parseDateKey(dk).toLocaleDateString('pt-BR')}${done ? ' ✓' : isDayOff(h, dk) ? ' folga' : fr ? ' ❄️' : ''}`} />;
             })}
           </div>
         ))}

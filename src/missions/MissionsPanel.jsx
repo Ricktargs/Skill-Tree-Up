@@ -449,7 +449,7 @@ export default function MissionsPanel({
                 ? habits.bonus
                   ? tx('Todos os hábitos de hoje feitos! 🎉')
                   : habits.list.length
-                    ? tx('A cada 2 feitos +1 💎 · todos os de hoje +5 💎')
+                    ? tx('A cada 2 feitos: a soma dos 💎 deles · todos os de hoje +5 💎')
                     : tx('Crie hábitos e acompanhe a sequência 🔥')
                 : isDaily
                 ? allDone

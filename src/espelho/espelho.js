@@ -11,7 +11,7 @@ import { getActiveProfileId } from '../shared/activeProfile.js';
 import { readActivity, readProfile, dayKey } from '../shared/activity.js';
 import { getDueInfo, isTaskDone, isRecurringDueOn } from '../atualizacao2_0/TaskUpdate.js';
 import { OG_KEY, normalize } from '../modes/organizador/store.js';
-import { habitDone, isFrozen, plannedOn } from '../modes/organizador/habits.js';
+import { habitDone, isHeld, plannedOn } from '../modes/organizador/habits.js';
 import { peekNeuronios } from '../modes/neuronios/store.js';
 import { gameNow } from '../shared/gameDay.js';
 
@@ -122,7 +122,7 @@ function missedHabitYesterday(pid) {
   const og = normalize(readProfileValue(OG_KEY, pid, {}));
   const y = new Date(Date.now() - DAY);
   const yk = dayKey(y);
-  return (og.habits || []).find((h) => !h.parentId && h.mode !== 'times' && plannedOn(h, yk) && !habitDone(h, yk) && !isFrozen(h, yk) && (!h.created || h.created <= yk)) || null;
+  return (og.habits || []).find((h) => !h.parentId && h.mode !== 'times' && plannedOn(h, yk) && !habitDone(h, yk) && !isHeld(h, yk) && (!h.created || h.created <= yk)) || null;
 }
 // última vez que cada habilidade subiu de nível
 function lastLevelUps(skills, xpHistory) {

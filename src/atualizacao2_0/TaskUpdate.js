@@ -405,7 +405,7 @@ export function useTaskUpdate(profileId, { onTaskXp, onListComplete } = {}) {
       prev.map((l) => (l.id === listId ? { ...l, tasks, diamondOn: giveDiamond ? todayKey : l.diamondOn || null } : l))
     );
     const { onTaskXp, onListComplete } = rewardRef.current;
-    if (giveXp && onTaskXp) onTaskXp(TASK_XP, t.title, currentList.title);
+    if (giveXp && onTaskXp) onTaskXp(TASK_XP, t.title, currentList.title, { taskId: t.id, listId });
     if (giveDiamond && onListComplete) onListComplete(currentList.title);
   };
 

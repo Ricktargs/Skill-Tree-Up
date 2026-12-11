@@ -840,7 +840,7 @@ button.og-cash-row:disabled { opacity: 1; cursor: default; }
 .og-hrep-bar.now small { color: var(--og-a); }
 .og-hrep-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(200px, 1fr); gap: 14px; }
 .og-hrep-table { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.og-hrep-row { display: grid; grid-template-columns: minmax(140px, 2fr) 60px minmax(90px, 1.2fr) 34px 34px 34px; gap: 6px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--og-grid); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
+.og-hrep-row { display: grid; grid-template-columns: minmax(140px, 2fr) 60px minmax(90px, 1.2fr) 34px 34px 34px 34px; gap: 6px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--og-grid); font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
 .og-hrep-row.head { background: var(--og-soft); font-size: 10.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
 .og-hrep-row.sub { background: color-mix(in srgb, var(--text) 2%, transparent); }
 .og-hrep-name { text-align: left; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1475,3 +1475,46 @@ button.og-cash-row:disabled { opacity: 1; cursor: default; }
 .og-hlegend > span { display: inline-flex; align-items: center; gap: 6px; }
 .og-hlegend .og-hdot { width: 18px !important; height: 18px !important; font-size: 9px !important; border-width: 2px; font-style: normal; cursor: default; }
 .og-hlegend-tip { margin-left: auto; font-style: italic; }
+
+/* folga: o F fica no fundo da bolinha; marcado, o ✓ entra no cantinho */
+.og-hdot.folga { position: relative; border-color: #7cc8ff; border-style: solid; }
+.og-hdot.folga:not(.on):not(.part) { background: color-mix(in srgb, #7cc8ff 16%, transparent); }
+.og-folga-f { font-size: 14px; font-weight: 900; line-height: 1; color: #7cc8ff; }
+.og-hdot.on .og-folga-f { color: #fff; }
+.og-folga-mark { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 99px; background: #fff; color: #111; font-size: 10px; font-style: normal; font-weight: 900; line-height: 1; }
+.og-habits.month .og-folga-f, .og-hlegend .og-folga-f { font-size: 10px; }
+.og-habits.month .og-folga-mark { min-width: 11px; height: 11px; right: -4px; bottom: -4px; font-size: 8px; }
+html[data-ui-dark='false'] .og-hdot.folga:not(.on) .og-folga-f { color: #1864ab; }
+.og-off-pick { display: flex; flex-direction: column; gap: 7px; margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; border: 2px dashed #7cc8ff; background: color-mix(in srgb, #7cc8ff 8%, transparent); font-size: 12.5px; }
+.og-off-pick small { color: var(--muted); line-height: 1.4; }
+.og-off-days { display: flex; flex-wrap: wrap; gap: 5px; }
+.og-off-days button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: none; color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer; }
+.og-off-days button.on { border-color: #7cc8ff; background: color-mix(in srgb, #7cc8ff 24%, transparent); }
+.og-off-days i { font-style: normal; font-weight: 900; }
+
+/* o que completa o hábito sozinho: escolhas embaixo de cada opção */
+.og-trig-pick { display: flex; flex-direction: column; gap: 7px; margin: 2px 0 8px 24px; padding: 8px 10px; border-left: 3px solid var(--og-a); border-radius: 0 8px 8px 0; background: var(--og-soft); }
+.og-trig-pick input[type='search'] { height: 30px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 12.5px; }
+.og-trig-list { display: flex; flex-direction: column; gap: 9px; max-height: 240px; overflow-y: auto; }
+.og-trig-list-name small { color: var(--muted); }
+.og-trig-group .og-skill-chips button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-habits-card .og-hdot.folga { opacity: 1; }
+/* o "F" do botão Folga: a mesma bolinha que aparece no hábito */
+.og-folga-badge { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 2px; border: 2px solid #7cc8ff; border-radius: 50%; background: color-mix(in srgb, #7cc8ff 18%, transparent); color: #7cc8ff; font-size: 10px; font-weight: 900; line-height: 1; vertical-align: -3px; }
+html[data-ui-dark='false'] .og-folga-badge { color: #1864ab; }
+.og-btn.og-folga-btn.on { border-color: #7cc8ff !important; color: #7cc8ff !important; background: color-mix(in srgb, #7cc8ff 20%, transparent) !important; }
+html[data-ui-dark='false'] .og-btn.og-folga-btn.on { color: #1864ab !important; }
+
+/* 💎 do hábito: botão ao lado de Principal / Sub-hábito */
+.og-habit-kind { flex-wrap: wrap; }
+.og-gem { position: relative; flex: none; }
+.og-gem-btn { font-weight: 800; white-space: nowrap; }
+.og-gem-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 8px; width: 232px; max-width: 70vw; padding: 10px; border: 2px solid var(--br-ink, var(--line-strong)); border-radius: 10px; background: var(--surface); box-shadow: 4px 4px 0 var(--br-ink, rgb(0 0 0 / 0.4)); }
+.og-gem-opts { display: flex; gap: 5px; }
+.og-gem-opts button { flex: 1; height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: none; color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.og-gem-opts button:hover { background: var(--og-soft); }
+.og-gem-opts button.on { border-color: #7cc8ff; background: color-mix(in srgb, #7cc8ff 22%, transparent); }
+.og-gem-pop input { height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--input-bg, var(--surface)); color: var(--text); font: inherit; font-size: 13px; }
+.og-gem-pop small { color: var(--muted); font-size: 11px; line-height: 1.4; }
+@media (max-width: 560px) { .og-gem-pop { left: auto; right: 0; } }
+.og-btn.og-gem-btn.on { border-color: #7cc8ff; color: var(--text) !important; }

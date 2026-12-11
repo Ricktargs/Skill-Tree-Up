@@ -1,7 +1,8 @@
 // =========================================================
 // 📓 DIÁRIO DE HUMOR
 // Cada humor escolhido no balão fica guardado (com data e hora).
-// O "humor do dia" é o que você mais escolheu naquele dia (empate: o último).
+// O "humor do dia" é o que ficou mais tempo escolhido.
+// Outro aparelho ou um backup restaurado não apagam nada: os registros se juntam (logMerge.js).
 // Os cruzamentos comparam os seus dias de cada humor com a média:
 // minutos de foco, tarefas feitas e cartas estudadas.
 // Fica no perfil (orbe-mood-log-v1) e entra no backup.
@@ -25,8 +26,14 @@ export function logMood(e, name) {
   const log = readMoodLog();
   const last = log[log.length - 1];
   const now = Date.now();
-  // trocou de ideia em menos de 2 minutos: vale só o último
-  if (last && now - new Date(last.at).getTime() < 120000) log.pop();
+  if (last && now - new Date(last.at).getTime() < 15000) log.pop(); // clique errado, corrigido na hora (15 s)
+  const prev = log[log.length - 1];
+  // o mesmo humor de novo, no mesmo dia: já está contando desde antes
+  if (prev && prev.e === e && dayKey(gameNow(prev.at)) === dayKey(gameNow(now))) {
+    if (prev !== last) writeProfileValue(MOOD_LOG_KEY, getActiveProfileId(), log);
+    window.dispatchEvent(new Event('orbe-mood-changed'));
+    return;
+  }
   log.push({ at: new Date(now).toISOString(), e, name: name || '' });
   writeProfileValue(MOOD_LOG_KEY, getActiveProfileId(), log.slice(-CAP));
   window.dispatchEvent(new Event('orbe-mood-changed'));

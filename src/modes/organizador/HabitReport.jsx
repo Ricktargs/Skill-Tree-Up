@@ -11,7 +11,7 @@
 import React, { useMemo, useState } from 'react';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { MONTHS, WD_SHORT, addDays, startOfWeek, todayKey } from './store.js';
-import { MILESTONES, groupedHabits, habitDone, habitValue, isFrozen, plannedOn } from './habits.js';
+import { MILESTONES, groupedHabits, habitDone, habitValue, isDayOff, isFrozen, isHeld, plannedOn, skippedOn } from './habits.js';
 
 const PERIODS = [
   ['week', 'Semana'],
@@ -85,38 +85,45 @@ export default function HabitReport({ data, cursor, onClose }) {
       let done = 0;
       let total = 0;
       let frozen = 0;
+      let off = 0;
       let auto = 0;
       let best = 0;
       let run = 0;
       past.forEach((dk) => {
+        if (isFrozen(h, dk)) frozen += 1;
+        if (isDayOff(h, dk)) off += 1;
         if (h.created && dk < h.created && !habitDone(h, dk)) return;
         const pl = plannedOn(h, dk);
         const dn = habitDone(h, dk);
         if (h.goal) total += habitValue(h, dk);
-        if (isFrozen(h, dk)) frozen += 1;
         if (dn && ((h.src || {})[dk] || []).length) auto += 1;
         if (pl || dn) {
-          if (pl) planned += 1;
+          if (pl && !skippedOn(h, dk)) planned += 1; // folga e ❄️ não cobram
           if (dn) {
             done += 1;
             run += 1;
             best = Math.max(best, run);
-          } else if (!isFrozen(h, dk)) run = 0;
+          } else if (!isHeld(h, dk)) run = 0;
         }
       });
       if (h.mode === 'times') planned = Math.max(done, Math.round((past.length / 7) * (h.times || 1)));
+      // "Feito x/y": y = todos os dias do hábito na semana/mês inteiros (o % é só do que já passou)
+      const whole = period === 'week' || period === 'month';
+      const span = days.filter((dk) => whole || !h.created || dk >= h.created);
+      const goal = Math.max(done, h.mode === 'times' ? Math.round((span.length / 7) * (h.times || 1)) : span.filter((dk) => plannedOn(h, dk)).length);
       const rate = planned ? Math.min(100, Math.round((done / planned) * 100)) : 0;
       const awards = MILESTONES.filter((m) => {
         const at = (h.awards || {})[m.n];
         return at && at.slice(0, 10) >= from && at.slice(0, 10) <= to;
       });
-      return { h, depth, planned, done, rate, total, frozen, auto, best, awards };
+      return { h, depth, planned, goal, done, rate, total, frozen, off, auto, best, awards };
     });
     const cats = data.habits.filter((h) => !h.parentId);
     // % de categorias cumpridas por dia
     const dayPct = (dk) => {
       const list = cats.filter((h) => plannedOn(h, dk) && !(h.created && dk < h.created));
-      if (!list.length) return null;
+      // dia só de folga/❄️, sem nada feito: fica em branco. Fez algo: conta o que foi feito de verdade
+      if (!list.length || list.every((h) => skippedOn(h, dk))) return null;
       return list.filter((h) => habitDone(h, dk)).length / list.length;
     };
     const perfect = past.filter((dk) => dayPct(dk) === 1).length;
@@ -160,7 +167,7 @@ export default function HabitReport({ data, cursor, onClose }) {
 
   const exportCsv = () => {
     const head = ['Dia', ...rep.rows.map((r) => `${r.depth ? '↳ ' : ''}${r.h.name}`)];
-    const lines = past.map((dk) => [parseDateKey(dk).toLocaleDateString('pt-BR'), ...rep.rows.map((r) => (habitDone(r.h, dk) ? (r.h.goal ? habitValue(r.h, dk) : 1) : isFrozen(r.h, dk) ? '❄' : 0))]);
+    const lines = past.map((dk) => [parseDateKey(dk).toLocaleDateString('pt-BR'), ...rep.rows.map((r) => (habitDone(r.h, dk) ? (r.h.goal ? habitValue(r.h, dk) : 1) : isFrozen(r.h, dk) ? '❄' : isDayOff(r.h, dk) ? 'F' : 0))]);
     const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
     const csv = `﻿${[head, ...lines].map((l) => l.map(q).join(';')).join('\r\n')}`;
     const a = document.createElement('a');
@@ -245,11 +252,12 @@ export default function HabitReport({ data, cursor, onClose }) {
         <div className="og-hrep-table">
           <div className="og-hrep-row head">
             <span>Hábito</span>
-            <span>Feito</span>
-            <span>%</span>
+            <span title="Feitos / dias do hábito no período inteiro">Feito</span>
+            <span title="Do que já passou (folga e ❄️ ficam fora da conta)">% até hoje</span>
             <span title="Maior sequência no período">🔥</span>
             <span title="Feitos automaticamente (missão, habilidade…)">⚡</span>
             <span title="Dias congelados">❄️</span>
+            <span title="Dias de folga">F</span>
           </div>
           {rep.rows.map((r) => (
             <div key={r.h.id} className={`og-hrep-row ${r.depth ? 'sub' : ''}`} style={{ '--c': r.h.color || '#12b886' }}>
@@ -260,7 +268,7 @@ export default function HabitReport({ data, cursor, onClose }) {
                 {r.awards.length > 0 && <em>{r.awards.map((m) => m.icon).join('')}</em>}
               </span>
               <span>
-                {r.done}/{r.planned}
+                {r.done}/{r.goal}
               </span>
               <span className="og-hrep-rate">
                 <i style={{ width: `${r.rate}%` }} />
@@ -269,6 +277,7 @@ export default function HabitReport({ data, cursor, onClose }) {
               <span>{r.best}</span>
               <span>{r.auto}</span>
               <span>{r.frozen}</span>
+              <span>{r.off}</span>
             </div>
           ))}
         </div>

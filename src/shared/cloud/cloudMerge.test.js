@@ -59,3 +59,30 @@ describe('mergeIdList', () => {
     expect(isIdListValue(S({ id: 'a', long: 'xxxxxxxxxxxxxxx' }))).toBe(false);
   });
 });
+
+describe('registros que só crescem (humor, jogos)', () => {
+  const at = (h, e) => ({ at: `2026-12-10T${h}:00.000Z`, e });
+  const v = (...l) => JSON.stringify(l);
+  const a = at('10:19', 'A');
+  const b = at('13:44', 'B');
+  const c = at('15:22', 'C');
+  const dec = (l, r, x = {}) => decideUnit({ L: U('l', 1, l), B: ['b', 0], R: U('r', 9, r), log: { key: 'orbe-mood-log-v1__p', field: '' }, ...x });
+  it('mudou nos dois aparelhos: junta tudo, na ordem do horário', () => {
+    expect(JSON.parse(dec(v(a, b), v(c)).merged)).toEqual([a, b, c]);
+    expect(JSON.parse(dec(v(a, b), v(c), { mode: 'device' }).merged)).toEqual([a, b, c]);
+  });
+  it('um lado já tem tudo: fica com ele', () => {
+    expect(dec(v(a, b, c), v(a))).toBe('out');
+    expect(dec(v(a), v(a, b))).toBe('in');
+  });
+  it('do mais novo para o mais antigo (jogos): mantém a ordem', () => expect(JSON.parse(dec(v(c, a), v(b)).merged)).toEqual([c, b, a]));
+  it('recordes: vale o melhor dos dois, e nada some porque sumiu da nuvem', () => {
+    const rec = (key, field, l, r) => decideUnit({ L: U('l', 1, l), B: ['b', 0], R: r === undefined ? { d: 1, t: 9 } : U('r', 9, r), log: { key, field } });
+    expect(rec('orbe-videogame-best-v2', 'sky', '21', '4')).toBe('out');
+    expect(rec('orbe-videogame-best-v2', 'sky', '4', '21')).toBe('in');
+    expect(rec('orbe-jogo-caca-v1__p', 'best', '30000', '45000')).toBe('out'); // tempo
+    expect(rec('orbe-jogo-caca-v1__p', 'best', '0', '45000')).toBe('in');
+    expect(rec('orbe-jogo-adedonha-v1__p', 'log', v(a))).toBe('out');
+  });
+  it('sem ser registro, nada muda', () => expect(dec('{"x":1}', '{"x":2}')).toBe('in'));
+});

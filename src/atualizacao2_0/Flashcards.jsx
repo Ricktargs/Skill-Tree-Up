@@ -2051,6 +2051,7 @@ function StudySession({ fc, deck, skill, queue: initialQueue, color, click, onEx
   const [results, setResults] = useState([]);
   const [summary, setSummary] = useState(null);
   const firstPass = useRef(new Set());
+  const decksSeen = useRef(new Set()); // decks das cartas respondidas (hábitos ligados a um deck)
 
   const cardId = queue[pos];
   const card = fc.cards.find((c) => c.id === cardId);
@@ -2062,7 +2063,7 @@ function StudySession({ fc, deck, skill, queue: initialQueue, color, click, onEx
   useEffect(() => {
     if (!done || summary) return;
     const deckName = deck ? deck.name : tx('Todos os decks');
-    const res = fc.finishSession({ results, deck: deckName, skill });
+    const res = fc.finishSession({ results, deck: deckName, skill, deckIds: [...decksSeen.current] });
     setSummary({ ...res, results });
     click('train');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2072,6 +2073,7 @@ function StudySession({ fc, deck, skill, queue: initialQueue, color, click, onEx
     if (!card || !flipped) return;
     click(value === 1 ? 'delete' : 'click');
     fc.reviewCard(card.id, value);
+    decksSeen.current.add(card.deckId);
     // Só a primeira resposta de cada carta conta para o resultado
     if (!firstPass.current.has(card.id)) {
       firstPass.current.add(card.id);

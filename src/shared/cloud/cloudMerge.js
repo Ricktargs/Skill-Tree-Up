@@ -3,8 +3,10 @@
 // Cada pedacinho tem 3 versões: aqui (L), na última sincronização (B) e na nuvem (R).
 //   igual dos dois lados → nada · só mudou aqui → envia · só mudou lá → traz
 //   mudou nos dois → listas com "id" (ex.: habilidades) juntam item por item;
+//   registros que só crescem (humor, jogos): juntam tudo, nos dois sentidos;
 //   o resto: vence a mudança mais nova.
 // =========================================================
+import { mergeRecord } from '../logMerge.js';
 
 /** Texto de uma lista de objetos com id (ex.: [{"id":…},{"id":…}]) */
 export const isIdListValue = (v) => {
@@ -71,13 +73,20 @@ export function mergeIdList(base, local, remote, lt = 0, rt = 0) {
 /**
  * Decide um pedacinho. L/R: { h, t, v } (R pode ter d: 1 = apagado) · B: [h, t]
  * baseVal: texto da última sincronização (só para listas com id) · mode: merge | cloud | device
+ * log: { key, field } = registro que só cresce: humor, recordes e histórico dos jogos (nunca perde
+ * nada, nem ao trocar uma cópia pela outra nem porque sumiu da nuvem)
  * Devolve: 'same' | 'in' | 'out' | { merged: texto }
  */
-export function decideUnit({ L, B, R, mode = 'merge', now = Date.now(), baseVal = null }) {
+export function decideUnit({ L, B, R, mode = 'merge', now = Date.now(), baseVal = null, log = null }) {
   const Lh = L ? L.h : null;
   const Bh = B ? B[0] : null;
   const Rh = R && !R.d ? R.h : null;
   if (Lh === Rh) return 'same';
+  if (log && L && !Rh) return 'out';
+  if (log && L && Rh) {
+    const m = mergeRecord(log.key, log.field, L.v, R.v);
+    if (m) return m === 'a' ? 'out' : m === 'b' ? 'in' : m;
+  }
   if (mode === 'cloud') return 'in';
   if (mode === 'device') return 'out';
   if (Lh === Bh) return 'in';

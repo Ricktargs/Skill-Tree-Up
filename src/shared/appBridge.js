@@ -7,7 +7,7 @@
 // =========================================================
 import { useSyncExternalStore } from 'react';
 
-let data = { missions: [], taskLists: [], skills: [] };
+let data = { missions: [], taskLists: [], skills: [], decks: [] };
 export const bridgeActions = {};
 const listeners = new Set();
 

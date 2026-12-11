@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useUndoRestore } from './GlobalUndo.js';
+import { isLogKey, keepRecords } from '../shared/logMerge.js';
 
 // =========================================================
 // ARMAZENAMENTO POR PERFIL
@@ -273,6 +274,8 @@ export const restoreFullStorage = (all) => {
   try {
     localStorage.clear();
     entries.forEach(([key, value]) => localStorage.setItem(key, value));
+    // diário de humor, recordes e histórico dos jogos: restaurar um backup não apaga o que veio depois (junta os dois)
+    Object.entries(before).forEach(([key, value]) => isLogKey(key) && localStorage.setItem(key, keepRecords(key, value, localStorage.getItem(key))));
     keep.forEach(([key, value]) => localStorage.setItem(key, value));
     // nuvem ligada: na próxima sincronização ela fica igual ao backup restaurado
     if (keep.some(([k]) => k === 'orbe-cloud-v1')) localStorage.setItem('orbe-sync-push-device', '1');

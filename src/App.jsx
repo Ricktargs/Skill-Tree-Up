@@ -365,9 +365,9 @@ export default function App() {
   const notesPanelOpen = useNotesPanelOpen();
   const updateAvailable = hasUpdate(useUpdate());
   const taskState = useTaskUpdate(activeProfileId, {
-    onTaskXp: (xp, title) => {
+    onTaskXp: (xp, title, _list, ids) => {
       grantBonusXp(xp, `✅ Tarefa: ${title}`, 'Tarefas');
-      triggerHabits(activeProfileId, 'task', { label: `✅ ${title}` });
+      triggerHabits(activeProfileId, 'task', { ...ids, label: `✅ ${title}` });
       rewardTask(title);
     },
     onListComplete: (listTitle) => {
@@ -383,9 +383,9 @@ export default function App() {
   const flashcards = useFlashcards(activeProfileId, {
     onReward: (xp, deckName, skill) => {
       grantBonusXp(xp, `🎴 Flashcards: ${deckName}`, skill?.category || 'Flashcards');
-      triggerHabits(activeProfileId, 'flashcards', { label: `🎴 ${deckName}` });
       rewardFlashcards(deckName);
-    }
+    },
+    onStudied: (deckName, deckIds) => triggerHabits(activeProfileId, 'flashcards', { deckIds, label: `🎴 ${deckName}` })
   });
   // Neurônios e galhos da Árvore podem se ligar a uma habilidade
   const skillsRef = useRef(skills);
@@ -1281,8 +1281,8 @@ const handleSaveMiniEdit = (idx, oldText) => {
   }, [pomodoro.isAlarmRinging, activeProfileId]);
   // Ponte para o Organizador (O): missões, tarefas e habilidades ao vivo
   useEffect(() => {
-    publishAppData({ missions: dailyMissions || [], taskLists: taskState.taskLists || [], skills: (skills || []).map((sk) => ({ id: sk.id, title: sk.title || sk.name, category: sk.category, color: sk.color })) });
-  }, [dailyMissions, taskState.taskLists, skills]);
+    publishAppData({ missions: dailyMissions || [], taskLists: taskState.taskLists || [], decks: (flashcards.decks || []).map((d) => ({ id: d.id, name: d.name, emoji: d.emoji })), skills: (skills || []).map((sk) => ({ id: sk.id, title: sk.title || sk.name, category: sk.category, color: sk.color })) });
+  }, [dailyMissions, taskState.taskLists, skills, flashcards.decks]);
   useEffect(() => {
     setBridgeActions({
       toggleTask: (taskId, listId) => taskState.toggleTask(taskId, listId),
