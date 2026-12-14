@@ -629,7 +629,7 @@
   left: 50%;
   bottom: calc(70px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  z-index: 9500;
+  z-index: 2147480000;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1357,3 +1357,11 @@ html.is-touch .nr-tags-arrow { display: none; }
   .nr-prop-k { font-size: 11.5px; gap: 4px; padding-left: 2px; }
   .nr-prop-k svg { display: none; }
 }
+
+/* 📝 "Mostrar notas" ao lado da busca */
+.nr-search-line { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.nr-search-line > :first-child { flex: 0 1 auto; min-width: 0; }
+.nr-show-notes { flex: none; height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.nr-show-notes:hover { border-color: var(--accent); }
+.nr-show-notes.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+@media (max-width: 760px) { .nr-show-notes { height: 32px; padding: 0 9px; font-size: 11.5px; } }

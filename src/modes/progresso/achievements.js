@@ -19,7 +19,8 @@ export const GROUPS = [
   ['estudo', '🎴', 'Estudo'],
   ['santuario', '🌳', 'Santuário'],
   ['jogos', '🎮', 'Videogame'],
-  ['palavras', '🧠', 'Palavras']
+  ['palavras', '🧠', 'Palavras'],
+  ['livros', '📚', 'Livros']
 ];
 
 // Cada conquista é uma trilha com níveis (I, II, III…): [meta, tickets] de cada nível.
@@ -56,8 +57,32 @@ export const ACHIEVEMENTS = [
   F('dg_perfeito', 'palavras', '💯', 'Sem errar uma letra', 'Digite {n} frases sem nenhum erro', (c) => c.w.dgPerfect, [[5, 10], [50, 30], [200, 80]]),
   F('ad_partidas', 'palavras', '✋', 'Stop!', 'Jogue {n} partidas de Adedonha', (c) => c.w.adGames, [[1, 5], [25, 25], [100, 60]]),
   F('ad_pontos', 'palavras', '👑', 'Rei da Adedonha', 'Faça {n} pontos numa partida de Adedonha', (c) => c.w.adBest, [[80, 10], [110, 25], [130, 60]]),
-  F('ad_completa', 'palavras', '🧾', 'Tudo preenchido', 'Preencha as 12 categorias da Adedonha {n} vezes', (c) => c.w.adFull, [[1, 10], [10, 30], [50, 80]])
+  F('ad_completa', 'palavras', '🧾', 'Tudo preenchido', 'Preencha as 12 categorias da Adedonha {n} vezes', (c) => c.w.adFull, [[1, 10], [10, 30], [50, 80]]),
+  // 📚 Biblioteca
+  F('lv_livros', 'livros', '📚', 'Leitor', 'Termine {n} livros', (c) => c.lib.books, [[1, 15], [5, 40], [12, 100], [30, 200], [100, 400]]),
+  F('lv_paginas', 'livros', '📖', 'Devorador de páginas', 'Leia {n} páginas', (c) => c.lib.pages, [[100, 10], [1000, 40], [5000, 120], [20000, 300]]),
+  F('lv_citacoes', 'livros', '🪢', 'Guardião de citações', 'Guarde {n} citações', (c) => c.lib.quotes, [[1, 5], [10, 20], [50, 60]]),
+  F('lv_generos', 'livros', '🎭', 'Leitor eclético', 'Termine livros de {n} gêneros diferentes', (c) => c.lib.genres, [[2, 10], [5, 40], [10, 100]]),
+  F('lv_quadrinhos', 'livros', '💬', 'Fã de quadrinhos', 'Termine {n} quadrinhos', (c) => c.lib.comics, [[1, 10], [10, 40], [50, 120]])
 ];
+
+// números da 📚 Biblioteca (por perfil)
+function libraryStats(pid) {
+  try {
+    const v = readProfileValue('orbe-estudos-v1', pid, null) || {};
+    const books = Array.isArray(v.books) ? v.books : [];
+    const done = books.filter((b) => b.total > 0 && (b.done || 0) >= b.total);
+    return {
+      books: done.length,
+      pages: books.reduce((n, b) => n + Math.max(0, Number(b.done) || 0), 0),
+      quotes: Array.isArray(v.quotes) ? v.quotes.length : 0,
+      genres: new Set(done.flatMap((b) => b.genres || [])).size,
+      comics: done.filter((b) => b.kind === 'quadrinho').length
+    };
+  } catch {
+    return { books: 0, pages: 0, quotes: 0, genres: 0, comics: 0 };
+  }
+}
 
 // números dos jogos de palavras (cada jogo guarda o seu histórico no perfil)
 function wordGames() {
@@ -126,6 +151,7 @@ export function buildContext() {
     t: life.totals,
     best: readBest(),
     w: wordGames(),
+    lib: libraryStats(getActiveProfileId()),
     // níveis: o maior entre o histórico e os níveis de agora (para quem já tinha antes)
     levels: Math.max(life.totals.levels, skills.reduce((n, s) => n + lvlOf(s), 0)),
     skillsStarted: skills.filter((s) => lvlOf(s) >= 1).length,

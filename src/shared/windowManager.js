@@ -10,9 +10,9 @@
 // =========================================================
 import { MOBILE_MQ } from './useFloatingWindow.js';
 
-const WINDOW_SEL = '.modal-window, .nt-window, .np-preset-window, .modal-overlay > .modal-content';
+const WINDOW_SEL = '.modal-window, .nt-window, .np-preset-window, .modal-overlay > .modal-content, .est-window';
 // fundos escuros das janelas (clicar neles fecha; em cima de outra janela, traz ela)
-const BACKDROP_SEL = '.modal-backdrop, .st-sub-backdrop, .nt-backdrop, .np-preset-backdrop, .modal-overlay';
+const BACKDROP_SEL = '.modal-backdrop, .st-sub-backdrop, .nt-backdrop, .np-preset-backdrop, .modal-overlay, .est-backdrop';
 // janelas que já se movem sozinhas (ou não devem se mover)
 const SKIP_SEL = '.full-screen-edit, [data-no-wm]';
 // janelas soltas das outras camadas que também vêm para frente ao clicar

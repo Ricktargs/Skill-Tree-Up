@@ -38,6 +38,11 @@ import { flushImageStore } from './shared/imageStore.js';
 import { setOrganizadorOpen, toggleOrganizador, toggleHabits } from './shared/organizadorPanel.js';
 import { toggleQuadro } from './shared/quadroPanel.js';
 import { sfx, uiSound } from './modes/arvore/lib/sound.js';
+import SoundQuick from './shared/SoundQuick.jsx';
+import Estudos from './estudos/Estudos.jsx';
+import Stickers, { pasteSticker, setStickerEditing, hasStickers } from './shared/Stickers.jsx';
+import { setEstudosOpen, readEstudos, bookTaskProgress } from './estudos/estudos.js';
+import BookTaskPicker, { BookTaskBadge } from './estudos/BookTaskPicker.jsx';
 import HackCoins from './shared/HackCoins.jsx';
 import { HackMenu } from './atualizacao2_0/HackMenu.jsx';
 import { createPortal } from 'react-dom';
@@ -1169,11 +1174,12 @@ const handleSaveMiniEdit = (idx, oldText) => {
         toggleOrganizador();
         return;
       }
-      // H: Hábitos · P: Espelho (a pergunta do dia)
-      if ((keyLower === 'h' || keyLower === 'p') && !isCtrlOrCmd && !e.altKey && !e.shiftKey && !isEditingText) {
+      // H: Hábitos · P: Espelho (a pergunta do dia) · B: Biblioteca (livros e citações)
+      if ((keyLower === 'h' || keyLower === 'p' || keyLower === 'b') && !isCtrlOrCmd && !e.altKey && !e.shiftKey && !isEditingText) {
         e.preventDefault();
         playSound('click');
         if (keyLower === 'h') toggleHabits();
+        else if (keyLower === 'b') setEstudosOpen((v) => !v);
         else setEspelhoOpen((v) => !v);
         return;
       }
@@ -1320,6 +1326,34 @@ const handleSaveMiniEdit = (idx, oldText) => {
       }
     });
   });
+  // 📖 Subtarefas de habilidade ligadas a livros: concluídas só pela condição do livro
+  // (ler X páginas ou terminar). Muda a Biblioteca ou as habilidades → confere.
+  const [estudosVer, setEstudosVer] = useState(0);
+  useEffect(() => {
+    const f = () => setEstudosVer((v) => v + 1);
+    window.addEventListener('orbe-estudos-changed', f);
+    return () => window.removeEventListener('orbe-estudos-changed', f);
+  }, []);
+  useEffect(() => {
+    const books = readEstudos().books;
+    const changes = {};
+    (skills || []).forEach((sk) => {
+      let touched = false;
+      const lt = { ...(sk.levelTasks || {}) };
+      Object.keys(lt).forEach((l) => {
+        lt[l] = (lt[l] || []).map((t) => {
+          if (!t || !t.book) return t;
+          const done = bookTaskProgress(t.book, books).done;
+          if (done === Boolean(t.done)) return t;
+          touched = true;
+          return { ...t, done };
+        });
+      });
+      if (touched) changes[sk.id] = { ...sk, levelTasks: lt };
+    });
+    if (Object.keys(changes).length) updateSkills(changes);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skills, estudosVer, activeProfileId]);
   const pomodoroStartRef = useRef(null);
   pomodoroStartRef.current = pomodoro.startTimer;
 
@@ -1777,6 +1811,30 @@ const handleSaveEdit = (e) => {
       levelTasks: {
         ...(prev.levelTasks || {}),
         [lvl]: updated
+      }
+    }));
+  };
+
+  // 📖 subtarefa ligada a um livro da Biblioteca (só conclui pela condição do livro)
+  const [bookTaskEdit, setBookTaskEdit] = useState(null);
+  const handleSetTaskBook = (lvl, taskId, link) => {
+    playSound('click');
+    setEditingSkill((prev) => ({
+      ...prev,
+      levelTasks: {
+        ...(prev.levelTasks || {}),
+        [lvl]: (prev.levelTasks?.[lvl] || []).map((t) => {
+          if (t.id !== taskId) return t;
+          const next = { ...t, book: link || undefined };
+          if (!link) delete next.book;
+          else next.done = bookTaskProgress(link, readEstudos().books).done;
+          // sem texto ainda: usa a condição como texto
+          if (link && !String(t.text || '').trim()) {
+            const b = readEstudos().books.find((x) => x.id === link.bookId);
+            next.text = link.mode === 'finish' ? tx('Terminar o livro {t}', { t: b ? b.title : '' }) : tx('Ler {n} páginas de {t}', { n: link.count, t: b ? b.title : '' });
+          }
+          return next;
+        })
       }
     }));
   };
@@ -2299,6 +2357,8 @@ if (folderSortOrder === 'a-z') {
         '--theme-border': uiTheme.dark ? activeThemePreset.border : 'var(--g-border)'
       }}
     >
+      {/* 🏷️ figurinhas de fundo (atrás de tudo) */}
+      {inSkills && <Stickers />}
       <div className="top-left-nav-buttons" style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           <button
@@ -2348,9 +2408,24 @@ if (folderSortOrder === 'a-z') {
         {/* Canto inferior esquerdo, em qualquer modo (no <body>, para ficar por
             cima do painel de notas): Tarefas em cima do ✒️ Editor de notas e
             Flashcards do lado direito dele */}
-        {/* Canto inferior direito: 📝 Hábitos (H) e 🪞 Espelho (P) */}
+        {/* Canto inferior direito: 📝 Hábitos (H) com 📚 Biblioteca (B) em cima, e 🪞 Espelho (P) */}
         {createPortal(
           <div className="corner-br-dock">
+            <div className="corner-br-col">
+            <button
+              type="button"
+              className="top-icon-button estudos-btn"
+              title={tx('Biblioteca: livros e citações (B)')}
+              aria-label={tx('Biblioteca')}
+              onClick={() => {
+                playSound('click');
+                setEstudosOpen((v) => !v);
+              }}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19v-5M9 7h6M9 11h4" />
+              </svg>
+            </button>
             <button
               type="button"
               className="top-icon-button habits-btn"
@@ -2365,6 +2440,7 @@ if (folderSortOrder === 'a-z') {
                 <path d="M4 5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 16a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM5.5 6.5l1 1 2-2M13 6h7M13 17h7M13 10h4M13 21h4" />
               </svg>
             </button>
+            </div>
             <button
               type="button"
               className="top-icon-button espelho-btn"
@@ -2465,7 +2541,7 @@ if (folderSortOrder === 'a-z') {
         >
           <AppIcon name={uiTheme.dark ? 'sun' : 'moon'} />
         </button>
-        {/* ⚙️ com o 🎨 Customizar Tema logo embaixo */}
+        {/* ⚙️ com o 🎨 Customizar Tema e o 🔊 Som logo embaixo */}
         <div className="top-nav-stack">
           <button
             className={`top-icon-button ${updateAvailable ? 'has-update' : ''}`}
@@ -2482,6 +2558,7 @@ if (folderSortOrder === 'a-z') {
           >
             <AppIcon name="theme" />
           </button>
+          <SoundQuick />
         </div>
       </div>
 
@@ -3858,6 +3935,30 @@ editingSkill.miniMissions.map((mm, idx) => {
             >
               {tx("Gerenciador de Pastas")}
             </button>
+            <button
+              type="button"
+              className="context-menu-item"
+              onClick={() => {
+                playSound('click');
+                setGlobalContextMenu(null);
+                pasteSticker();
+              }}
+            >
+              {tx("Colar figurinha")}
+            </button>
+            {hasStickers() && (
+              <button
+                type="button"
+                className="context-menu-item"
+                onClick={() => {
+                  playSound('click');
+                  setGlobalContextMenu(null);
+                  setStickerEditing(true);
+                }}
+              >
+                {tx("Mexer nas figurinhas")}
+              </button>
+            )}
           </div>
         </>
       )}
@@ -4189,7 +4290,10 @@ editingSkill.miniMissions.map((mm, idx) => {
                   <input
                     type="checkbox"
                     checked={task.done}
+                    disabled={Boolean(task.book)}
+                    title={task.book ? tx('Concluída sozinha pelo livro') : undefined}
                     onChange={() => {
+                      if (task.book) return;
                       playSound('click');
                       toggleChecktask(activeTasksSkill.id, activeTasksSkill.level + 1, task.id);
                       setActiveTasksSkill((prev) => {
@@ -4205,6 +4309,7 @@ editingSkill.miniMissions.map((mm, idx) => {
                     }}
                   />
                   <span className={task.done ? 'done-text' : ''}>{task.text || tx("Sem descrição")}</span>
+                  {task.book && <BookTaskBadge link={task.book} onClick={() => {}} />}
                 </label>
               ))}
             </div>
@@ -4367,6 +4472,7 @@ editingSkill.miniMissions.map((mm, idx) => {
 
       {/* MODAL DE EDIÇÃO DE HABILIDADE */}
       <Espelho />
+      <Estudos />
 
       {certEditor && (() => {
         const fromEdit = certEditor.fromEdit && editingSkill;
@@ -4917,7 +5023,9 @@ editingSkill.miniMissions.map((mm, idx) => {
                               <input
                                 type="checkbox"
                                 className="task-checkbox"
-                                checked={task.done}
+                                checked={task.book ? bookTaskProgress(task.book, readEstudos().books).done : task.done}
+                                disabled={Boolean(task.book)}
+                                title={task.book ? tx('Concluída sozinha pelo livro') : undefined}
                                 onChange={() => handleToggleTaskInModal(lvlNum, task.id)}
                               />
                               <input
@@ -4936,6 +5044,18 @@ editingSkill.miniMissions.map((mm, idx) => {
                                   }
                                 }}
                               />
+                              {task.book ? (
+                                <BookTaskBadge link={task.book} onClick={() => setBookTaskEdit(bookTaskEdit && bookTaskEdit.id === task.id ? null : { lvl: lvlNum, id: task.id })} />
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="bt-btn-book"
+                                  title={tx('Ligar a um livro (ler páginas ou terminar)')}
+                                  onClick={() => setBookTaskEdit(bookTaskEdit && bookTaskEdit.id === task.id ? null : { lvl: lvlNum, id: task.id })}
+                                >
+                                  <AppIcon name="book" size={16} />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="remove-task-btn"
@@ -4944,6 +5064,16 @@ editingSkill.miniMissions.map((mm, idx) => {
                               >
                                 ×
                               </button>
+                              {bookTaskEdit && bookTaskEdit.id === task.id && (
+                                <BookTaskPicker
+                                  value={task.book || null}
+                                  onClose={() => setBookTaskEdit(null)}
+                                  onChange={(link) => {
+                                    handleSetTaskBook(lvlNum, task.id, link);
+                                    setBookTaskEdit(null);
+                                  }}
+                                />
+                              )}
                             </div>
                           ))}
                         </div>

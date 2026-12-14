@@ -23,6 +23,7 @@ import { readEspelho } from '../../espelho/espelho.js';
 import { peekNeuronios } from '../neuronios/store.js';
 import { moodByDay } from '../../atualizacao2_0/moodLog.js';
 import MoodIcon from '../../shared/MoodIcon.jsx';
+import { isFinished, readEstudos } from '../../estudos/estudos.js';
 
 // Números das partes novas, por dia: hábitos feitos, reflexões do Espelho e ideias (💭)
 function extraDays() {
@@ -48,6 +49,20 @@ function extraDays() {
     (peekNeuronios().notes || []).filter((n) => n.thought && n.createdAt).forEach((n) => add(dayKey(gameNow(n.createdAt)), 'ideas'));
   } catch {
     /* sem notas */
+  }
+  // 📚 Biblioteca: livros terminados e páginas lidas por dia
+  try {
+    readEstudos().books.forEach((b) => {
+      if (isFinished(b) && b.finishedAt) add(dayKey(gameNow(b.finishedAt)), 'books');
+      (b.log || []).forEach((c) => {
+        if (!c || !c.at || !c.add) return;
+        const k = dayKey(gameNow(c.at));
+        const o = (out[k] = out[k] || {});
+        o.pages = Math.max(0, (o.pages || 0) + c.add);
+      });
+    });
+  } catch {
+    /* sem biblioteca */
   }
   return out;
 }
@@ -296,7 +311,7 @@ function Bars({ days, list, field, title, unit, bind }) {
   );
 }
 
-function Heatmap({ days, bind }) {
+function Heatmap({ days, bind, field = null, label = '' }) {
   // últimas 17 semanas, colunas = semanas, linhas = dias (dom → sáb)
   const end = new Date();
   end.setHours(12, 0, 0, 0);
@@ -312,12 +327,14 @@ function Heatmap({ days, bind }) {
     }
     cols.push(col);
   }
-  const score = (o) => (o ? (o.focus || 0) / 25 + (o.tasks || 0) + (o.levels || 0) * 2 + (o.flash || 0) + (o.lists || 0) : 0);
-  const step = (s) => (s <= 0 ? 0 : s < 2 ? 1 : s < 4 ? 2 : s < 7 ? 3 : 4);
+  // um número escolhido: a cor segue só ele (mais forte = mais perto do maior dia)
+  const fmax = field ? Math.max(1, ...cols.flat().map((d) => (days[dayKey(d)] || {})[field] || 0)) : 1;
+  const score = (o) => (!o ? 0 : field ? o[field] || 0 : (o.focus || 0) / 25 + (o.tasks || 0) + (o.levels || 0) * 2 + (o.flash || 0) + (o.lists || 0));
+  const step = (s) => (s <= 0 ? 0 : field ? Math.min(4, Math.max(1, Math.ceil((s / fmax) * 4))) : s < 2 ? 1 : s < 4 ? 2 : s < 7 ? 3 : 4);
   return (
     <section className="pg-card">
       <header>
-        <h4>🗓️ Mapa de atividade</h4>
+        <h4>🗓️ {field ? `Mapa: ${label}` : 'Mapa de atividade'}</h4>
         <span>últimas 17 semanas</span>
       </header>
       <div className="pg-heat">
@@ -332,7 +349,9 @@ function Heatmap({ days, bind }) {
               const future = d > end;
               const o = days[dayKey(d)];
               const lv = step(score(o));
-              const text = `${d.toLocaleDateString()} · ${o ? [o.focus ? fmtMin(o.focus) + ' de foco' : '', o.tasks ? `${o.tasks} tarefa(s)` : '', o.levels ? `${o.levels} nível(is)` : '', o.flash ? `${o.flash} flashcards` : ''].filter(Boolean).join(' · ') || 'nada' : 'nada'}`;
+              const text = field
+                ? `${d.toLocaleDateString()} · ${field === 'focus' ? fmtMin((o || {}).focus || 0) : `${(o || {})[field] || 0}`} ${field === 'focus' ? '' : label.replace(/^\S+\s/, '').toLowerCase()}`
+                : `${d.toLocaleDateString()} · ${o ? [o.focus ? fmtMin(o.focus) + ' de foco' : '', o.tasks ? `${o.tasks} tarefa(s)` : '', o.levels ? `${o.levels} nível(is)` : '', o.flash ? `${o.flash} flashcards` : ''].filter(Boolean).join(' · ') || 'nada' : 'nada'}`;
               return <i key={dayKey(d)} className={`pg-heat-cell l${lv} ${future ? 'future' : ''}`} {...(future ? {} : bind(text))} />;
             })}
           </div>
@@ -352,6 +371,8 @@ function Heatmap({ days, bind }) {
 function Estatisticas() {
   const tick = useTick();
   const [period, setPeriod] = useState(7);
+  // clicou num número: os gráficos de baixo mostram só ele (clicar de novo volta ao normal)
+  const [focusField, setFocusField] = useState(null);
   const [bind, tipEl] = useTip();
   const energy = useEnergy();
   const life = useMemo(() => lifetime(), [tick]);
@@ -381,8 +402,11 @@ function Estatisticas() {
     ['games', '🎮', 'Partidas', fmtNum],
     ['habits', '📝', 'Hábitos feitos', fmtNum],
     ['reflex', '🪞', 'Reflexões', fmtNum],
-    ['ideas', '💭', 'Ideias anotadas', fmtNum]
+    ['ideas', '💭', 'Ideias anotadas', fmtNum],
+    ['books', '📚', 'Livros lidos', fmtNum],
+    ['pages', '📖', 'Páginas lidas', fmtNum]
   ];
+  const focusKpi = KPIS.find((k) => k[0] === focusField) || null;
   // humor mais comum no período (o "humor do dia" de cada dia)
   const moodCount = new Map();
   list.forEach((d) => {
@@ -429,7 +453,18 @@ function Estatisticas() {
           const p = sumOver(days, prev, f);
           const diff = p ? Math.round(((v - p) / p) * 100) : null;
           return (
-            <div key={f} className="pg-kpi">
+            <div
+              key={f}
+              className={`pg-kpi pg-kpi-click ${focusField === f ? 'on' : ''}`}
+              role="button"
+              tabIndex={0}
+              title={focusField === f ? 'Voltar aos gráficos normais' : `Ver os gráficos só de ${name.toLowerCase()}`}
+              onClick={() => {
+                click();
+                setFocusField((x) => (x === f ? null : f));
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && setFocusField((x) => (x === f ? null : f))}
+            >
               <small>
                 {icon} {name}
               </small>
@@ -454,12 +489,26 @@ function Estatisticas() {
         </div>
       </div>
 
-      <div className="pg-two">
-        <Bars days={days} list={list} field="focus" title="⏱️ Minutos de foco por dia" unit="min" bind={bind} />
-        <Bars days={days} list={list} field="tasks" title="✅ Tarefas por dia" unit="tarefas" bind={bind} />
-      </div>
-
-      <Heatmap days={days} bind={bind} />
+      {focusKpi ? (
+        <>
+          <div className="pg-focus-note">
+            Mostrando só <b>{focusKpi[1]} {focusKpi[2]}</b>
+            <button type="button" onClick={() => setFocusField(null)}>
+              ✕ Ver tudo
+            </button>
+          </div>
+          <Bars days={days} list={list} field={focusKpi[0]} title={`${focusKpi[1]} ${focusKpi[2]} por dia`} unit={focusKpi[0] === 'focus' ? 'min' : focusKpi[2].toLowerCase()} bind={bind} />
+          <Heatmap days={days} bind={bind} field={focusKpi[0]} label={`${focusKpi[1]} ${focusKpi[2]}`} />
+        </>
+      ) : (
+        <>
+          <div className="pg-two">
+            <Bars days={days} list={list} field="focus" title="⏱️ Minutos de foco por dia" unit="min" bind={bind} />
+            <Bars days={days} list={list} field="tasks" title="✅ Tarefas por dia" unit="tarefas" bind={bind} />
+          </div>
+          <Heatmap days={days} bind={bind} />
+        </>
+      )}
 
       <div className="pg-two">
         <section className="pg-card">

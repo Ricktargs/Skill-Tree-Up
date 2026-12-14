@@ -322,6 +322,7 @@ html .notes-dock .top-icon-button.is-on {
   stroke-opacity: 0.55;
 }
 .app-ic-ink { fill: currentColor; }
+.app-ic-line { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .app-ic-back { opacity: 0.55; }
 .app-ic-sand { fill: var(--theme-accent, #38bdf8); }
 .app-ic-ray { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }

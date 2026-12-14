@@ -9,6 +9,8 @@ import ToolIcon from '../../shared/ToolIcon.jsx';
 import { sfx } from '../arvore/lib/sound.js';
 import { cleanHtml, escapeHtml, linksIn, noteLinks, normalizeTag, pagelinkHtml, pagesIn, plainText, tagColor, wikilinkHtml } from './store.js';
 import LinkPicker from './LinkPicker.jsx';
+import TagPicker from './TagPicker.jsx';
+import { installHoldDrag } from './holdDrag.js';
 import { NBSP, insertHtmlAt, pasteHtmlFrom } from '../../shared/pasteText.js';
 import ColorPicker from './ColorPicker.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
@@ -409,7 +411,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
   const [toolbarHidden, setToolbarHidden] = useToolbarHidden();
   const editorRef = useRef(null);
   const saveTimer = useRef(null);
-  const [tagDraft, setTagDraft] = useState('');
+  const [, setTagDraft] = useState('');
   const [block, setBlock] = useState('p');
   const [active, setActive] = useState({});
   const [suggest, setSuggest] = useState(null); // { query, x, y, index }
@@ -567,6 +569,11 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
       if (el) update({ content: cleanHtml(el.innerHTML) });
     }, 350);
   };
+
+  // ✋ segurar e arrastar páginas, ligações, imagens, gráficos… dentro da nota
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => installHoldDrag(editorRef.current, { onDone: () => saveRef.current() }), [doc.id]);
 
   const refreshState = () => {
     const el = editorRef.current;
@@ -1494,7 +1501,6 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
     }
   };
   const incoming = [...(store.backlinks.get(note.id) || [])];
-  const tagSuggestions = store.tags.map((t) => t.tag).filter((t) => !(doc.tags || []).includes(t));
 
   return (
     <div className={`nr-editor ${page ? 'is-page' : ''}`}>
@@ -1623,31 +1629,7 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             </button>
           </span>
         ))}
-        <input
-          className="nr-tag-input"
-          list={`nr-tags-${doc.id}`}
-          placeholder="+ tag"
-          value={tagDraft}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (/[,\s]$/.test(v)) addTag(v);
-            else setTagDraft(v);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              addTag(tagDraft);
-            } else if (e.key === 'Backspace' && !tagDraft && (doc.tags || []).length) {
-              removeTag(doc.tags[doc.tags.length - 1]);
-            }
-          }}
-          onBlur={() => tagDraft && addTag(tagDraft)}
-        />
-        <datalist id={`nr-tags-${doc.id}`}>
-          {tagSuggestions.map((t) => (
-            <option key={t} value={t} />
-          ))}
-        </datalist>
+        <TagPicker allTags={store.tags} value={doc.tags || []} colorOf={tagColor} normalize={normalizeTag} onAdd={addTag} onRemove={removeTag} />
       </div>
       </div>
       <div className="nr-prop">

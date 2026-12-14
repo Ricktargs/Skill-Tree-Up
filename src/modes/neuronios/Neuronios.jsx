@@ -295,14 +295,18 @@ export default function Neuronios() {
     () => hiddenInNotes({ notes, folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] }).notes,
     [notes, store.folders, store.boards, store.boardFolders]
   );
-  const onMap = (n) => isNeuron(n) && !mapHidden.has(n.id) && !(n.tags || []).includes(REFLEXAO_TAG);
+  // 👁 "Mostrar notas": só para ver — todas as notas aparecem no mapa como se fossem neurônios
+  // (nada muda nelas; sai ao clicar de novo ou ao recarregar). Ocultas (🙈) continuam fora.
+  const [showNotes, setShowNotes] = useState(false);
+  const onMap = (n) => !mapHidden.has(n.id) && (showNotes || (isNeuron(n) && !(n.tags || []).includes(REFLEXAO_TAG)));
+  const allNotesCount = useMemo(() => notes.filter((n) => !mapHidden.has(n.id)).length, [notes, mapHidden]);
   // tags do topo: só as dos neurônios que aparecem no mapa
   const mapTags = useMemo(() => {
     const count = new Map();
     notes.forEach((n) => onMap(n) && (n.tags || []).forEach((t) => count.set(t, (count.get(t) || 0) + 1)));
     return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, c]) => ({ tag, count: c }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes, mapHidden]);
+  }, [notes, mapHidden, showNotes]);
 
   const graph = useMemo(() => {
     // Notas do editor geral que ainda não são neurônios ficam fora do mapa,
@@ -340,7 +344,8 @@ export default function Neuronios() {
       const locked = noteLockerAll(n, { folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] });
       return {
         id: n.id,
-        label: locked ? '🔒' : n.title || 'Sem título',
+        // nota que não é neurônio (só aparece no "Mostrar notas"): marquinha 📝 no nome
+        label: `${showNotes && !isNeuron(n) ? '📝 ' : ''}${locked ? '🔒' : n.title || 'Sem título'}`,
         color: glowColor(base, t),
         glow: glowSize(t),
         x: n.x,
@@ -358,7 +363,7 @@ export default function Neuronios() {
     noteLinks = noteLinks.map((l) => ({ ...l }));
     return { nodes, links: noteLinks };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as cores das tags mudam o desenho
-  }, [notes, links, selectedTags, matchAll, tagNodes, hideOrphans, activeId, store.view.tagColors, lockVer, store.folders, store.boards, store.boardFolders, mapHidden]);
+  }, [notes, links, selectedTags, matchAll, tagNodes, hideOrphans, activeId, store.view.tagColors, lockVer, store.folders, store.boards, store.boardFolders, mapHidden, showNotes]);
 
   // Busca: destaca os neurônios encontrados (os outros ficam claros)
   const highlightIds = useMemo(() => {
@@ -426,6 +431,7 @@ export default function Neuronios() {
           <div className="top-center">
             <h1>NEURÔNIOS</h1>
             <div className="nr-stats">
+              {showNotes ? `${allNotesCount} ${allNotesCount === 1 ? 'nota' : 'notas'} no total · ` : ''}
               {notes.filter(isNeuron).length} {notes.filter(isNeuron).length === 1 ? 'neurônio' : 'neurônios'} · {links.length} {links.length === 1 ? 'ligação' : 'ligações'}
             </div>
           </div>
@@ -490,6 +496,8 @@ export default function Neuronios() {
               </div>
             <p className="nr-map-float-tip">
               <kbd>Shift</kbd>+<kbd>N</kbd> novo neurônio · dois cliques no mapa também criam
+              <br />
+              <kbd>V</kbd> faz variar os neurônios (rearruma o mapa)
             </p>
           </div>
         )}
@@ -498,6 +506,7 @@ export default function Neuronios() {
 
         {/* Busca + filtro de tags */}
         <div className="nr-filters">
+          <div className="nr-search-line">
           <SearchBox
             inputRef={searchRef}
             query={query}
@@ -509,6 +518,19 @@ export default function Neuronios() {
               openNoteInPanel(id);
             }}
           />
+          <button
+            type="button"
+            className={`nr-show-notes ${showNotes ? 'on' : ''}`}
+            aria-pressed={showNotes}
+            onClick={() => {
+              sfx.play('tick');
+              setShowNotes((v) => !v);
+            }}
+            title={showNotes ? 'Voltar a mostrar só os neurônios' : 'Ver todas as notas no mapa, como se fossem neurônios (só para ver: nada muda nelas)'}
+          >
+            {showNotes ? `${allNotesCount} ${allNotesCount === 1 ? 'nota' : 'notas'} · Esconder` : 'Mostrar notas'}
+          </button>
+          </div>
           <TagScroller>
           <div className="nr-tag-filter" role="group" aria-label="Filtrar por tags">
             {mapTags.length === 0 && <span className="muted small">Sem tags ainda</span>}

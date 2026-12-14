@@ -151,3 +151,11 @@
 .pg-medal em { position: absolute; bottom: -8px; left: 50%; translate: -50% 0; padding: 0 5px; border-radius: 999px; background: var(--medal); color: #0b1220; font-style: normal; font-size: 10px; font-weight: 900; line-height: 15px; }
 .tier-none { --medal: var(--tx4); }
 .pg-ach.complete { box-shadow: 0 0 0 1px color-mix(in srgb, var(--medal) 50%, transparent), 0 6px 20px color-mix(in srgb, var(--medal) 18%, transparent); }
+
+/* clicar num número: os gráficos mostram só ele */
+.pg-kpi-click { cursor: pointer; transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
+.pg-kpi-click:hover { transform: translateY(-2px); }
+.pg-kpi-click.on { border-color: var(--theme-accent, #a78bfa) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent, #a78bfa) 45%, transparent); }
+.pg-focus-note { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; font-size: 13px; opacity: 0.9; }
+.pg-focus-note button { padding: 4px 10px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 99px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.pg-focus-note button:hover { border-color: var(--theme-accent, #a78bfa); }

@@ -1,0 +1,94 @@
+// =========================================================
+// 🔊 SOM RÁPIDO — botão embaixo do 🎨 Customizar Tema
+// Abre um painel pequeno com o som atual: volume geral, música
+// (liga/desliga, qual tocar, volume) e efeitos. Clicar fora fecha.
+// =========================================================
+import React, { useEffect, useRef, useState } from 'react';
+import { useSoundSettings, setSoundSettings, sfx } from '../modes/arvore/lib/sound.js';
+import { TRACKS } from '../modes/arvore/lib/music.js';
+import { tx } from '../i18n/index.jsx';
+import AppIcon from './AppIcon.jsx';
+import './soundQuick.css';
+
+export default function SoundQuick() {
+  const sound = useSoundSettings();
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
+  const muted = !sound.volume || (!sound.ambient && !sound.enabled);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => boxRef.current && !boxRef.current.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false));
+    document.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', esc, true);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('keydown', esc, true);
+    };
+  }, [open]);
+
+  const slider = (label, key, disabled = false) => (
+    <label className={`sq-row ${disabled ? 'off' : ''}`}>
+      <span>
+        {label} <b>{Math.round((sound[key] ?? 0) * 100)}%</b>
+      </span>
+      <input type="range" min="0" max="1" step="0.05" value={sound[key] ?? 0} disabled={disabled} onChange={(e) => setSoundSettings({ [key]: Number(e.target.value) })} />
+    </label>
+  );
+  const toggle = (label, key, onOn) => (
+    <button
+      type="button"
+      className={`sq-toggle ${sound[key] ? 'on' : ''}`}
+      aria-pressed={!!sound[key]}
+      onClick={() => {
+        setSoundSettings({ [key]: !sound[key] });
+        if (!sound[key] && onOn) onOn();
+      }}
+    >
+      <span>{label}</span>
+      <i />
+    </button>
+  );
+
+  return (
+    <div className="sq-wrap" ref={boxRef}>
+      <button
+        type="button"
+        className={`top-icon-button ${open ? 'active' : ''}`}
+        title={tx('Som')}
+        aria-expanded={open}
+        onClick={() => {
+          sfx.play('ui');
+          setOpen((v) => !v);
+        }}
+      >
+        <AppIcon name={muted ? 'soundOff' : 'sound'} />
+      </button>
+      {open && (
+        <div className="sq-panel" role="dialog" aria-label={tx('Som')}>
+          <div className="sq-title">🔊 {tx('Som')}</div>
+          {slider(tx('Volume geral'), 'volume')}
+          {toggle(tx('Música'), 'ambient')}
+          <div className="sq-tracks">
+            {TRACKS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`sq-track ${sound.ambient && sound.music === t.id ? 'on' : ''}`}
+                title={tx(t.desc)}
+                onClick={() => setSoundSettings({ music: t.id, ambient: true })}
+              >
+                <span>{t.icon}</span>
+                {tx(t.name)}
+              </button>
+            ))}
+          </div>
+          {slider(tx('Volume da música'), 'musicVolume', !sound.ambient)}
+          {toggle(tx('Efeitos sonoros'), 'enabled', () => setTimeout(() => sfx.play('success'), 30))}
+          {slider(tx('Volume dos efeitos'), 'sfxVolume', !sound.enabled)}
+        </div>
+      )}
+    </div>
+  );
+}

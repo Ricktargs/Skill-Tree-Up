@@ -676,7 +676,8 @@ body:has(.np-mode-full) .notes-fab { visibility: hidden; }
   --input-bg: color-mix(in srgb, var(--opt-fg, #000000) 4%, transparent);
   --focus: color-mix(in srgb, var(--theme-accent, #2e6f8e) 25%, transparent);
   position: fixed;
-  z-index: 9500;
+  /* acima de qualquer janela (as janelas sobem de 10000 em diante ao vir para frente) */
+  z-index: 2147480000;
   width: min(330px, 86vw);
   display: flex;
   flex-direction: column;
@@ -1161,7 +1162,9 @@ html.is-touch .np-unhide { min-height: 32px; padding: 4px 10px; }
 .np-panel .nr-editor > *:not(.nr-page-window) { width: min(100% - 2 * clamp(16px, 5vw, 64px), 760px); margin-left: auto; margin-right: auto; }
 .np-panel.np-mode-full .nr-editor > *:not(.nr-page-window) { width: min(100% - 2 * clamp(16px, 6vw, 96px), 880px); }
 .np-panel .nr-editor > .nr-note-head { padding-top: clamp(14px, 3vh, 34px); }
-.np-panel .nr-editor-wrap { display: block; min-height: 0; margin-top: 4px; }
+.np-panel .nr-editor-wrap { display: block; min-height: 0; margin-top: 4px; overflow: visible !important; } /* hidden anulava o "preso no topo" da barra */
+/* barra escondida: a setinha também acompanha a leitura, para mostrar a barra de qualquer ponto */
+.np-panel .nr-bar-show { position: sticky; top: 0; z-index: 5; }
 .np-panel .nr-toolbar { position: sticky !important; top: 0; z-index: 5; padding: 5px 6px !important; margin: 0 0 6px; border-radius: 9px; background: color-mix(in srgb, var(--surface, #1b1530) 94%, transparent) !important; border: 1px solid color-mix(in srgb, var(--text) 9%, transparent) !important; }
 .np-panel .nr-toolbar .tool { height: 28px; min-width: 28px; border-radius: 6px; }
 .np-panel .nr-text,
@@ -1185,3 +1188,20 @@ html.is-touch .np-unhide { min-height: 32px; padding: 4px 10px; }
 /* janela pequena: a lista de pastas abre POR CIMA do texto → fundo sólido */
 .np-panel.np-mode-small .np-side { background: var(--surface) !important; }
 .np-panel.np-mode-small .np-side.open { box-shadow: 10px 0 0 rgb(0 0 0 / 0.35) !important; border-right: 2px solid var(--br-ink, #000) !important; }
+
+/* ---------- # tag (como Ligações): tags coloridas para escolher ---------- */
+.nr-tag-grid { flex-direction: row !important; flex-wrap: wrap; gap: 6px !important; padding: 2px 0 4px; }
+.nr-tag-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--tag) 55%, transparent); border-radius: 99px; background: color-mix(in srgb, var(--tag) 14%, transparent); color: var(--text, inherit); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background 0.12s, transform 0.12s; }
+.nr-tag-chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--tag); }
+.nr-tag-chip:hover { background: color-mix(in srgb, var(--tag) 26%, transparent); transform: translateY(-1px); }
+.nr-tag-chip.on { border-color: var(--tag); background: color-mix(in srgb, var(--tag) 34%, transparent); }
+.nr-tag-chip small { font-size: 10.5px; font-weight: 600; opacity: 0.6; }
+.nr-tag-ok { font-size: 11px; margin-right: -1px; }
+.nr-tag-chip.on::before { display: none; }
+.nr-links-create .nr-tag-chip { pointer-events: none; padding: 1px 8px; font-size: 12px; }
+
+/* ✋ segurar e arrastar dentro da nota */
+.nr-hold-dragging { opacity: 0.35; outline: 2px dashed var(--theme-accent, #a78bfa); outline-offset: 2px; }
+.nr-hold-ghost { opacity: 0.9; border-radius: 8px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); transform: rotate(-1.5deg); background: var(--theme-modal-bg, #1b1530); }
+.nr-hold-line { position: fixed; z-index: 2147483001; border-radius: 3px; background: var(--theme-accent, #a78bfa); box-shadow: 0 0 10px var(--theme-accent, #a78bfa); pointer-events: none; }
+body.nr-hold-drag, body.nr-hold-drag * { cursor: grabbing !important; user-select: none !important; }

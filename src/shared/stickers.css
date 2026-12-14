@@ -1,0 +1,38 @@
+/* 🏷️ figurinhas no fundo das Habilidades */
+/* o fundo da tela vai para .stk-bg (mais atrás) e as figurinhas ficam entre ele e o resto */
+.app-screen.stk-on { background: transparent !important; }
+body:has(.app-screen.stk-on) { background: transparent !important; }
+.stk-bg { position: fixed; inset: 0; z-index: -2; pointer-events: none; }
+.stk-layer { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.stk-layer.editing { z-index: 2147470000; pointer-events: auto; cursor: default; }
+.stk { position: absolute; pointer-events: none; user-select: none; touch-action: none; }
+.stk-layer.editing .stk { pointer-events: auto; cursor: grab; }
+.stk-layer.editing .stk:active { cursor: grabbing; }
+.stk img { display: block; width: 100%; height: auto; border-radius: var(--r, 0%); }
+/* contorno branco de figurinha (segue o formato da imagem) + sombra suave */
+.stk.outline img {
+  filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+}
+.stk:not(.outline) img { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.3)); }
+.stk.sel { outline: 2px dashed rgba(255, 255, 255, 0.85); outline-offset: 8px; }
+.stk-h { position: absolute; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: var(--theme-accent, #a78bfa); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); pointer-events: auto; }
+.stk-rot { left: 50%; top: -34px; transform: translateX(-50%); cursor: grab; }
+.stk-rot::after { content: ''; position: absolute; left: 50%; top: 14px; width: 2px; height: 14px; background: rgba(255, 255, 255, 0.85); transform: translateX(-50%); }
+.stk-size { right: -16px; bottom: -16px; border-radius: 4px; cursor: nwse-resize; }
+.stk-bar {
+  position: fixed; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 7px 9px;
+  border: 1px solid var(--theme-border, #334155); border-radius: 12px; background: var(--theme-modal-bg, #121927); color: var(--tx1, #e5e7eb);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); font: 600 12px 'Segoe UI', system-ui, sans-serif; white-space: nowrap;
+}
+.stk-bar label { display: inline-flex; align-items: center; gap: 6px; }
+.stk-bar input[type='range'] { width: 80px; accent-color: var(--theme-accent, #a78bfa); }
+.stk-bar button { padding: 5px 10px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 8px; background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; cursor: pointer; }
+.stk-bar button:hover { border-color: var(--theme-accent, #a78bfa); }
+.stk-bar button.on { border-color: var(--theme-accent, #a78bfa); background: color-mix(in srgb, var(--theme-accent, #a78bfa) 25%, transparent); }
+.stk-bar button.danger:hover { border-color: #ef4444; color: #fca5a5; }
+.stk-bar button.ok { border: 0; background: var(--theme-accent, #a78bfa); color: #fff; }
+.stk-hint { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px; background: rgba(0, 0, 0, 0.65); color: #fff; font: 600 12px 'Segoe UI', system-ui, sans-serif; pointer-events: none; }
+@media (max-width: 760px) {
+  .stk-bar { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); white-space: normal; }
+  .stk-hint { top: auto; bottom: 90px; max-width: calc(100vw - 30px); text-align: center; border-radius: 12px; }
+}

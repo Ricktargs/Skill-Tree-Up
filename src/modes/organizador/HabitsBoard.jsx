@@ -17,6 +17,7 @@ import { ask } from '../../shared/Dialog.jsx';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { ColorRow, DaysPick } from './Editors.jsx';
 import { WD_SHORT, addDays, dowOf, startOfWeek, todayKey, uid } from './store.js';
+import { readEstudos } from '../../estudos/estudos.js';
 import { DEFAULT_HABIT_GEMS, MAX_HABIT_GEMS, MILESTONES, TRIGGERS, bestStreak, changeHabit, skillIdsOf, describeFreq, dueToday, freezesLeft, groupedHabits, habitDone, habitGems, habitValue, isDayOff, isFrozen, isHeld, plannedOn, rateOf, skippedOn, streakOf, toggleDayOff, toggleFreeze, weekCount } from './habits.js';
 
 export function rewardText(r, name) {
@@ -654,6 +655,30 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
                   }
                   onDrop={(gone) => setEdit((h) => ({ ...h, onlyTasks: (h.onlyTasks || []).filter((x) => !gone.includes(x)), onlyLists: (h.onlyLists || []).filter((x) => !gone.includes(x)) }))}
                 />
+              )}
+              {k === 'book' && on && (
+                <>
+                  <div className="og-book-on">
+                    <span>Conta quando:</span>
+                    {[
+                      ['read', 'Ler (avançar páginas)'],
+                      ['finish', 'Terminar o livro']
+                    ].map(([id, label]) => (
+                      <button key={id} type="button" className={(edit.bookOn === 'finish' ? 'finish' : 'read') === id ? 'on' : ''} onClick={() => set({ bookOn: id })}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <TriggerPick
+                    hint="Qual livro? Sem escolher, vale qualquer livro da Biblioteca."
+                    empty="Nenhum livro na Biblioteca ainda (botão de livro, atalho B)."
+                    groups={[{ id: 'bk', items: readEstudos().books.map((b) => ({ id: b.id, label: `📖 ${b.title}` })) }]}
+                    names={['livro', 'livros']}
+                    value={edit.onlyBooks || []}
+                    onToggle={(id) => setEdit((x) => ({ ...x, onlyBooks: flip(x.onlyBooks, id) }))}
+                    onDrop={(gone) => setEdit((x) => ({ ...x, onlyBooks: (x.onlyBooks || []).filter((y) => !gone.includes(y)) }))}
+                  />
+                </>
               )}
               {k === 'flashcards' && on && (
                 <TriggerPick

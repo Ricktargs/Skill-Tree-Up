@@ -291,18 +291,21 @@ export const TRIGGERS = [
   ['skill', '⬆️ Subir nível de uma habilidade'],
   ['task', '✅ Concluir uma tarefa'],
   ['pomodoro', '🍅 Terminar um Pomodoro'],
-  ['flashcards', '🎴 Estudar flashcards']
+  ['flashcards', '🎴 Estudar flashcards'],
+  ['book', '📖 Atribuir livro (ler ou terminar um livro)']
 ];
 const has = (l) => Array.isArray(l) && l.length > 0;
 /**
  * O que aconteceu serve para este hábito? Sem escolher nada, qualquer um vale.
  *   habilidade: skillIds · tarefa: onlyTasks (tarefas) ou onlyLists (listas inteiras) · flashcards: onlyDecks
  */
-export function triggerMatches(h, kind, { skillId, taskId, listId, deckIds = [] } = {}) {
+export function triggerMatches(h, kind, { skillId, taskId, listId, deckIds = [], bookId, event } = {}) {
   if (!(h.triggers || []).includes(kind)) return false;
   if (kind === 'skill') return !skillIdsOf(h).length || skillIdsOf(h).includes(skillId);
   if (kind === 'task') return (!has(h.onlyTasks) && !has(h.onlyLists)) || (h.onlyTasks || []).includes(taskId) || (h.onlyLists || []).includes(listId);
   if (kind === 'flashcards') return !has(h.onlyDecks) || deckIds.some((d) => h.onlyDecks.includes(d));
+  // livro: um específico ou todos (sem escolher) · ao ler (avançar páginas) ou ao terminar o livro
+  if (kind === 'book') return (h.bookOn === 'finish' ? 'finish' : 'read') === event && (!has(h.onlyBooks) || h.onlyBooks.includes(bookId));
   return true;
 }
 /** Algo aconteceu no app (kind: skill/task/pomodoro/flashcards): marca os hábitos ligados. */
@@ -408,4 +411,25 @@ export function habitFromNewMission(pid, m, parentId = null) {
     return { ...data, habits: list, missionHabits: { ...(data.missionHabits || {}), [missionKey(m)]: id } };
   });
   return id;
+}
+
+/* ---------- 📚 Biblioteca: livro ligado a um hábito ---------- */
+export const habitList = (pid) => normalize(getOrganizerRaw(pid)).habits.map((x) => ({ id: x.id, name: x.name, emoji: x.emoji, parentId: x.parentId || null }));
+/** Cria um hábito novo (todo dia, sem marcação automática) e devolve o id */
+export function createHabit(pid, { name, emoji = '📖', color = '#7c5cff' }) {
+  const id = `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  setOrganizerRaw(pid, (raw) => {
+    const data = normalize(raw);
+    const item = { id, name: String(name || 'Hábito').trim().slice(0, 60), emoji, color, mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], parentId: null, triggers: [], created: todayKey(), log: {} };
+    return { ...data, habits: [...data.habits, item] };
+  });
+  return id;
+}
+/** Marca o hábito hoje (se ainda não estiver feito). true = marcou */
+export function markHabit(pid, id, label) {
+  const h = normalize(getOrganizerRaw(pid)).habits.find((x) => x.id === id);
+  const today = todayKey();
+  if (!h || (habitDone(h, today) && !h.goal)) return false;
+  changeHabit(pid, id, today, { src: label });
+  return true;
 }
