@@ -41,7 +41,8 @@ import { sfx, uiSound } from './modes/arvore/lib/sound.js';
 import SoundQuick from './shared/SoundQuick.jsx';
 import Estudos from './estudos/Estudos.jsx';
 import ReleaseNotes from './shared/ReleaseNotes.jsx';
-import Stickers, { pasteSticker, setStickerEditing, hasStickers } from './shared/Stickers.jsx';
+import MobileHub from './shared/MobileHub.jsx';
+import Stickers, { pasteSticker, setStickerEditing, hasStickers, setStickerLayoutsOpen } from './shared/Stickers.jsx';
 import { setEstudosOpen, readEstudos, bookTaskProgress } from './estudos/estudos.js';
 import BookTaskPicker, { BookTaskBadge } from './estudos/BookTaskPicker.jsx';
 import HackCoins from './shared/HackCoins.jsx';
@@ -2111,7 +2112,7 @@ const handleSaveEdit = (e) => {
     }
     e.preventDefault();
     playSound('click');
-    const pos = getClampedMenuPos(e.clientX, e.clientY, 230, 160);
+    const pos = getClampedMenuPos(e.clientX, e.clientY, 240, 290);
     setGlobalContextMenu({
       x: pos.x,
       y: pos.y
@@ -2341,7 +2342,7 @@ if (folderSortOrder === 'a-z') {
         if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
         touchTimerRef.current = setTimeout(() => {
           playSound('click');
-          const pos = getClampedMenuPos(clientX, clientY, 230, 160);
+          const pos = getClampedMenuPos(clientX, clientY, 240, 290);
           setGlobalContextMenu({ x: pos.x, y: pos.y });
         }, 500);
       }}
@@ -3947,6 +3948,17 @@ editingSkill.miniMissions.map((mm, idx) => {
             >
               {tx("Colar figurinha")}
             </button>
+            <button
+              type="button"
+              className="context-menu-item"
+              onClick={() => {
+                playSound('click');
+                setGlobalContextMenu(null);
+                setStickerLayoutsOpen(true);
+              }}
+            >
+              {tx("Layouts de figurinhas")} <small style={{ opacity: 0.6 }}>Shift+F</small>
+            </button>
             {hasStickers() && (
               <button
                 type="button"
@@ -4475,6 +4487,7 @@ editingSkill.miniMissions.map((mm, idx) => {
       <Espelho />
       <Estudos />
       <ReleaseNotes />
+      <MobileHub />
 
       {certEditor && (() => {
         const fromEdit = certEditor.fromEdit && editingSkill;

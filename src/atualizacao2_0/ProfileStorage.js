@@ -29,6 +29,7 @@ export const PER_PROFILE_KEYS = [
   'orbe-mood-log-v1', // 📓 diário de humor (balão de pensamentos)
   'orbe-estudos-v1', // 📚 Biblioteca: livros, citações e gêneros
   'orbe-stickers-v1', // 🏷️ figurinhas do fundo das Habilidades
+  'orbe-stickers-v2', // 🏷️ layouts de figurinhas
   // Árvore
   'eu-sou-arvore-tree',
   'eu-sou-arvore-records',

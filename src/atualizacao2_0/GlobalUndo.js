@@ -9,6 +9,7 @@
 // hooks que ouvem `useUndoRestore` recarregam o próprio estado.
 // =========================================================
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { encodeImages, rawGetItem } from '../shared/imageStore.js';
 
 const HISTORY_LIMIT = 100;
 const GROUP_MS = 450; // gravações dentro desse intervalo viram uma ação só
@@ -120,9 +121,14 @@ let rawGet = null;
 let rawSet = null;
 let rawRemove = null;
 
-const track = (key, newValue) => {
+// Fotos e GIFs ficam no histórico só como "marquinha" (orbe-lsimg:…), nunca a imagem inteira:
+// antes, cada mudança guardava todas as imagens de novo (figurinhas com GIFs enchiam a memória
+// e as gravações seguintes falhavam — as figurinhas novas não apareciam)
+const slim = (v) => (v === null || v === undefined ? null : encodeImages(String(v)));
+const track = (key, rawNew) => {
   if (Date.now() < suppressUntil || !isTracked(key)) return;
-  const oldValue = rawGet.call(window.localStorage, key);
+  const newValue = slim(rawNew);
+  const oldValue = rawGetItem(key);
   if (sameValue(key, oldValue, newValue)) return;
   if (!pending) pending = { before: {}, after: {}, at: Date.now() };
   if (!(key in pending.before)) pending.before[key] = oldValue;

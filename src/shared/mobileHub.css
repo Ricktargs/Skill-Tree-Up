@@ -1,0 +1,99 @@
+/* =========================================================
+   📱 CELULAR: tela inicial com tudo no centro + janelas em tela cheia
+   (só vale com html.mh-mobile, que o app liga em telas pequenas)
+   ========================================================= */
+
+/* os botões espalhados somem no celular (continuam no app, a tela inicial aperta eles) */
+html.mh-mobile .top-left-nav-buttons,
+html.mh-mobile .top-nav-buttons > :not(.top-nav-stack),
+html.mh-mobile .top-nav-stack > :not(.sq-wrap),
+html.mh-mobile .sq-wrap > .top-icon-button,
+html.mh-mobile .notes-dock,
+html.mh-mobile .corner-br-dock,
+html.mh-mobile .mode-switcher { display: none !important; }
+
+/* ---------- tela inicial ---------- */
+.mh-hub {
+  position: fixed; inset: 0; z-index: 95; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--theme-bg, var(--theme-modal-bg, #120a20)); color: var(--opt-fg, #f3eaff);
+  font-family: 'Segoe UI', system-ui, sans-serif; animation: mh-in 0.18s ease-out;
+}
+@keyframes mh-in { from { opacity: 0; transform: translateY(6px); } }
+.mh-head { display: flex; align-items: center; gap: 12px; padding: 2px 4px; }
+.mh-logo { width: 42px; height: 42px; }
+.mh-head b { display: block; font-size: 1.15rem; letter-spacing: 0.04em; }
+.mh-head small { font-size: 0.78rem; opacity: 0.6; }
+
+/* os 3 modos em destaque */
+.mh-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mh-mode {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 74px; padding: 10px 6px;
+  border-radius: 16px; border: 1px solid color-mix(in srgb, var(--opt-fg, #fff) 12%, transparent);
+  background: color-mix(in srgb, var(--opt-fg, #fff) 5%, transparent); color: inherit; font: inherit; font-size: 0.8rem; font-weight: 800; cursor: pointer;
+}
+.mh-mode svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mh-mode.on { border-color: var(--theme-accent, #ff4fa3); background: color-mix(in srgb, var(--theme-accent, #ff4fa3) 22%, transparent); }
+.mh-mode:active, .mh-item:active { transform: scale(0.96); }
+
+/* as 3 listas */
+.mh-lists { display: flex; flex-direction: column; gap: 14px; }
+.mh-list h4 { margin: 0 0 8px 4px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
+.mh-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mh-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 82px; padding: 10px 4px;
+  border-radius: 16px; border: 1px solid color-mix(in srgb, var(--opt-fg, #fff) 9%, transparent);
+  background: color-mix(in srgb, var(--opt-fg, #fff) 4%, transparent); color: inherit; font: inherit; cursor: pointer; transition: transform 0.1s;
+}
+.mh-ic { display: grid; place-items: center; width: 34px; height: 34px; }
+.mh-ic svg, .mh-ic img { width: 30px !important; height: 30px !important; }
+.mh-label { font-size: 0.74rem; font-weight: 700; line-height: 1.15; text-align: center; }
+
+/* deitado: as 3 listas lado a lado */
+@media (max-height: 520px) and (orientation: landscape) {
+  .mh-hub { padding: calc(10px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 12px calc(16px + env(safe-area-inset-left, 0px)); gap: 10px; }
+  .mh-head { display: none; }
+  .mh-modes .mh-mode { min-height: 48px; flex-direction: row; gap: 8px; }
+  .mh-mode svg { width: 22px; height: 22px; }
+  .mh-lists { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .mh-item { min-height: 64px; padding: 6px 2px; }
+  .mh-ic { width: 28px; height: 28px; }
+  .mh-ic svg, .mh-ic img { width: 24px !important; height: 24px !important; }
+  .mh-label { font-size: 0.68rem; }
+}
+
+/* ---------- num modo: botão "Início" ---------- */
+.mh-home {
+  position: fixed; z-index: 90; left: calc(10px + env(safe-area-inset-left, 0px)); top: calc(10px + env(safe-area-inset-top, 0px));
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px 0 10px; border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #ff4fa3) 55%, transparent);
+  background: var(--theme-modal-bg, #1b1030); color: var(--opt-fg, #fff); font: 800 0.82rem 'Segoe UI', system-ui, sans-serif;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: pointer;
+}
+.mh-home svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+/* com uma janela aberta por cima, o "Início" sai do caminho */
+html.mh-mobile body:has(.modal-backdrop, .np-panel, .kb-root, .og-root, .pg-root, .vg-root, .qd-root, .est-backdrop, .es-backdrop, .rn-backdrop) .mh-home { display: none; }
+/* o topo dos modos deixa espaço para o "Início" */
+html.mh-mobile:not(.mh-hub-open) .app-screen { padding-top: calc(56px + env(safe-area-inset-top, 0px)) !important; }
+
+/* ---------- janelas em tela cheia, fáceis de fechar ---------- */
+html.mh-mobile .est-window,
+html.mh-mobile .rn-window,
+html.mh-mobile .es-window,
+html.mh-mobile .sm-window,
+html.mh-mobile .pg-win { width: 100vw !important; max-width: 100vw !important; height: 100dvh !important; max-height: none !important; border-radius: 0 !important; }
+html.mh-mobile .est-backdrop,
+html.mh-mobile .rn-backdrop,
+html.mh-mobile .es-backdrop { padding: 0 !important; }
+html.mh-mobile .modal-backdrop:not(:has(> .full-screen-edit)) > .modal-window,
+html.mh-mobile .modal-backdrop > .modal-content { width: 100vw !important; max-width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; border-radius: 0 !important; margin: 0 !important; overflow-y: auto; }
+html.mh-mobile .modal-backdrop { padding: 0 !important; }
+/* botão de fechar grande e fácil de achar */
+html.mh-mobile :is(.modal-window, .modal-content, .est-window, .rn-window, .es-window, .sm-window, .pg-win) :is(.close-button, .modal-close, .sm-close, .est-close, .rn-x, .es-close, .pg-close, [aria-label='Fechar'], [aria-label='Close']) {
+  min-width: 42px !important; min-height: 42px !important; font-size: 1.15rem !important;
+}
+
+/* o painel do Som (aberto pela tela inicial) fica no meio da tela */
+html.mh-mobile .top-nav-buttons { position: static !important; }
+html.mh-mobile .sq-panel { position: fixed !important; z-index: 2147470000 !important; left: 50% !important; top: 50% !important; right: auto !important; transform: translate(-50%, -50%); width: min(320px, calc(100vw - 24px)) !important; }

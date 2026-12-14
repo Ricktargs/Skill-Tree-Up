@@ -639,7 +639,13 @@ function refreshIconsAfterUpdate() {
   if (last === app.getVersion()) return;
   try {
     fs.writeFileSync(file, app.getVersion());
-    spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ie4uinit.exe'), ['-show'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    // regrava os atalhos que apontam para este ORBE-G (área de trabalho, Menu Iniciar, barra de tarefas)
+    // e renova o cache: sem isso o Windows às vezes mostrava uma folha em branco no lugar do ícone
+    const exe = process.execPath.replace(/'/g, "''");
+    const ps = `$sh = New-Object -ComObject WScript.Shell; $exe = '${exe}';
+Get-ChildItem ([Environment]::GetFolderPath('Desktop')), "$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs", "$env:APPDATA\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned" -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { $l = $sh.CreateShortcut($_.FullName); if ($l.TargetPath -eq $exe) { $l.IconLocation = "$exe,0"; $l.Save() } };
+$ie = Join-Path $env:SystemRoot 'System32\\ie4uinit.exe'; & $ie -ClearIconCache; & $ie -show`;
+    spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   } catch {
     /* sem renovar: o Windows atualiza sozinho com o tempo */
   }
