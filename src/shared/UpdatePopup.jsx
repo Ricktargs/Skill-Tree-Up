@@ -61,8 +61,10 @@ function useOldInstallCheck() {
         }
         return;
       }
+      inform({ title: tx('Removendo a versão antiga…'), message: tx('Se o Windows pedir permissão, clique em Sim.') });
       const r = await desktop.removeOldInstall(it.id);
-      if (r && r.ok) inform({ title: tx('Removendo a versão antiga'), message: tx('Pronto! Se o Windows pedir permissão, clique em Sim. Daqui para frente só esta versão abre.') });
+      if (r && r.ok) inform({ title: tx('Versão antiga removida'), message: tx('Pronto! Daqui para frente só esta versão abre.') });
+      else if (r && r.cancelled) inform({ title: tx('A versão antiga continua'), message: tx('O Windows não deu permissão (ou a pergunta foi cancelada). O aviso aparece de novo da próxima vez que abrir o programa.') });
       else inform({ title: tx('Não deu para remover'), message: `${tx('Remova pelo Windows: Configurações → Aplicativos → ORBE-G')} ${it.version ? `(v${it.version})` : ''}.` });
     }, 7000);
     return () => clearTimeout(t);

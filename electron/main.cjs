@@ -686,21 +686,44 @@ function findOtherInstalls() {
   return out;
 }
 ipcMain.handle('orbe:old-installs', () => findOtherInstalls().map(({ id, name, version, dir, allUsers }) => ({ id, name, version, dir, allUsers })));
-ipcMain.handle('orbe:remove-old-install', (_e, id) => {
+ipcMain.handle('orbe:remove-old-install', async (_e, id) => {
   const it = findOtherInstalls().find((x) => x.id === id);
-  if (!it || !fs.existsSync(it.uninstaller)) return { ok: false };
-  // fecha a versão antiga se estiver aberta, desinstala sem perguntas (/S); para todos os usuários o Windows pede permissão
+  if (!it) return { ok: false };
+  // O desinstalador antigo cancelava em silêncio (ele vê o ORBE-G novo aberto e desiste).
+  // Então a limpeza é feita aqui: fecha a versão antiga, apaga a pasta dela (só se for mesmo
+  // uma instalação do ORBE-G), o registro no Windows e os atalhos que apontam para ela.
   closeOtherOrbeProcesses();
-  const args = ['/S', ...(it.allUsers ? ['/allusers'] : [])];
   const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
-  const ps = `Start-Process -FilePath ${q(it.uninstaller)} -ArgumentList ${q(args.join(' '))}${it.allUsers ? ' -Verb RunAs' : ''}`;
+  const regPath = it.id.replace(/^HKEY_LOCAL_MACHINE/, 'HKLM:').replace(/^HKEY_CURRENT_USER/, 'HKCU:');
+  const script = [
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    `$dir = ${q(it.dir)}`,
+    "if ((Test-Path (Join-Path $dir 'ORBE-G.exe')) -and (Test-Path (Join-Path $dir 'Uninstall ORBE-G.exe'))) { Remove-Item -LiteralPath $dir -Recurse -Force }",
+    `Remove-Item -LiteralPath ${q(regPath)} -Recurse -Force`,
+    "$sh = New-Object -ComObject WScript.Shell",
+    "foreach ($p in @(\"$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\", \"$env:PUBLIC\\Desktop\")) { Get-ChildItem $p -Recurse -Filter *.lnk | ForEach-Object { $t = $sh.CreateShortcut($_.FullName).TargetPath; if ($t -and $t.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $_.FullName -Force } } }"
+  ].join('\r\n');
+  const file = path.join(os.tmpdir(), 'orbe-remove-old.ps1');
   try {
-    spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-    // o atalho "iniciar junto" volta a apontar para esta versão
+    fs.writeFileSync(file, '\ufeff' + script, 'utf8');
+    const args = `-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ${q(file)}`;
+    const ps = `Start-Process powershell.exe -ArgumentList ${q(args)} -WindowStyle Hidden -Wait${it.allUsers ? ' -Verb RunAs' : ''}`;
+    await new Promise((resolve) => {
+      const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true });
+      child.on('exit', resolve);
+      child.on('error', resolve);
+    });
     fixLoginEntry();
-    return { ok: true };
+    const still = findOtherInstalls().some((x) => x.id === id);
+    return { ok: !still, cancelled: still };
   } catch {
     return { ok: false };
+  } finally {
+    try {
+      fs.unlinkSync(file);
+    } catch {
+      /* ok */
+    }
   }
 });
 
