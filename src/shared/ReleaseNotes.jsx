@@ -59,7 +59,28 @@ function allVersions() {
   return list.filter((x) => x.version).sort((a, b) => vkey(b.version).localeCompare(vkey(a.version)));
 }
 
+// texto da nota para copiar (sem as marcas de formatação)
+const plain = (t) => String(t).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
+const noteText = (v) =>
+  [`ORBE-G v${v.version}${v.date ? ` (${brDate(v.date)})` : ''}`, ...v.blocks.map((b) => (b.t === 'h' ? `\n${plain(b.text)}` : b.t === 'li' ? `${b.sub ? '    ' : ''}• ${plain(b.text)}` : plain(b.text)))].join('\n');
+
 function NotesWindow() {
+  const [copied, setCopied] = useState(null);
+  const copy = async (v) => {
+    const text = noteText(v);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    setCopied(v.version);
+    setTimeout(() => setCopied((c) => (c === v.version ? null : c)), 1600);
+  };
   const versions = useMemo(allVersions, []);
   const [q, setQ] = useState('');
   const [openSet, setOpenSet] = useState(() => new Set(versions.slice(0, 1).map((v) => v.version)));
@@ -114,6 +135,9 @@ function NotesWindow() {
                   <b>v{v.version}</b>
                   {current && <em className="rn-tag">sua versão</em>}
                   <small>{brDate(v.date)}</small>
+                </button>
+                <button type="button" className={`rn-copy ${copied === v.version ? 'ok' : ''}`} onClick={() => copy(v)} title="Copiar as informações desta nota">
+                  {copied === v.version ? '✓ Copiado' : 'Copiar'}
                 </button>
                 {isOpen && (
                   <div className="rn-body">
