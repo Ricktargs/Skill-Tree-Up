@@ -1,6 +1,31 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { isNeuron, plainText, tagColor } from './store.js';
 import { folderPaths } from './Presets.jsx';
+import { unlockedWithin, useLocks } from '../../shared/locks.js';
+
+// Notas com cadeado só aparecem na busca se foram desbloqueadas há no máximo 3 minutos
+const LOCK_WINDOW = 3 * 60 * 1000;
+// Todos os cadeados que protegem a nota: dela, das pastas acima, dos quadros do Kanban onde ela é cartão
+const locksOf = (n, folders, boards, boardFolders) => {
+  const ids = [];
+  if (n.lock) ids.push(n.id);
+  let cur = n.folderId;
+  let guard = 0;
+  while (cur && guard++ < 60) {
+    const f = folders.find((x) => x.id === cur);
+    if (!f) break;
+    if (f.lock) ids.push(f.id);
+    cur = f.parentId;
+  }
+  boards.forEach((b) => {
+    if (!(b.cards || []).some((c) => c.noteId === n.id)) return;
+    if (b.lock) ids.push(b.id);
+    const bf = b.folderId && boardFolders.find((f) => f.id === b.folderId);
+    if (bf && bf.lock) ids.push(bf.id);
+  });
+  if (n._locked) ids.push(`enc:${n.id}`);
+  return ids;
+};
 
 // =========================================================
 // BUSCA DOS NEURÔNIOS — ao clicar desce uma lista com notas e
@@ -61,21 +86,69 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
     return m;
   }, [links]);
 
-  const sections = useMemo(() => {
+  // Índice de busca: título, emoji, tags, pasta, texto da nota e TODAS as páginas
+  // (título e texto), legendas e textos alternativos de fotos. Refeito só quando as notas mudam.
+  const index = useMemo(
+    () =>
+      notes
+        .filter((n) => !n.pageOf) // espelho de página: a página já é achada dentro da nota
+        .map((n) => {
+          const pages = Object.values(n.pages || {});
+          const alts = (html) => [...String(html || '').matchAll(/\b(?:alt|title|data-caption)="([^"]*)"/g)].map((m) => m[1]).join(' ');
+          const body = textOf(n.content);
+          const pageTexts = pages.map((pg) => ({ pg, title: pg.title || '', text: textOf(pg.content) }));
+          return {
+            n,
+            title: norm(n.title),
+            tags: norm((n.tags || []).join(' ')),
+            folder: norm(n.folderId ? paths.get(n.folderId) || '' : ''),
+            body,
+            bodyN: norm(`${body} ${alts(n.content)}`),
+            pageTexts,
+            pagesN: norm(pageTexts.map((x) => `${x.title} ${x.text} ${alts(x.pg.content)}`).join(' ')),
+            all: ''
+          };
+        })
+        .map((e) => ({ ...e, all: `${e.title} ${norm(e.n.emoji || '')} ${e.tags} ${e.folder} ${e.bodyN} ${e.pagesN}` })),
+    [notes, paths]
+  );
+
+  // trancadas: some da busca quando passam os 3 minutos (confere de 15 em 15 s com a lista aberta)
+  useLocks();
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!open) return undefined;
+    const t = setInterval(() => setTick((x) => x + 1), 15000);
+    return () => clearInterval(t);
+  }, [open]);
+  const { boards = [], boardFolders = [] } = store;
+  const visible = (n) => locksOf(n, folders || [], boards, boardFolders).every((id) => unlockedWithin(id, LOCK_WINDOW));
+
+  const sections = (() => {
     const recent = (a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
-    if (!q) return [{ title: 'Recentes', items: [...notes].sort(recent).slice(0, 8) }];
+    if (!q) return [{ title: 'Recentes', items: index.map((e) => e.n).filter(visible).sort(recent).slice(0, 8) }];
+    // várias palavras: todas precisam aparecer (em qualquer parte da nota)
+    const words = q.split(/\s+/).filter(Boolean);
     const scored = [];
-    notes.forEach((n) => {
-      const title = norm(n.title);
-      let score = -1;
-      if (title.startsWith(q)) score = 0;
-      else if (title.includes(q)) score = 1;
-      else if ((n.tags || []).some((t) => norm(t).includes(q))) score = 2;
-      else if (norm(plainText(n.content)).includes(q)) score = 3;
-      if (score >= 0) scored.push([score, n]);
+    index.forEach((e) => {
+      if (!words.every((w) => e.all.includes(w))) return;
+      if (!visible(e.n)) return;
+      let score = 5;
+      let where = null;
+      if (e.title.startsWith(q)) score = 0;
+      else if (e.title.includes(q)) score = 1;
+      else if (words.every((w) => e.title.includes(w))) score = 2;
+      else if (e.tags.includes(q)) score = 3;
+      else if (e.bodyN.includes(q)) score = 4;
+      if (score >= 4) {
+        // achou numa página: mostra qual
+        const hit = e.pageTexts.find((x) => norm(`${x.title} ${x.text}`).includes(words[0]));
+        if (hit && !e.bodyN.includes(words[0])) where = { page: hit.title || 'Página sem título', text: hit.text };
+      }
+      scored.push([score, { ...e.n, hitPage: where && where.page, hitText: where ? where.text : e.body }]);
     });
     scored.sort((a, b) => a[0] - b[0] || recent(a[1], b[1]));
-    const found = scored.slice(0, 12).map(([, n]) => n);
+    const found = scored.slice(0, 60).map(([, n]) => n);
     const foundIds = new Set(scored.map(([, n]) => n.id));
     const related = [];
     const seen = new Set();
@@ -84,13 +157,13 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
         if (foundIds.has(id) || seen.has(id)) return;
         seen.add(id);
         const r = store.byId.get(id);
-        if (r) related.push({ ...r, via: n.title });
+        if (r && !r.pageOf && visible(r)) related.push({ ...r, via: n.title });
       })
     );
     const out = [{ title: `Encontrados (${scored.length})`, items: found }];
     if (related.length) out.push({ title: 'Relacionados', items: related.slice(0, 6) });
     return out;
-  }, [q, notes, neighbors, store.byId]);
+  })();
 
   const flat = sections.flatMap((s) => s.items);
   const current = Math.min(sel, Math.max(0, flat.length - 1));
@@ -152,7 +225,7 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
                   const i = idx;
                   const neuron = isNeuron(n);
                   const folder = n.folderId && paths.get(n.folderId);
-                  const snip = snippetOf(textOf(n.content), q);
+                  const snip = snippetOf(n.hitText != null ? n.hitText : textOf(n.content), q.split(/\s+/)[0] || q);
                   return (
                     <button
                       key={`${s.title}-${n.id}`}
@@ -174,13 +247,13 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
                       </span>
                       <span className="nr-sd-main">
                         <span className="nr-sd-name">
-                          <Marked text={n.title || 'Sem título'} q={q} />
+                          <Marked text={n.title || 'Sem título'} q={norm(n.title).includes(q) ? q : q.split(/\s+/)[0]} />
                         </span>
-                        {(snip || folder || n.via) && (
+                        {(snip || folder || n.via || n.hitPage) && (
                           <small className="nr-sd-sub">
-                            {n.via ? `ligado a “${n.via}”` : folder ? `📁 ${folder}` : ''}
-                            {(n.via || folder) && snip ? ' · ' : ''}
-                            {snip && <Marked text={snip} q={q} />}
+                            {n.via ? `ligado a “${n.via}”` : n.hitPage ? `📄 ${n.hitPage}` : folder ? `📁 ${folder}` : ''}
+                            {(n.via || n.hitPage || folder) && snip ? ' · ' : ''}
+                            {snip && <Marked text={snip} q={norm(snip).includes(q) ? q : q.split(/\s+/)[0]} />}
                           </small>
                         )}
                       </span>

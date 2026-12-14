@@ -727,3 +727,11 @@
 
 /* Padrão: a janela fica do tamanho do conteúdo (sem espaço vazio) */
 .th-window.th-window-compact { min-height: 0; width: 720px !important; }
+
+/* 📱 celular: nomes dos temas sem quebrar no meio da palavra */
+@media (max-width: 760px) {
+  .th-card.th-simple { gap: 0.55rem; padding: 0.6rem 0.65rem; }
+  .th-simple .th-swatch { width: 32px; height: 32px; border-radius: 8px; }
+  .th-simple .th-name { font-size: 0.82rem; overflow-wrap: normal; word-break: normal; hyphens: auto; line-height: 1.2; padding-right: 14px; }
+  .th-simple .th-desc { font-size: 0.68rem; }
+}

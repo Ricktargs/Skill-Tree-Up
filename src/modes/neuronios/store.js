@@ -146,6 +146,7 @@ const autoPromote = (data) => {
   const ids = new Set(data.notes.map((n) => n.id));
   const linked = new Set();
   data.notes.forEach((n) => {
+    if (n.pageOf) return; // espelho de página não transforma a nota dona em neurônio
     noteLinks(n).forEach((t) => {
       if (!ids.has(t) || t === n.id) return;
       linked.add(t);
@@ -319,11 +320,39 @@ const syncFolderHubs = (data) => {
   return changed ? { ...data, notes, folders } : data;
 };
 
+// Página que virou neurônio (sem sair de dentro da nota): no mapa fica um
+// neurônio-espelho com o nome e o emoji da página. Abrir ele abre a página.
+// Se a página (ou a nota dona) for excluída, o espelho sai do mapa junto.
+const syncPageMirrors = (data) => {
+  if (!data.notes.some((n) => n.pageOf)) return data;
+  const byId = new Map(data.notes.map((n) => [n.id, n]));
+  let changed = false;
+  const notes = [];
+  data.notes.forEach((n) => {
+    if (!n.pageOf) return notes.push(n);
+    const owner = byId.get(n.pageOf.noteId);
+    if (owner && owner._locked) return notes.push(n); // trancada: não dá para ver as páginas agora
+    const pg = owner && owner.pages && owner.pages[n.pageOf.pageId];
+    if (!pg) {
+      changed = true;
+      return undefined;
+    }
+    const title = pg.title || 'Página sem título';
+    if (n.title !== title || (n.emoji || null) !== (pg.emoji || null)) {
+      changed = true;
+      return notes.push({ ...n, title, emoji: pg.emoji || undefined });
+    }
+    return notes.push(n);
+  });
+  return changed ? { ...data, notes } : data;
+};
+export const pageMirrorOf = (notes, noteId, pageId) => (notes || []).find((n) => n.pageOf && n.pageOf.noteId === noteId && n.pageOf.pageId === pageId) || null;
+
 const setData = (fn) => {
   const cur = getSnapshot();
   const next = typeof fn === 'function' ? fn(cur.data) : fn;
   if (!next || next === cur.data) return;
-  shared.state = { ...cur, data: autoPromote(syncFolderHubs(syncLinkedBoards(cur.data, next))) };
+  shared.state = { ...cur, data: syncPageMirrors(autoPromote(syncFolderHubs(syncLinkedBoards(cur.data, next)))) };
   emit();
   scheduleSave();
   // tirou um cadeado (ou moveu a nota para fora da pasta trancada): o texto volta a abrir
@@ -520,6 +549,40 @@ const actions = {
     }));
     return neuron;
   },
+
+  /**
+   * Botão "Virar neurônio" da página: ela CONTINUA sendo página dentro da nota,
+   * e ganha um neurônio no mapa (ligado à nota dona). Abrir o neurônio abre a página.
+   */
+  pageToMap: (noteId, pageId) => {
+    const d0 = getSnapshot().data;
+    const owner = d0.notes.find((n) => n.id === noteId);
+    const page = owner && owner.pages && owner.pages[pageId];
+    if (!page) return null;
+    const had = pageMirrorOf(d0.notes, noteId, pageId);
+    if (had) return had;
+    const now = nowIso();
+    const mirror = {
+      id: uid(),
+      title: page.title || 'Página sem título',
+      tags: [],
+      content: '',
+      links: [noteId],
+      pageOf: { noteId, pageId },
+      color: randomColor(),
+      createdAt: now,
+      updatedAt: now,
+      x: typeof owner.x === 'number' ? owner.x + 90 : undefined,
+      y: typeof owner.y === 'number' ? owner.y + 40 : undefined,
+      ...(page.emoji ? { emoji: page.emoji } : {}),
+      ...(owner.folderId ? { folderId: owner.folderId } : {})
+    };
+    setData((d) => ({ ...d, notes: [...d.notes, mirror] }));
+    return mirror;
+  },
+  /** Tira a página do mapa (ela continua dentro da nota). */
+  pageOffMap: (noteId, pageId) =>
+    setData((d) => ({ ...d, notes: d.notes.filter((n) => !(n.pageOf && n.pageOf.noteId === noteId && n.pageOf.pageId === pageId)) })),
 
   // Exclui vários de uma vez (seleção no mapa); devolve os excluídos
   deleteNotes: (ids) => {

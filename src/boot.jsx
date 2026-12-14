@@ -65,6 +65,9 @@ installGlobalContextMenu()
 // Todas as janelas: arrastar, mudar o tamanho e vir para frente ao clicar
 import { installWindowManager } from './shared/windowManager.js'
 installWindowManager()
+// 📱 celular: todas as janelas fecham pelo mesmo ✕, no centro embaixo
+import { installMobileClose } from './shared/mobileClose.js'
+installMobileClose()
 import UpdatePopup from './shared/UpdatePopup.jsx'
 // skins: no npm run dev, __orbeExportSkins() gera public/skins/_originais
 if (import.meta.env.DEV) import('./shared/skinsExport.jsx').then((m) => { window.__orbeExportSkins = m.exportOriginalSkins })

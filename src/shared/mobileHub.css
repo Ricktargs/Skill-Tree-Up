@@ -97,3 +97,11 @@ html.mh-mobile :is(.modal-window, .modal-content, .est-window, .rn-window, .es-w
 /* o painel do Som (aberto pela tela inicial) fica no meio da tela */
 html.mh-mobile .top-nav-buttons { position: static !important; }
 html.mh-mobile .sq-panel { position: fixed !important; z-index: 2147470000 !important; left: 50% !important; top: 50% !important; right: auto !important; transform: translate(-50%, -50%); width: min(320px, calc(100vw - 24px)) !important; }
+
+/* "Organizar" (o mapa solto) mora dentro da tela dos Neurônios, que fica abaixo
+   da tela inicial: enquanto ele estiver aberto, a tela inicial sai da frente */
+html.mh-mobile body:has(.nr-map-float) .mh-hub { visibility: hidden; }
+/* "Início" sempre por cima da tela do modo (uma janela aberta antes deixava a
+   tela com camada alta e o botão sumia); some enquanto houver janela com ✕ */
+html.mh-mobile .mh-home { z-index: 2147400000; }
+html.mh-mobile body:has(#mx-dock:not([hidden])) .mh-home { display: none; }

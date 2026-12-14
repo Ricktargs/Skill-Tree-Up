@@ -322,3 +322,15 @@ html.is-touch .vg-stage { flex: none; max-height: none; }
 .vg-compact .vg-game-go::after { content: none !important; }
 .vg-compact .vg-group.words .vg-game-go { background: #51cf66 !important; }
 .vg-compact .vg-game-pay { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 📱 celular em pé: a tela do jogo é baixinha (16:9); o cartão de começar/fim
+   fica compacto para o botão "Começar" caber (antes ficava cortado) */
+@media (max-width: 760px) and (orientation: portrait) {
+  html.is-touch .vg-card { width: min(340px, 92%); gap: 4px; padding: 10px 14px; border-radius: 12px; }
+  html.is-touch .vg-card-icon { font-size: 24px; }
+  html.is-touch .vg-card h3 { font-size: 16px; }
+  html.is-touch .vg-card > p { display: none; }
+  html.is-touch .vg-card small { font-size: 11px; }
+  html.is-touch .vg-prize { font-size: 28px; }
+  html.is-touch .vg-btn { min-width: 150px; padding: 6px 14px; }
+}

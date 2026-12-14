@@ -7,7 +7,7 @@ import { ask } from '../../shared/Dialog.jsx';
 import SkillLink from '../../shared/SkillLink.jsx';
 import ToolIcon from '../../shared/ToolIcon.jsx';
 import { sfx } from '../arvore/lib/sound.js';
-import { cleanHtml, escapeHtml, linksIn, noteLinks, normalizeTag, pagelinkHtml, pagesIn, plainText, tagColor, wikilinkHtml } from './store.js';
+import { cleanHtml, escapeHtml, linksIn, noteLinks, normalizeTag, pageMirrorOf, pagelinkHtml, pagesIn, plainText, tagColor, wikilinkHtml } from './store.js';
 import LinkPicker from './LinkPicker.jsx';
 import TagPicker from './TagPicker.jsx';
 import { installHoldDrag } from './holdDrag.js';
@@ -217,9 +217,11 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
   // nota com senha (dela ou de uma pasta): pede a senha antes de mostrar
   useLocks();
   const lockCtx = { folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] };
-  const blocked = note ? noteLockerAll(note, lockCtx) : null;
+  // espelho de página: o cadeado que vale é o da nota dona
+  const lockNote = note && note.pageOf ? store.byId.get(note.pageOf.noteId) || note : note;
+  const blocked = lockNote ? noteLockerAll(lockNote, lockCtx) : null;
   const unlock = async () => {
-    if (blocked) await askUnlock(blocked, blocked === note || blocked.encOnly ? 'a nota' : blocked.cards ? 'o quadro' : 'a pasta', 'nr');
+    if (blocked) await askUnlock(blocked, blocked === lockNote || blocked.encOnly ? 'a nota' : blocked.cards ? 'o quadro' : 'a pasta', 'nr');
   };
   const paneRef = useRef(null);
   // 🪟 arrastar uma aba para FORA da janela: ela vira uma janela própria
@@ -287,10 +289,10 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
               className={`nr-tab ${id === activeId ? 'active' : ''} ${ghost && ghost.id === id ? 'dragging' : ''}`}
               onPointerDown={(e) => startTabDrag(e, id, n.title || 'Sem título')}
               onAuxClick={(e) => e.button === 1 && onCloseTab(id)}
-              title={noteLockerAll(n, lockCtx) ? 'Bloqueada' : `${n.title} · arraste para fora para abrir numa janela própria`}
+              title={noteLockerAll(n.pageOf ? store.byId.get(n.pageOf.noteId) || n : n, lockCtx) ? 'Bloqueada' : `${n.title} · arraste para fora para abrir numa janela própria`}
             >
               <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />
-              <span>{noteLockerAll(n, lockCtx) ? '🔒 Bloqueada' : n.title || 'Sem título'}</span>
+              <span>{noteLockerAll(n.pageOf ? store.byId.get(n.pageOf.noteId) || n : n, lockCtx) ? '🔒 Bloqueada' : n.title || 'Sem título'}</span>
               <button
                 type="button"
                 className="nr-tab-close"
@@ -315,7 +317,7 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
       {note && blocked ? (
         <div className="empty nr-empty nr-locked">
           <div style={{ fontSize: 34 }}>🔒</div>
-          <p>{blocked === note ? 'Esta nota está bloqueada.' : blocked.encOnly ? 'O texto desta nota está criptografado com a senha que ela tinha antes. Digite essa senha para abrir.' : blocked.cards ? `Esta nota está no quadro “${blocked.title || 'Sem nome'}” do Kanban, que tem senha.` : `Esta nota está na pasta “${blocked.name}”, que está bloqueada.`}</p>
+          <p>{blocked === lockNote ? 'Esta nota está bloqueada.' : blocked.encOnly ? 'O texto desta nota está criptografado com a senha que ela tinha antes. Digite essa senha para abrir.' : blocked.cards ? `Esta nota está no quadro “${blocked.title || 'Sem nome'}” do Kanban, que tem senha.` : `Esta nota está na pasta “${blocked.name}”, que está bloqueada.`}</p>
           <button type="button" className="btn small btn-primary" onClick={unlock}>
             🔓 Desbloquear
           </button>
@@ -379,7 +381,17 @@ function useToolbarHidden() {
   return [hidden, set];
 }
 
-export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClosePage, depth = 0, freshTitle = false }) {
+// Neurônio que é o espelho de uma página: abre a própria página, dentro da nota dona
+export function NeuronEditor(props) {
+  const { note, store, onOpen } = props;
+  const owner = note && note.pageOf ? store.byId.get(note.pageOf.noteId) : null;
+  const pg = owner && owner.pages && owner.pages[note.pageOf.pageId];
+  if (owner && owner._locked) return <NeuronEditorBody {...props} note={owner} />; // trancada: pede a senha da nota dona
+  if (pg) return <NeuronEditorBody {...props} note={owner} page={pg} depth={0} onClosePage={() => onOpen && onOpen(owner.id)} />;
+  return <NeuronEditorBody {...props} />;
+}
+
+function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onClosePage, depth = 0, freshTitle = false }) {
   // Numa página (+Pag), o texto editado é o da página; o "dono" continua sendo o neurônio
   const doc = page || note;
   const pages = note.pages || {};
@@ -1510,20 +1522,30 @@ export function NeuronEditor({ note, store, onOpen, onDelete, page = null, onClo
             📄 Página dentro de “{note.title || 'Sem título'}”
           </span>
           <span className="nr-page-actions">
-            <button
-              type="button"
-              className="nr-page-neuron"
-              onClick={() => {
-                const neuron = store.promotePage(note.id, page.id);
-                if (!neuron) return;
-                store.updateNote(note.id, { links: [...new Set([...hidden, neuron.id])] });
-                sfx.play('branch');
-                if (onClosePage) onClosePage();
-              }}
-              title="Esta página sai de dentro do texto e vira um neurônio no mapa, ligado a ele"
-            >
-              🧠 Virar neurônio
-            </button>
+            {pageMirrorOf(store.notes, note.id, page.id) ? (
+              <button
+                type="button"
+                className="nr-page-neuron on"
+                onClick={() => {
+                  store.pageOffMap(note.id, page.id);
+                  sfx.play('tick');
+                }}
+                title="Esta página também está no mapa dos neurônios. Clique para tirar ela do mapa (ela continua aqui)"
+              >
+                🧠 No mapa ✓
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="nr-page-neuron"
+                onClick={() => {
+                  if (store.pageToMap(note.id, page.id)) sfx.play('branch');
+                }}
+                title="Aparece no mapa dos neurônios e continua sendo uma página aqui dentro"
+              >
+                🧠 Virar neurônio
+              </button>
+            )}
             <button type="button" className="nr-page-delete" onClick={() => removePage(page)} title="Excluir esta página">
               🗑 Excluir
             </button>

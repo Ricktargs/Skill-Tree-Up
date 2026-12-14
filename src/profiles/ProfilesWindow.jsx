@@ -15,6 +15,7 @@ import { FloatingEmojis } from '../missions/MissionsPanel.jsx';
 import MoodIcon, { isImgIcon } from '../shared/MoodIcon.jsx';
 import ProfilePhoto, { PIX_PORTRAITS, PixPortrait, importPhoto } from './ProfilePhoto.jsx';
 import './Profiles.css';
+import { IS_TOUCH } from '../shared/touch.js';
 
 const QUICK_AVATARS = ['🛡️', '🧙‍♂️', '🦊', '🐉', '🦁', '🐺', '🦄', '🤖', '👾', '🥷', '🧑‍🚀', '🧑‍🎓', '🦸', '🐼', '🦀', '🌟'];
 
@@ -193,7 +194,7 @@ export default function ProfilesWindow({
         {/* ---------- escolha ---------- */}
         <div className="pf-section-head">
           <h3>{tx('Escolha seu perfil')}</h3>
-          <small>{tx('Atalho: teclas 1 a 9')}</small>
+          {!IS_TOUCH && <small>{tx('Atalho: teclas 1 a 9')}</small>}
         </div>
 
         <div className="pf-grid">

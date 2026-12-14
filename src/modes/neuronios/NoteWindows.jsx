@@ -18,7 +18,8 @@ import { sfx } from '../arvore/lib/sound.js';
 
 function NoteWindow({ win, store, dark }) {
   const note = store.byId.get(win.id);
-  const locked = note ? noteLocker(note, store.folders || []) : null;
+  const lockNote = note && note.pageOf ? store.byId.get(note.pageOf.noteId) || note : note; // espelho de página: vale o cadeado da dona
+  const locked = lockNote ? noteLocker(lockNote, store.folders || []) : null;
 
   const drag = (e, mode) => {
     if (e.button !== 0) return;

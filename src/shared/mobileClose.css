@@ -1,0 +1,44 @@
+/* ✕ único no celular (ver mobileClose.js) — só com html.mx-dock-on (Android, toque ou tela estreita) */
+html.mx-dock-on button[data-mx] { display: none !important; }
+
+#mx-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 2147483600;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, #fff 22%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--theme-modal-bg, #1a1426) 82%, #000);
+  color: #fff;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5), 0 0 0 3px color-mix(in srgb, var(--accent, #ff4f9a) 35%, transparent);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  animation: mx-in 0.18s ease-out;
+}
+#mx-dock[hidden] { display: none; }
+#mx-dock:active { transform: translateX(-50%) scale(0.92); }
+@keyframes mx-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(14px) scale(0.85); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+
+/* a janela de cima deixa espaço embaixo para o ✕ não cobrir o conteúdo */
+html.mx-dock-on .mx-win { padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important; box-sizing: border-box !important; }
+
+/* celular: sem as barras de rolagem grossas (rola com o dedo; o PC continua igual) */
+html.is-touch *::-webkit-scrollbar { width: 0 !important; height: 0 !important; background: transparent !important; }
+html.is-touch * { scrollbar-width: none !important; }
+
+/* Quadro: as barras de baixo sobem para o ✕ não ficar por cima delas */
+html.mx-dock-on .qd-root .qd-toolbar { bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; }
+html.mx-dock-on .qd-root .qd-bottom { bottom: calc(140px + env(safe-area-inset-bottom, 0px)) !important; }
+
+/* dicas de teclado não servem no toque */
+html.is-touch .nr-map-float-tip { display: none; }

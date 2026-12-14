@@ -16,6 +16,7 @@ import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import Pop from './Pop.jsx';
 import { BankLogo, BankLogoPicker } from './BankLogo.jsx';
 import PiggyArt from './PiggyArt.jsx';
+import { IS_TOUCH } from '../../shared/touch.js';
 import { COLORS, todayKey, uid } from './store.js';
 import { cardUsedRaw, debtsOn, installmentTxs, splitAmount, shiftMonths, adjustPix, availableOf, piggyBalance, pixUntil, piggyMoves, cardInvoices, chipBg, balanceOf, billActive, billDue, billPaidTx, cardOf, cardUsed, centsToInput, csvOfMonth, decodeSource, encodeSource, fmtBRL, inMonth, invoiceClose, invoiceDue, invoiceItems, invoiceOf, invoicePaid, invoiceTotal, invoicesDueIn, isCreditTx, monthTotals, parseMoney, spendByCat, totalBalance } from './money.js';
 
@@ -1933,7 +1934,7 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
         </div>
       </div>
 
-      <h4 className="og-msec">Seus cartões · botão direito para editar ou excluir</h4>
+      <h4 className="og-msec">Seus cartões · {IS_TOUCH ? 'segure' : 'botão direito'} para editar ou excluir</h4>
       <div className="og-bigcards">
         {money.cards.map((card) => {
           const acc = money.accounts.find((x) => x.id === card.accountId);
@@ -2586,7 +2587,7 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
 
         <div className="og-bank-page-nums">
           <div className="og-bank-page-big">
-            <small>Saldo atual (Pix / conta) · clique para corrigir</small>
+            <small>Saldo atual (Pix / conta) · {IS_TOUCH ? 'toque' : 'clique'} para corrigir</small>
             <BalanceEdit value={bal - saved} onSave={(c) => (setMoney((m) => adjustPix(m, acc.id, c, today)), flash('Saldo do Pix corrigido.'))} />
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="og-bank-spark" aria-label="Saldo nos últimos 30 dias">
               <polyline points={pts} fill="none" />
@@ -2778,7 +2779,7 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
             </button>
           )}
           <span className="og-gap" />
-          <small className="og-muted">Clique num dia para lançar</small>
+          <small className="og-muted">{IS_TOUCH ? 'Toque' : 'Clique'} num dia para lançar</small>
         </div>
         <div className="og-mcal-head">
           {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (

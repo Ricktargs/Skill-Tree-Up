@@ -257,6 +257,10 @@ export function installWindowManager() {
     // notas, Kanban e mapa: só vêm para frente ao abrir (já se movem sozinhos)
     if (root.matches(OTHER)) bringToFront(root);
     root.querySelectorAll(OTHER).forEach(bringToFront);
+    // janela com fundo escuro que não é .modal-window (ex.: Missões): também vem
+    // para frente ao abrir — no celular abria ATRÁS da tela inicial
+    if (root.matches(BACKDROP_SEL)) bringToFront(root);
+    root.querySelectorAll(BACKDROP_SEL).forEach(bringToFront);
   };
   const go = () => {
     scan(document.body);

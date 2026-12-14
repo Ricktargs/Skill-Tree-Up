@@ -71,11 +71,15 @@ const subscribe = (f) => {
   return () => subs.delete(f);
 };
 
+const openedAt = new Map(); // id -> quando foi desbloqueado (ms)
 export const isUnlocked = (id) => open.has(id);
 export const unlockId = (id, scope) => {
   open.set(id, scope);
+  openedAt.set(id, Date.now());
   emit();
 };
+/** Desbloqueado agora E faz no máximo `ms` (a busca só mostra trancadas abertas há pouco). */
+export const unlockedWithin = (id, ms) => open.has(id) && Date.now() - (openedAt.get(id) || 0) <= ms;
 export const relockId = (id) => {
   if (open.delete(id)) emit();
 };

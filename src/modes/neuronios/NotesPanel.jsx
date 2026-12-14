@@ -125,7 +125,8 @@ export default function NotesPanel() {
   );
   const [hiddenOpen, setHiddenOpen] = useState(false);
   const [hiddenFolderOpen, setHiddenFolderOpen] = useState(() => new Set());
-  const notes = useMemo(() => (hiddenKb.notes.size ? store.notes.filter((n) => !hiddenKb.notes.has(n.id)) : store.notes), [store.notes, hiddenKb]);
+  // espelhos de páginas (página que virou neurônio) não aparecem como nota solta: a página já está dentro da nota
+  const notes = useMemo(() => store.notes.filter((n) => !n.pageOf && !hiddenKb.notes.has(n.id)), [store.notes, hiddenKb]);
   const folders = useMemo(() => (hiddenKb.folders.size ? store.folders.filter((f) => !hiddenKb.folders.has(f.id)) : store.folders), [store.folders, hiddenKb]);
   const dark = useUiTheme().dark;
   useLocks();
@@ -982,7 +983,8 @@ export default function NotesPanel() {
                 : 'Só nota — não aparece no mapa. Clique para transformar em neurônio (ou ligue com [[ ]]).'
             }
           >
-            {isNeuron(note) ? '🧠 Neurônio' : '📝 Só nota'}
+            {isNeuron(note) ? '🧠' : '📝'}
+            <span className="np-kind-txt"> {isNeuron(note) ? 'Neurônio' : 'Só nota'}</span>
           </button>
         )}
 

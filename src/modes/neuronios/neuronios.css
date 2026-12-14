@@ -1062,7 +1062,8 @@
 }
 .nr-bar-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; }
 .nr-bar-toggle:hover, .nr-bar-show:hover { opacity: 1; background: var(--wash-strong); color: var(--text); }
-.nr-bar-hidden > .nr-toolbar { display: none; }
+/* !important: no app instalado ".arvore-root .toolbar { display:flex }" tem o mesmo peso e às vezes carrega depois */
+.nr-editor-wrap.nr-bar-hidden > .nr-toolbar { display: none !important; }
 .nr-bar-show { width: 100%; height: 14px; border-radius: 0; border-bottom: 1px solid var(--line); }
 .nr-bar-show:hover { height: 18px; }
 /* primeira vez: a faixinha pisca até o primeiro clique */

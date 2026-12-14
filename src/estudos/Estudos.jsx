@@ -668,16 +668,35 @@ function Biblioteca({ data, onQuote }) {
   const [show, setShow] = useState('todos');
   const [sort, setSort] = useState(() => localStorage.getItem('est-sort') || 'az');
   const [genre, setGenre] = useState([]);
+  const [allG, setAllG] = useState(false); // mostra todos os gêneros (senão só os 5 mais usados)
+  const [q, setQ] = useState('');
   const genres = allGenres(data);
   const reading = data.books.filter((b) => !isFinished(b));
   const finished = data.books.filter(isFinished);
-  const used = [...new Set(data.books.flatMap((b) => b.genres || []))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const gCount = (g) => data.books.filter((b) => (b.genres || []).includes(g)).length;
+  // os mais usados primeiro; empate em ordem alfabética
+  const used = [...new Set(data.books.flatMap((b) => b.genres || []))].sort((a, b) => gCount(b) - gCount(a) || a.localeCompare(b, 'pt-BR'));
+  const GENRES_SHOWN = 5;
+  const shownGenres = allG ? used : [...used.slice(0, GENRES_SHOWN), ...used.slice(GENRES_SHOWN).filter((g) => genre.includes(g))];
+  const hiddenCount = used.length - shownGenres.length;
   const base = show === 'lendo' ? reading : show === 'fim' ? finished : data.books;
-  const list = sortBooks(genre.length ? base.filter((b) => (b.genres || []).some((g) => genre.includes(g))) : base, sort);
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const matchQ = (b) => {
+    if (!words.length) return true;
+    const hay = norm([b.title, b.author, b.publisher, b.year, b.description, kindOf(b.kind).name, ...(b.genres || [])].join(' '));
+    return words.every((w) => hay.includes(w));
+  };
+  const list = sortBooks((genre.length ? base.filter((b) => (b.genres || []).some((g) => genre.includes(g))) : base).filter(matchQ), sort);
   // gênero novo criado no cadastro: guarda para aparecer nas próximas vezes
   const withGenres = (d, f) => ({ ...d, genres: [...new Set([...(d.genres || []), ...(f.genres || []).filter((g) => !allGenres({ ...d, books: [] }).includes(g))])] });
   return (
     <>
+      {data.books.length > 0 && (
+        <div className="est-bar-top">
+          <input className="est-input est-search" placeholder="Buscar nos livros…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && q && (e.stopPropagation(), setQ(''))} />
+        </div>
+      )}
       <div className="est-bar-top">
         <div className="est-seg">
           <button type="button" className={show === 'todos' ? 'on' : ''} onClick={() => setShow('todos')}>
@@ -720,11 +739,16 @@ function Biblioteca({ data, onQuote }) {
           <button type="button" className={`est-chip small ${genre.length ? '' : 'on'}`} onClick={() => setGenre([])}>
             Todos os gêneros
           </button>
-          {used.map((g) => (
+          {shownGenres.map((g) => (
             <button key={g} type="button" className={`est-chip small ${genre.includes(g) ? 'on' : ''}`} onClick={() => setGenre((v) => (v.includes(g) ? v.filter((x) => x !== g) : [...v, g]))}>
-              {g} <small>{data.books.filter((b) => (b.genres || []).includes(g)).length}</small>
+              {g} <small>{gCount(g)}</small>
             </button>
           ))}
+          {used.length > GENRES_SHOWN && (
+            <button type="button" className="est-chip small est-genre-more" onClick={() => setAllG((v) => !v)} aria-expanded={allG} title={allG ? 'Mostrar menos gêneros' : 'Mostrar todos os gêneros'}>
+              {allG ? 'Menos ▴' : `+${hiddenCount} ▾`}
+            </button>
+          )}
         </div>
       )}
       {adding && (
@@ -739,7 +763,7 @@ function Biblioteca({ data, onQuote }) {
           }}
         />
       )}
-      {list.length === 0 && !adding && data.books.length > 0 && <p className="est-hint est-center">Nenhum livro com esse filtro.</p>}
+      {list.length === 0 && !adding && data.books.length > 0 && <p className="est-hint est-center">{words.length ? 'Nenhum livro encontrado.' : 'Nenhum livro com esse filtro.'}</p>}
       {list.length === 0 && !adding && !data.books.length && (
         <div className="est-empty">
           {show !== 'fim' ? (

@@ -1518,3 +1518,67 @@ html[data-ui-dark='false'] .og-btn.og-folga-btn.on { color: #1864ab !important; 
 .og-gem-pop small { color: var(--muted); font-size: 11px; line-height: 1.4; }
 @media (max-width: 560px) { .og-gem-pop { left: auto; right: 0; } }
 .og-btn.og-gem-btn.on { border-color: #7cc8ff; color: var(--text) !important; }
+
+/* ---------- data do topo: só a primeira letra maiúscula ("14 – 20 de dezembro", não "De") ---------- */
+.og-period { text-transform: none; }
+.og-period::first-letter { text-transform: uppercase; }
+
+/* =========================================================
+   📱 CELULAR (og-mode-phone): arrumação de todas as abas
+   ========================================================= */
+/* Hábitos: resumo sem textos cortados */
+.og-mode-phone .og-hsum { grid-template-columns: 1fr 1fr; gap: 8px; }
+.og-mode-phone .og-hsum > div { padding: 10px 12px; box-shadow: 2px 2px 0 var(--br-ink, #000); }
+.og-mode-phone .og-hsum > div:last-child:nth-child(even) { grid-column: 1 / -1; }
+.og-mode-phone .og-hsum em { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
+/* Hábitos: o nome fica parado à esquerda e os dias rolam para o lado */
+.og-mode-phone .og-habits { scrollbar-width: none; }
+.og-mode-phone .og-habits-card .og-hrow { grid-template-columns: 118px repeat(7, 34px) 34px 34px 40px; }
+.og-mode-phone .og-habits-card .og-habits.month .og-hrow { grid-template-columns: 118px repeat(var(--n), 22px) 34px 34px 40px; }
+.og-mode-phone .og-hrow > :first-child { position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center; background: var(--og-card, var(--surface)); box-shadow: 6px 0 8px -6px rgb(0 0 0 / 0.5); }
+.og-mode-phone .og-habits-card .og-habits.week .og-hdot { width: 28px; height: 28px; border-width: 2px; }
+.og-mode-phone .og-hlegend-tip { display: none; }
+.og-mode-phone .og-hmove { display: none; }
+
+/* Mês: quadradinhos do tamanho certo e o mês inteiro à vista */
+.og-mode-phone .og-month { flex-direction: column; overflow-y: auto; }
+.og-mode-phone .og-month-main { flex: none; padding: 6px 8px; }
+.og-mode-phone .og-mgrid { flex: none; grid-template-rows: repeat(6, 58px); gap: 3px; }
+.og-mode-phone .og-mcell { padding: 3px; border-radius: 8px; }
+
+/* Dinheiro: abas numa linha só (rola para o lado) */
+.og-mode-phone .og-msubtabs { align-self: stretch; max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.og-mode-phone .og-msubtabs::-webkit-scrollbar { display: none; }
+.og-mode-phone .og-msubtabs button { flex: none; white-space: nowrap; height: 34px; padding: 0 12px; }
+/* "novo banco" e "novo cartão": botões compactos (não caixas enormes) */
+.og-mode-phone .og-bankcard-new, .og-mode-phone .og-bigcard-new { min-height: 0 !important; height: auto !important; flex-direction: row; padding: 12px; }
+.og-mode-phone .og-bankcard-new span, .og-mode-phone .og-bigcard-new span { font-size: 18px; }
+/* cartõezinhos de números: o ícone não fica por cima do título */
+.og-mode-phone .og-mcard small { padding-right: 20px; overflow-wrap: anywhere; }
+/* Bancos: nada passa da largura da tela */
+.og-mode-phone .og-banks-view { grid-template-columns: minmax(0, 1fr); }
+.og-mode-phone .og-banks-nav { scrollbar-width: none; }
+.og-mode-phone .og-banks-nav button, .og-mode-phone .og-banks-nav .og-banks-item { min-width: 150px; width: auto; flex: none; }
+.og-mode-phone .og-banks-hint { display: none; }
+.og-mode-phone .og-bank-page { min-width: 0; }
+.og-mode-phone .og-bank-page-nums, .og-mode-phone .og-piggy-sum { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.og-mode-phone .og-bank-page-big { grid-column: 1 / -1; }
+/* Calendário do dinheiro: dias menores */
+.og-mode-phone .og-mcal-grid { gap: 3px; }
+.og-mode-phone .og-mcal-cell { min-height: 54px; padding: 4px; border-radius: 8px; }
+.og-mode-phone .og-mcal-day b { min-width: 20px; height: 20px; font-size: 11.5px; }
+.og-mode-phone .og-mcal-day small { display: none; }
+.og-mode-phone .og-bank-page-nums > :last-child:nth-child(even) { grid-column: 1 / -1; }
+.og-mode-phone .og-piggy-sum > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.og-mode-phone .og-habits-card .og-hrow { grid-template-columns: 128px repeat(7, 32px) 34px 34px 40px; }
+.og-mode-phone .og-habits-card .og-habits.month .og-hrow { grid-template-columns: 128px repeat(var(--n), 22px) 34px 34px 40px; }
+.og-mode-phone .og-hname { overflow: hidden; padding-right: 6px; }
+.og-mode-phone .og-hlabel { min-width: 0; max-width: 100%; gap: 6px; }
+.og-mode-phone .og-hrow:not(.sub) .og-hemoji { width: 30px; height: 30px; flex: none; font-size: 16px !important; }
+.og-mode-phone .og-hlabel-txt { min-width: 0; overflow: hidden; }
+.og-mode-phone .og-hlabel-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.og-mode-phone .og-habits-card .og-habits.week .og-hdot { width: 27px; height: 27px; }
+.og-mode-phone .og-hsub-add { display: none; }
+.og-mode-phone .og-hlabel-v2 { gap: 6px !important; padding: 4px 2px; }
+.og-mode-phone .og-habits-card .og-hrow:not(.head) { padding: 4px 2px; }
+.og-mode-phone .og-mobile-agenda { position: static; max-height: none; overflow: visible; flex: none; }

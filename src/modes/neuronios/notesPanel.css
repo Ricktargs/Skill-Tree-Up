@@ -828,6 +828,7 @@ body:has(.np-mode-full) .notes-fab { visibility: hidden; }
   cursor: pointer;
 }
 .nr-page-neuron:hover { background: var(--wash-strong, rgba(0, 0, 0, 0.08)); }
+.nr-page-neuron.on { color: var(--accent, #d6409f); border-color: color-mix(in srgb, var(--accent, #d6409f) 45%, transparent); }
 
 
 /* =========================================================
@@ -1209,3 +1210,6 @@ body.nr-hold-drag, body.nr-hold-drag * { cursor: grabbing !important; user-selec
 /* Ocultas: olho riscado (no lugar do emoji) */
 .np-hidden-label { display: inline-flex; align-items: center; gap: 6px; }
 .np-eye-off { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+/* celular: o botão Neurônio/Só nota fica só com o ícone (sobra lugar para o nome da pasta) */
+.np-mode-phone .np-head .np-kind-txt { display: none; }
+.np-mode-phone .np-head .np-kind { padding: 4px 7px; }

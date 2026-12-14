@@ -341,7 +341,7 @@ export default function Neuronios() {
         pages: Object.keys(n.pages || {}).length,
         images: ((html + pagesHtml).match(/<img\b/gi) || []).length
       });
-      const locked = noteLockerAll(n, { folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] });
+      const locked = noteLockerAll(n.pageOf ? store.byId.get(n.pageOf.noteId) || n : n, { folders: store.folders || [], boards: store.boards || [], boardFolders: store.boardFolders || [] });
       return {
         id: n.id,
         // nota que não é neurônio (só aparece no "Mostrar notas"): marquinha 📝 no nome
