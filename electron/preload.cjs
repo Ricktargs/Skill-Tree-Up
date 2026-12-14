@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
     return () => ipcRenderer.removeListener('orbe:window-visibility', h);
   },
   getInfo: () => ipcRenderer.invoke('orbe:info'),
+  // versões antigas do ORBE-G instaladas em outra pasta (para remover)
+  oldInstalls: () => ipcRenderer.invoke('orbe:old-installs'),
+  removeOldInstall: (id) => ipcRenderer.invoke('orbe:remove-old-install', id),
   // ☁️ nuvem (Google Drive): login no navegador do PC, chave guardada criptografada
   cloud: {
     signIn: (cfg) => ipcRenderer.invoke('orbe:cloud-signin', cfg),

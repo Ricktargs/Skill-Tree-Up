@@ -1205,3 +1205,7 @@ html.is-touch .np-unhide { min-height: 32px; padding: 4px 10px; }
 .nr-hold-ghost { opacity: 0.9; border-radius: 8px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); transform: rotate(-1.5deg); background: var(--theme-modal-bg, #1b1530); }
 .nr-hold-line { position: fixed; z-index: 2147483001; border-radius: 3px; background: var(--theme-accent, #a78bfa); box-shadow: 0 0 10px var(--theme-accent, #a78bfa); pointer-events: none; }
 body.nr-hold-drag, body.nr-hold-drag * { cursor: grabbing !important; user-select: none !important; }
+
+/* Ocultas: olho riscado (no lugar do emoji) */
+.np-hidden-label { display: inline-flex; align-items: center; gap: 6px; }
+.np-eye-off { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }

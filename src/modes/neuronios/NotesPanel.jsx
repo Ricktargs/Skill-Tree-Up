@@ -654,7 +654,7 @@ export default function NotesPanel() {
     </button>
   );
 
-  // pasta dentro de 🙈 Ocultas (clicar abre; com senha pede a senha)
+  // pasta dentro de Ocultas (clicar abre; com senha pede a senha)
   const renderHiddenFolder = (f, depth) => {
     const closed = isClosed(f);
     const open = hiddenFolderOpen.has(f.id) && !closed;
@@ -1064,7 +1064,12 @@ export default function NotesPanel() {
               <div className="np-hidden">
                 <button type="button" className="np-presets-toggle np-hidden-toggle" onClick={() => (sfx.play('tick'), setHiddenOpen((v) => !v))} aria-expanded={hiddenOpen} title="Pastas e notas ocultas (aqui ou pelo Kanban)">
                   <span className="np-caret">{hiddenOpen ? '▾' : '▸'}</span>
-                  <span className="np-label">🙈 Ocultas</span>
+                  <span className="np-label np-hidden-label">
+                    <svg className="np-eye-off" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z M4 20 20 4" />
+                    </svg>
+                    Ocultas
+                  </span>
                   <small className="np-count">{hiddenTotal}</small>
                 </button>
                 {hiddenOpen && (
@@ -1314,7 +1319,7 @@ export default function NotesPanel() {
                     type="button"
                     className="np-folder-neuron-btn"
                     onClick={() => (setMenu(null), setHidden('folder', f.id, true))}
-                    title="Some da lista (fica em 🙈 Ocultas, lá embaixo). Se a pasta virou quadro no Kanban, o quadro some junto."
+                    title="Some da lista (fica em Ocultas, lá embaixo). Se a pasta virou quadro no Kanban, o quadro some junto."
                   >
                     🙈 Ocultar a pasta
                   </button>
@@ -1385,7 +1390,7 @@ export default function NotesPanel() {
                     type="button"
                     className="np-folder-neuron-btn"
                     onClick={() => (setMenu(null), setHidden('note', menu.id, true))}
-                    title="Some da lista (fica em 🙈 Ocultas, lá embaixo) e do Kanban"
+                    title="Some da lista (fica em Ocultas, lá embaixo) e do Kanban"
                   >
                     🙈 Ocultar a nota
                   </button>

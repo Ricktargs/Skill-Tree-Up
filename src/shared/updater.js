@@ -95,6 +95,9 @@ export const hasUpdate = (s = state) => s.status === 'available' || s.status ===
 const selfUpdating = PLATFORM === 'windows' && desktop && desktop.installUpdate;
 
 const ALL_RELEASES = `https://github.com/${REPO}/releases`;
+// 📜 registro de atualizações: o que mudou em cada versão
+export const CHANGELOG_URL = ALL_RELEASES;
+export const openChangelog = () => openLink(ALL_RELEASES);
 const hasAsset = (rel, file) => Array.isArray(rel && rel.assets) && rel.assets.some((a) => a.name === file);
 
 // fetch que desiste depois de alguns segundos (não fica "procurando" para sempre)

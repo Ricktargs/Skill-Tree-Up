@@ -1,6 +1,6 @@
 // =========================================================
 // 🏷️ FIGURINHAS no fundo das Habilidades
-// Botão direito → "Colar figurinha": escolhe uma imagem do PC/celular,
+// Botão direito → "Colar figurinha": escolhe uma imagem ou GIF animado do PC/celular,
 // que vira um adesivo com contorno branco, atrás de tudo da tela.
 // Para mexer (mover, girar, tamanho, cantos, contorno): "Mexer nas
 // figurinhas" (ou logo depois de colar). Clicar fora ou "Pronto" volta
@@ -8,6 +8,12 @@
 // =========================================================
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import './stickers.css';
+import { inform } from './Dialog.jsx';
+import GifPlayer, { canChangeSpeed, isAnimatedSrc } from './GifPlayer.jsx';
+
+// velocidades da barrinha (0 = parado)
+const SPEEDS = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+const speedLabel = (v) => (v <= 0 ? 'parado' : `${String(v).replace('.', ',')}×`);
 import { readProfileValue, writeProfileValue } from '../atualizacao2_0/ProfileStorage.js';
 import { getActiveProfileId, useActiveProfileId } from './activeProfile.js';
 
@@ -40,38 +46,67 @@ export const setStickerEditing = (v, id = null) => {
 };
 export const hasStickers = () => read().length > 0;
 
-/** Imagem → data URL pequena (PNG mantém o fundo transparente) */
+const MAX_ORIGINAL = 12 * 1024 * 1024; // GIF animado até 12 MB
+const readUrl = (file) =>
+  new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = fail;
+    r.readAsDataURL(file);
+  });
+const sizeOf = (src) =>
+  new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => ok({ w: img.naturalWidth || 1, h: img.naturalHeight || 1 });
+    img.onerror = fail;
+    img.src = src;
+  });
+/**
+ * Imagem → data URL. GIF e WebP (que podem ser animados) e imagens pequenas ficam
+ * como estão (a animação continua); fotos grandes diminuem (PNG mantém o fundo transparente).
+ */
 async function shrink(file) {
+  const animated = /gif|webp/i.test(file.type || '') || /\.(gif|webp)$/i.test(file.name || '');
+  if ((animated && file.size <= MAX_ORIGINAL) || file.size <= 400 * 1024) {
+    const src = await readUrl(file);
+    const { w, h } = await sizeOf(src);
+    return { src, ratio: h / w };
+  }
+  if (animated) throw new Error('GIF grande demais');
   const bmp = await createImageBitmap(file);
-  const max = 720;
+  const max = 900;
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * scale));
   c.height = Math.max(1, Math.round(bmp.height * scale));
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  const png = /png|gif|webp|svg/i.test(file.type || '');
+  const png = /png|svg/i.test(file.type || '');
   return { src: c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.88), ratio: c.height / c.width };
 }
 
-/** Abre a escolha de arquivo e cola a figurinha no meio da tela (já para mexer) */
+/** Cola um arquivo de imagem/GIF como figurinha no meio da tela (já para mexer) */
+export async function addStickerFile(file) {
+  if (!file) return false;
+  try {
+    const { src, ratio } = await shrink(file);
+    const id = uid();
+    const w = Math.min(0.22, 0.32 / Math.max(0.6, ratio)); // fração da largura da tela
+    const rot = Math.round(Math.random() * 16 - 8);
+    write([...read(), { id, src, ratio, x: 0.5, y: 0.5, w, rot, radius: 12, outline: true }]);
+    setStickerEditing(true, id);
+    return true;
+  } catch (err) {
+    if (String(err && err.message).includes('grande')) inform({ title: 'GIF grande demais', message: 'O máximo é 12 MB. Tente um GIF menor.' });
+    return false;
+  }
+}
+
+/** Abre a escolha de arquivo (imagem ou GIF) */
 export function pasteSticker() {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = 'image/*';
-  input.onchange = async () => {
-    const file = input.files && input.files[0];
-    if (!file) return;
-    try {
-      const { src, ratio } = await shrink(file);
-      const id = uid();
-      const w = Math.min(0.22, 0.32 / Math.max(0.6, ratio)); // fração da largura da tela
-      const rot = Math.round(Math.random() * 16 - 8);
-      write([...read(), { id, src, ratio, x: 0.5, y: 0.5, w, rot, radius: 12, outline: true }]);
-      setStickerEditing(true, id);
-    } catch {
-      /* imagem inválida */
-    }
-  };
+  input.accept = 'image/*,.gif';
+  input.onchange = () => addStickerFile(input.files && input.files[0]);
   input.click();
 }
 
@@ -125,7 +160,7 @@ function Sticker({ s, edit, sel, onSelect }) {
       style={{ left: `${s.x * 100}vw`, top: `${s.y * 100}vh`, width: `${s.w * 100}vw`, transform: `translate(-50%, -50%) rotate(${s.rot}deg)`, '--r': `${s.radius || 0}%` }}
       onPointerDown={(e) => drag(e, 'move')}
     >
-      <img src={s.src} alt="" draggable={false} />
+      <GifPlayer src={s.src} speed={s.speed ?? 1} />
       {edit && sel && (
         <>
           <span className="stk-h stk-rot" title="Girar (Shift: de 15 em 15°)" onPointerDown={(e) => drag(e, 'rot')} />
@@ -225,6 +260,20 @@ export default function Stickers() {
               Cantos
               <input type="range" min="0" max="50" value={sel.radius || 0} onChange={(e) => update(sel.id, { radius: Number(e.target.value) })} />
             </label>
+            {isAnimatedSrc(sel.src) && canChangeSpeed() && (
+              <label title="Velocidade do GIF">
+                Velocidade
+                <input
+                  type="range"
+                  min="0"
+                  max={SPEEDS.length - 1}
+                  step="1"
+                  value={Math.max(0, SPEEDS.indexOf(sel.speed ?? 1))}
+                  onChange={(e) => update(sel.id, { speed: SPEEDS[Number(e.target.value)] })}
+                />
+                <b className="stk-speed">{speedLabel(sel.speed ?? 1)}</b>
+              </label>
+            )}
             <button type="button" className={sel.outline ? 'on' : ''} onClick={() => update(sel.id, { outline: !sel.outline })} title="Contorno branco de figurinha">
               Contorno
             </button>

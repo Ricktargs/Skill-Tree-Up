@@ -70,3 +70,8 @@ body:has(.ui-dialog-backdrop) .upd-pop { display: none; }
   .upd-actions { width: 100%; justify-content: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) { .upd-pop { animation: none; } }
+
+/* barrinha do download */
+.upd-bar { display: block; width: 100%; height: 5px; margin-top: 6px; border-radius: 99px; background: color-mix(in srgb, var(--opt-fg, #e2e8f0) 14%, transparent); overflow: hidden; }
+.upd-bar i { display: block; height: 100%; border-radius: inherit; background: var(--theme-accent, #38bdf8); transition: width 0.4s ease; }
+.upd-news { align-self: flex-start; margin-top: 3px; padding: 0; border: 0; background: none; color: var(--theme-accent, #38bdf8); font: inherit; font-size: 11.5px; font-weight: 700; text-decoration: underline; cursor: pointer; }

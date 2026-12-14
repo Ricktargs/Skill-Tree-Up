@@ -10,15 +10,68 @@ const { app, BrowserWindow, Menu, Tray, ipcMain, shell, nativeImage } = require(
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 
 // O som da abertura toca sem precisar de clique (no navegador isso é bloqueado)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.setAppUserModelId('com.orbeg.app');
 
+// ---------- Versões antigas instaladas em outro lugar ----------
+// Já aconteceu: uma instalação antiga (para todos os usuários, em outra pasta) ficava
+// registrada para "Iniciar junto com o PC". Ela abria escondida na bandeja, segurava o
+// "um ORBE-G por vez" e a versão nova nunca aparecia (ícone e versão velhos).
+const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+const RUN_NAME = 'com.orbeg.app';
+const samePath = (a, b) => path.resolve(String(a || '')).toLowerCase() === path.resolve(String(b || '')).toLowerCase();
+function readRunEntry() {
+  if (process.platform !== 'win32') return null;
+  try {
+    const out = execFileSync('reg', ['query', RUN_KEY, '/v', RUN_NAME], { encoding: 'utf8', windowsHide: true });
+    const m = out.match(/REG_SZ\s+(.+)/);
+    return m ? m[1].trim() : null;
+  } catch {
+    return null;
+  }
+}
+const runEntryExe = (v) => ((String(v || '').match(/^"([^"]+)"/) || [])[1] || String(v || '').split(' --')[0]).trim();
+// "Iniciar junto com o PC" apontando para OUTRO ORBE-G.exe: passa a apontar para este
+function fixLoginEntry() {
+  if (!app.isPackaged || process.platform !== 'win32') return false;
+  const cur = readRunEntry();
+  if (!cur || samePath(runEntryExe(cur), process.execPath)) return false;
+  try {
+    execFileSync('reg', ['add', RUN_KEY, '/v', RUN_NAME, '/t', 'REG_SZ', '/d', `"${process.execPath}" --hidden`, '/f'], { windowsHide: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+// outro ORBE-G (de outra pasta) aberto: fecha ele para esta versão abrir
+function closeOtherOrbeProcesses() {
+  if (!app.isPackaged || process.platform !== 'win32') return 0;
+  try {
+    const me = process.execPath.replace(/'/g, "''");
+    const out = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `$p = Get-Process -Name 'ORBE-G' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -ne '${me}' }; $n = @($p).Count; if ($n) { $p | Stop-Process -Force }; $n`],
+      { encoding: 'utf8', windowsHide: true, timeout: 15000 }
+    );
+    return parseInt(out, 10) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 // Um ORBE-G aberto por vez: abrir de novo só traz a janela para frente
 if (!app.requestSingleInstanceLock()) {
-  app.quit();
+  // quem está aberto pode ser uma versão ANTIGA de outra pasta: fecha ela e abre esta
+  fixLoginEntry();
+  if (closeOtherOrbeProcesses() > 0) {
+    app.relaunch();
+    app.exit(0);
+  } else {
+    app.quit();
+  }
 }
 
 const ICON = path.join(__dirname, '..', 'dist', 'favicon.ico');
@@ -39,7 +92,10 @@ function loadSettings() {
     settings = { ...DEFAULTS };
   }
   // o Windows é quem sabe se está mesmo iniciando junto
-  if (app.isPackaged) settings.openAtLogin = app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin;
+  if (app.isPackaged) {
+    if (fixLoginEntry()) settings.openAtLogin = true; // estava ligado, mas num ORBE-G antigo
+    else settings.openAtLogin = app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin;
+  }
 }
 function saveSettings() {
   try {
@@ -488,7 +544,7 @@ const canSelfUpdate = () => app.isPackaged && process.platform === 'win32';
 // e ela some. Se algo der errado, some sozinha depois de 3 minutos.
 const SPLASH_DONE = () => path.join(os.tmpdir(), 'orbe-update-done.flag');
 const SPLASH_PENDING = () => path.join(os.tmpdir(), 'orbe-update-pending.flag');
-function showUpdateSplash(version) {
+function showUpdateSplash(version, relaunch = true) {
   if (process.platform !== 'win32') return;
   try {
     const icon = path.join(os.tmpdir(), 'orbe-update-icon.png');
@@ -508,14 +564,21 @@ $f.Size = New-Object Drawing.Size(340, 92); $f.BackColor = [Drawing.Color]::From
 $in = New-Object Windows.Forms.Panel; $in.Location = New-Object Drawing.Point(2,2); $in.Size = New-Object Drawing.Size(336,88); $in.BackColor = [Drawing.Color]::FromArgb(34,18,59); $f.Controls.Add($in)
 $pic = New-Object Windows.Forms.PictureBox; $pic.Image = [Drawing.Image]::FromFile(${q(path.join(os.tmpdir(), 'orbe-update-icon.png'))}); $pic.SizeMode = 'Zoom'; $pic.Location = New-Object Drawing.Point(16,18); $pic.Size = New-Object Drawing.Size(52,52); $in.Controls.Add($pic)
 $t = New-Object Windows.Forms.Label; $t.Text = ${q('Atualizando o ORBE-G')}; $t.ForeColor = [Drawing.Color]::FromArgb(243,233,255); $t.Font = New-Object Drawing.Font('Segoe UI', 11, [Drawing.FontStyle]::Bold); $t.Location = New-Object Drawing.Point(82,16); $t.AutoSize = $true; $in.Controls.Add($t)
-$s = New-Object Windows.Forms.Label; $s.Text = ${q(version ? `versão ${version} · já volta sozinho` : 'já volta sozinho')}; $s.ForeColor = [Drawing.Color]::FromArgb(165,140,201); $s.Font = New-Object Drawing.Font('Segoe UI', 8.5); $s.Location = New-Object Drawing.Point(83,38); $s.AutoSize = $true; $in.Controls.Add($s)
+$s = New-Object Windows.Forms.Label; $s.Text = ${q(relaunch ? (version ? `versão ${version} · já volta sozinho` : 'já volta sozinho') : version ? `versão ${version} · abre nova da próxima vez` : 'a nova versão abre da próxima vez')}; $s.ForeColor = [Drawing.Color]::FromArgb(165,140,201); $s.Font = New-Object Drawing.Font('Segoe UI', 8.5); $s.Location = New-Object Drawing.Point(83,38); $s.AutoSize = $true; $in.Controls.Add($s)
 $track = New-Object Windows.Forms.Panel; $track.Location = New-Object Drawing.Point(84,60); $track.Size = New-Object Drawing.Size(232,8); $track.BackColor = [Drawing.Color]::FromArgb(47,26,77); $in.Controls.Add($track)
 $bar = New-Object Windows.Forms.Panel; $bar.Location = New-Object Drawing.Point(0,0); $bar.Size = New-Object Drawing.Size(70,8); $bar.BackColor = [Drawing.Color]::FromArgb(255,79,163); $track.Controls.Add($bar)
-$script:x = -70; $script:start = Get-Date
+$script:x = -70; $script:start = Get-Date; $script:seen = $false; $script:goneAt = $null; $script:k = 0
 $tm = New-Object Windows.Forms.Timer; $tm.Interval = 30
 $tm.Add_Tick({
   $script:x += 5; if ($script:x -gt 232) { $script:x = -70 }; $bar.Left = $script:x
-  if ((Test-Path ${q(SPLASH_DONE())}) -or (((Get-Date) - $script:start).TotalSeconds -gt 180)) {
+  # o instalador terminou? (sem reabrir o app, some uns segundos depois dele)
+  $script:k += 1
+  if ($script:k % 20 -eq 0) {
+    $inst = Get-Process -Name 'ORBE-G-Instalador','installer' -ErrorAction SilentlyContinue
+    if ($inst) { $script:seen = $true; $script:goneAt = $null } elseif ($script:seen -and -not $script:goneAt) { $script:goneAt = Get-Date }
+  }
+  $finished = ${relaunch ? '$false' : '$true'} -and $script:goneAt -and (((Get-Date) - $script:goneAt).TotalSeconds -gt 2)
+  if ($finished -or (Test-Path ${q(SPLASH_DONE())}) -or (((Get-Date) - $script:start).TotalSeconds -gt 180)) {
     $tm.Stop(); Remove-Item ${q(SPLASH_DONE())} -ErrorAction SilentlyContinue; Remove-Item ${q(SPLASH_PENDING())} -ErrorAction SilentlyContinue; $f.Close()
   }
 })
@@ -526,6 +589,115 @@ $tm.Start(); [Windows.Forms.Application]::Run($f)
     /* sem a telinha: a atualização continua igual */
   }
 }
+// ---------- versões: comparar, instalador baixado, ícones ----------
+const isNewer = (a, b) => {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  return false;
+};
+const DOWNLOADED_FILE = () => path.join(app.getPath('userData'), 'update-downloaded.json');
+const writeDownloaded = (v) => {
+  try {
+    fs.writeFileSync(DOWNLOADED_FILE(), JSON.stringify({ version: v }));
+  } catch {
+    /* ok */
+  }
+};
+// apaga o instalador que ficou guardado (pasta "pending" do atualizador)
+function clearPendingInstaller() {
+  try {
+    const base = process.env.LOCALAPPDATA;
+    if (base) fs.rmSync(path.join(base, 'skill-tree-rpg-updater', 'pending'), { recursive: true, force: true });
+  } catch {
+    /* em uso: tenta na próxima */
+  }
+}
+// ao abrir: instalador guardado de versão igual/mais velha não serve mais
+function cleanOldInstaller() {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  try {
+    const { version } = JSON.parse(fs.readFileSync(DOWNLOADED_FILE(), 'utf8'));
+    if (!isNewer(version, app.getVersion())) {
+      clearPendingInstaller();
+      fs.unlinkSync(DOWNLOADED_FILE());
+    }
+  } catch {
+    /* nada guardado */
+  }
+}
+// primeira abertura de uma versão nova: o Windows renova o cache de ícones (atalhos com o ícone certo)
+function refreshIconsAfterUpdate() {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  const file = path.join(app.getPath('userData'), 'last-version.txt');
+  let last = '';
+  try {
+    last = fs.readFileSync(file, 'utf8').trim();
+  } catch {
+    /* primeira vez */
+  }
+  if (last === app.getVersion()) return;
+  try {
+    fs.writeFileSync(file, app.getVersion());
+    spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ie4uinit.exe'), ['-show'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch {
+    /* sem renovar: o Windows atualiza sozinho com o tempo */
+  }
+}
+
+// ---------- outras instalações do ORBE-G (versões antigas em outra pasta) ----------
+const UNINSTALL_KEYS = ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', 'HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'];
+function findOtherInstalls() {
+  if (!app.isPackaged || process.platform !== 'win32') return [];
+  const out = [];
+  UNINSTALL_KEYS.forEach((root) => {
+    let txt = '';
+    try {
+      txt = execFileSync('reg', ['query', root, '/s', '/f', 'ORBE-G', '/d'], { encoding: 'utf8', windowsHide: true });
+    } catch {
+      return;
+    }
+    // a busca só traz os valores que têm "ORBE-G": lê cada chave achada inteira
+    const keys = [...new Set(txt.split(/\r?\n/).filter((l) => l.startsWith('HKEY_')).map((l) => l.trim()))];
+    keys.forEach((key) => {
+      let block = '';
+      try {
+        block = execFileSync('reg', ['query', key], { encoding: 'utf8', windowsHide: true }).trim();
+      } catch {
+        return;
+      }
+      const val = (name) => (block.match(new RegExp(`\\s${name}\\s+REG_\\w+\\s+(.+)`)) || [])[1];
+      const nameV = (val('DisplayName') || '').trim();
+      if (!/^ORBE-G\b/i.test(nameV)) return;
+      const un = (val('UninstallString') || '').trim();
+      const exe = (un.match(/^"([^"]+)"/) || [])[1] || un.split(' /')[0];
+      if (!exe) return;
+      const dir = path.dirname(exe);
+      if (samePath(dir, path.dirname(process.execPath))) return; // esta instalação
+      out.push({ id: key, name: nameV, version: (val('DisplayVersion') || '').trim(), dir, uninstaller: exe, allUsers: block.startsWith('HKEY_LOCAL_MACHINE') || /\/allusers/i.test(un) });
+    });
+  });
+  return out;
+}
+ipcMain.handle('orbe:old-installs', () => findOtherInstalls().map(({ id, name, version, dir, allUsers }) => ({ id, name, version, dir, allUsers })));
+ipcMain.handle('orbe:remove-old-install', (_e, id) => {
+  const it = findOtherInstalls().find((x) => x.id === id);
+  if (!it || !fs.existsSync(it.uninstaller)) return { ok: false };
+  // fecha a versão antiga se estiver aberta, desinstala sem perguntas (/S); para todos os usuários o Windows pede permissão
+  closeOtherOrbeProcesses();
+  const args = ['/S', ...(it.allUsers ? ['/allusers'] : [])];
+  const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  const ps = `Start-Process -FilePath ${q(it.uninstaller)} -ArgumentList ${q(args.join(' '))}${it.allUsers ? ' -Verb RunAs' : ''}`;
+  try {
+    spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    // o atalho "iniciar junto" volta a apontar para esta versão
+    fixLoginEntry();
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+});
+
 // o app (novo) abriu: a telinha de "Atualizando…" pode sumir
 function closeUpdateSplash() {
   try {
@@ -534,8 +706,10 @@ function closeUpdateSplash() {
     /* nada */
   }
 }
+let installStarted = false;
 function installUpdateNow() {
   quitting = true;
+  installStarted = true;
   showUpdateSplash(updateState.version);
   // true = instalação silenciosa (/S do NSIS: sem perguntas), true = abre o app de novo no fim
   setTimeout(() => updater.quitAndInstall(true, true), 350);
@@ -551,6 +725,7 @@ function setupUpdater() {
   }
   // AUTO-DOWNLOAD: baixa assim que detecta versão nova (sem precisar clicar)
   updater.autoDownload = true;
+  updater.allowDowngrade = false; // nunca instala versão mais velha
   // AUTO-INSTALL SILENCIOSO: ao fechar o app, instala sem wizard (flag /S do NSIS)
   updater.autoInstallOnAppQuit = true;
   updater.on('checking-for-update', () => sendUpdate({ status: 'checking' }));
@@ -558,6 +733,13 @@ function setupUpdater() {
   updater.on('update-not-available', () => sendUpdate({ status: 'none' }));
   updater.on('download-progress', (p) => sendUpdate({ status: 'downloading', progress: Math.round(p.percent || 0) }));
   updater.on('update-downloaded', (info) => {
+    // baixou algo que não é mais novo que esta versão: não instala (nunca volta para trás)
+    if (!isNewer(info.version, app.getVersion())) {
+      clearPendingInstaller();
+      sendUpdate({ status: 'none' });
+      return;
+    }
+    writeDownloaded(info.version);
     sendUpdate({ status: 'ready', version: info.version });
     if (updateState.installNow) {
       setTimeout(installUpdateNow, 600);
@@ -617,10 +799,17 @@ ipcMain.handle('orbe:update-install', async () => {
 app.on('second-instance', showWindow);
 app.on('before-quit', () => {
   quitting = true;
+  // fechando com atualização baixada: ela instala agora (sem reabrir) — mostra a telinha
+  if (!installStarted && updater && updater.autoInstallOnAppQuit && updateState.status === 'ready') {
+    installStarted = true;
+    showUpdateSplash(updateState.version, false);
+  }
 });
 
 app.whenReady().then(() => {
   closeUpdateSplash();
+  cleanOldInstaller();
+  refreshIconsAfterUpdate();
   loadSettings();
   createTray();
   setupUpdater();

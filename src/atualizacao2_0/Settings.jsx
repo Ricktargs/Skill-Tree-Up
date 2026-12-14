@@ -9,6 +9,7 @@ import { useModeActions } from '../shared/modeBridge.js';
 import { useSoundSettings, setSoundSettings, sfx } from '../modes/arvore/lib/sound.js';
 import { TRACKS } from '../modes/arvore/lib/music.js';
 import { isDesktopApp, useDesktopSettings } from '../shared/desktop.js';
+import { setReleaseNotesOpen } from '../shared/ReleaseNotes.jsx';
 import { APP_VERSION, DOWNLOADS, IS_IOS_HOME, PLATFORM, PLATFORM_LABEL, RELEASES_PAGE, checkForUpdate, downloadFor, hasUpdate, installUpdate, openDownload, useUpdate, visitorSystem } from '../shared/updater.js';
 import { startTutorial } from '../shared/tutorial.js';
 import { CloudCard } from '../shared/cloud/CloudPanel.jsx';
@@ -745,6 +746,17 @@ export function SettingsModal({
             </small>
           </div>
           <div className="st-backup-btns">
+            <button
+              type="button"
+              className="st-btn"
+              onClick={() => {
+                click();
+                setReleaseNotesOpen(true);
+              }}
+              title={tx('O que mudou em cada versão')}
+            >
+              📜 {tx('Notas de atualização')}
+            </button>
             {hasUpdate(upd) ? (
               <button
                 type="button"

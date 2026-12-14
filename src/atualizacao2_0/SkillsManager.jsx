@@ -2,8 +2,8 @@
 // ORGANIZAR HABILIDADES (L / O)
 // Junta o antigo "Painel de Habilidades e Ocultas" com o
 // "Editor de Layout e Ordem": uma lista só com todas as habilidades.
-//  · arrastar pela alça ⠿ (mouse e toque), ⤒ ▲ ▼ ⤓
-//  · 👁 mostrar / ocultar, ✏️ editar, ✉️ mini missões, 🗑 excluir
+//  · segurar o cartão (ou a alça) e arrastar para qualquer posição (mouse e toque)
+//  · olho mostrar / ocultar, lápis editar; no ⋯: mini missões, topo, fim, excluir
 //  · busca + filtro (todas / visíveis / ocultas / pasta)
 //  · seleção múltipla (Shift = intervalo) com ações em lote:
 //    mostrar, ocultar, mover de pasta, mudar categoria, topo, fim, excluir
@@ -14,6 +14,31 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { tx } from '../i18n/index.jsx';
 import { ask, askText } from '../shared/Dialog.jsx';
 import './SkillsManager.css';
+
+// ícones de traço (no lugar dos emojis)
+const PATHS = {
+  eye: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z',
+  eyeOff: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z M4 20 20 4',
+  pencil: 'M15.5 4.5l4 4L9 19l-5 1 1-5z M13.5 6.5l4 4',
+  trash: 'M4.5 7h15 M9.5 7V4.8h5V7 M6.5 7l1 12.5h9l1-12.5 M10 11v5.5 M14 11v5.5',
+  mail: 'M3.5 6h17v12h-17z M3.5 6.5 12 13l8.5-6.5',
+  more: 'M6 12h.01 M12 12h.01 M18 12h.01',
+  grip: 'M9 6h.01 M15 6h.01 M9 12h.01 M15 12h.01 M9 18h.01 M15 18h.01',
+  search: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M15 15l5 5',
+  x: 'M6 6l12 12 M18 6 6 18',
+  tag: 'M3.5 12.2V4.5h7.7l9.3 9.3-7.7 7.7z M8 8.5h.01',
+  folder: 'M3.5 6.5h6l2 2h9v10h-17z',
+  top: 'M5 4.5h14 M12 20V8.5 M7 13l5-5 5 5',
+  bottom: 'M5 19.5h14 M12 4v11.5 M7 11l5 5 5-5',
+  up: 'M12 19V5 M6.5 10.5 12 5l5.5 5.5',
+  down: 'M12 5v14 M6.5 13.5 12 19l5.5-5.5',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'
+};
+const Ico = ({ name }) => (
+  <svg className={`sm-svg ${name === 'more' || name === 'grip' ? 'dots' : ''}`} viewBox="0 0 24 24" aria-hidden="true">
+    <path d={PATHS[name]} />
+  </svg>
+);
 
 const catKey = (s) => (s.category || 'Geral').trim().toLowerCase();
 const nameOf = (s) => String(s.title || s.name || '');
@@ -66,6 +91,10 @@ export default function SkillsManager({
   const [folder, setFolder] = useState('');
   const [selected, setSelected] = useState([]);
   const [drag, setDrag] = useState(null); // { ids, id, startY, y, at }
+  const [menu, setMenu] = useState(null); // ⋯ aberto (id da habilidade)
+  const [holding, setHolding] = useState(null); // segurando (antes de começar a arrastar)
+  const holdRef = useRef(null);
+  const swallowUntil = useRef(0); // o clique que vem logo ao soltar um arraste não seleciona
   const lastClicked = useRef(null);
   const listRef = useRef(null);
   const searchRef = useRef(null);
@@ -280,6 +309,7 @@ export default function SkillsManager({
   const endDrag = () => {
     clearInterval(scrollTimer.current);
     if (!drag) return;
+    swallowUntil.current = Date.now() + 350;
     const { ids, at } = drag;
     setDrag(null);
     const set = new Set(ids);
@@ -292,6 +322,50 @@ export default function SkillsManager({
     }
   };
   useEffect(() => () => clearInterval(scrollTimer.current), []);
+
+  // ✋ segurar o cartão ≈0,3 s: ele "solta" e acompanha o dedo/mouse até soltar
+  const holdCancel = () => {
+    if (!holdRef.current) return;
+    clearTimeout(holdRef.current.timer);
+    window.removeEventListener('pointermove', holdRef.current.move, true);
+    window.removeEventListener('pointerup', holdCancel, true);
+    window.removeEventListener('pointercancel', holdCancel, true);
+    holdRef.current = null;
+    setHolding(null);
+  };
+  const holdStart = (e, id) => {
+    if ((e.button !== undefined && e.button !== 0) || drag) return;
+    if (e.target.closest('button, input, select, .sm-handle, .sm-menu')) return;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const pointerId = e.pointerId;
+    const row = e.currentTarget;
+    const move = (ev) => {
+      // mexeu antes do tempo: é rolagem/clique, não arrastar
+      if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 8) holdCancel();
+    };
+    holdCancel();
+    setHolding(id);
+    holdRef.current = {
+      move,
+      timer: setTimeout(() => {
+        holdCancel();
+        if (navigator.vibrate) navigator.vibrate(12);
+        startDrag({ button: 0, clientY: y0, pointerId, currentTarget: listRef.current || row, preventDefault: () => {} }, id);
+      }, 300)
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', holdCancel, true);
+    window.addEventListener('pointercancel', holdCancel, true);
+  };
+  useEffect(() => () => holdCancel(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // ⋯ aberto: clicar fora fecha
+  useEffect(() => {
+    if (!menu) return undefined;
+    const away = (e) => !e.target.closest('.sm-menu') && setMenu(null);
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [menu]);
 
   // ---------- teclado ----------
   const onKeyDown = (e) => {
@@ -345,26 +419,22 @@ export default function SkillsManager({
   return (
     <div className="modal-backdrop" onClick={() => (click(), onClose())}>
       <div className="modal-window sm-window" onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <div className="sm-header">
-          <div>
+        <header className="sm-header">
+          <div className="sm-title">
             <h3>{tx('Organizar habilidades')}</h3>
-            <p>{tx('Ordem, ocultas, pastas e edição num lugar só. Arraste pela alça ⠿.')}</p>
+            <p>{tx('Segure uma habilidade e arraste para mudar a ordem. Clique para selecionar várias.')}</p>
           </div>
           <button type="button" className="sm-close" onClick={() => (click(), onClose())} aria-label={tx('Fechar')}>
-            ×
+            <Ico name="x" />
           </button>
-        </div>
+        </header>
 
         {/* ---------- busca e filtros ---------- */}
         <div className="sm-toolbar">
-          <input
-            ref={searchRef}
-            className="sm-search"
-            type="search"
-            placeholder={tx('Buscar por nome, categoria ou pasta…')}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <label className="sm-search">
+            <Ico name="search" />
+            <input ref={searchRef} type="search" placeholder={tx('Buscar por nome, categoria ou pasta…')} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
           <div className="sm-tabs" role="tablist">
             {[
               ['all', tx('Todas')],
@@ -372,15 +442,16 @@ export default function SkillsManager({
               ['hidden', tx('Ocultas')]
             ].map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => (click(), setView(k))}>
+                {k === 'hidden' && <Ico name="eyeOff" />}
                 {label} <b>{counts[k]}</b>
               </button>
             ))}
           </div>
           <select className="sm-select" value={folder} onChange={(e) => setFolder(e.target.value)} title={tx('Filtrar por pasta')}>
-            <option value="">📁 {tx('Todas as pastas')}</option>
+            <option value="">{tx('Todas as pastas')}</option>
             {allFolders.map((f) => (
               <option key={f} value={f}>
-                📁 {f}
+                {f}
               </option>
             ))}
           </select>
@@ -393,7 +464,7 @@ export default function SkillsManager({
             }}
             title={tx('Ordenar a lista inteira (ou só as selecionadas)')}
           >
-            <option value="">{selected.length > 1 ? tx('Ordenar selecionadas…') : tx('Ordenar tudo…')}</option>
+            <option value="">{selected.length > 1 ? tx('Ordenar selecionadas…') : tx('Ordenar…')}</option>
             {Object.entries(SORTS).map(([k, s]) => (
               <option key={k} value={k}>
                 {tx(s.label)}
@@ -402,16 +473,21 @@ export default function SkillsManager({
           </select>
         </div>
 
-        {/* ---------- ações em lote ---------- */}
+        {/* ---------- seleção e ações em lote ---------- */}
         <div className={`sm-batch ${selected.length ? 'on' : ''}`}>
           <label className="sm-check-all" title={tx('Selecionar todas as que estão aparecendo (Ctrl+A)')}>
             <input type="checkbox" checked={allRowsSelected} ref={(el) => el && (el.indeterminate = !allRowsSelected && selInRows.length > 0)} onChange={toggleAll} />
-            <span>{selected.length ? tx('{n} selecionada(s)', { n: selected.length }) : tx('Selecionar')}</span>
+            <span>{selected.length ? tx('{n} selecionada(s)', { n: selected.length }) : tx('Selecionar todas')}</span>
           </label>
+          {linkSkillsByCategory && !selected.length && (
+            <span className="sm-note" title={tx('"Juntar por categoria" está ligado: habilidades da mesma categoria ficam sempre juntas, na posição da primeira.')}>
+              <Ico name="link" /> {tx('Juntando por categoria')}
+            </span>
+          )}
           {selected.length > 0 && (
-            <>
+            <div className="sm-batch-actions">
               <button type="button" onClick={() => setHidden(selOrdered, !selAllHidden)} title="H">
-                {selAllHidden ? `👁 ${tx('Mostrar')}` : `🙈 ${tx('Ocultar')}`}
+                <Ico name={selAllHidden ? 'eye' : 'eyeOff'} /> {selAllHidden ? tx('Mostrar') : tx('Ocultar')}
               </button>
               <select
                 className="sm-select small"
@@ -422,7 +498,7 @@ export default function SkillsManager({
                 }}
                 title={tx('Mover para a pasta')}
               >
-                <option value="">📁 {tx('Mover para…')}</option>
+                <option value="">{tx('Mover para pasta…')}</option>
                 {allFolders.map((f) => (
                   <option key={f} value={f}>
                     {f}
@@ -430,33 +506,27 @@ export default function SkillsManager({
                 ))}
               </select>
               <button type="button" onClick={() => askCategory(selOrdered)}>
-                🏷 {tx('Categoria')}
+                <Ico name="tag" /> {tx('Categoria')}
               </button>
               <button type="button" onClick={() => toTop(selOrdered)} title={tx('Para o topo (Ctrl+Alt+↑)')}>
-                ⤒ {tx('Topo')}
+                <Ico name="top" /> {tx('Topo')}
               </button>
               <button type="button" onClick={() => toEnd(selOrdered)} title={tx('Para o fim (Ctrl+Alt+↓)')}>
-                ⤓ {tx('Fim')}
+                <Ico name="bottom" /> {tx('Fim')}
               </button>
               <button type="button" className="danger" onClick={() => remove(selOrdered)} title="Delete">
-                🗑 {tx('Excluir')}
+                <Ico name="trash" /> {tx('Excluir')}
               </button>
               <button type="button" className="ghost" onClick={() => (click(), setSelected([]))}>
                 {tx('Limpar')}
               </button>
-            </>
+            </div>
           )}
         </div>
 
-        {linkSkillsByCategory && (
-          <p className="sm-note">🔗 {tx('"Juntar por categoria" está ligado: habilidades da mesma categoria ficam sempre juntas, na posição da primeira.')}</p>
-        )}
-
         {/* ---------- lista ---------- */}
         <div ref={listRef} className={`sm-list ${drag ? 'dragging' : ''}`} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
-          {rows.length === 0 && (
-            <p className="sm-empty">{filtering ? tx('Nada encontrado com esse filtro.') : tx('Nenhuma habilidade ainda.')}</p>
-          )}
+          {rows.length === 0 && <p className="sm-empty">{filtering ? tx('Nada encontrado com esse filtro.') : tx('Nenhuma habilidade ainda.')}</p>}
           {rows.map((s, i) => {
             const isHidden = hidden.has(s.id);
             const isSel = selSet.has(s.id);
@@ -466,18 +536,21 @@ export default function SkillsManager({
             const dragging = drag && drag.ids.includes(s.id);
             const lifted = drag && drag.id === s.id;
             const ids = idsFor(s.id);
+            const pct = Math.round(progressOf(s) * 100);
             return (
               <div
                 key={s.id}
                 data-sm-row
-                className={`sm-row ${isHidden ? 'is-hidden' : ''} ${isSel ? 'is-sel' : ''} ${dragging ? 'is-drag' : ''} ${lifted ? 'is-lifted' : ''} ${sameNext ? 'same-next' : ''} ${isMax ? 'is-max' : ''}`}
+                className={`sm-row ${isHidden ? 'is-hidden' : ''} ${isSel ? 'is-sel' : ''} ${dragging ? 'is-drag' : ''} ${lifted ? 'is-lifted' : ''} ${sameNext ? 'same-next' : ''} ${isMax ? 'is-max' : ''} ${holding === s.id ? 'is-holding' : ''}`}
                 style={{
                   '--sm-color': color,
-                  ...(lifted ? { transform: `translateY(${drag.y - drag.startY + ((listRef.current?.scrollTop || 0) - drag.scroll0)}px)` } : null)
+                  ...(lifted ? { transform: `translateY(${drag.y - drag.startY + ((listRef.current?.scrollTop || 0) - drag.scroll0)}px) scale(1.02)` } : null)
                 }}
+                onPointerDown={(e) => holdStart(e, s.id)}
                 onClick={(e) => {
-                  // clique na linha (fora dos botões) seleciona
-                  if (e.target.closest('button, input, select, .sm-handle')) return;
+                  if (Date.now() < swallowUntil.current) return;
+                  // clique no cartão (fora dos botões) seleciona
+                  if (e.target.closest('button, input, select, .sm-handle, .sm-menu')) return;
                   toggleSel(s.id, e);
                 }}
                 onDoubleClick={(e) => {
@@ -486,67 +559,80 @@ export default function SkillsManager({
                   onEdit(s);
                 }}
               >
-                <input type="checkbox" className="sm-check" checked={isSel} onChange={() => {}} onClick={(e) => toggleSel(s.id, e)} aria-label={tx('Selecionar')} />
                 <span
                   className="sm-handle"
                   data-no-hold
-                  onPointerDown={(e) => startDrag(e, s.id)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    startDrag(e, s.id);
+                  }}
                   title={isSel && selected.length > 1 ? tx('Arrastar as {n} selecionadas', { n: selected.length }) : tx('Arrastar para mudar a ordem')}
                 >
-                  ⠿
+                  <Ico name="grip" />
                 </span>
+                <input type="checkbox" className="sm-check" checked={isSel} onChange={() => {}} onClick={(e) => toggleSel(s.id, e)} aria-label={tx('Selecionar')} />
                 <span className="sm-num">{order.indexOf(s) + 1}</span>
-                <span className="sm-dot" />
                 <span className="sm-info">
                   <span className="sm-name">
-                    {nameOf(s) || tx('Sem nome')}
-                    {isHidden && <em className="sm-tag">{tx('Oculta')}</em>}
+                    <span className="sm-name-txt">{nameOf(s) || tx('Sem nome')}</span>
+                    {isHidden && (
+                      <em className="sm-tag">
+                        <Ico name="eyeOff" /> {tx('Oculta')}
+                      </em>
+                    )}
                     {isMax && <em className="sm-tag gold">{tx('Máx.')}</em>}
                   </span>
                   <span className="sm-meta">
-                    🏷 {s.category || 'Geral'} · 📁 {s.folder || 'Geral'}
+                    <span className="sm-chip">
+                      <Ico name="tag" /> {s.category || 'Geral'}
+                    </span>
+                    <span className="sm-chip">
+                      <Ico name="folder" /> {s.folder || 'Geral'}
+                    </span>
                   </span>
                 </span>
-                <span className="sm-level" title={`${s.level || 0} / ${s.maxLevel || 0}`}>
-                  <span className="sm-bar">
-                    <i style={{ width: `${Math.round(progressOf(s) * 100)}%` }} />
-                  </span>
+                <span className="sm-level" title={`${s.level || 0} / ${s.maxLevel || 0} · ${pct}%`}>
                   <small>
-                    {tx('Lvl')} {s.level || 0}/{s.maxLevel || 0}
+                    {tx('Nível')} <b>{s.level || 0}</b>/{s.maxLevel || 0}
                   </small>
+                  <span className="sm-bar">
+                    <i style={{ width: `${pct}%` }} />
+                  </span>
                 </span>
                 <span className="sm-actions">
-                  <span className="sm-move">
-                    <button type="button" onClick={() => toTop(ids)} disabled={i === 0 && ids.length === 1} title={tx('Mover para o topo')}>
-                      ⤒
+                  <button type="button" className={`sm-ic ${isHidden ? 'off' : ''}`} onClick={() => setHidden(ids, !isHidden)} title={isHidden ? tx('Mostrar no painel') : tx('Ocultar do painel')}>
+                    <Ico name={isHidden ? 'eyeOff' : 'eye'} />
+                  </button>
+                  <button type="button" className="sm-ic" onClick={() => (click(), onEdit(s))} title={tx('Editar habilidade')}>
+                    <Ico name="pencil" />
+                  </button>
+                  <span className="sm-menu">
+                    <button type="button" className={`sm-ic ${menu === s.id ? 'on' : ''}`} onClick={() => (click(), setMenu(menu === s.id ? null : s.id))} title={tx('Mais opções')} aria-expanded={menu === s.id}>
+                      <Ico name="more" />
                     </button>
-                    <button type="button" onClick={() => step(ids, -1)} disabled={i === 0} title={tx('Mover para cima')}>
-                      ▲
-                    </button>
-                    <button type="button" onClick={() => step(ids, 1)} disabled={i === rows.length - 1} title={tx('Mover para baixo')}>
-                      ▼
-                    </button>
-                    <button type="button" onClick={() => toEnd(ids)} disabled={i === rows.length - 1 && ids.length === 1} title={tx('Mover para o fim')}>
-                      ⤓
-                    </button>
+                    {menu === s.id && (
+                      <span className="sm-pop" role="menu" onClick={() => setMenu(null)}>
+                        <button type="button" onClick={() => (click(), onMissions(s))}>
+                          <Ico name="mail" /> {tx('Mini missões')}
+                        </button>
+                        <button type="button" onClick={() => toTop(ids)} disabled={i === 0 && ids.length === 1}>
+                          <Ico name="top" /> {tx('Mover para o topo')}
+                        </button>
+                        <button type="button" onClick={() => step(ids, -1)} disabled={i === 0}>
+                          <Ico name="up" /> {tx('Subir uma')}
+                        </button>
+                        <button type="button" onClick={() => step(ids, 1)} disabled={i === rows.length - 1}>
+                          <Ico name="down" /> {tx('Descer uma')}
+                        </button>
+                        <button type="button" onClick={() => toEnd(ids)} disabled={i === rows.length - 1 && ids.length === 1}>
+                          <Ico name="bottom" /> {tx('Mover para o fim')}
+                        </button>
+                        <button type="button" className="danger" onClick={() => remove(ids)}>
+                          <Ico name="trash" /> {tx('Excluir')}
+                        </button>
+                      </span>
+                    )}
                   </span>
-                  <button
-                    type="button"
-                    className={`sm-eye ${isHidden ? 'off' : ''}`}
-                    onClick={() => setHidden(ids, !isHidden)}
-                    title={isHidden ? tx('Mostrar no painel') : tx('Ocultar do painel')}
-                  >
-                    {isHidden ? '🙈' : '👁'}
-                  </button>
-                  <button type="button" onClick={() => (click(), onEdit(s))} title={tx('Editar habilidade')}>
-                    ✏️
-                  </button>
-                  <button type="button" onClick={() => (click(), onMissions(s))} title={tx('Gerenciar Mini Missões')}>
-                    ✉️
-                  </button>
-                  <button type="button" className="danger" onClick={() => remove(ids)} title={tx('Excluir')}>
-                    🗑
-                  </button>
                 </span>
               </div>
             );
@@ -554,12 +640,12 @@ export default function SkillsManager({
           {drag && dropLineTop !== null && <div className="sm-drop-line" style={{ top: dropLineTop }} />}
         </div>
 
-        <div className="sm-footer">
-          <small>{tx('Dica: Shift seleciona um intervalo · Alt+↑/↓ move · H oculta · Delete exclui · duplo clique edita · Ctrl+Z desfaz')}</small>
+        <footer className="sm-footer">
+          <small>{tx('Segurar arrasta · Shift seleciona um intervalo · Alt+↑/↓ move · H oculta · Delete exclui · duplo clique edita · Ctrl+Z desfaz')}</small>
           <button type="button" className="confirm-button" onClick={() => (click(), onClose())}>
             {tx('Concluído')}
           </button>
-        </div>
+        </footer>
       </div>
     </div>
   );

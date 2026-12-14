@@ -1,0 +1,345 @@
+[
+ {
+  "version": "3.0.4",
+  "date": "2026-12-01",
+  "items": [
+   "Tema Padrão preto e branco, Configurações novas",
+   "Cadeado com senha e janelas que se movem"
+  ]
+ },
+ {
+  "version": "3.0.3",
+  "date": "2026-12-01",
+  "items": [
+   "Versão 3.0.3 (novidades da 3.0.1 + lançamento e app de Android corrigidos)",
+   "Corrigindo o app de Android: plugin de atualização registrado sozinho",
+   "Sem cópia duplicada"
+  ]
+ },
+ {
+  "version": "3.0.2",
+  "date": "2026-12-01",
+  "items": [
+   "Versão 3.0.2 (inclui tudo da 3.0.1 com o lançamento corrigido)",
+   "Corrigindo o lançamento: workflow voltou a ser válido e o plugin de atualização do Android ganhou o build.gradle"
+  ]
+ },
+ {
+  "version": "3.0.1",
+  "date": "2026-12-01",
+  "items": [
+   "Kanban (K) com pastas",
+   "Lista e capas",
+   "Notas com estúdio de imagem",
+   "Importar/exportar (PDF, DOCX, EPUB, HTML, TXT)",
+   "Backup completo e janelas sempre na frente"
+  ]
+ },
+ {
+  "version": "2.0.36",
+  "date": "2026-11-30",
+  "items": [
+   "Chore: version 2.0.36",
+   "Ci: trigger tag workflow"
+  ]
+ },
+ {
+  "version": "2.0.35",
+  "date": "2026-11-30",
+  "items": [
+   "Ci: corrigir heredoc do build.gradle do plugin (delimitador único)"
+  ]
+ },
+ {
+  "version": "2.0.34",
+  "date": "2026-11-30",
+  "items": [
+   "Ci: adicionar build.gradle do plugin InAppUpdate (cap sync pode não gerar para plugins locais)"
+  ]
+ },
+ {
+  "version": "2.0.33",
+  "date": "2026-11-30",
+  "items": [
+   "Ci: adicionar debug do módulo plugin Android para ver erro do Gradle"
+  ]
+ },
+ {
+  "version": "2.0.32",
+  "date": "2026-11-30",
+  "items": [
+   "Fix: copiar plugin InAppUpdate para módulo Gradle correto (android/orbeg-in-app-update)"
+  ]
+ },
+ {
+  "version": "2.0.31",
+  "date": "2026-11-30",
+  "items": [
+   "Chore: v2.0.31",
+   "Ci: robust keystore generation with keytool path detection and verification"
+  ]
+ },
+ {
+  "version": "2.0.30",
+  "date": "2026-11-30",
+  "items": [
+   "Chore: v2.0.30",
+   "Ci: generate debug keystore for Android CI build"
+  ]
+ },
+ {
+  "version": "2.0.29",
+  "date": "2026-11-30",
+  "items": [
+   "Chore: v2.0.29",
+   "Ci: fix Android plugin copy from node_modules after cap sync"
+  ]
+ },
+ {
+  "version": "2.0.28",
+  "date": "2026-11-30",
+  "items": [
+   "Chore: v2.0.28",
+   "Ci: copy InAppUpdate plugin before cap sync android"
+  ]
+ },
+ {
+  "version": "2.0.27",
+  "date": "2026-11-30",
+  "items": [
+   "Chore: v2.0.27"
+  ]
+ },
+ {
+  "version": "2.0.26",
+  "date": "2026-11-30",
+  "items": [
+   "Chore: v2.0.26"
+  ]
+ },
+ {
+  "version": "2.0.25",
+  "date": "2026-11-30",
+  "items": [
+   "Chore: v2.0.25",
+   "Feat: silent auto-update for Windows + Android in-app update"
+  ]
+ },
+ {
+  "version": "2.0.24",
+  "date": "2026-11-29",
+  "items": [
+   "Chore: v2.0.24",
+   "Feat: redesenha Menu Hack com abas",
+   "Cards temáticos e design moderno"
+  ]
+ },
+ {
+  "version": "2.0.23",
+  "date": "2026-11-28",
+  "items": [
+   "Segurar os botões no celular não abre mais menu nem seleção"
+  ]
+ },
+ {
+  "version": "2.0.22",
+  "date": "2026-11-28",
+  "items": [
+   "No celular só joystick e botões do canto embaixo",
+   "Sem cobrir Configurações e Temas"
+  ]
+ },
+ {
+  "version": "2.0.21",
+  "date": "2026-11-28",
+  "items": [
+   "Barra de itens",
+   "Mina e madeireira",
+   "Ferraria do José",
+   "Baú",
+   "Sons",
+   "Menu Hack com moedas e controles no celular"
+  ]
+ },
+ {
+  "version": "2.0.20",
+  "date": "2026-11-28",
+  "items": [
+   "Modo claro em todos os temas",
+   "Clima",
+   "Lago grande com peixes e pesca",
+   "Horta vista de cima",
+   "Vila com lojinha",
+   "Copa com estrelas",
+   "Orbes e skins de tudo"
+  ]
+ },
+ {
+  "version": "2.0.19",
+  "date": "2026-11-27",
+  "items": [
+   "Pasta de skins editáveis (personagens",
+   "Cenário e ícones) com os originais para começar"
+  ]
+ },
+ {
+  "version": "2.0.18",
+  "date": "2026-11-27",
+  "items": [
+   "Canteiro no Santuário para plantar",
+   "Aguar e colher cenoura e batata-doce"
+  ]
+ },
+ {
+  "version": "2.0.17",
+  "date": "2026-11-27",
+  "items": [
+   "Personagens 2D com pixel art, Elfa",
+   "Upgrades gamificados, Santuário em pixel art com casa na árvore",
+   "Zoom",
+   "Joystick e modo desenvolvedor",
+   "Tema só Gameficado"
+  ]
+ },
+ {
+  "version": "2.0.16",
+  "date": "2026-11-26",
+  "items": [
+   "Busca de atualização com reserva quando o GitHub recusa"
+  ]
+ },
+ {
+  "version": "2.0.15",
+  "date": "2026-11-26",
+  "items": [
+   "Corretor ortográfico com dicionário, Dicionário ORBE",
+   "Balão nas notas",
+   "Relógio com alarmes",
+   "Janelas soltas e backup no Android"
+  ]
+ },
+ {
+  "version": "2.0.14",
+  "date": "2026-11-23",
+  "items": [
+   "(i) nas missões",
+   "Reordenar níveis",
+   "Copiar código",
+   "Aviso leva à tarefa e seletor de emojis em português"
+  ]
+ },
+ {
+  "version": "2.0.13",
+  "date": "2026-11-20",
+  "items": [
+   "Colar respeitando linhas",
+   "Ligações sem escrever no texto",
+   "Ligações nas páginas e Ctrl+Z global no editor"
+  ]
+ },
+ {
+  "version": "2.0.12",
+  "date": "2026-11-20",
+  "items": [
+   "Colar com espaçamento",
+   "Arrastar imagem sem duplicar",
+   "Pasta vira neurônio e botão Ligações"
+  ]
+ },
+ {
+  "version": "2.0.11",
+  "date": "2026-11-19",
+  "items": [
+   "Terreno do Santuário volta ao normal e ícone de tema em paleta"
+  ]
+ },
+ {
+  "version": "2.0.10",
+  "date": "2026-11-19",
+  "items": [
+   "Santuário em blocos",
+   "Herói animado",
+   "Editor de habilidade repaginado e ícones próprios"
+  ]
+ },
+ {
+  "version": "2.0.9",
+  "date": "2026-11-19",
+  "items": [
+   "Versão 2.0.9 (a 2.9.9 saiu com o número errado)",
+   "Organizar habilidades",
+   "Mídia nos flashcards",
+   "Nomes de emojis/cores",
+   "Tema nos botões e Santuário"
+  ]
+ },
+ {
+  "version": "2.0.8",
+  "date": "2026-11-19",
+  "items": [
+   "Som no máximo e flashcards com imagem",
+   "Áudio e voz"
+  ]
+ },
+ {
+  "version": "2.0.7",
+  "date": "2026-11-19",
+  "items": [
+   "Editores grandes no tablet",
+   "Modo touch em tablets e site orbeskill"
+  ]
+ },
+ {
+  "version": "2.0.6",
+  "date": "2026-11-19",
+  "items": [
+   "Versão 2.0.6",
+   "Robô de versões: segunda tentativa do Mac e publica Windows/Android mesmo sem ele"
+  ]
+ },
+ {
+  "version": "2.0.5",
+  "date": "2026-11-19",
+  "items": [
+   "Site novo",
+   "Som ambiente ligado e botões sem sobreposição no celular"
+  ]
+ },
+ {
+  "version": "2.0.4",
+  "date": "2026-11-19",
+  "items": [
+   "Editores em tela cheia no celular",
+   "IPhone e zoom do Santuário"
+  ]
+ },
+ {
+  "version": "2.0.3",
+  "date": "2026-11-19",
+  "items": [
+   "Versão mobile repaginada e modo touch"
+  ]
+ },
+ {
+  "version": "2.0.2",
+  "date": "2026-11-19",
+  "items": [
+   "Corrige build do Android (versão do APK) e versão 2.0.2"
+  ]
+ },
+ {
+  "version": "2.0.1",
+  "date": "2026-11-19",
+  "items": [
+   "Downloads Windows/Mac/Android",
+   "Botão Update e build automático"
+  ]
+ },
+ {
+  "version": "2.0.0",
+  "date": "2026-11-19",
+  "items": [
+   "Melhorias e correções."
+  ]
+ }
+]

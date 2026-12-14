@@ -8,12 +8,12 @@ body:has(.app-screen.stk-on) { background: transparent !important; }
 .stk { position: absolute; pointer-events: none; user-select: none; touch-action: none; }
 .stk-layer.editing .stk { pointer-events: auto; cursor: grab; }
 .stk-layer.editing .stk:active { cursor: grabbing; }
-.stk img { display: block; width: 100%; height: auto; border-radius: var(--r, 0%); }
+.stk img, .stk canvas { display: block; width: 100%; height: auto; border-radius: var(--r, 0%); }
 /* contorno branco de figurinha (segue o formato da imagem) + sombra suave */
-.stk.outline img {
+.stk.outline img, .stk.outline canvas {
   filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
 }
-.stk:not(.outline) img { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.3)); }
+.stk:not(.outline) img, .stk:not(.outline) canvas { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.3)); }
 .stk.sel { outline: 2px dashed rgba(255, 255, 255, 0.85); outline-offset: 8px; }
 .stk-h { position: absolute; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; background: var(--theme-accent, #a78bfa); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); pointer-events: auto; }
 .stk-rot { left: 50%; top: -34px; transform: translateX(-50%); cursor: grab; }
@@ -36,3 +36,4 @@ body:has(.app-screen.stk-on) { background: transparent !important; }
   .stk-bar { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); white-space: normal; }
   .stk-hint { top: auto; bottom: 90px; max-width: calc(100vw - 30px); text-align: center; border-radius: 12px; }
 }
+.stk-speed { min-width: 46px; font-weight: 800; color: var(--theme-accent, #c4b5fd); }

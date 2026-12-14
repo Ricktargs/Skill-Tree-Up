@@ -40,6 +40,7 @@ import { toggleQuadro } from './shared/quadroPanel.js';
 import { sfx, uiSound } from './modes/arvore/lib/sound.js';
 import SoundQuick from './shared/SoundQuick.jsx';
 import Estudos from './estudos/Estudos.jsx';
+import ReleaseNotes from './shared/ReleaseNotes.jsx';
 import Stickers, { pasteSticker, setStickerEditing, hasStickers } from './shared/Stickers.jsx';
 import { setEstudosOpen, readEstudos, bookTaskProgress } from './estudos/estudos.js';
 import BookTaskPicker, { BookTaskBadge } from './estudos/BookTaskPicker.jsx';
@@ -4473,6 +4474,7 @@ editingSkill.miniMissions.map((mm, idx) => {
       {/* MODAL DE EDIÇÃO DE HABILIDADE */}
       <Espelho />
       <Estudos />
+      <ReleaseNotes />
 
       {certEditor && (() => {
         const fromEdit = certEditor.fromEdit && editingSkill;

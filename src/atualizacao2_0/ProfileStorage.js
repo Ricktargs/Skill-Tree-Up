@@ -27,6 +27,8 @@ export const PER_PROFILE_KEYS = [
   'orbe-certificados-v1', // 🎓 certificados: nome completo e quem assina
   'orbe-espelho-v1', // 🪞 Espelho: perguntas do dia já respondidas
   'orbe-mood-log-v1', // 📓 diário de humor (balão de pensamentos)
+  'orbe-estudos-v1', // 📚 Biblioteca: livros, citações e gêneros
+  'orbe-stickers-v1', // 🏷️ figurinhas do fundo das Habilidades
   // Árvore
   'eu-sou-arvore-tree',
   'eu-sou-arvore-records',
@@ -53,7 +55,10 @@ export const GLOBAL_BACKUP_KEYS = [
   'pomodoro_saved_sound_option',
   'pomodoro_saved_target_time',
   'pomodoro_extra_timers_v1',
-  'task_update_lang_v1'
+  'task_update_lang_v1',
+  'eu-sou-arvore-sound', // 🔊 som (volumes e música)
+  'nr-forces-v1', // forças do mapa dos Neurônios
+  'est-sort' // ordem dos livros na Biblioteca
 ];
 
 export const profileKey = (base, profileId) => `${base}__${profileId}`;
