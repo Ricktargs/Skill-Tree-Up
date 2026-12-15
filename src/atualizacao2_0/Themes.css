@@ -735,3 +735,116 @@
   .th-simple .th-name { font-size: 0.82rem; overflow-wrap: normal; word-break: normal; hyphens: auto; line-height: 1.2; padding-right: 14px; }
   .th-simple .th-desc { font-size: 0.68rem; }
 }
+
+/* =========================================================
+   🎨 TEMAS (repaginado): uma lista só com todos os tons,
+   Favoritos e Meus temas; busca e Noturno/Claro na mesma barra.
+   ========================================================= */
+.th-window.thx-window { width: 900px !important; }
+.thx-bar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.thx-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--th-border);
+  background: rgba(255, 255, 255, 0.03);
+}
+.thx-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.thx-tab:hover { opacity: 1; background: rgba(255, 255, 255, 0.06); }
+.thx-tab.active { opacity: 1; background: color-mix(in srgb, var(--th-accent) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--th-accent) 55%, transparent); }
+.thx-tab em { font-style: normal; font-size: 0.68rem; font-weight: 800; opacity: 0.65; }
+.thx-search {
+  flex: 1;
+  min-width: 140px;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--th-border);
+  background: rgba(0, 0, 0, 0.18);
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  outline: none;
+}
+.thx-search:focus { border-color: var(--th-accent); }
+.thx-mode { flex: none; }
+
+.thx-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  align-content: start;
+  gap: 0.7rem;
+  padding: 0.2rem 0.3rem 0.4rem 0.1rem;
+  scrollbar-width: thin;
+}
+.thx-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.thx-swatch {
+  position: relative;
+  display: block;
+  height: 64px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.thx-tile:hover .thx-swatch {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--thx) 35%, transparent);
+}
+.thx-tile.active .thx-swatch { box-shadow: 0 0 0 2px var(--theme-modal-bg, #0b0f1a), 0 0 0 4px var(--thx), 0 8px 20px color-mix(in srgb, var(--thx) 40%, transparent); }
+.thx-check {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #0b0f1a;
+  background: var(--thx);
+}
+.thx-star, .thx-badge { position: absolute; left: 6px; top: 4px; font-size: 0.85rem; color: #fcd34d; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.thx-name {
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thx-tile.active .thx-name { opacity: 1; color: var(--thx); }
+.thx-editor-preview { width: 130px; }
+.thx-foot { margin: 0; font-size: 0.7rem; opacity: 0.55; text-align: center; }

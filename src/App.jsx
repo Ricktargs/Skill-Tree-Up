@@ -14,9 +14,8 @@ import { EditMissionsModal } from './EditMissionsModal.jsx';
 import MissionsPanel from './missions/MissionsPanel.jsx';
 import { usePomodoro, PomodoroModal, PomodoroWidget } from './atualizacao2_0/Update_2.jsx';
 import { useTaskUpdate } from './atualizacao2_0/TaskUpdate.js';
-import { ENERGY_MAX, rewardFlashcards, rewardList, rewardTask, useEnergy } from './shared/rewards.js';
+import { rewardFlashcards, rewardList, rewardTask } from './shared/rewards.js';
 import { daysSince, installAutoBackup, lastBackupAt, markBackupDone, needsReminder, snoozeReminder } from './shared/autoBackup.js';
-import { setVideogameOpen } from './shared/videogamePanel.js';
 import XpPanel from './shared/XpPanel.jsx';
 import LevelsPanel from './shared/LevelsPanel.jsx';
 import { useLanguage } from './atualizacao2_0/UpIdioma.jsx';
@@ -41,7 +40,13 @@ import { sfx, uiSound } from './modes/arvore/lib/sound.js';
 import SoundQuick from './shared/SoundQuick.jsx';
 import Estudos from './estudos/Estudos.jsx';
 import ReleaseNotes from './shared/ReleaseNotes.jsx';
-import MobileHub from './shared/MobileHub.jsx';
+import MobileHub, { useMobile as useMobileLayout } from './shared/MobileHub.jsx';
+import TopLeftCalendar from './shared/TopLeftCalendar.jsx';
+import DiamondIcon from './shared/DiamondIcon.jsx';
+import { FlashSide, SideArrow, TasksSide, announceSide, useSideExclusive } from './shared/DeskSidePanels.jsx';
+import DeskToolButtons from './shared/DeskToolButtons.jsx';
+import ToolIcon from './shared/ToolIcon.jsx';
+import { HabitsMini, KanbanMini, NotesMini, NotificationsMini } from './shared/DeskPreviews.jsx';
 import Stickers, { pasteSticker, setStickerEditing, hasStickers, setStickerLayoutsOpen } from './shared/Stickers.jsx';
 import { setEstudosOpen, readEstudos, bookTaskProgress } from './estudos/estudos.js';
 import BookTaskPicker, { BookTaskBadge } from './estudos/BookTaskPicker.jsx';
@@ -255,6 +260,8 @@ export default function App() {
   const [levelInfoModal, setLevelInfoModal] = useState({ isOpen: false, levelNumber: null });
 
   const pomodoro = usePomodoro();
+  // celular (tela inicial do MobileHub) ou PC/tablet: muda o canto superior esquerdo
+  const mobileLayout = useMobileLayout();
   useLanguage(); // re-renderiza o app inteiro quando o idioma muda
   const [customThemes, setCustomThemes] = useCustomThemes();
   const [isLanguageModalOpen, setIsLanguageModalOpen] = useState(false);
@@ -1876,7 +1883,6 @@ const handleSaveEdit = (e) => {
   // Backup completo (formato 5): um .zip compacto com TUDO (perfis, habilidades,
   // tarefas, flashcards com fotos/áudios, Neurônios, notas, Kanban, Santuário,
   // Pomodoro, temas…). Ver src/shared/backupFile.js
-  const energy = useEnergy();
   const [backupBusy, setBackupBusy] = useState(false);
   // backup automático (uma cópia por dia) + lembrete de backup em arquivo depois de 7 dias
   const [backupReminder, setBackupReminder] = useState(false);
@@ -2328,6 +2334,89 @@ if (folderSortOrder === 'a-z') {
     return folderMatches || skillMatches;
   });
 
+  // botões do canto superior esquerdo (ícone; no PC e tablet também o nome)
+  const rectCls = mobileLayout ? 'top-icon-button' : 'top-icon-button tl-rect';
+  // coluna da esquerda (calendário, prévias, ferramentas): Habilidades e Neurônios
+  // aberta ou escondida pela setinha, guardado por modo
+  // (Habilidades e Neurônios começam abertas; o Santuário, escondida)
+  const [colOpenMap, setColOpenMap] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('orbe-tl-col-open') || '{}') || {};
+    } catch {
+      return {};
+    }
+  });
+  const colOpen = colOpenMap[mode] !== undefined ? Boolean(colOpenMap[mode]) : mode !== 'arvore';
+  const toggleCol = () => {
+    playSound('click');
+    setColOpenMap((m) => {
+      const next = { ...m, [mode]: !colOpen };
+      try {
+        localStorage.setItem('orbe-tl-col-open', JSON.stringify(next));
+      } catch {
+        /* só não lembra */
+      }
+      return next;
+    });
+  };
+  const deskColumn = colOpen;
+  // ➡️ painel ao lado da coluna: 'tasks' | 'flash' | null (a agenda do calendário é à parte, mas só um fica aberto)
+  const [sidePanel, setSidePanel] = useState(null);
+  const closeSide = React.useCallback(() => setSidePanel(null), []);
+  useSideExclusive('app-side', closeSide);
+  const toggleSide = (name) => {
+    setSidePanel((cur) => {
+      const next = cur === name ? null : name;
+      if (next) announceSide('app-side');
+      return next;
+    });
+  };
+  const rectLabel = (label) => (mobileLayout ? null : <span className="tl-rect-label">{tx(label)}</span>);
+  const profileTopButton = (
+    <button
+      className={rectCls}
+      title={tx("Alternar / Gerenciar Perfis (A)")}
+      onClick={() => {
+        playSound('click');
+        setDeletingProfileId(null);
+        setTransferSourceId(null);
+        setIsProfileModalOpen(true);
+      }}
+    >
+      <AppIcon name="profile" />
+      {rectLabel('Perfil')}
+    </button>
+  );
+  const pomodoroTopButton = (
+    <button
+      className={rectCls}
+      title={tx("Pomodoro (R)")}
+      onClick={() => {
+        playSound('click');
+        pomodoro.toggleModal();
+      }}
+    >
+      <AppIcon name="pomodoro" />
+      {rectLabel('Pomodoro')}
+    </button>
+  );
+  const missionsTopButton = (
+    <button
+      className={rectCls}
+      onClick={() => { playSound('click'); setIsMissionsModalOpen(true); }}
+      title={tx("Missões Diárias e Diamantes (M)")}
+      style={{ position: 'relative' }}
+    >
+      <AppIcon name={pendingMissionsCount > 0 ? 'missions' : 'missionsDone'} />
+      {rectLabel('Missões')}
+      {pendingMissionsCount > 0 && (
+        <span className="subtle-mission-badge" title={tx('{n} missão(ões) para concluir!', { n: pendingMissionsCount })}>
+          {pendingMissionsCount}
+        </span>
+      )}
+    </button>
+  );
+
   return (
     <div
       className={`app-screen ${inSkills ? '' : 'shell-only'}`}
@@ -2359,53 +2448,178 @@ if (folderSortOrder === 'a-z') {
         '--theme-border': uiTheme.dark ? activeThemePreset.border : 'var(--g-border)'
       }}
     >
+      {/* Neurônios (PC/tablet): o quadradinho de Hábitos flutua do lado direito (arrastável) */}
+      {!mobileLayout && mode === 'neuronios' && deskColumn && <HabitsMini floating />}
       {/* 🏷️ figurinhas de fundo (atrás de tudo) */}
       {inSkills && <Stickers />}
-      <div className="top-left-nav-buttons" style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          <button
-            className="top-icon-button"
-            title={tx("Alternar / Gerenciar Perfis (A)")}
-            onClick={() => {
-              playSound('click');
-              setDeletingProfileId(null);
-              setTransferSourceId(null);
-              setIsProfileModalOpen(true);
-            }}
-          >
-            <AppIcon name="profile" />
-          </button>
-
-          <button
-            className="top-icon-button"
-            title={tx("Pomodoro (R)")}
-            onClick={() => {
-              playSound('click');
-              pomodoro.toggleModal();
-            }}
-          >
-            <AppIcon name="pomodoro" />
-          </button>
-
-
-        </div>
-
-        {(
-        <button
-          className="top-icon-button"
-          onClick={() => { playSound('click'); setIsMissionsModalOpen(true); }}
-          title={tx("Missões Diárias e Diamantes (M)")}
-          style={{ position: 'relative' }}
-        >
-          <AppIcon name={pendingMissionsCount > 0 ? 'missions' : 'missionsDone'} />
-          {pendingMissionsCount > 0 && (
-            <span className="subtle-mission-badge" title={tx('{n} missão(ões) para concluir!', { n: pendingMissionsCount })}>
-              {pendingMissionsCount}
-            </span>
-          )}
-        </button>
+      {/* Canto superior esquerdo.
+          Celular: os 3 botões quadrados de antes (escondidos; a tela inicial aperta eles).
+          PC e tablet: Perfil · Missões · Pomodoro em botões retangulares (ícone + nome)
+          e embaixo o calendário do mês com os botões do Organizador.
+          Os títulos não mudam: o MobileHub acha os botões por eles. */}
+      <div
+        className={`top-left-nav-buttons ${mobileLayout ? '' : `tl-desk tl-mode-${mode}${deskColumn ? ' has-col' : ''}`}`}
+        style={mobileLayout ? { display: 'flex', gap: '0.6rem', alignItems: 'flex-start' } : undefined}
+      >
+        {mobileLayout ? (
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              {profileTopButton}
+              {pomodoroTopButton}
+            </div>
+            {missionsTopButton}
+          </>
+        ) : (
+          <>
+            <div className="tl-rect-row">
+              {profileTopButton}
+              {missionsTopButton}
+              {pomodoroTopButton}
+            </div>
+            {/* calendário, prévias e botões; a setinha esconde ou mostra */}
+            {/* escondida, a coluna continua no lugar (invisível): a setinha não sai de onde está */}
+            {(
+              <div className={`tl-col ${deskColumn ? '' : 'is-hidden'}`}>
+                <button
+                  type="button"
+                  className="tl-col-toggle"
+                  onClick={toggleCol}
+                  title={deskColumn ? tx('Esconder o calendário e as prévias') : tx('Mostrar o calendário e as prévias')}
+                  aria-label={deskColumn ? tx('Esconder o calendário e as prévias') : tx('Mostrar o calendário e as prévias')}
+                  aria-expanded={deskColumn}
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={deskColumn ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} />
+                  </svg>
+                </button>
+            <TopLeftCalendar />
+            {(
+              <div className="tl-previews">
+                {/* 🔔 o que tem para hoje */}
+                <NotificationsMini
+                  missionsLeft={pendingMissionsCount}
+                  taskState={taskState}
+                  flashDue={flashcards.badgeDue}
+                  espelhoPending={espelhoPending}
+                  onMissions={() => setIsMissionsModalOpen(true)}
+                  onTasks={() => taskState.toggleModal()}
+                  onFlash={() => flashcards.toggleModal()}
+                  onEspelho={() => setEspelhoOpen(true)}
+                />
+                <KanbanMini />
+                {/* Quadro Digital e Biblioteca: lado a lado, iguais aos de cima */}
+                <div className="tl-rect-row">
+                  <button
+                    type="button"
+                    className="top-icon-button tl-rect"
+                    title={tx('Quadro Digital (Q)')}
+                    onClick={() => {
+                      playSound('click');
+                      toggleQuadro();
+                    }}
+                  >
+                    <ToolIcon id="Q" size={18} />
+                    <span className="tl-rect-label">{tx('Quadro Digital')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="top-icon-button tl-rect"
+                    title={tx('Biblioteca: livros e citações (B)')}
+                    onClick={() => {
+                      playSound('click');
+                      setEstudosOpen((v) => !v);
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19v-5M9 7h6M9 11h4" />
+                    </svg>
+                    <span className="tl-rect-label">{tx('Biblioteca')}</span>
+                  </button>
+                </div>
+                {/* Espelho e as ferramentas da barra de baixo: quadradinhos, só o ícone */}
+                <div className="tl-icon-row">
+                  <button
+                    type="button"
+                    className="top-icon-button"
+                    title={tx('Espelho: a pergunta do dia (P)')}
+                    aria-label={tx('Espelho')}
+                    onClick={() => {
+                      playSound('click');
+                      setEspelhoOpen((v) => !v);
+                    }}
+                    style={{ position: 'relative' }}
+                  >
+                    <AppIcon name="mirror" />
+                    {espelhoPending && <span className="es-dot" aria-hidden="true" />}
+                  </button>
+                  <DeskToolButtons />
+                </div>
+                {/* Tarefas e Flashcards (com contador): retangulares grandes, embaixo dos quadradinhos */}
+                <div className="tl-rect-row tl-rect-big">
+                  <button
+                    type="button"
+                    className="top-icon-button tl-rect"
+                    title={tx('Tarefas (T)')}
+                    onClick={() => {
+                      playSound('click');
+                      taskState.toggleModal();
+                    }}
+                    style={{ position: 'relative' }}
+                  >
+                    <AppIcon name="tasks" />
+                    <span className="tl-rect-label">{tx('Tarefas')}</span>
+                    <TaskBadge taskState={taskState} />
+                  </button>
+                  <SideArrow open={sidePanel === 'tasks'} onClick={() => toggleSide('tasks')} label={tx('Ver as tarefas aqui do lado')} className="for-tasks" />
+                  <button
+                    type="button"
+                    className="top-icon-button tl-rect"
+                    title={tx('Flashcards (F)')}
+                    onClick={() => {
+                      playSound('click');
+                      flashcards.toggleModal();
+                    }}
+                    style={{ position: 'relative' }}
+                  >
+                    <AppIcon name="flashcards" />
+                    <span className="tl-rect-label">{tx('Flashcards')}</span>
+                    {flashcards.badgeDue > 0 && (
+                      <span className="subtle-mission-badge" title={tx('{n} carta(s) para estudar hoje', { n: flashcards.badgeDue })}>
+                        {flashcards.badgeDue}
+                      </span>
+                    )}
+                  </button>
+                  <SideArrow open={sidePanel === 'flash'} onClick={() => toggleSide('flash')} label={tx('Ver os flashcards aqui do lado')} className="for-flash" />
+                </div>
+                {sidePanel === 'tasks' && (
+                  <TasksSide
+                    taskState={taskState}
+                    onClose={closeSide}
+                    onOpen={() => {
+                      playSound('click');
+                      setSidePanel(null);
+                      taskState.toggleModal();
+                    }}
+                  />
+                )}
+                {sidePanel === 'flash' && (
+                  <FlashSide
+                    flashcards={flashcards}
+                    onClose={closeSide}
+                    onOpen={() => {
+                      playSound('click');
+                      setSidePanel(null);
+                      flashcards.toggleModal();
+                    }}
+                  />
+                )}
+                <NotesMini />
+              </div>
+            )}
+              </div>
+            )}
+          </>
         )}
-
 
         {/* Canto inferior esquerdo, em qualquer modo (no <body>, para ficar por
             cima do painel de notas): Tarefas em cima do ✒️ Editor de notas e
@@ -2521,10 +2735,10 @@ if (folderSortOrder === 'a-z') {
         )}
       </div>
 
-      <div className="top-nav-buttons">
+      <div className={`top-nav-buttons ${mobileLayout ? '' : 'tr-desk'}`}>
         {(inSkills || mode === 'arvore' || mode === 'neuronios') && (
           <button
-            className="top-icon-button"
+            className={rectCls}
             title={inSkills ? tx("Organizar habilidades (L)") : mode === 'arvore' ? tx("Layout do Santuário (L)") : tx("Mapa dos neurônios (L)")}
             onClick={() => {
               playSound('click');
@@ -2534,6 +2748,7 @@ if (folderSortOrder === 'a-z') {
             }}
           >
             <AppIcon name="organize" />
+            {rectLabel('Layout')}
           </button>
         )}
         <button
@@ -2546,11 +2761,12 @@ if (folderSortOrder === 'a-z') {
         {/* ⚙️ com o 🎨 Customizar Tema e o 🔊 Som logo embaixo */}
         <div className="top-nav-stack">
           <button
-            className={`top-icon-button ${updateAvailable ? 'has-update' : ''}`}
+            className={`${rectCls} ${updateAvailable ? 'has-update' : ''}`}
             title={updateAvailable ? `${tx("Configurações (Esc)")} · ${tx('Atualização disponível!')}` : tx("Configurações (Esc)")}
             onClick={() => { playSound('click'); setIsSettingsModalOpen(true); }}
           >
             <AppIcon name="settings" />
+            {rectLabel('Configurações')}
             {updateAvailable && <span className="update-dot" aria-label={tx('Atualização disponível!')} />}
           </button>
           <button
@@ -2668,34 +2884,6 @@ if (folderSortOrder === 'a-z') {
           </div>
 
           <div
-            className="xp-box energy-box"
-            role="button"
-            tabIndex={0}
-            onClick={() => {
-              playSound('click');
-              setVideogameOpen(true);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setVideogameOpen(true);
-              }
-            }}
-            title={tx('Energia dos jogos: cada partida do 🎮 Videogame gasta 1. Ganhe terminando Pomodoros, tarefas, níveis e flashcards.')}
-            style={{ cursor: 'pointer' }}
-          >
-            <div className="xp-labels">
-              <span>⚡ {tx('Energia')}</span>
-              <span>
-                {energy} / {ENERGY_MAX}
-              </span>
-            </div>
-            <div className="xp-track energy-track">
-              <div className="xp-fill energy-fill" style={{ width: `${Math.min(100, (energy / ENERGY_MAX) * 100)}%` }} />
-            </div>
-          </div>
-
-          <div
             className="diamonds-box dh-clickable"
             role="button"
             tabIndex={0}
@@ -2709,7 +2897,7 @@ if (folderSortOrder === 'a-z') {
               }
             }}
           >
-            <span className="diamonds-icon">💎</span>
+            <span className="diamonds-icon"><DiamondIcon size={24} /></span>
             <span className="diamonds-count">{diamonds || 0}{' '}{tx("Diamantes")}</span>
           </div>
           <button
@@ -2874,6 +3062,9 @@ if (folderSortOrder === 'a-z') {
               {tx("+ Adicionar Nova Habilidade")}
             </button>
           </div>
+          {/* PC e tablet: hábitos da semana ao lado das habilidades (fora do fluxo no PC largo) */}
+          {/* some junto quando a setinha esconde as prévias */}
+          {!mobileLayout && deskColumn && <HabitsMini />}
         </main>
 
       </div>

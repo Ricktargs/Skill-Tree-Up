@@ -20,7 +20,7 @@ import EmojiTableButton from '../../shared/EmojiTableButton.jsx';
 import { useIsMobile, useWindowSizes } from '../../shared/useFloatingWindow.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { useActiveProfileId } from '../../shared/activeProfile.js';
-import { setOrganizadorOpen } from '../../shared/organizadorPanel.js';
+import { setOrganizadorOpen, takePendingDay } from '../../shared/organizadorPanel.js';
 import { raiseWindow } from '../../shared/windowManager.js';
 import { runAppAction } from '../../shared/globalContextMenu.js';
 import { ask } from '../../shared/Dialog.jsx';
@@ -91,8 +91,20 @@ export default function Organizador() {
     window.addEventListener('og-set-tab', on);
     return () => window.removeEventListener('og-set-tab', on);
   }, []);
-  const [cursor, setCursor] = useState(todayKey);
-  const [sel, setSel] = useState(todayKey);
+  // o calendário do canto pode abrir já num dia
+  const [startDay] = useState(() => takePendingDay());
+  const [cursor, setCursor] = useState(() => startDay || todayKey());
+  const [sel, setSel] = useState(() => startDay || todayKey());
+  useEffect(() => {
+    const on = (e) => {
+      const d = e.detail && e.detail.day;
+      if (!d) return;
+      setCursor(d);
+      setSel(d);
+    };
+    window.addEventListener('og-set-day', on);
+    return () => window.removeEventListener('og-set-day', on);
+  }, []);
   // calendário: mês (padrão) ou o ano inteiro (12 meses, qualquer ano)
   const [calMode, setCalMode] = useState('month');
   const yearMode = tab === 'month' && calMode === 'year';

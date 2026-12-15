@@ -112,6 +112,14 @@ const ICONS = {
       <path className="app-ic-line" d="M20 17.5c-2.2 0-3.3-1.5-4.5-3.3M9.6 11.6C8.5 10.3 7.2 9.4 5.6 9.4c-1.4 0-2.3.9-2.3 2" />
     </>
   ),
+  // ---- janela do Pomodoro ----
+  pin: (
+    <>
+      <Wash n={2} />
+      <path className="app-ic-ink" d="M9.2 3.6h5.6c.6 0 .9.7.5 1.1l-1.4 1.5v4.3l2.9 2.6c.5.4.2 1.2-.4 1.2H7.6c-.6 0-.9-.8-.4-1.2l2.9-2.6V6.2L8.7 4.7c-.4-.4-.1-1.1.5-1.1z" />
+      <path className="app-ic-ink" d="M11.2 14.3h1.6l-.5 6.4c0 .4-.6.4-.6 0z" />
+    </>
+  ),
   pencil: (
     <>
       <Wash n={0} />

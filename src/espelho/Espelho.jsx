@@ -111,7 +111,7 @@ function EspelhoWindow() {
     const cur = readEspelho();
     const first = !cur.days[today];
     writeEspelho({ ...cur, days: { ...cur.days, [today]: { q: q.text, noteId: note.id, at: new Date().toISOString(), n: ((cur.days[today] && cur.days[today].n) || 0) + 1 } } });
-    if (first) reward({ tickets: 3, energy: 1, reason: '🪞 Reflexão do dia', key: `espelho-${today}` });
+    if (first) reward({ tickets: 3, reason: '🪞 Reflexão do dia', key: `espelho-${today}` });
     play('coin');
     setSaved({ id: note.id, first });
     setText('');
@@ -145,7 +145,7 @@ function EspelhoWindow() {
           {saved && (
             <div className="es-saved">
               ✨ Reflexão guardada nos Neurônios com a tag <b>#{REFLEXAO_TAG}</b>
-              {saved.first ? ' · 🎟️ +3 ⚡ +1' : ''}.
+              {saved.first ? ' · 🎟️ +3' : ''}.
               <button type="button" className="es-link" onClick={() => openNote(saved.id)}>
                 Abrir a nota
               </button>

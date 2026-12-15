@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { tx } from '../i18n/index.jsx';
+import AppIcon from '../shared/AppIcon.jsx';
 import EmojiPicker from '../shared/EmojiPickerLazy.jsx';
 import './Update_2.css';
 import { ClockTab, useAlarmCount, useAlarmRinging } from './AlarmClock.jsx';
@@ -408,10 +409,10 @@ function TimerCard({ timer, pomodoro, click }) {
               setExtraOnScreen(timer.id, !timer.onScreen);
             }}
           >
-            📌
+            <AppIcon name="pin" size={15} />
           </button>
           <button type="button" className="pomo-mini-btn ghost" title={tx("Editar nome, tempo e som")} onClick={() => setIsEditing(true)}>
-            ✏️
+            <AppIcon name="pencil" size={15} />
           </button>
           <button
             type="button"
@@ -1061,7 +1062,7 @@ export function PomodoroModal({ pomodoro, playSound }) {
 
             {/* Som do alarme */}
             <div className="pomo-footer">
-              <span>{tx("🔊 Alarme")}</span>
+              <span className="pomo-ic-label"><AppIcon name="sound" size={15} /> {tx("Alarme")}</span>
               <select
                 className="pomodoro-select-input"
                 value={soundOption}

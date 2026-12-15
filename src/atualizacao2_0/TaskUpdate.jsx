@@ -18,6 +18,20 @@ import {
   TASK_XP
 } from './TaskUpdate.js';
 
+// ícones de traço dos botões da lista (mesma cor dos ícones da tela inicial)
+const LIST_ICON = {
+  color: 'M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.6-4-8.4-9-8.4zM7.5 11.5h.01M10.5 7.5h.01M15.5 8.5h.01',
+  rename: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  trash: 'M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3',
+  bell: 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
+  bellOff: 'M8.7 3A6 6 0 0 1 18 8c0 2.6.4 4.5 1 5.9M17 17H3s3-2 3-9c0-.7.1-1.4.4-2M10.3 21a1.94 1.94 0 0 0 3.4 0M2 2l20 20'
+};
+const ListIcon = ({ name }) => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={LIST_ICON[name]} />
+  </svg>
+);
+
 // Nomes dos dias vêm do próprio navegador, no idioma escolhido (0 = domingo)
 const weekdayName = (value, style) =>
   new Intl.DateTimeFormat(getLocale(), { weekday: style }).format(new Date(2023, 0, 1 + value)).replace('.', '');
@@ -1066,8 +1080,20 @@ export function TaskModal({ taskState, playSound }) {
                     <b>{current.total ? Math.round((current.done / current.total) * 100) : 0}%</b>
                   </CkRing>
                   <div className="ck2-hero-actions">
+                    <button
+                      type="button"
+                      className={`ck-icon-btn ${currentList && currentList.notifyOff ? 'on' : ''}`}
+                      title={currentList && currentList.notifyOff ? tx('Lista silenciada: ligar as notificações') : tx('Silenciar as notificações desta lista')}
+                      aria-pressed={Boolean(currentList && currentList.notifyOff)}
+                      onClick={() => {
+                        click();
+                        if (currentList) updateList(currentList.id, { notifyOff: !currentList.notifyOff });
+                      }}
+                    >
+                      <ListIcon name={currentList && currentList.notifyOff ? 'bellOff' : 'bell'} />
+                    </button>
                     <button type="button" className={`ck-icon-btn ${styleOpen ? 'on' : ''}`} title={tx('Cor da lista')} onClick={() => (click(), setStyleOpen((v) => !v))}>
-                      🎨
+                      <ListIcon name="color" />
                     </button>
                     <button
                       type="button"
@@ -1079,7 +1105,7 @@ export function TaskModal({ taskState, playSound }) {
                         setRenamingListId(currentList.id);
                       }}
                     >
-                      ✏️
+                      <ListIcon name="rename" />
                     </button>
                     <button
                       type="button"
@@ -1091,7 +1117,7 @@ export function TaskModal({ taskState, playSound }) {
                         removeList(currentList.id);
                       }}
                     >
-                      🗑
+                      <ListIcon name="trash" />
                     </button>
                   </div>
                 </div>

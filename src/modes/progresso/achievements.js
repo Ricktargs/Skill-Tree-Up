@@ -3,7 +3,7 @@
 // Cada conquista tem uma meta; ao chegar nela, desbloqueia sozinha e dá
 // 🎟️ tickets (com aviso na tela). Bronze, prata, ouro e lenda conforme o tamanho.
 // O progresso vem do histórico de XP, do registro de atividades, das
-// habilidades, do Santuário e dos recordes do Videogame.
+// habilidades, do Santuário e dos jogos de palavras.
 // =========================================================
 import { lifetime, readActivity, readProfile, writeActivity } from '../../shared/activity.js';
 import { reward } from '../../shared/rewards.js';
@@ -18,7 +18,6 @@ export const GROUPS = [
   ['hab', '⬆️', 'Habilidades'],
   ['estudo', '🎴', 'Estudo'],
   ['santuario', '🌳', 'Santuário'],
-  ['jogos', '🎮', 'Videogame'],
   ['palavras', '🧠', 'Palavras'],
   ['livros', '📚', 'Livros']
 ];
@@ -42,10 +41,6 @@ export const ACHIEVEMENTS = [
   F('moedas', 'santuario', '💰', 'Bolsa cheia', 'Junte {n} moedas no Santuário', (c) => c.coins, [[100, 10], [500, 30], [2000, 100]]),
   F('pesca', 'santuario', '🎣', 'Pescador', 'Pesque {n} peixes', (c) => c.fish, [[1, 5], [10, 25], [50, 80]]),
   F('lago', 'santuario', '🐡', 'Colecionador do lago', 'Pesque {n} tipos de peixe', (c) => c.fishKinds, [[2, 10], [3, 25], [5, 60]]),
-  F('partidas', 'jogos', '🕹️', 'Jogador', 'Jogue {n} partidas no Videogame', (c) => c.t.games, [[10, 10], [50, 30], [100, 50]]),
-  F('ouro', 'jogos', '🪙', 'Mão de ouro', 'Faça {n} tickets numa Chuva de Ouro', (c) => c.best.gold || 0, [[10, 5], [20, 10], [30, 20]]),
-  F('dragao', 'jogos', '🐉', 'Mais rápido que o dragão', 'Faça {n} tickets numa Fuga do Dragão', (c) => c.best.run || 0, [[10, 5], [20, 10], [30, 20]]),
-  F('ceu', 'jogos', '🌌', 'Até o espaço', 'Faça {n} tickets numa Escalada das Nuvens', (c) => c.best.sky || 0, [[15, 10], [25, 20], [40, 40]]),
   // 🧠 jogos de palavras e estudo (fixas)
   F('pv_acertos', 'palavras', '🟩', 'Desvendador', 'Acerte {n} palavras do dia no Palavreando', (c) => c.w.pvWins, [[1, 5], [10, 20], [50, 60], [150, 150]]),
   F('pv_seq', 'palavras', '📅', 'Vocabulário em dia', 'Acerte a palavra do dia {n} dias seguidos', (c) => c.w.pvBestStreak, [[3, 10], [7, 30], [30, 100]]),
@@ -131,14 +126,6 @@ export const TOTAL_TIERS = ACHIEVEMENTS.reduce((n, a) => n + a.tiers.length, 0);
 // cor da medalha pelo nível alcançado (0 = ainda nada)
 export const tierColor = (reached, total) => (reached <= 0 ? 'none' : reached >= total && total >= 4 ? 'lenda' : reached >= total ? 'ouro' : reached >= 2 ? 'prata' : 'bronze');
 
-const readBest = () => {
-  try {
-    return JSON.parse(localStorage.getItem('orbe-videogame-best-v2') || '{}') || {};
-  } catch {
-    return {};
-  }
-};
-
 /** Tudo o que as conquistas precisam saber agora. */
 export function buildContext() {
   const life = lifetime();
@@ -149,7 +136,6 @@ export function buildContext() {
   const fishLog = g.fishLog || {};
   return {
     t: life.totals,
-    best: readBest(),
     w: wordGames(),
     lib: libraryStats(getActiveProfileId()),
     // níveis: o maior entre o histórico e os níveis de agora (para quem já tinha antes)

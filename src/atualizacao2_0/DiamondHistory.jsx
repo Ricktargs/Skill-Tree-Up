@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { ENERGY_MAX, refillEnergy, useEnergy } from '../shared/rewards.js';
 import { loadGarden, saveGarden } from '../modes/arvore/lib/garden.js';
 import LedgerWindow from '../shared/LedgerWindow.jsx';
 import EmojiTableButton from '../shared/EmojiTableButton.jsx';
@@ -53,7 +52,6 @@ const saveShop = (pid, list) => {
   }
 };
 const STREAK_COST = 1; // 🛡️ proteger um dia
-const ENERGY_COST = 1; // ⚡ encher a energia
 
 const toDayKey = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -186,7 +184,7 @@ function HistoryShell({ title, subtitle, onClose, playSound, children }) {
 /* =========================================================
    💎 JANELA DOS DIAMANTES
    Em destaque: 🎁 suas recompensas (você cria, escolhe o emoji e o preço).
-   Ao lado: 🛡️ proteger a sequência e ⚡ encher a energia.
+   Ao lado: 🛡️ proteger a sequência e 🪙 trocar moedas.
    Embaixo, pequenininho: o histórico (dá para abrir quando quiser).
    ========================================================= */
 const QUICK_EMOJIS = ['🎁', '📺', '🎬', '🎮', '🍕', '🍔', '🍦', '☕', '🛍️', '😴', '🎧', '📚', '🏖️', '🎉', '🍫', '🚗'];
@@ -370,43 +368,6 @@ function StreakCard({ diamonds, onSpend, playSound }) {
   );
 }
 
-function EnergyCard({ diamonds, onSpend, playSound }) {
-  const energy = useEnergy();
-  const full = energy >= ENERGY_MAX;
-  return (
-    <section className="dp-card dp-side dp-energy">
-      <header>
-        <span className="dp-side-ico">⚡</span>
-        <div>
-          <b>{tx('Energia')}</b>
-          <small>{tx('Para jogar no 🎮 Videogame')}</small>
-        </div>
-      </header>
-      <div className="dp-energy-num">
-        <b>{energy}</b>
-        <small>/ {ENERGY_MAX}</small>
-      </div>
-      <div className="dp-energy-cells" aria-label={`${energy} / ${ENERGY_MAX}`}>
-        {Array.from({ length: ENERGY_MAX }, (_, i) => (
-          <i key={i} className={i < energy ? 'on' : ''} />
-        ))}
-      </div>
-      <button
-        type="button"
-        className="dp-btn primary"
-        disabled={full || diamonds < ENERGY_COST}
-        onClick={() => {
-          if (onSpend && onSpend(ENERGY_COST, tx('Energia cheia (+{n} ⚡)', { n: ENERGY_MAX - energy }), 'energy')) {
-            refillEnergy();
-            playSound && playSound('train');
-          } else playSound && playSound('error');
-        }}
-      >
-        {full ? tx('Energia cheia') : `⚡ ${tx('Encher')} (+${ENERGY_MAX - energy}) · ${ENERGY_COST} 💎`}
-      </button>
-    </section>
-  );
-}
 
 // 🪙 moedas do Santuário → diamantes (500 = 1)
 export const COINS_PER_DIAMOND = 500;
@@ -628,10 +589,9 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
             </div>
           </section>
 
-          {/* ---------- ao lado: sequência e energia ---------- */}
+          {/* ---------- ao lado: sequência e troca de moedas ---------- */}
           <aside className="dp-aside">
             <StreakCard diamonds={diamonds} onSpend={onSpend} playSound={playSound} />
-            <EnergyCard diamonds={diamonds} onSpend={onSpend} playSound={playSound} />
             <ExchangeCard onExchange={onExchange} playSound={playSound} />
           </aside>
         </div>

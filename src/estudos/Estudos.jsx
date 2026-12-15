@@ -546,7 +546,7 @@ function BookCard({ b, onEdit, onQuote, demo = false }) {
         /* segue */
       }
       play('success');
-      reward({ tickets: 10, energy: 3, reason: `${k.icon} Terminou: ${b.title}`, key: `est-fim:${b.id}` });
+      reward({ tickets: 10, reason: `${k.icon} Terminou: ${b.title}`, key: `est-fim:${b.id}` });
       giveXp(40, `${k.icon} Terminou: ${b.title}`, b.skillId);
     } else if (book.done > (b.done || 0)) {
       play('tick');

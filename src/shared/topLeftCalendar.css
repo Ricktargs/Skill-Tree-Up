@@ -1,0 +1,537 @@
+/* =========================================================
+   🗓️ CANTO SUPERIOR ESQUERDO (PC e tablet; o celular não usa .tl-desk)
+   Fileira: Perfil · Missões · Pomodoro (retangulares, ícone + nome)
+   Embaixo: mini calendário do mês com os botões do Organizador.
+   Cores do tema (como os outros botões dos cantos), sem desfoque.
+   ========================================================= */
+html #root .app-screen .top-left-nav-buttons.tl-desk {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  width: 292px;
+}
+
+/* ---------- os 3 botões retangulares ---------- */
+.tl-desk .tl-rect-row {
+  display: flex;
+  gap: 0.4rem;
+}
+html #root .app-screen .tl-desk .top-icon-button.tl-rect {
+  flex: 1 0 auto;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 40px !important;
+  padding: 0 0.6rem 0 0.5rem;
+  gap: 0.35rem;
+  justify-content: center;
+  font-size: 0.8rem !important;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--opt-fg, #e2e8f0);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  white-space: nowrap;
+}
+.tl-desk .tl-rect > svg,
+.tl-desk .tl-rect > img {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+/* contador das missões no canto do botão */
+.tl-desk .tl-rect .subtle-mission-badge {
+  top: -6px;
+  right: -6px;
+}
+
+/* ---------- o calendário ---------- */
+.tl-cal {
+  pointer-events: auto;
+  box-sizing: border-box;
+  padding: 0.5rem 0.55rem 0.55rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 12%, var(--theme-modal-bg, #0f172a));
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 45%, transparent);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 color-mix(in srgb, var(--theme-accent, #38bdf8) 18%, transparent);
+  color: var(--opt-fg, #e2e8f0);
+  font-family: inherit;
+  user-select: none;
+}
+.tl-cal button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tl-cal-head {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-bottom: 0.35rem;
+}
+.tl-cal-title {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0.2rem 0.3rem;
+  border-radius: 8px;
+  font-weight: 800 !important;
+  font-size: 0.9rem !important;
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+.tl-cal-title small {
+  font-weight: 600;
+  opacity: 0.55;
+  margin-left: 0.15rem;
+}
+.tl-cal-nav {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 30%, transparent);
+}
+.tl-cal-min { margin-left: 0.2rem; }
+.tl-cal-title:hover,
+.tl-cal-nav:hover {
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 30%, transparent);
+}
+
+.tl-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 0.5rem;
+}
+.tl-cal-wd {
+  text-align: center;
+  font-size: 0.64rem;
+  font-weight: 800;
+  opacity: 0.55;
+  padding-bottom: 2px;
+}
+.tl-cal-wd.is-weekend { color: var(--theme-accent, #38bdf8); opacity: 0.8; }
+.tl-cal-day {
+  position: relative;
+  height: 25px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 0.76rem !important;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tl-cal-day:hover {
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 22%, transparent);
+  border-color: color-mix(in srgb, var(--theme-accent, #38bdf8) 50%, transparent);
+}
+.tl-cal-day.is-out { opacity: 0.3; }
+.tl-cal-day.is-today {
+  background: var(--theme-accent, #38bdf8);
+  color: var(--theme-on-accent, #0b1020);
+  font-weight: 800;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent, #38bdf8) 35%, transparent), 0 0 10px color-mix(in srgb, var(--theme-accent, #38bdf8) 55%, transparent);
+}
+.tl-cal-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.tl-cal-dots b {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+.tl-cal-day.is-today .tl-cal-dots b { box-shadow: 0 0 0 1px var(--theme-on-accent, #0b1020); }
+
+/* ---------- botões do Organizador (dentro do calendário) ---------- */
+.tl-cal-tools {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.3rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed color-mix(in srgb, var(--theme-accent, #38bdf8) 35%, transparent);
+}
+.tl-cal.is-min .tl-cal-tools { border-top: 0; padding-top: 0; }
+.tl-cal-tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  height: 28px;
+  padding: 0 0.4rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 20%, var(--theme-modal-bg, #0f172a));
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 45%, transparent);
+  font-size: 0.7rem !important;
+  font-weight: 700;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.tl-cal-tool svg { flex: none; }
+.tl-cal-tool span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-cal-tool:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 40%, var(--theme-modal-bg, #0f172a));
+  border-color: var(--theme-accent, #38bdf8);
+}
+
+/* ---------- tema Brutal: borda grossa e sombra dura, como os outros botões ---------- */
+html[data-ui-brutal='true'] .tl-cal {
+  background: var(--br-panel, #fff) !important;
+  border: 2px solid var(--br-ink, #111) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--br-shadow, 3px 3px 0 #111) !important;
+  color: var(--br-text, #111) !important;
+}
+html[data-ui-brutal='true'] .tl-cal-tool,
+html[data-ui-brutal='true'] .tl-cal-nav {
+  background: var(--br-btn, #fff) !important;
+  border: 2px solid var(--br-ink, #111) !important;
+}
+html[data-ui-brutal='true'] .tl-cal-tool:hover,
+html[data-ui-brutal='true'] .tl-cal-day:hover { background: var(--br-violet, #c4b5fd) !important; color: var(--br-ink, #111) !important; }
+
+/* telas mais baixas: o calendário fica mais compacto */
+@media (max-height: 760px) {
+  .tl-cal-day { height: 21px; }
+  .tl-cal-tool { height: 25px; }
+}
+
+/* ✉ transferências pendentes (só às vezes): embaixo do calendário */
+.tl-desk > .mail-badge-btn { align-self: flex-start; }
+
+/* ---------- Habilidades: o painel não fica embaixo do canto ----------
+   PC (e tablet largo): reserva uma coluna à esquerda para o canto.
+   Tablet estreito: o conteúdo começa abaixo do calendário
+   (--tl-h vem do TopLeftCalendar, que mede a altura do canto). */
+@media (min-width: 980px) {
+  #root .app-screen:not(.shell-only):has(> .tl-desk) {
+    padding-left: calc(292px + 2.5rem) !important;
+  }
+  #root .app-screen:not(.shell-only):has(> .tl-desk) .skills-panel { min-width: 0; }
+}
+/* PC largo (painel em linha): espaço à direita para os botões do canto direito */
+@media (min-width: 1281px) {
+  #root .app-screen:not(.shell-only):has(> .tl-desk) {
+    padding-right: 2rem !important;
+  }
+}
+@media (min-width: 761px) and (max-width: 979.98px) {
+  #root .app-screen:not(.shell-only):has(> .tl-desk) {
+    padding-top: calc(var(--tl-h, 340px) + 2rem) !important;
+  }
+}
+
+/* 💭 os balões do personagem ficam na frente do canto (calendário e prévias) */
+#root .app-screen:has(> .tl-desk) .tb-wrap { z-index: 30; }
+
+/* prévias (Kanban, notas, tarefas, flashcards): rolam se a tela for baixa */
+.tl-desk .tl-previews {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0 3px 6px 0;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
+.tl-desk .tl-previews .tl-rect .subtle-mission-badge { right: -3px; top: -5px; }
+
+/* Espelho e Biblioteca: os quadradinhos de antes, lado a lado */
+.tl-desk .tl-icon-row { display: flex; justify-content: center; gap: 0.35rem; }
+html #root .app-screen .tl-desk .tl-icon-row .top-icon-button {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 0 !important;
+  border-radius: 10px;
+  backdrop-filter: none !important;
+}
+.tl-desk .tl-icon-row .top-icon-button svg { width: 18px; height: 18px; }
+/* em Habilidades (PC/tablet) as ferramentas saem da barra de baixo e vêm para cá */
+html:not(.mh-mobile) body:has(.tl-desk .tl-icon-row) .mode-switcher .mode-tools { display: none !important; }
+
+/* Quadro Digital e Biblioteca: retangulares grandes, um embaixo do outro, largura toda */
+.tl-desk .tl-rect-big { flex-direction: column; gap: 0.5rem; }
+html #root .app-screen .tl-desk .tl-rect-big .top-icon-button.tl-rect {
+  width: 100% !important;
+  height: 46px !important;
+  flex: none;
+  font-size: 0.9rem !important;
+  gap: 0.5rem;
+}
+.tl-desk .tl-rect-big .tl-rect > svg { width: 20px; height: 20px; }
+
+/* ---------- coluna compacta: tudo cabe na tela, sem rolagem ---------- */
+html #root .app-screen .top-left-nav-buttons.tl-desk { gap: 0.4rem; }
+.tl-desk .tl-previews { gap: 0.4rem; padding: 0; }
+html #root .app-screen .tl-desk .top-icon-button.tl-rect { height: 34px !important; }
+html #root .app-screen .tl-desk .tl-rect-big .top-icon-button.tl-rect { height: 36px !important; }
+.tl-desk .tl-rect-big { gap: 0.4rem; }
+html #root .app-screen .tl-desk .tl-icon-row .top-icon-button { width: 32px !important; height: 32px !important; border-radius: 9px; }
+.tl-desk .tl-icon-row .top-icon-button svg { width: 16px; height: 16px; }
+.tl-cal { padding: 0.4rem 0.5rem 0.45rem; }
+.tl-cal-head { margin-bottom: 0.2rem; }
+.tl-cal-grid { gap: 1px; margin-bottom: 0.4rem; }
+.tl-cal-day { height: 22px; }
+.tl-cal-tools { padding-top: 0.4rem; gap: 0.25rem; }
+.tl-cal-tool { height: 25px; }
+/* telas mais baixas: aperta mais (o Kanban e as notas encolhem) */
+@media (max-height: 860px) {
+  .tl-cal-day { height: 19px; font-size: 0.72rem !important; }
+  .tl-cal-wd { padding-bottom: 0; }
+  .tl-cal-tool { height: 23px; }
+  html #root .app-screen .tl-desk .top-icon-button.tl-rect { height: 31px !important; }
+  html #root .app-screen .tl-desk .tl-rect-big .top-icon-button.tl-rect { height: 32px !important; }
+  .tl-desk .dp-card .dp-kb-real { max-height: 78px; }
+  .tl-desk .dp-note span { -webkit-line-clamp: 1; }
+}
+@media (max-height: 760px) {
+  .tl-cal-day { height: 17px; }
+  .tl-desk .dp-card .dp-kb-real { max-height: 56px; }
+  .tl-desk .dp-note span { display: none; }
+}
+
+/* Santuário (PC/tablet): só Perfil · Missões · Pomodoro e os botões do canto
+   superior direito; os botões de baixo somem (atalhos continuam) */
+html:not(.mh-mobile) body:has(.tl-desk.tl-mode-arvore) :is(.notes-dock, .corner-br-dock, .mode-switcher .mode-tools) { display: none !important; }
+
+/* PC: a coluna (calendário, prévias, botões) fica logo embaixo de
+   Perfil · Missões · Pomodoro e encolhe junto com a tela (--tl-scale vem do
+   TopLeftCalendar) para caber sempre, sem rolagem. Santuário não tem coluna. */
+@media (min-width: 980px) {
+  html:not(.mh-mobile) #root .app-screen .top-left-nav-buttons.tl-desk .tl-col {
+    transform: scale(var(--tl-scale, 1));
+    transform-origin: left top;
+  }
+}
+.tl-desk .tl-col { display: flex; flex-direction: column; gap: 0.4rem; pointer-events: auto; }
+
+/* =========================================================
+   CANTO SUPERIOR DIREITO (PC e tablet): Configurações e Organizar retangulares
+   (ícone + nome no centro), um embaixo do outro; embaixo deles Dia/Noite, Som e Tema
+   nos quadradinhos de antes. No celular nada muda.
+   ========================================================= */
+html #root .app-screen .top-nav-buttons.tr-desk {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  gap: 0.4rem;
+  justify-content: end;
+  align-items: center;
+}
+.top-nav-buttons.tr-desk .top-nav-stack { display: contents; }
+.top-nav-buttons.tr-desk .tl-rect { grid-column: 1 / -1; }
+.top-nav-buttons.tr-desk [title^='Configurações'] { grid-row: 1; }
+.top-nav-buttons.tr-desk :is([title^='Organizar'], [title^='Layout'], [title^='Mapa']) { grid-row: 2; }
+.top-nav-buttons.tr-desk :is([title='Modo diurno'], [title='Modo noturno']) { grid-row: 3; grid-column: 1; }
+.top-nav-buttons.tr-desk .sq-wrap { grid-row: 3; grid-column: 2; }
+.top-nav-buttons.tr-desk [title^='Customizar Tema'] { grid-row: 3; grid-column: 3; }
+html #root .app-screen .top-nav-buttons.tr-desk .top-icon-button:not(.tl-rect) {
+  width: 40px !important;
+  height: 40px !important;
+}
+html #root .app-screen .top-nav-buttons.tr-desk .top-icon-button.tl-rect {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 34px !important;
+  padding: 0 0.6rem 0 0.5rem;
+  gap: 0.35rem;
+  justify-content: center;
+  font-size: 0.8rem !important;
+  font-weight: 700;
+  color: var(--opt-fg, #e2e8f0);
+  backdrop-filter: none !important;
+  white-space: nowrap;
+}
+.top-nav-buttons.tr-desk .tl-rect > svg,
+.top-nav-buttons.tr-desk .tl-rect > img { flex: none; width: 18px; height: 18px; }
+
+/* ---------- setinha: esconde ou mostra a coluna ---------- */
+.tl-desk .tl-col { position: relative; }
+.tl-col-toggle {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 44px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 40%, transparent);
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 14%, var(--theme-modal-bg, #0f172a));
+  color: var(--opt-fg, #e2e8f0);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+.tl-col-toggle:hover { opacity: 1; background: color-mix(in srgb, var(--theme-accent, #38bdf8) 32%, var(--theme-modal-bg, #0f172a)); }
+/* aberta: do lado direito da coluna, no meio dela */
+.tl-col > .tl-col-toggle { position: absolute; left: calc(100% + 6px); top: 50%; translate: 0 -50%; }
+/* escondida: a coluna some (sem clique nem foco), a setinha fica onde estava */
+.tl-desk .tl-col.is-hidden { visibility: hidden; pointer-events: none; }
+.tl-desk .tl-col.is-hidden > .tl-col-toggle { visibility: visible; pointer-events: auto; }
+
+/* os botões de baixo continuam fora no PC, com a coluna aberta ou não
+   (ela é que tem Tarefas, Notas, Flashcards, Jogos…) */
+html:not(.mh-mobile) body:has(.tl-desk) :is(.notes-dock, .corner-br-dock, .mode-switcher .mode-tools) { display: none !important; }
+/* escondida: a setinha encosta no canto esquerdo da tela (mesma altura) */
+.tl-desk .tl-col.is-hidden > .tl-col-toggle { left: calc(-2rem + 6px); }
+/* só a setinha: sem borda nem fundo */
+.tl-desk .tl-col-toggle { border: 0; background: transparent; }
+.tl-desk .tl-col-toggle:hover { background: transparent; color: var(--theme-accent, #38bdf8); }
+.tl-desk .tl-col-toggle svg { width: 18px; height: 18px; }
+
+/* =========================================================
+   🗓️ AGENDA (setinha ao lado do calendário)
+   ========================================================= */
+.tl-cal { position: relative; }
+.tl-cal-agenda-btn {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--opt-fg, #e2e8f0);
+  opacity: 0.55;
+  cursor: pointer;
+}
+.tl-cal-agenda-btn:hover, .tl-cal-agenda-btn.is-on { opacity: 1; color: var(--theme-accent, #38bdf8); }
+/* o painel começa no topo do calendário e vai até o fim da coluna (altura da coluna) */
+.tl-agenda-wrap {
+  position: absolute;
+  left: calc(100% + 28px);
+  top: 0;
+  width: 250px;
+  z-index: 5;
+}
+.tl-agenda {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 12%, var(--theme-modal-bg, #0f172a));
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 45%, transparent);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+  color: var(--opt-fg, #e2e8f0);
+  animation: ag-in 0.16s ease-out;
+}
+.tl-agenda::-webkit-scrollbar { display: none; }
+@keyframes ag-in { from { opacity: 0; translate: -6px 0; } }
+.ag-sec h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  margin: 0 0 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.ag-sec h4 small { font-size: 0.66rem; font-weight: 600; opacity: 0.6; }
+.ag-list { display: flex; flex-direction: column; gap: 0.15rem; }
+.ag-empty { margin: 0; font-size: 0.68rem; opacity: 0.55; }
+.tl-agenda button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.2rem 0.35rem;
+  border: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--theme-modal-bg, #0f172a) 55%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tl-agenda button:hover { background: color-mix(in srgb, var(--theme-accent, #38bdf8) 22%, transparent); }
+.ag-item { display: flex; align-items: center; gap: 0.3rem; min-width: 0; font-size: 0.66rem; }
+.ag-item > i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.ag-item > i.is-task { border-radius: 2px; background: transparent; border: 1.5px solid var(--c); width: 5px; height: 5px; }
+.ag-item > em { flex: none; font-style: normal; font-weight: 700; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.ag-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-item.is-done > span { text-decoration: line-through; opacity: 0.55; }
+.ag-week { display: flex; flex-direction: column; gap: 0.15rem; }
+.ag-day > b, .ag-mrow > b { flex: none; width: 2.6rem; font-size: 0.64rem; font-weight: 800; opacity: 0.8; }
+.ag-mrow > b { width: 1.2rem; text-align: center; }
+.ag-day > b span { opacity: 0.6; font-weight: 600; }
+.ag-day.is-today, .ag-mrow.is-today { box-shadow: inset 0 0 0 1px var(--theme-accent, #38bdf8); }
+.ag-mrow.is-past { opacity: 0.55; }
+.ag-day-items { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ag-day-items > small { font-size: 0.6rem; opacity: 0.55; }
+.ag-none { font-size: 0.64rem; opacity: 0.35; }
+/* bolinhas do calendário: bem leves */
+.tl-cal-dots b { opacity: 0.75; }
+
+/* ---------- setinhas de Tarefas e Flashcards + painel ao lado da coluna ---------- */
+.tl-desk .tl-rect-big > .top-icon-button { position: relative; }
+.tl-rect-big { position: relative; }
+.tl-side-arrow {
+  position: absolute;
+  left: calc(100% + 6px);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--opt-fg, #e2e8f0);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.tl-side-arrow.for-tasks { top: 0; }
+.tl-side-arrow.for-flash { bottom: 0; }
+.tl-side-arrow:hover, .tl-side-arrow.is-on { color: var(--theme-accent, #38bdf8); }
+/* todas as setinhas: mais transparentes (acendem ao passar o mouse) */
+.tl-desk :is(.tl-col-toggle, .tl-cal-agenda-btn, .tl-side-arrow) { opacity: 0.3; transition: opacity 0.15s ease, color 0.15s ease; }
+.tl-desk :is(.tl-col-toggle, .tl-cal-agenda-btn, .tl-side-arrow):is(:hover, .is-on) { opacity: 0.95; }
+/* painel: do topo ao fim da coluna, do lado dela */
+.tl-side-wrap { position: absolute; left: calc(100% + 28px); top: 0; bottom: 0; width: 250px; z-index: 5; pointer-events: auto; }
+.ag-row { width: 100%; }
+.ag-more { font-size: 0.6rem; opacity: 0.55; padding-left: 0.4rem; }
+.ag-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
+.ag-stats > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem 0.2rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--theme-modal-bg, #0f172a) 55%, transparent);
+}
+.ag-stats b { font-size: 0.95rem; }
+.ag-stats small { font-size: 0.58rem; opacity: 0.6; text-align: center; }
+.ag-deck { gap: 0.45rem; }
+.ag-deck-name { flex: 1; min-width: 0; font-size: 0.68rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-deck-bar { flex: none; width: 46px; height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--opt-fg, #e2e8f0) 15%, transparent); }
+.ag-deck-bar i { display: block; height: 100%; background: var(--theme-accent, #38bdf8); }
+.ag-deck > em { flex: none; font-style: normal; font-size: 0.64rem; font-weight: 800; opacity: 0.6; }
+.ag-deck > em.is-due { color: var(--theme-accent, #38bdf8); opacity: 1; }
+/* com um painel lateral aberto (agenda, tarefas, flashcards), ele fica na frente do balão do personagem */
+#root .app-screen > .tl-desk:has(.tl-side-wrap, .tl-agenda-wrap) { z-index: 40; }

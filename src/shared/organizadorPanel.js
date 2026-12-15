@@ -38,3 +38,34 @@ export const toggleHabits = () => {
   window.dispatchEvent(new CustomEvent('og-set-tab', { detail: { tab: 'routine' } }));
   setOrganizadorOpen(true);
 };
+
+// Dia pedido de fora (calendário do canto): o Organizador lê ao abrir
+// (takePendingDay) ou recebe pelo evento og-set-day se já estiver aberto.
+let pendingDay = null;
+export const takePendingDay = () => {
+  const d = pendingDay;
+  pendingDay = null;
+  return d;
+};
+
+/** Abre o Organizador na aba pedida (e no dia, se vier). Já aberto na mesma aba e sem dia: fecha. */
+export const openOrganizadorAt = (tab, day = null) => {
+  let cur = '';
+  try {
+    cur = localStorage.getItem('og-tab') || '';
+  } catch {
+    /* sem armazenamento */
+  }
+  if (open && cur === tab && !day) return setOrganizadorOpen(false);
+  try {
+    localStorage.setItem('og-tab', tab);
+  } catch {
+    /* sem armazenamento */
+  }
+  window.dispatchEvent(new CustomEvent('og-set-tab', { detail: { tab } }));
+  if (day) {
+    pendingDay = day;
+    if (open) window.dispatchEvent(new CustomEvent('og-set-day', { detail: { day: takePendingDay() } }));
+  }
+  setOrganizadorOpen(true);
+};

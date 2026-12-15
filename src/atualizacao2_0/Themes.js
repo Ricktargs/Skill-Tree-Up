@@ -176,7 +176,8 @@ export const THEME_CATEGORIES = [
   }
 ];
 
-export const DEFAULT_THEME = NEON_CLASSIC[0];
+// 📼 tema padrão do projeto: Fita VHS (quem nunca escolheu, ou tema que sumiu)
+export const DEFAULT_THEME = THEME_CATEGORIES.flatMap((c) => c.themes).find((t) => t.id === 'retro_vhs') || NEON_CLASSIC[0];
 
 // ---------- Padrão: neutro (preto/cinza/branco) com um destaque opcional ----------
 // No noturno: fundo preto, janelas quase pretas, destaque claro.

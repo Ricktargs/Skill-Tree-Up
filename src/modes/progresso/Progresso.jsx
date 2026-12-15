@@ -9,7 +9,6 @@ import './progresso.css';
 import { useProgressPanel, setProgressPanel } from '../../shared/progressPanel.js';
 import { GROUPS, ROMAN, TOTAL_TIERS, achievementsState, checkAchievements, tierColor } from './achievements.js';
 import { dayKey, lifetime, readProfile } from '../../shared/activity.js';
-import { ENERGY_MAX, useEnergy } from '../../shared/rewards.js';
 import { loadGarden } from '../arvore/lib/garden.js';
 import { sfx } from '../arvore/lib/sound.js';
 import { CertPreview, certContext, downloadCert } from '../../certificados/CertificateEditor.jsx';
@@ -374,7 +373,6 @@ function Estatisticas() {
   // clicou num número: os gráficos de baixo mostram só ele (clicar de novo volta ao normal)
   const [focusField, setFocusField] = useState(null);
   const [bind, tipEl] = useTip();
-  const energy = useEnergy();
   const life = useMemo(() => lifetime(), [tick]);
   const g = useMemo(() => loadGarden(), [tick]);
   // junta as partes novas (hábitos, Espelho, ideias) aos números de cada dia
@@ -399,7 +397,6 @@ function Estatisticas() {
     ['flash', '🎴', 'Flashcards', fmtNum],
     ['xp', '✨', 'XP ganho', fmtNum],
     ['diamonds', '💎', 'Diamantes', fmtNum],
-    ['games', '🎮', 'Partidas', fmtNum],
     ['habits', '📝', 'Hábitos feitos', fmtNum],
     ['reflex', '🪞', 'Reflexões', fmtNum],
     ['ideas', '💭', 'Ideias anotadas', fmtNum],
@@ -536,15 +533,6 @@ function Estatisticas() {
           </header>
           <div className="pg-now">
             <div>
-              <small>⚡ Energia</small>
-              <b>
-                {energy} / {ENERGY_MAX}
-              </b>
-              <div className="pg-bar energy">
-                <div style={{ width: `${(energy / ENERGY_MAX) * 100}%` }} />
-              </div>
-            </div>
-            <div>
               <small>🎟️ Tickets</small>
               <b>{fmtNum(g.tickets || 0)}</b>
             </div>
@@ -556,10 +544,6 @@ function Estatisticas() {
               <small>💎 Diamantes</small>
               <b>{fmtNum(Number(readProfile().diamonds) || 0)}</b>
               <span className="pg-delta">{fmtNum(life.totals.diamonds)} ganhos · {fmtNum(life.totals.diamondsSpent)} gastos</span>
-            </div>
-            <div>
-              <small>🎮 Partidas</small>
-              <b>{fmtNum(life.totals.games)}</b>
             </div>
           </div>
         </section>

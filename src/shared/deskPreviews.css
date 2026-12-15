@@ -1,0 +1,362 @@
+/* =========================================================
+   🪟 MINI PRÉVIAS (Kanban, notas, hábitos) — mesma cara do calendário
+   ========================================================= */
+.dp-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.6rem 0.55rem;
+  border-radius: 14px;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  color: var(--opt-fg, #e2e8f0);
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 12%, var(--theme-modal-bg, #0f172a));
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 45%, transparent);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 color-mix(in srgb, var(--theme-accent, #38bdf8) 18%, transparent);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.dp-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--theme-accent, #38bdf8);
+}
+.dp-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+.dp-head b { font-weight: 800; letter-spacing: 0.02em; }
+.dp-head small {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.55;
+}
+.dp-empty { font-size: 0.72rem; opacity: 0.55; }
+.dp-kb-more { font-size: 0.64rem; font-weight: 700; opacity: 0.55; }
+
+/* ---------- Kanban ---------- */
+.dp-kb-cols { display: grid; gap: 0.3rem; }
+.dp-kb-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.25rem;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--g) 16%, transparent);
+  border-top: 2px solid var(--g);
+}
+.dp-kb-name {
+  font-size: 0.6rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dp-kb-name em { font-style: normal; opacity: 0.6; }
+.dp-kb-card {
+  font-size: 0.6rem;
+  line-height: 1.25;
+  padding: 0.15rem 0.25rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--theme-modal-bg, #0f172a) 70%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Notas (retangular, como uma folhinha) ---------- */
+.dp-note {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.35rem 0.45rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--theme-modal-bg, #0f172a) 65%, transparent);
+  border-left: 3px solid var(--theme-accent, #38bdf8);
+}
+.dp-note strong {
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dp-note span {
+  font-size: 0.66rem;
+  line-height: 1.35;
+  opacity: 0.7;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Hábitos (quadradinho compacto à direita das habilidades) ----------
+   Cada linha: o emoji do hábito e as 7 bolinhas da semana (acesas = feito).
+   Fica fora do fluxo (não aperta os cartões das habilidades). */
+.skills-panel { position: relative; }
+.dp-habits {
+  width: auto;
+  padding: 0.5rem 0.6rem 0.55rem;
+  gap: 0.4rem;
+}
+.dp-hb-list { display: flex; flex-direction: column; gap: 0.3rem; }
+.dp-hb-row { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.dp-hb-name { flex: none; width: 1.2em; text-align: center; font-size: 0.85rem; line-height: 1; }
+.dp-hb-dots { display: flex; gap: 4px; }
+.dp-hb-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1.5px solid color-mix(in srgb, var(--opt-fg, #e2e8f0) 35%, transparent);
+}
+.dp-hb-dots i.is-done { background: var(--h); border-color: var(--h); box-shadow: 0 0 6px color-mix(in srgb, var(--h) 70%, transparent); }
+.dp-hb-dots i.is-due { border-color: color-mix(in srgb, var(--h) 70%, transparent); }
+.dp-hb-dots i.is-off { opacity: 0.35; }
+.dp-hb-dots i.is-future { opacity: 0.6; }
+.dp-hb-dots i.is-today { outline: 1px solid color-mix(in srgb, var(--opt-fg, #e2e8f0) 55%, transparent); outline-offset: 1px; }
+/* PC bem largo: ao lado direito da lista, no meio dela (com espaço reservado) */
+@media (min-width: 1600px) {
+  #root .app-screen:not(.shell-only):has(> .tl-desk) { padding-right: calc(170px + 3.8rem) !important; }
+  .skills-panel > .dp-habits {
+    position: absolute;
+    left: var(--hb-left, calc(100% + 3rem));
+    top: 50%;
+    translate: 0 -50%;
+    scale: 1.25; /* um pouco maior, o mesmo desenho */
+  }
+}
+/* telas menores: embaixo da lista, centralizado (os cartões ficam do tamanho de antes) */
+@media (max-width: 1599.98px) {
+  .skills-panel > .dp-habits { align-self: center; margin-top: 1rem; }
+}
+
+/* tema Brutal */
+html[data-ui-brutal='true'] .dp-card {
+  background: var(--br-panel, #fff) !important;
+  border: 2px solid var(--br-ink, #111) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--br-shadow, 3px 3px 0 #111) !important;
+  color: var(--br-text, #111) !important;
+}
+
+/* Habilidades no PC largo: o painel tem 3 colunas (herói · habilidades · hábitos) */
+
+/* Kanban: os quadros de verdade, reduzidos (KanbanMiniBoards) */
+.dp-card .dp-kb-real {
+  position: relative !important;
+  display: block;
+  min-height: 0 !important;
+  overflow: hidden;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 9px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--theme-modal-bg, #0f172a) 70%, transparent);
+}
+.dp-card .dp-kb-real.is-cut {
+  -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  mask-image: linear-gradient(to bottom, #000 80%, transparent);
+}
+.dp-kb-zoom {
+  display: block;
+  transform-origin: 0 0;
+  padding: 10px 14px;
+  box-sizing: border-box;
+}
+.dp-kb-zoom .kb-board { margin: 0 0 18px; }
+
+/* Habilidades no PC/tablet: o canto esquerdo substitui os botões de baixo
+   (Tarefas, Notas, Flashcards, Hábitos, Espelho e Biblioteca). Os atalhos continuam.
+   Nos outros modos e no celular os botões continuam como antes. */
+html:not(.mh-mobile) body:has(.tl-desk .dp-notes) .notes-dock,
+html:not(.mh-mobile) body:has(.tl-desk .dp-notes) .corner-br-dock { display: none !important; }
+
+/* prévias da coluna da esquerda: mais baixinhas */
+.tl-desk .dp-card { padding: 0.4rem 0.55rem 0.45rem; gap: 0.3rem; }
+.tl-desk .dp-note { padding: 0.25rem 0.4rem; }
+
+/* ---------- 🔔 Notificações de hoje ---------- */
+.dp-notif { cursor: pointer; }
+.dp-notif-count {
+  font-style: normal;
+  font-size: 0.62rem;
+  font-weight: 800;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: #ef4444;
+  color: #fff;
+}
+.dp-notif-list { display: flex; flex-direction: column; gap: 0.2rem; }
+.dp-notif-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  width: 100%;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--theme-modal-bg, #0f172a) 65%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 0.7rem;
+  text-align: left;
+  cursor: pointer;
+}
+.dp-notif-row:hover { border-color: color-mix(in srgb, var(--theme-accent, #38bdf8) 60%, transparent); }
+.dp-notif-row > i { flex: none; font-style: normal; width: 1.1em; text-align: center; }
+.dp-notif-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-notif-row > small { margin-left: auto; flex: none; font-size: 0.6rem; font-weight: 700; opacity: 0.6; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-notif-row.is-late > small { color: #f87171; opacity: 1; }
+
+/* 💎 Diamantes (PC/tablet): com a mesma cara dos outros botões (fundo e borda
+   do tema, texto claro), sem o azul fixo */
+html:not(.mh-mobile) #root .app-screen .diamonds-box {
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 24%, var(--theme-modal-bg, #0f172a)) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 60%, transparent) !important;
+}
+html:not(.mh-mobile) #root .app-screen .diamonds-box.dh-clickable:hover {
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 40%, var(--theme-modal-bg, #0f172a)) !important;
+  border-color: var(--theme-accent, #38bdf8) !important;
+}
+html:not(.mh-mobile) #root .app-screen .diamonds-box .diamonds-count { color: var(--opt-fg, #e2e8f0) !important; }
+
+/* sino cortado: silenciar */
+.dp-notif-mute {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 0.25rem;
+  border-radius: 7px;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 30%, transparent);
+}
+.dp-notif-mute:hover { background: color-mix(in srgb, var(--theme-accent, #38bdf8) 32%, transparent); }
+.dp-notif-mute.is-muted { color: #f87171; border-color: color-mix(in srgb, #f87171 50%, transparent); }
+.dp-notif .dp-head small { margin-left: auto; }
+/* silenciadas: a prévia esconde a lista e mostra "Silenciado" no meio */
+.dp-notif-silenced {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
+
+/* ---------- janela das notificações ---------- */
+.dp-notif-win {
+  width: min(460px, calc(100vw - 2rem));
+  max-height: min(640px, calc(100vh - 3rem));
+  display: flex;
+  flex-direction: column;
+  padding: 0.9rem 1rem 1rem !important;
+  color: var(--opt-fg, #e2e8f0);
+}
+.dp-notif-win-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.6rem;
+  border-bottom: 1px dashed color-mix(in srgb, var(--theme-accent, #38bdf8) 35%, transparent);
+}
+.dp-notif-win-head svg { width: 18px; height: 18px; }
+.dp-notif-win-head h3 { margin: 0; font-size: 1.05rem; }
+.dp-notif-win-head small { margin-left: auto; font-size: 0.75rem; opacity: 0.6; font-weight: 600; }
+.dp-notif-win-head .dp-notif-mute { width: 30px; height: 30px; }
+.dp-notif-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 30%, transparent);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.dp-notif-close:hover { background: color-mix(in srgb, var(--theme-accent, #38bdf8) 25%, transparent); }
+.dp-notif-win-body { overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; scrollbar-width: thin; }
+.dp-notif-group { display: flex; flex-direction: column; gap: 0.25rem; }
+.dp-notif-group h4 {
+  margin: 0 0 0.15rem;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.65;
+}
+.dp-notif-group h4 em { font-style: normal; opacity: 0.8; }
+.dp-notif-win .dp-notif-row { font-size: 0.85rem; padding: 0.45rem 0.6rem; border-radius: 9px; }
+.dp-notif-win .dp-notif-row > small { font-size: 0.72rem; }
+
+/* Hábitos: arrastável (pelo quadrado todo) e com semana/mês */
+.dp-habits { touch-action: none; user-select: none; }
+/* fica atrás das janelinhas (Som, Layout, Mapa dos neurônios…) */
+.dp-habits.has-pos, .dp-habits.is-floating { z-index: 1; }
+.dp-habits.is-floating:not(.has-pos) {
+  position: fixed;
+  right: 2rem;
+  top: 50%;
+  translate: 0 -50%;
+}
+.dp-habits.is-floating, .dp-habits.has-pos { scale: 1.25; transform-origin: center; pointer-events: auto; }
+.dp-habits.has-pos { transform-origin: top left; }
+.dp-hb-view {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 35%, transparent);
+  background: color-mix(in srgb, var(--theme-accent, #38bdf8) 12%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 700;
+  opacity: 0.8;
+  cursor: pointer;
+}
+.dp-hb-view:hover { opacity: 1; background: color-mix(in srgb, var(--theme-accent, #38bdf8) 30%, transparent); }
+/* mês: bolinhas menores, em linhas de 16 */
+.dp-habits.is-month .dp-hb-dots { display: grid; grid-template-columns: repeat(16, 6px); gap: 2px; }
+.dp-habits.is-month .dp-hb-dots i { width: 6px; height: 6px; border-width: 1px; }
+.dp-habits.is-month .dp-hb-dots i.is-today { outline-offset: 0; }
+
+/* prévia das notificações: 5 à vista, o resto rola suave e sem barra */
+.dp-notif-list.is-scroll {
+  --row: 24px;
+  max-height: calc(5 * var(--row) + 4 * 0.2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 85%, transparent);
+  mask-image: linear-gradient(to bottom, #000 85%, transparent);
+}
+.dp-notif-list.is-scroll::-webkit-scrollbar { display: none; }
+.dp-notif-list.is-scroll .dp-notif-row { flex: none; min-height: var(--row); box-sizing: border-box; }
+.dp-notif-more {
+  align-self: center;
+  font-size: 0.64rem;
+  font-weight: 700;
+  opacity: 0.6;
+}

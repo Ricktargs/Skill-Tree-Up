@@ -47,6 +47,8 @@ import './shared/noBlur.css'
 import './shared/brutal.css'
 // celular e tablet: barra de baixo única, toques fáceis e sem efeitos pesados — sempre por último
 import './shared/touchLayout.css'
+// modo claro: degradê suave nas superfícies brancas (todos os temas)
+import './shared/lightGradient.css'
 import { installNanquimInline } from './shared/nanquimInline.js'
 installNanquimInline()
 import { LanguageProvider } from './atualizacao2_0/UpIdioma.jsx'
@@ -55,6 +57,9 @@ import Onboarding from './shared/Onboarding.jsx'
 import { startUpdateWatch } from './shared/updater.js'
 import { installTouch } from './shared/touch.js'
 installTouch()
+// 💎 nos textos vira o desenho do diamante do ORBE-G
+import { installGemText } from './shared/gemText.js'
+installGemText()
 // 🛡️ avisa se o espaço do navegador acabar (antes as mudanças deixavam de ser salvas em silêncio)
 import { installStorageGuard } from './shared/storageGuard.js'
 installStorageGuard()

@@ -230,6 +230,8 @@ const lockOwner = (note, data) => {
   }
   return null;
 };
+/** Cadeado que protege a nota (dela, de pasta acima, de quadro onde é cartão) ou null. */
+export const noteLockOf = (note, data) => (note ? lockOwner(note, data) : null);
 const replaceNotes = (notes) => {
   if (!shared.state || notes === shared.state.data.notes) return;
   shared.state = { ...shared.state, data: { ...shared.state.data, notes } };

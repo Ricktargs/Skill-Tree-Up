@@ -1,0 +1,593 @@
+// =========================================================
+// 🪟 MINI PRÉVIAS DA TELA DE HABILIDADES (só PC e tablet)
+// • KanbanMini: o primeiro quadro do Kanban (colunas e alguns cartões)
+// • NotesMini: a última nota do editor de notas (título e começo do texto)
+// • HabitsMini: os hábitos com as bolinhas da semana (acesas = feito)
+// Clicar abre a janela de verdade. Nada bloqueado (🔐) ou oculto (🙈)
+// aparece aqui. No celular nada disso é montado.
+// =========================================================
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { tx } from '../i18n/index.jsx';
+import { useNeuronios, plainText, noteLockOf } from '../modes/neuronios/store.js';
+import { boardIsHidden } from '../modes/neuronios/boardLink.js';
+import { setKanbanOpen, useKanbanOpen } from './kanbanPanel.js';
+import { openNoteInPanel, setNotesPanelOpen } from './notesPanel.js';
+import { openOrganizadorAt, toggleHabits } from './organizadorPanel.js';
+import { useActiveProfileId } from './activeProfile.js';
+import { addDays, eventsOn, isHidden, startOfWeek, todayKey, useOrganizer } from '../modes/organizador/store.js';
+import { isRecurringDueOn, isTaskDone } from '../atualizacao2_0/TaskUpdate.js';
+import { dueToday, habitDone, plannedOn } from '../modes/organizador/habits.js';
+import { sfx } from '../modes/arvore/lib/sound.js';
+import { TOOL_PATHS } from './ToolIcon.jsx';
+import './deskPreviews.css';
+
+// o Kanban de verdade, reduzido (carrega só quando aparece)
+const KanbanMiniBoards = lazy(() => import('./KanbanMiniBoards.jsx'));
+
+const Icon = ({ d }) => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
+// pasta (de notas) oculta ou com cadeado, subindo pelas pastas de cima
+const folderBlocked = (fid, folders) => {
+  let cur = fid;
+  let guard = 0;
+  while (cur && guard++ < 64) {
+    const f = folders.find((x) => x.id === cur);
+    if (!f) break;
+    if (f.hidden || f.lock) return true;
+    cur = f.parentId;
+  }
+  return false;
+};
+
+function usePrivacy(store) {
+  return useMemo(() => {
+    const data = { folders: store.folders, boards: store.boards, boardFolders: store.boardFolders };
+    const noteOk = (n) => Boolean(n) && !n.hidden && !noteLockOf(n, data) && !folderBlocked(n.folderId, store.folders);
+    const boardOk = (b) => {
+      if (!b || b.lock || boardIsHidden(b, { boardFolders: store.boardFolders, folders: store.folders })) return false;
+      const bf = b.folderId && store.boardFolders.find((f) => f.id === b.folderId);
+      return !(bf && (bf.lock || bf.hidden));
+    };
+    return { noteOk, boardOk };
+  }, [store.folders, store.boards, store.boardFolders]);
+}
+
+const readActiveNote = () => {
+  try {
+    return JSON.parse(localStorage.getItem('nr-notes-active') || 'null');
+  } catch {
+    return null;
+  }
+};
+
+// ---------- Kanban ----------
+// pasta de quadros aberta por último no Kanban (a mesma que ele guarda)
+const readKbFolder = () => {
+  try {
+    return localStorage.getItem('kb-folder') || 'all';
+  } catch {
+    return 'all';
+  }
+};
+
+export function KanbanMini() {
+  const store = useNeuronios();
+  useKanbanOpen(); // fechou o Kanban: relê a última pasta aberta
+  const { boardOk } = usePrivacy(store);
+  // a última pasta aberta; com cadeado (ou que sumiu), mostra "Todos"
+  const fid = readKbFolder();
+  const folder = fid !== 'all' && fid !== 'locked' ? store.boardFolders.find((f) => f.id === fid) : null;
+  const useFolder = folder && !folder.lock && !folder.hidden;
+  const boards = (useFolder ? store.boards.filter((b) => b.folderId === folder.id && !b.lock) : store.boards.filter(boardOk)).slice(0, 3);
+  return (
+    <button
+      type="button"
+      className="dp-card dp-kanban"
+      onClick={() => {
+        sfx.play('tick');
+        setKanbanOpen(true);
+      }}
+      title={tx('Abrir o Kanban (K)')}
+    >
+      <span className="dp-head">
+        <Icon d={TOOL_PATHS.K} />
+        <b>{tx('Kanban')}</b>
+        {useFolder ? (
+          <small>{folder.name || tx('Pasta')}</small>
+        ) : (
+          boards.length > 0 && <small>{boards.length === 1 ? boards[0].title : tx('{n} quadros', { n: boards.length })}</small>
+        )}
+      </span>
+      {boards.length ? (
+        <Suspense fallback={<span className="dp-kb-real" />}>
+          <KanbanMiniBoards store={store} boards={boards} />
+        </Suspense>
+      ) : (
+        <span className="dp-empty">{tx('Nenhum quadro ainda. Clique para criar.')}</span>
+      )}
+    </button>
+  );
+}
+
+// ---------- Editor de notas ----------
+export function NotesMini() {
+  const store = useNeuronios();
+  const { noteOk } = usePrivacy(store);
+  const activeId = readActiveNote();
+  const note = useMemo(() => {
+    const act = activeId && store.byId.get(activeId);
+    if (noteOk(act)) return act;
+    return [...store.notes].filter(noteOk).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0] || null;
+  }, [activeId, store.byId, store.notes, noteOk]);
+  const text = useMemo(() => (note ? plainText(String(note.content || '').replace(/<\/(p|div|h\d|li)>|<br\s*\/?>/gi, ' $&')).replace(/\s+/g, ' ').trim().slice(0, 160) : ''), [note]);
+  return (
+    <button
+      type="button"
+      className="dp-card dp-notes"
+      title={tx('Abrir o editor de notas')}
+      onClick={() => {
+        sfx.play('tick');
+        if (note) openNoteInPanel(note.id);
+        else setNotesPanelOpen(true);
+      }}
+    >
+      <span className="dp-head">
+        <Icon d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+        <b>{tx('Notas')}</b>
+      </span>
+      {note ? (
+        <span className="dp-note">
+          <strong>{note.title || tx('Sem título')}</strong>
+          <span>{text || tx('Nota vazia')}</span>
+        </span>
+      ) : (
+        <span className="dp-empty">{tx('Nenhuma nota ainda. Clique para escrever.')}</span>
+      )}
+    </button>
+  );
+}
+
+// ---------- Hábitos ----------
+// posição escolhida arrastando (fração da tela, para valer em qualquer tamanho)
+// e a vista (semana ou mês). Ficam guardadas e entram no Ctrl+Z/Y.
+const HB_POS_KEY = 'orbe-hb-pos';
+const HB_VIEW_KEY = 'orbe-hb-view';
+const readJSON = (k, d) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(k) || 'null');
+    return v === null ? d : v;
+  } catch {
+    return d;
+  }
+};
+const writeJSON = (k, v) => {
+  try {
+    if (v === null) localStorage.removeItem(k);
+    else localStorage.setItem(k, JSON.stringify(v));
+  } catch {
+    /* só não lembra */
+  }
+};
+
+/** floating: em Neurônios (fica preso à tela, do lado direito) */
+export function HabitsMini({ floating = false }) {
+  // Neurônios: mora dentro da página do modo, para as janelinhas dele
+  // (Mapa dos neurônios…) e as do topo (Som…) ficarem por cima
+  const [host, setHost] = useState(null);
+  useEffect(() => {
+    if (!floating) return undefined;
+    let t = 0;
+    const find = () => {
+      const el = document.querySelector('.tree-page.nr-page');
+      if (el) setHost(el);
+      else t = setTimeout(find, 200);
+    };
+    find();
+    return () => clearTimeout(t);
+  }, [floating]);
+  if (floating) return host ? createPortal(<HabitsCard floating />, host) : null;
+  return <HabitsCard />;
+}
+
+function HabitsCard({ floating = false }) {
+  const pid = useActiveProfileId();
+  const ref = useRef(null);
+  const [pos, setPosRaw] = useState(() => readJSON(HB_POS_KEY, null)); // { x, y } em fração da tela
+  const [view, setViewRaw] = useState(() => (readJSON(HB_VIEW_KEY, 'week') === 'month' ? 'month' : 'week'));
+  const [, setTick] = useState(0);
+  // desfazer/refazer: relê posição e vista
+  useEffect(() => {
+    const on = (e) => {
+      const keys = (e.detail && e.detail.keys) || [];
+      if (keys.includes(HB_POS_KEY)) setPosRaw(readJSON(HB_POS_KEY, null));
+      if (keys.includes(HB_VIEW_KEY)) setViewRaw(readJSON(HB_VIEW_KEY, 'week') === 'month' ? 'month' : 'week');
+    };
+    const onResize = () => setTick((n) => n + 1);
+    window.addEventListener('rpg-undo-restore', on);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('rpg-undo-restore', on);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+
+  // Habilidades sem posição escolhida: no meio do espaço entre a lista e a borda direita
+  useEffect(() => {
+    const el = ref.current;
+    const panel = el && el.parentElement;
+    if (!el || !panel || floating || pos || typeof ResizeObserver === 'undefined') return undefined;
+    const place = () => {
+      const p = panel.getBoundingClientRect();
+      const gap = window.innerWidth - p.right;
+      // offsetWidth = tamanho sem o zoom (o zoom cresce a partir do centro)
+      el.style.setProperty('--hb-left', `${Math.round(p.width + Math.max(40, (gap - el.offsetWidth) / 2))}px`);
+    };
+    const ro = new ResizeObserver(place);
+    ro.observe(panel);
+    ro.observe(el);
+    window.addEventListener('resize', place);
+    place();
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, [floating, pos]);
+
+  // arrastar pelo topo: fica onde soltar (sempre na metade direita da tela)
+  const drag = useRef(null);
+  const onPointerDown = (e) => {
+    if (e.button !== 0 || e.target.closest('.dp-hb-view')) return;
+    const r = ref.current.getBoundingClientRect();
+    drag.current = { sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, w: r.width, h: r.height, moved: false };
+    const move = (ev) => {
+      const d = drag.current;
+      if (!d) return;
+      const dx = ev.clientX - d.sx;
+      const dy = ev.clientY - d.sy;
+      if (!d.moved && Math.hypot(dx, dy) < 5) return;
+      d.moved = true;
+      document.body.classList.add('fw-dragging');
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const x = Math.min(vw - d.w - 8, Math.max(vw / 2, d.ox + dx));
+      const y = Math.min(vh - d.h - 8, Math.max(8, d.oy + dy));
+      setPosRaw({ x: x / vw, y: y / vh });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      document.body.classList.remove('fw-dragging');
+      const d = drag.current;
+      if (d && d.moved) {
+        setPosRaw((p) => {
+          writeJSON(HB_POS_KEY, p);
+          return p;
+        });
+        d.justDragged = true;
+        setTimeout(() => (drag.current = null), 0);
+      } else drag.current = null;
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+  };
+
+  const [data] = useOrganizer(pid);
+  const weekStart = data.prefs.weekStart === 0 ? 0 : 1;
+  const today = todayKey();
+  const days =
+    view === 'month'
+      ? Array.from({ length: new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate() }, (_, i) => `${today.slice(0, 8)}${String(i + 1).padStart(2, '0')}`)
+      : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(today, weekStart), i));
+  const habits = data.habits.filter((h) => !h.parentId);
+  const shown = habits.slice(0, 7);
+  const placed = Boolean(pos) || floating;
+  const style = pos
+    ? { position: 'fixed', left: Math.round(pos.x * window.innerWidth), top: Math.round(pos.y * window.innerHeight), translate: 'none' }
+    : undefined;
+  return (
+    <div
+      ref={ref}
+      role="button"
+      tabIndex={0}
+      className={`dp-card dp-habits ${placed ? 'is-placed' : ''} ${floating ? 'is-floating' : ''} ${pos ? 'has-pos' : ''} is-${view}`}
+      style={style}
+      title={tx('Hábitos (H) · arraste para mudar de lugar')}
+      onPointerDown={onPointerDown}
+      onClick={() => {
+        if (drag.current && drag.current.justDragged) return;
+        sfx.play('tick');
+        toggleHabits();
+      }}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        toggleHabits();
+      }}
+    >
+      <span className="dp-head">
+        <Icon d="M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17" />
+        <b>{tx('Hábitos')}</b>
+        <button
+          type="button"
+          className="dp-hb-view"
+          title={view === 'week' ? tx('Ver o mês') : tx('Ver a semana')}
+          onClick={(e) => {
+            e.stopPropagation();
+            sfx.play('tick');
+            const next = view === 'week' ? 'month' : 'week';
+            setViewRaw(next);
+            writeJSON(HB_VIEW_KEY, next);
+          }}
+        >
+          {view === 'week' ? tx('semana') : tx('mês')}
+        </button>
+      </span>
+      {shown.length ? (
+        <span className="dp-hb-list">
+          {shown.map((h) => (
+            <span key={h.id} className="dp-hb-row" style={{ '--h': h.color || 'var(--theme-accent, #7c5cff)' }} title={h.name}>
+              <span className="dp-hb-name">{h.emoji || '•'}</span>
+              <span className="dp-hb-dots" aria-hidden="true">
+                {days.map((dk) => {
+                  const done = habitDone(h, dk);
+                  const cls = done ? 'is-done' : dk > today ? 'is-future' : plannedOn(h, dk) ? 'is-due' : 'is-off';
+                  return <i key={dk} className={`${cls} ${dk === today ? 'is-today' : ''}`} />;
+                })}
+              </span>
+            </span>
+          ))}
+          {habits.length > shown.length && <span className="dp-kb-more">+{habits.length - shown.length}</span>}
+        </span>
+      ) : (
+        <span className="dp-empty">{tx('Nenhum hábito ainda. Clique para criar.')}</span>
+      )}
+    </div>
+  );
+}
+
+// ---------- 🔔 Notificações de hoje ----------
+// O que tem para fazer hoje, num lugar só: missões, tarefas (atrasadas e de
+// hoje), eventos do Organizador, hábitos que faltam, cartas para estudar e a
+// pergunta do Espelho. Cada linha abre o lugar certo. Clicar na caixa abre a
+// janela com tudo. O sino cortado silencia (a prévia esconde a lista e mostra
+// "Silenciado"); vale para a prévia e a janela, e entra no Ctrl+Z/Y.
+const MUTE_KEY = 'orbe-notif-muted';
+const muteSubs = new Set();
+const readMuted = () => {
+  try {
+    return localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const setMuted = (v) => {
+  try {
+    localStorage.setItem(MUTE_KEY, v ? '1' : '0');
+  } catch {
+    /* só não lembra */
+  }
+  muteSubs.forEach((f) => f());
+};
+const useMuted = () =>
+  useSyncExternalStore((f) => {
+    muteSubs.add(f);
+    // desfazer/refazer (Ctrl+Z/Y) muda o valor guardado: relê
+    const onUndo = (e) => {
+      const keys = (e.detail && e.detail.keys) || [];
+      if (keys.includes(MUTE_KEY)) f();
+    };
+    window.addEventListener('rpg-undo-restore', onUndo);
+    return () => {
+      muteSubs.delete(f);
+      window.removeEventListener('rpg-undo-restore', onUndo);
+    };
+  }, readMuted);
+
+const BELL = 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0';
+const BELL_OFF = 'M8.7 3A6 6 0 0 1 18 8c0 2.6.4 4.5 1 5.9M17 17H3s3-2 3-9c0-.7.1-1.4.4-2M10.3 21a1.94 1.94 0 0 0 3.4 0M2 2l20 20';
+
+function MuteButton({ muted }) {
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      className={`dp-notif-mute ${muted ? 'is-muted' : ''}`}
+      title={muted ? tx('Ligar as notificações') : tx('Silenciar as notificações')}
+      aria-label={muted ? tx('Ligar as notificações') : tx('Silenciar as notificações')}
+      aria-pressed={muted}
+      onClick={(e) => {
+        e.stopPropagation();
+        sfx.play('tick');
+        setMuted(!muted);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        e.stopPropagation();
+        setMuted(!muted);
+      }}
+    >
+      <Icon d={muted ? BELL_OFF : BELL} />
+    </span>
+  );
+}
+
+// tudo o que vale para hoje, em grupos (a janela mostra todos; a prévia, um resumo)
+function useNotifGroups({ missionsLeft = 0, taskState, flashDue = 0, espelhoPending = false, onMissions, onTasks, onFlash, onEspelho }) {
+  const pid = useActiveProfileId();
+  const [data] = useOrganizer(pid);
+  const weekStart = data.prefs.weekStart === 0 ? 0 : 1;
+  const today = todayKey();
+  const lists = (taskState && taskState.taskLists) || [];
+  const tasks = [];
+  lists.forEach((list) =>
+    (list.notifyOff ? [] : list.tasks || []).forEach((t) => {
+      if (t.isRecurring) {
+        if (isRecurringDueOn(t, today) && !isTaskDone(t, today)) tasks.push({ t, late: false });
+        return;
+      }
+      if (t.completed || !t.dueDate || t.dueDate > today) return;
+      tasks.push({ t, late: t.dueDate < today });
+    })
+  );
+  tasks.sort((a, b) => Number(b.late) - Number(a.late));
+  const habits = data.habits.filter((h) => !h.parentId && dueToday(h, today, weekStart) && !habitDone(h, today));
+  const events = eventsOn(data, today)
+    .filter((e) => !isHidden(data, e))
+    .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+  const openDay = () => openOrganizadorAt('month', today);
+
+  const groups = [];
+  if (missionsLeft > 0) groups.push({ key: 'm', title: 'Missões', rows: [{ key: 'm', icon: '📜', text: tx('{n} missão(ões) para concluir', { n: missionsLeft }), onClick: onMissions }] });
+  if (tasks.length)
+    groups.push({
+      key: 't',
+      title: 'Tarefas',
+      rows: tasks.map(({ t, late }) => ({ key: `t${t.id}`, icon: late ? '⏰' : '📋', text: t.title || tx('Tarefa'), sub: late ? tx('atrasada') : tx('hoje'), late, onClick: onTasks }))
+    });
+  if (events.length)
+    groups.push({
+      key: 'e',
+      title: 'Agenda de hoje',
+      rows: events.map((e) => ({ key: `e${e.id}`, icon: e.emoji || '🗓️', text: e.title || tx('Evento'), sub: e.time || tx('dia todo'), onClick: openDay }))
+    });
+  if (habits.length)
+    groups.push({
+      key: 'h',
+      title: 'Hábitos que faltam',
+      summary: { key: 'h', icon: '📝', text: tx('{n} hábito(s) para hoje', { n: habits.length }), sub: habits.slice(0, 2).map((h) => h.name).join(', '), onClick: toggleHabits },
+      rows: habits.map((h) => ({ key: `h${h.id}`, icon: h.emoji || '📝', text: h.name, onClick: toggleHabits }))
+    });
+  if (flashDue > 0) groups.push({ key: 'f', title: 'Flashcards', rows: [{ key: 'f', icon: '🎴', text: tx('{n} carta(s) para estudar', { n: flashDue }), onClick: onFlash }] });
+  if (espelhoPending) groups.push({ key: 'p', title: 'Espelho', rows: [{ key: 'p', icon: '🪞', text: tx('A pergunta do dia está esperando'), onClick: onEspelho }] });
+  return groups;
+}
+
+function NotifRow({ r, onDone }) {
+  return (
+    <button
+      type="button"
+      className={`dp-notif-row ${r.late ? 'is-late' : ''}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        sfx.play('tick');
+        if (onDone) onDone();
+        if (r.onClick) r.onClick();
+      }}
+    >
+      <i aria-hidden="true">{r.icon}</i>
+      <span>{r.text}</span>
+      {r.sub && <small>{r.sub}</small>}
+    </button>
+  );
+}
+
+function NotificationsWindow({ groups, muted, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+  const total = groups.reduce((n, g) => n + g.rows.length, 0);
+  return createPortal(
+    <div className="modal-backdrop high-z-backdrop" onClick={onClose}>
+      <div className={`modal-window dp-notif-win ${muted ? 'is-muted' : ''}`} role="dialog" aria-label={tx('Notificações')} onClick={(e) => e.stopPropagation()}>
+        <header className="dp-notif-win-head">
+          <Icon d={muted ? BELL_OFF : BELL} />
+          <h3>{tx('Notificações')}</h3>
+          <small>{muted ? tx('silenciadas') : tx('{n} para hoje', { n: total })}</small>
+          <MuteButton muted={muted} />
+          <button type="button" className="dp-notif-close" onClick={onClose} title={tx('Fechar (Esc)')} aria-label={tx('Fechar (Esc)')}>
+            ✕
+          </button>
+        </header>
+        <div className="dp-notif-win-body">
+          {groups.length ? (
+            groups.map((g) => (
+              <section key={g.key} className="dp-notif-group">
+                <h4>
+                  {tx(g.title)} <em>{g.rows.length}</em>
+                </h4>
+                {g.rows.map((r) => (
+                  <NotifRow key={r.key} r={r} onDone={onClose} />
+                ))}
+              </section>
+            ))
+          ) : (
+            <p className="dp-empty">{tx('Tudo em dia por hoje! 🎉')}</p>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+export function NotificationsMini(props) {
+  const groups = useNotifGroups(props);
+  const muted = useMuted();
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  // prévia: um resumo (até 3 tarefas e 3 eventos; os hábitos numa linha só)
+  const rows = [];
+  groups.forEach((g) => {
+    if (g.summary) rows.push(g.summary);
+    else if (g.key === 't' || g.key === 'e') {
+      rows.push(...g.rows.slice(0, 3));
+      if (g.rows.length > 3) rows.push({ key: `${g.key}more`, icon: g.rows[0].icon, text: tx('+{n} mais', { n: g.rows.length - 3 }), onClick: g.rows[0].onClick });
+    } else rows.push(...g.rows);
+  });
+  return (
+    <>
+      <section
+        className={`dp-card dp-notif ${muted ? 'is-muted' : ''}`}
+        aria-label={tx('Notificações')}
+        role="button"
+        tabIndex={0}
+        title={tx('Abrir as notificações')}
+        onClick={() => {
+          sfx.play('tick');
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+          e.preventDefault();
+          setOpen(true);
+        }}
+      >
+        <span className="dp-head">
+          <Icon d={muted ? BELL_OFF : BELL} />
+          <b>{tx('Notificações')}</b>
+          {!muted && rows.length > 0 && <em className="dp-notif-count">{rows.length}</em>}
+          <small>{muted ? tx('silenciadas') : tx('hoje')}</small>
+          <MuteButton muted={muted} />
+        </span>
+        {muted ? (
+          <span className="dp-notif-silenced">{tx('Silenciado')}</span>
+        ) : rows.length ? (
+          <>
+            {/* até 5 à vista; o resto rola com a rodinha (sem barra) */}
+            <span className={`dp-notif-list ${rows.length > 5 ? 'is-scroll' : ''}`} onWheel={(e) => rows.length > 5 && e.stopPropagation()}>
+              {rows.map((r) => (
+                <NotifRow key={r.key} r={r} />
+              ))}
+            </span>
+            {rows.length > 5 && <span className="dp-notif-more">{tx('+{n} notificações', { n: rows.length - 5 })}</span>}
+          </>
+        ) : (
+          <span className="dp-empty">{tx('Tudo em dia por hoje! 🎉')}</span>
+        )}
+      </section>
+      {open && <NotificationsWindow groups={groups} muted={muted} onClose={close} />}
+    </>
+  );
+}

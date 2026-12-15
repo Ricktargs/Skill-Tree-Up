@@ -27,7 +27,8 @@ export const PADRAO_ACCENTS = [
   { id: 'rosa', name: 'Rosa', dark: '#f472b6', light: '#db2777' },
   { id: 'vermelho', name: 'Vermelho', dark: '#f87171', light: '#dc2626' }
 ];
-const validStyle = (v) => (v === 'gamificado' ? 'gamificado' : 'padrao');
+// quem nunca escolheu fica nos temas (padrão do projeto: 📼 Fita VHS); "padrao" = os tons "Preto e …"
+const validStyle = (v) => (v === 'padrao' ? 'padrao' : 'gamificado');
 const validAccent = (id) => (PADRAO_ACCENTS.some((a) => a.id === id) ? id : 'neutro');
 const VISUAL_KEY = 'ui_visual_theme_v1';
 const NQ_KEY = 'ui_nanquim_theme_v1';
@@ -51,7 +52,7 @@ const write = (key, value) => {
 const readState = () => ({
   dark: read(DARK_KEY) !== 'light', // modo noturno é o padrão
   visual: 'gamificado',
-  style: validStyle(read(STYLE_KEY)), // quem nunca escolheu fica no Padrão
+  style: validStyle(read(STYLE_KEY)), // quem nunca escolheu fica no Fita VHS
   accent: validAccent(read(ACCENT_KEY)),
   nq: validNq(read(NQ_KEY))
 });

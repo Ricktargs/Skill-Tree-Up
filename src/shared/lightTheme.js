@@ -1,7 +1,7 @@
 // =========================================================
 // MODO CLARO PARA QUALQUER TEMA
 // A partir das cores do tema (fundo escuro + destaque) monta uma
-// versão clara: papel com um toque da cor do tema, letra escura
+// versão clara: papel tingido com a cor do tema, letra escura
 // e o destaque um pouco mais escuro para ter contraste.
 // Essas cores entram nas variáveis --nq-* usadas pelo
 // light.generated.css (traduções automáticas das cores do app).
@@ -49,15 +49,18 @@ export const accentLight = (theme) => (theme && theme.lightColor) || lightAccent
 export function lightVars(theme) {
   const base = theme.base || theme.modalBg || '#1e293b';
   const accent = theme.color || '#38bdf8';
-  // Padrão: papel neutro (cinza), sem o tom do destaque
-  const tint = theme.neutral ? '#7c7c84' : mix(base, accent, 0.25);
-  const paper = mix(tint, '#ffffff', 0.93);
-  const paper2 = mix(tint, '#ffffff', 0.87);
-  const paper3 = mix(tint, '#ffffff', 0.78);
+  // Padrão ("Preto e …"): papel neutro (cinza), sem o tom do destaque.
+  // Os outros: o dia também segue as cores do tema — papel bem tingido
+  // (campos de texto continuam brancos).
+  const neutral = Boolean(theme.neutral);
+  const tint = neutral ? '#7c7c84' : mix(base, accent, 0.5);
+  const paper = mix(tint, '#ffffff', neutral ? 0.93 : 0.84);
+  const paper2 = mix(tint, '#ffffff', neutral ? 0.87 : 0.76);
+  const paper3 = mix(tint, '#ffffff', neutral ? 0.78 : 0.64);
   const ink = mix(base, '#000000', 0.55);
   const shade = toRgb(mix(base, '#000000', 0.45)).join(' ');
   return {
-    '--nq-bg': mix(tint, '#ffffff', 0.9),
+    '--nq-bg': mix(tint, '#ffffff', neutral ? 0.9 : 0.78),
     '--nq-paper': paper,
     '--nq-paper-2': paper2,
     '--nq-paper-3': paper3,
@@ -74,10 +77,12 @@ export function lightVars(theme) {
     '--nq-mix-bright': '38%',
     '--nq-mix': '62%',
     // as cores do tema também em versão clara (Árvore, Neurônios e janelas)
-    '--g-bg': `radial-gradient(circle at 50% 30%, ${paper} 0%, ${paper3} 100%)`,
+    '--g-bg': neutral
+      ? `radial-gradient(circle at 50% 30%, ${paper} 0%, ${paper3} 100%)`
+      : `radial-gradient(circle at 50% 30%, ${mix(accent, '#ffffff', 0.72)} 0%, ${paper2} 45%, ${mix(tint, '#ffffff', 0.55)} 100%)`,
     '--g-modal': paper,
     '--g-box': paper2,
-    '--g-border': theme.neutral ? '#d9d9de' : mix(accent, '#ffffff', 0.45),
+    '--g-border': neutral ? '#d9d9de' : mix(accent, '#ffffff', 0.3),
     '--g-accent': accentLight(theme)
   };
 }

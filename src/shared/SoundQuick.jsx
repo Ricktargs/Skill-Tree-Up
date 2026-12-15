@@ -10,7 +10,7 @@ import { tx } from '../i18n/index.jsx';
 import AppIcon from './AppIcon.jsx';
 import './soundQuick.css';
 
-export default function SoundQuick() {
+export default function SoundQuick({ label = null } = {}) {
   const sound = useSoundSettings();
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
@@ -55,7 +55,7 @@ export default function SoundQuick() {
     <div className="sq-wrap" ref={boxRef}>
       <button
         type="button"
-        className={`top-icon-button ${open ? 'active' : ''}`}
+        className={`top-icon-button ${label ? 'tl-rect' : ''} ${open ? 'active' : ''}`}
         title={tx('Som')}
         aria-expanded={open}
         onClick={() => {
@@ -64,6 +64,7 @@ export default function SoundQuick() {
         }}
       >
         <AppIcon name={muted ? 'soundOff' : 'sound'} />
+        {label && <span className="tl-rect-label">{label}</span>}
       </button>
       {open && (
         <div className="sq-panel" role="dialog" aria-label={tx('Som')}>

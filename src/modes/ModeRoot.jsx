@@ -17,6 +17,7 @@ import { useQuadroRefs } from '../shared/quadroRefs.js';
 import { sfx } from './arvore/lib/sound.js';
 import { tx, useLanguage } from '../i18n/index.jsx';
 import ToolIcon from '../shared/ToolIcon.jsx';
+import { useMobile } from '../shared/MobileHub.jsx';
 
 // A Árvore só carrega quando for aberta (e sai da memória ao trocar de modo)
 const ArvoreApp = lazy(() => import('./arvore/App.jsx'));
@@ -29,7 +30,7 @@ const KanbanPage = lazy(() => import('./neuronios/Kanban.jsx'));
 const QuadroDigital = lazy(() => import('./quadro/QuadroDigital.jsx'));
 // Organizador (O): semana, mês, rotina, dinheiro e planilhas
 const Organizador = lazy(() => import('./organizador/Organizador.jsx'));
-// Videogame (🎮): joguinhos medievais com o seu personagem
+// Jogos (🎮): palavras e estudo
 const Videogame = lazy(() => import('./jogos/Videogame.jsx'));
 // 🏆 Conquistas e 📈 Estatísticas
 const Progresso = lazy(() => import('./progresso/Progresso.jsx'));
@@ -165,7 +166,7 @@ export default function ModeRoot() {
       )}
 
       {videogameOpen && (
-        <SafeBoundary name="O Videogame">
+        <SafeBoundary name="Os Jogos">
           <Suspense fallback={null}>
             <Videogame key={profileId} />
           </Suspense>
@@ -189,6 +190,7 @@ export default function ModeRoot() {
 
 function ModeSwitcher({ mode, kanbanOpen, quadroOpen, organizadorOpen, videogameOpen, progressPanel }) {
   useLanguage();
+  const mobile = useMobile();
   return (
     <nav className={`mode-switcher on-${mode}`} aria-label="Trocar de projeto">
       {/* Ferramentas (em todos os modos): O Organizador · K Kanban · Q Quadro Digital.
@@ -196,7 +198,9 @@ function ModeSwitcher({ mode, kanbanOpen, quadroOpen, organizadorOpen, videogame
           a que estiver aberta fica acesa. */}
       <div className="mode-tools" role="group" aria-label={tx('Ferramentas')}>
         {[
-          ['O', 'Organizador', organizadorOpen, toggleOrganizador, 'mode-planilha'],
+          // PC e tablet: o Organizador fica no calendário do canto (Habilidades) e na tecla O.
+          // No celular o botão continua (escondido): a tela inicial aperta ele.
+          ...(mobile ? [['O', 'Organizador', organizadorOpen, toggleOrganizador, 'mode-planilha']] : []),
           ['K', 'Kanban', kanbanOpen, toggleKanban, 'mode-kanban'],
           ['Q', 'Quadro Digital', quadroOpen, toggleQuadro, 'mode-quadro']
         ].map(([key, name, on, toggle, cls]) => (
@@ -237,8 +241,8 @@ function ModeSwitcher({ mode, kanbanOpen, quadroOpen, organizadorOpen, videogame
             sfx.play('tick');
             toggleVideogame();
           }}
-          title={tx('Videogame: joguinhos com o seu personagem')}
-          aria-label={tx('Videogame')}
+          title={tx('Jogos: palavras e estudo')}
+          aria-label={tx('Jogos')}
           aria-pressed={videogameOpen}
         >
           <ToolIcon id="game" />

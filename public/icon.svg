@@ -1,8 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -45 100 100" width="512" height="512">
-  <!-- ORBE-G: orbe vermelho com broto e semente (cores da abertura) -->
-  <circle r="42" fill="#ef323d"/>
-  <path d="M0 32 L0 -2.5" stroke="#ffffff" stroke-width="4.5" stroke-linecap="butt" fill="none"/>
-  <path d="M1.5 -2 C-1 -15 -13 -22 -25 -20 C-22 -8 -11 -1 1.5 -2 Z" fill="#ffffff"/>
-  <path d="M-1.5 -2 C1 -20 15 -29 27 -27 C24 -13 13 -4 -1.5 -2 Z" fill="#ffffff"/>
-  <circle cy="40" r="10" fill="#ffffff" stroke="#ef323d" stroke-width="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <!-- ORBE-G: orbe roxo com broto dourado (cores da abertura) -->
+  <rect width="100" height="100" rx="22" fill="#2a1b5c"/>
+  <g transform="translate(50 50) scale(1) translate(-50 -50)">
+    <circle cx="50" cy="53" r="31" fill="#8b5cf6"/>
+    <circle cx="50" cy="53" r="31" fill="none" stroke="#a78bfa" stroke-width="2" opacity="0.55"/>
+    <path d="M50 78 L50 50" stroke="#fcd34d" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M51.5 50.5 C49.5 39.5 40 34 29.5 35.5 C31.5 46 40.5 52 51.5 50.5 Z" fill="#fcd34d"/>
+    <path d="M48.5 50.5 C50.5 37 61.5 29.5 72 31 C70 43 60 50 48.5 50.5 Z" fill="#fcd34d"/>
+  </g>
 </svg>

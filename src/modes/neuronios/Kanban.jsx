@@ -557,7 +557,21 @@ function LockedBoard({ board }) {
   );
 }
 
-function OpenBoard({ board, store, index, total, boardFolders = [], showHidden = false }) {
+function OpenBoard({ board, store, index, total, boardFolders = [], showHidden = false, prevId, nextId }) {
+  // ↑ ↓ trocam de lugar com o quadro VISÍVEL de cima/de baixo (na pasta e no filtro abertos);
+  // sem a lista visível (Quadro Digital), usa a ordem de todos os quadros
+  const upId = prevId !== undefined ? prevId : index > 0 ? store.boards[index - 1]?.id : null;
+  const downId = nextId !== undefined ? nextId : index < total - 1 ? store.boards[index + 1]?.id : null;
+  const swapWith = (otherId) =>
+    otherId &&
+    store.setBoards((bs) => {
+      const l = [...bs];
+      const i = l.findIndex((b) => b.id === board.id);
+      const j = l.findIndex((b) => b.id === otherId);
+      if (i < 0 || j < 0) return bs;
+      [l[i], l[j]] = [l[j], l[i]];
+      return l;
+    });
   // 🙈 nota ocultada no editor de notas: some do quadro também (o 👁 do topo mostra)
   const visibleNote = (n) => Boolean(n) && (showHidden || !n.hidden);
   const layerHost = useContext(KbLayerHost);
@@ -1674,10 +1688,10 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               </button>
             </>
           )}
-          <button type="button" disabled={index === 0} onClick={() => (store.setBoards((bs) => { const l = [...bs]; l.splice(index - 1, 0, l.splice(index, 1)[0]); return l; }), setMenu(null))}>
+          <button type="button" disabled={!upId} onClick={() => (swapWith(upId), setMenu(null))}>
             ↑ Subir quadro
           </button>
-          <button type="button" disabled={index === total - 1} onClick={() => (store.setBoards((bs) => { const l = [...bs]; l.splice(index + 1, 0, l.splice(index, 1)[0]); return l; }), setMenu(null))}>
+          <button type="button" disabled={!downId} onClick={() => (swapWith(downId), setMenu(null))}>
             ↓ Descer quadro
           </button>
           <button
@@ -2202,8 +2216,18 @@ export default function Kanban() {
             </button>
           </div>
         )}
-        {shown.map((b) => (
-          <Board key={b.id} board={b} store={store} index={boards.indexOf(b)} total={boards.length} boardFolders={boardFolders} showHidden={showHidden} />
+        {shown.map((b, i) => (
+          <Board
+            key={b.id}
+            board={b}
+            store={store}
+            index={boards.indexOf(b)}
+            total={boards.length}
+            boardFolders={boardFolders}
+            showHidden={showHidden}
+            prevId={i > 0 ? shown[i - 1].id : null}
+            nextId={i < shown.length - 1 ? shown[i + 1].id : null}
+          />
         ))}
         {inFolder.length > 0 && !shown.length && (
           <div className="kb-empty">

@@ -199,7 +199,7 @@ export const generateDailyMissionsFromSkills = (skillsList, quota = 5, prioritiz
 const DEFAULT_PROFILE_DATA = {
   nickname: 'Seu Nick',
   avatar: '🧙🏻‍♂️',
-  currentTheme: 'cyberpunk',
+  currentTheme: 'retro_vhs',
   boxColorType: 'default',
   linkSkillsByCategory: true,
   extraXp: 0,
@@ -250,7 +250,7 @@ export function useGameData() {
         return {
           nickname: parsed.nickname || 'Herói',
           avatar: parsed.avatar || '🛡️',
-          currentTheme: parsed.currentTheme || 'cyberpunk',
+          currentTheme: parsed.currentTheme || 'retro_vhs',
           boxColorType: parsed.boxColorType || 'default',
           linkSkillsByCategory: parsed.linkSkillsByCategory !== undefined ? !!parsed.linkSkillsByCategory : true,
           extraXp: Number(parsed.extraXp) || 0,
@@ -614,7 +614,7 @@ export function useGameData() {
     const initialProfileData = {
       nickname: newProfileName,
       avatar: newAvatar,
-      currentTheme: 'cyberpunk',
+      currentTheme: 'retro_vhs',
       boxColorType: 'default',
       linkSkillsByCategory: true,
       extraXp: 0,
@@ -970,7 +970,7 @@ export function useGameData() {
   };
 
   // Gasta diamantes. `source`: 'upgrade' (personagem), 'reward' (🎁 recompensa pessoal),
-  // 'streak' (🛡️ proteger a sequência) ou 'energy' (⚡ encher a energia).
+  // 'streak' (🛡️ proteger a sequência). ('energy' ficou só no histórico antigo.)
   // Devolve false se não houver saldo.
   const spendDiamonds = (amount, label, source = 'upgrade', extra = {}) => {
     const cost = Math.round(Number(amount) || 0);
@@ -1324,7 +1324,7 @@ const trainSkill = (skillId) => {
         const activeData = data.profilesData[targetActiveId] || loadDataForProfile(targetActiveId);
         setNickname(activeData.nickname || 'Herói');
         setAvatar(activeData.avatar || '🛡️');
-        setCurrentTheme(activeData.currentTheme || 'cyberpunk');
+        setCurrentTheme(activeData.currentTheme || 'retro_vhs');
         setBoxColorType(activeData.boxColorType || 'default');
         setLinkSkillsByCategory(activeData.linkSkillsByCategory !== undefined ? !!activeData.linkSkillsByCategory : true);
         setExtraXp(activeData.extraXp || 0);
@@ -1382,7 +1382,7 @@ const trainSkill = (skillId) => {
         setActiveProfileId(targetId);
         setNickname(d.nickname || 'Herói');
         setAvatar(d.avatar || '🛡️');
-        setCurrentTheme(d.currentTheme || 'cyberpunk');
+        setCurrentTheme(d.currentTheme || 'retro_vhs');
         setBoxColorType(d.boxColorType || 'default');
         setLinkSkillsByCategory(d.linkSkillsByCategory !== undefined ? !!d.linkSkillsByCategory : true);
         setExtraXp(d.extraXp || 0);

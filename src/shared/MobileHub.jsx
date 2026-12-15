@@ -14,7 +14,7 @@ import { setMode, useMode } from '../modes/modeState.js';
 
 export const MOBILE_MQ = '(max-width: 760px), (max-height: 520px) and (orientation: landscape)';
 const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(MOBILE_MQ) : null;
-const useMobile = () =>
+export const useMobile = () =>
   useSyncExternalStore(
     (f) => {
       if (!mql) return () => {};
@@ -81,7 +81,7 @@ const LISTS = [
       ['Perfil', '[title^="Alternar / Gerenciar Perfis"]'],
       ['Conquistas', '.mode-conquistas'],
       ['Estatísticas', '.mode-estatisticas'],
-      ['Videogame', '.mode-videogame'],
+      ['Jogos', '.mode-videogame'],
       ['Loja', '.shop-mini-btn'],
       ['Tema', '[title^="Customizar Tema"]'],
       ['Som', '.sq-wrap > .top-icon-button'],

@@ -1,0 +1,38 @@
+/* =========================================================
+   ☀️ MODO CLARO: nada de "tudo branco chapado"
+   As superfícies claras (janelas, cartões, caixas e botões) ganham um
+   degradê suave: um brilho branco no canto de cima e um toque da cor
+   do tema embaixo. A cor de fundo de cada uma continua a mesma
+   (o degradê vai por cima, em background-image). Vale para todos os temas.
+   ========================================================= */
+html[data-ui-light='true'] {
+  --lg-sheen: linear-gradient(
+    160deg,
+    color-mix(in srgb, #ffffff 55%, transparent) 0%,
+    transparent 42%,
+    color-mix(in srgb, var(--nq-accent, #64748b) 20%, transparent) 100%
+  );
+}
+html[data-ui-light='true'] :is(#root, body):not(#__lg) :is(
+    .modal-window,
+    .skill-card,
+    .dp-card,
+    .tl-cal,
+    .tl-cal-tool,
+    .top-icon-button,
+    .xp-box,
+    .diamonds-box,
+    .mode-switcher,
+    .mode-tools,
+    .np-panel,
+    .kb-root,
+    .og-root,
+    .pg-root,
+    .qd-root,
+    .vg-win,
+    .nr-map-float,
+    .floating-window,
+    .sq-panel
+  ) {
+  background-image: var(--lg-sheen) !important;
+}

@@ -396,6 +396,21 @@ export function usePomodoro() {
     }
   });
 
+  // Lugar padrão dos relógios na tela:
+  // PC/tablet → no alto, logo à direita da coluna da esquerda (calendário e prévias);
+  // celular → canto inferior esquerdo, como antes.
+  const defaultWidgetPosition = () => {
+    if (typeof document !== 'undefined' && !document.documentElement.classList.contains('mh-mobile')) {
+      const col = document.querySelector('.tl-desk .tl-col');
+      const row = document.querySelector('.tl-desk .tl-rect-row');
+      if (col && row) {
+        const c = col.getBoundingClientRect();
+        const r = row.getBoundingClientRect();
+        return { x: Math.round(c.right + 40), y: Math.round(r.top + 10) };
+      }
+    }
+    return { x: 16, y: Math.max(16, window.innerHeight - 110) };
+  };
   // O mini-widget agora fica sempre visível; começa no canto inferior esquerdo
   // para não cobrir os botões do topo.
   const [widgetPosition, setWidgetPosition] = useState(() =>
@@ -575,13 +590,17 @@ export function usePomodoro() {
   const nextExtraPosition = (index) => {
     const rowHeight = 92;
     const colWidth = 178;
-    const base = widgetPosition;
-    const rowsPerCol = Math.max(1, Math.floor((base.y - 16) / rowHeight));
+    const base = widgetVisible ? widgetPosition : defaultWidgetPosition();
+    // mini-widget na metade de cima (o padrão no PC): os outros relógios
+    // empilham embaixo dele; na metade de baixo (celular): em cima, como antes
+    const down = base.y < window.innerHeight / 2;
+    const room = down ? window.innerHeight - base.y - 16 : base.y - 16;
+    const rowsPerCol = Math.max(1, Math.floor(room / rowHeight) - (down ? 1 : 0));
     const col = Math.floor(index / rowsPerCol);
     const row = index % rowsPerCol;
     return {
       x: Math.min(base.x + col * colWidth, Math.max(16, window.innerWidth - colWidth)),
-      y: Math.max(16, base.y - (row + 1) * rowHeight)
+      y: down ? base.y + (row + 1) * rowHeight : Math.max(16, base.y - (row + 1) * rowHeight)
     };
   };
 
@@ -771,7 +790,7 @@ export function usePomodoro() {
       setEndAt(null);
       setTotalSeconds(targetSeconds(targetTimeRef.current));
       startAlarm();
-      // foco concluído: 🎟️ tickets e ⚡ energia para o Videogame (pausas não contam)
+      // foco concluído: 🎟️ tickets (pausas não contam)
       const preset = modePresetsRef.current.find((p) => p.id === modeRef.current);
       rewardPomodoro(targetSeconds(targetTimeRef.current), preset ? preset.name : modeRef.current);
     } else {
@@ -788,7 +807,9 @@ export function usePomodoro() {
     if (secs <= 0) return;
     setTotalSeconds(secs);
     setEndAt(Date.now() + secs * 1000);
-    // Iniciar um Pomodoro coloca o mini-widget na tela inicial
+    // Iniciar um Pomodoro coloca o mini-widget na tela inicial — se ele não
+    // estava na tela, aparece no lugar padrão (depois dá para arrastar)
+    if (!widgetVisible) setWidgetPosition(defaultWidgetPosition());
     setWidgetVisible(true);
   };
 

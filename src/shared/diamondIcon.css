@@ -1,0 +1,29 @@
+/* 💎 diamante: reflexo que passa de vez em quando + brilhinhos que piscam de leve */
+.orbe-diamond { flex: none; overflow: visible; vertical-align: middle; }
+.orbe-diamond .od-spark { transform-box: fill-box; transform-origin: center; opacity: 0.9; }
+.orbe-diamond.is-animated .od-spark { animation: od-twinkle 2.6s ease-in-out infinite; }
+.orbe-diamond.is-animated .od-s2 { animation-delay: 1.3s; }
+.orbe-diamond.is-animated .od-sweep { animation: od-sweep 4.2s ease-in-out infinite; }
+@keyframes od-twinkle {
+  0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.35; }
+  50% { transform: scale(1.1) rotate(45deg); opacity: 1; }
+}
+@keyframes od-sweep {
+  0%, 55% { transform: translateX(0) skewX(-20deg); }
+  85%, 100% { transform: translateX(110px) skewX(-20deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbe-diamond.is-animated .od-spark,
+  .orbe-diamond.is-animated .od-sweep { animation: none; }
+}
+
+/* 💎 dentro de textos (gemText.js): do tamanho da letra */
+img.orbe-gem {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin: 0 0.04em;
+  vertical-align: -0.2em;
+  pointer-events: none;
+  user-select: none;
+}

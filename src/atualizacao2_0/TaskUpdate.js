@@ -138,6 +138,8 @@ const loadLists = (profileId) => {
       color: list.color || null,
       // dia em que a lista inteira foi completada e rendeu o diamante
       diamondOn: list.diamondOn || null,
+      // 🔕 lista silenciada: fica fora do aviso, do contador e das Notificações
+      notifyOff: Boolean(list.notifyOff),
       tasks: Array.isArray(list.tasks) ? list.tasks.map(normalizeTask) : []
     }));
   } catch (e) {
@@ -479,7 +481,7 @@ export function useTaskUpdate(profileId, { onTaskXp, onListComplete } = {}) {
     const first = { overdue: null, today: null, tomorrow: null };
     const now = new Date();
     taskLists.forEach((list) =>
-      list.tasks.forEach((task) => {
+      (list.notifyOff ? [] : list.tasks).forEach((task) => {
         const ref = { listId: list.id, taskId: task.id, title: task.title };
         if (task.isRecurring) {
           if (isRecurringDueOn(task, todayKey) && !isTaskDone(task, todayKey)) {
