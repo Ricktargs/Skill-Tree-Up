@@ -3,7 +3,7 @@
 // =========================================================
 import { useSyncExternalStore } from 'react';
 import { raiseWindow } from './windowManager.js';
-import { DOCK_KIND, focusDock, isDocked, openNoteInDock, routeOpenNote, setDockHandler } from './dockWindows.js';
+import { DOCK_KIND, dockCall, focusDock, isDocked, openNoteInDock, routeOpenNote, setDockHandler } from './dockWindows.js';
 
 let open = false;
 const listeners = new Set();
@@ -14,6 +14,11 @@ export const setNotesPanelOpen = (value) => {
   // 🪟 as Notas estão soltas no desktop: abrir = trazer a janela solta para frente
   if (next && !DOCK_KIND && isDocked('notes')) {
     focusDock('notes');
+    return;
+  }
+  // numa janela solta sem as Notas (Quadro, Kanban…): quem abre é a janela principal
+  if (next && DOCK_KIND && DOCK_KIND !== 'notes') {
+    dockCall('openNotes');
     return;
   }
   if (next === open) return;

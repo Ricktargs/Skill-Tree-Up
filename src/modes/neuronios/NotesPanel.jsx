@@ -26,6 +26,7 @@ import { currentOpenPage } from '../../shared/openPage.js';
 import NoteIcon from './NoteIcon.jsx';
 import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLockerAll, relockId, relockScope, useLocks } from '../../shared/locks.js';
 import ToolIcon from '../../shared/ToolIcon.jsx';
+import useTextZoom from './useTextZoom.jsx';
 
 // Imagem ícone da nota (a bolinha redonda, também no cartão do Kanban)
 function NoteAvatar({ id, onChange, onRemove, onCover }) {
@@ -165,6 +166,8 @@ export default function NotesPanel() {
   const isMobile = useIsMobile();
   const panelRef = useRef(null);
   const win = useWindowSizes({ windowKey: 'nr-notes-window', viewKey: VIEW_KEY, isMobile, panelRef, dockKind: 'notes' });
+  // 🔍 Ctrl + rodinha: aumenta/diminui o texto da nota
+  const textZoom = useTextZoom();
   const { view, lastWin, winStyle, startWinDrag } = win;
   const changeView = (m) => {
     sfx.play('tick');
@@ -1155,7 +1158,8 @@ export default function NotesPanel() {
         )}
 
         {/* Editor (o mesmo dos Neurônios) */}
-        <section className="np-editor">
+        <section className="np-editor" ref={textZoom.ref} style={{ '--np-zoom': textZoom.zoom }}>
+          {textZoom.toast}
           <input
             ref={coverInput}
             type="file"

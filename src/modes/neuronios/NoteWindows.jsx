@@ -15,6 +15,7 @@ import { closeNoteWindow, isNewWindowClick, openNoteWindow, updateNoteWindow, us
 import { openNoteInPanel } from '../../shared/notesPanel.js';
 import { noteLocker, useLocks } from '../../shared/locks.js';
 import { sfx } from '../arvore/lib/sound.js';
+import { canDock, dockOut } from '../../shared/dockWindows.js';
 
 function NoteWindow({ win, store, dark }) {
   const note = store.byId.get(win.id);
@@ -28,8 +29,10 @@ function NoteWindow({ win, store, dark }) {
     const sx = e.clientX;
     const sy = e.clientY;
     const base = { ...win };
+    let last = null;
     document.body.classList.add('fw-dragging');
     const move = (ev) => {
+      last = ev;
       const dx = ev.clientX - sx;
       const dy = ev.clientY - sy;
       const W = window.innerWidth;
@@ -43,10 +46,15 @@ function NoteWindow({ win, store, dark }) {
         updateNoteWindow(win.key, { width: Math.max(320, Math.min(W, base.width + dx)), height: Math.max(260, Math.min(H, base.height + dy)) });
       }
     };
-    const up = () => {
+    const up = (ev) => {
       document.body.classList.remove('fw-dragging');
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      // 🪟 soltou a barra FORA do programa: a nota vira uma janela do Windows ali
+      const p = ev && Number.isFinite(ev.clientX) ? ev : last;
+      if (mode === 'move' && note && canDock() && p && (p.clientX < 0 || p.clientY < 0 || p.clientX > window.innerWidth || p.clientY > window.innerHeight)) {
+        dockOut(`note-${note.id}`, { x: p.screenX - (sx - base.left), y: p.screenY - (sy - base.top), width: base.width, height: base.height });
+      }
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -69,6 +77,22 @@ function NoteWindow({ win, store, dark }) {
         <span className="nw-title">
           {note && !locked && <NoteIcon note={note} />} {note ? (locked ? '🔒 Nota bloqueada' : note.title || 'Sem título') : 'Nota apagada'}
         </span>
+        {note && canDock() && (
+          <button
+            type="button"
+            className="nw-btn"
+            title="Soltar no desktop (ou arraste a barra para fora do programa)"
+            aria-label="Soltar no desktop"
+            onClick={() => {
+              sfx.play('open');
+              dockOut(`note-${note.id}`, { x: window.screenX + win.left, y: window.screenY + win.top, width: win.width, height: win.height });
+            }}
+          >
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+              <path d="M9 4H4.5A1.5 1.5 0 0 0 3 5.5v10A1.5 1.5 0 0 0 4.5 17h10a1.5 1.5 0 0 0 1.5-1.5V11M12 3h5v5M17 3l-7 7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
         {note && (
           <button
             type="button"

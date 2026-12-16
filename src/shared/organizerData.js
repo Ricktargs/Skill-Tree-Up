@@ -63,11 +63,15 @@ export function useOrganizerExternalSync(pid) {
       if (keys.includes(keyOf(pid))) emit();
     };
     const onStorage = (e) => e.key === keyOf(pid) && emit();
+    // 🪟 outra janela do programa (Organizador solto no desktop) mudou os dados
+    const onRemote = (e) => e.detail && e.detail.key === keyOf(pid) && emit();
     window.addEventListener('rpg-undo-restore', onRestore);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('orbe-remote-change', onRemote);
     return () => {
       window.removeEventListener('rpg-undo-restore', onRestore);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('orbe-remote-change', onRemote);
     };
   }, [pid]);
 }

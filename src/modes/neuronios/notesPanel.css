@@ -1217,3 +1217,31 @@ body.nr-hold-drag, body.nr-hold-drag * { cursor: grabbing !important; user-selec
 .np-pf-page button.np-pf-page-place { width: auto; padding: 0 9px; font: inherit; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: var(--text); border: 1px dashed var(--line-strong); }
 .np-pf-page button.np-pf-page-place:hover { color: var(--accent); border-color: var(--accent); background: none; }
 .np-pf-page button.np-pf-page-place.is-placed { color: var(--accent); border-style: solid; border-color: var(--accent); }
+
+/* 🔍 zoom do texto da nota (Ctrl + rodinha): só o texto cresce/diminui */
+.np-editor .nr-text { zoom: var(--np-zoom, 1); }
+/* aviso no centro embaixo (clique = volta para 100%) */
+.np-zoom-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px)); /* acima da barra dos modos */
+  translate: -50% 0;
+  z-index: 2147483600;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--g-accent, #f472b6) 55%, transparent);
+  background: var(--g-modal, #16121f);
+  color: var(--text, #f4f4f5);
+  font: inherit;
+  font-size: 13px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  animation: np-zoom-in 0.15s ease-out;
+}
+.np-zoom-toast b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.np-zoom-toast span { opacity: 0.65; font-size: 12px; }
+.np-zoom-toast:hover { border-color: var(--g-accent, #f472b6); }
+@keyframes np-zoom-in { from { opacity: 0; translate: -50% 6px; } }

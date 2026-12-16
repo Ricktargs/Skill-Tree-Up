@@ -1,4 +1,5 @@
 import './WindowSizes.css';
+import { useEffect, useState } from 'react';
 import { DOCK_KIND, canDock, dockBack, dockOut } from './dockWindows.js';
 
 // =========================================================
@@ -39,16 +40,8 @@ const DOCK_IN = (
 /** dockKind ('notes' | 'kanban'): mostra o botão de soltar no desktop (app de PC) */
 export default function WindowSizes({ view, onChange, fullLabel = 'Tela cheia (Ctrl+Shift+F)', dockKind = null }) {
   const labels = { small: 'Janela pequena', large: 'Janela grande', full: fullLabel };
-  // 🪟 esta janela está solta no desktop: só o botão de voltar
-  if (dockKind && DOCK_KIND === dockKind) {
-    return (
-      <div className="win-sizes" role="group" aria-label="Janela solta">
-        <button type="button" className="win-size win-dock" onClick={dockBack} title="Voltar para dentro do programa" aria-label="Voltar para dentro do programa">
-          {DOCK_IN}
-        </button>
-      </div>
-    );
-  }
+  // 🪟 esta janela está solta no desktop: tela cheia (F11) e voltar para o programa
+  if (dockKind && DOCK_KIND === dockKind) return <DockButtons />;
   return (
     <div className="win-sizes" role="group" aria-label="Tamanho da janela">
       {dockKind && canDock() && (
@@ -56,7 +49,7 @@ export default function WindowSizes({ view, onChange, fullLabel = 'Tela cheia (C
           type="button"
           className="win-size win-dock"
           onClick={(e) => {
-            const panel = e.currentTarget.closest('.np-panel, .kb-root');
+            const panel = e.currentTarget.closest('.np-panel, .kb-root, .qd-root, .og-root, .modal-window');
             const r = panel ? panel.getBoundingClientRect() : null;
             dockOut(dockKind, r ? { x: window.screenX + r.left, y: window.screenY + r.top, width: r.width, height: r.height } : {});
           }}
@@ -72,5 +65,76 @@ export default function WindowSizes({ view, onChange, fullLabel = 'Tela cheia (C
         </button>
       ))}
     </div>
+  );
+}
+
+// janela solta: ⛶ tela cheia (ou F11) e ↩ voltar para dentro do programa
+// (no app de PC é a tela cheia da janela do Windows; no navegador, a do navegador)
+const deskDock = () => (window.orbeDesktop && window.orbeDesktop.dock) || null;
+const isFull = () => Boolean(document.fullscreenElement);
+const toggleFull = async (set) => {
+  const d = deskDock();
+  if (d && d.fullscreen) {
+    set(Boolean(await d.fullscreen()));
+    return;
+  }
+  if (isFull()) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen().catch(() => {});
+};
+function DockButtons() {
+  const [full, setFull] = useState(isFull);
+  useEffect(() => {
+    const d = deskDock();
+    if (d && d.isFullscreen) d.isFullscreen().then((v) => setFull(Boolean(v)));
+    const on = () => !deskDock() && setFull(isFull());
+    const key = (e) => {
+      if (e.key !== 'F11') return;
+      e.preventDefault();
+      toggleFull(setFull);
+    };
+    document.addEventListener('fullscreenchange', on);
+    window.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('fullscreenchange', on);
+      window.removeEventListener('keydown', key);
+    };
+  }, []);
+  return (
+    <div className="win-sizes" role="group" aria-label="Janela solta">
+      <button
+        type="button"
+        className={`win-size ${full ? 'on' : ''}`}
+        onClick={() => toggleFull(setFull)}
+        title={full ? 'Sair da tela cheia (F11)' : 'Tela cheia (F11)'}
+        aria-label={full ? 'Sair da tela cheia' : 'Tela cheia'}
+        aria-pressed={full}
+      >
+        {ICONS.full}
+      </button>
+      <button type="button" className="win-size win-dock" onClick={dockBack} title="Voltar para dentro do programa" aria-label="Voltar para dentro do programa">
+        {DOCK_IN}
+      </button>
+    </div>
+  );
+}
+
+/** Só o botão de soltar no desktop (Tarefas, Flashcards…); na janela solta: tela cheia + voltar */
+export function DockToggle({ kind, className = '' }) {
+  if (DOCK_KIND === kind) return <DockButtons />;
+  if (!canDock()) return null;
+  return (
+    <button
+      type="button"
+      className={`win-size win-dock ${className}`}
+      onClick={(e) => {
+        const panel = e.currentTarget.closest('.modal-window, .np-panel, .kb-root, .qd-root, .og-root');
+        const r = panel ? panel.getBoundingClientRect() : null;
+        dockOut(kind, r ? { x: window.screenX + r.left, y: window.screenY + r.top, width: r.width, height: r.height } : {});
+      }}
+      title="Soltar no desktop (ou arraste a janela para fora do programa)"
+      aria-label="Soltar no desktop"
+    >
+      {DOCK_OUT}
+    </button>
   );
 }

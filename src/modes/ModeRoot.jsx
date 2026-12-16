@@ -9,11 +9,11 @@ import { useActiveProfileId } from '../shared/activeProfile.js';
 import { setNotesPanelOpen, useNotesPanelOpen } from '../shared/notesPanel.js';
 import { onDock, startDockWatch, useDocked } from '../shared/dockWindows.js';
 import { setKanbanOpen, toggleKanban, useKanbanOpen } from '../shared/kanbanPanel.js';
-import { toggleQuadro, useQuadroOpen } from '../shared/quadroPanel.js';
-import { toggleOrganizador, useOrganizadorOpen } from '../shared/organizadorPanel.js';
+import { setQuadroOpen, toggleQuadro, useQuadroOpen } from '../shared/quadroPanel.js';
+import { setOrganizadorOpen, toggleOrganizador, useOrganizadorOpen } from '../shared/organizadorPanel.js';
 import { toggleVideogame, useVideogameOpen } from '../shared/videogamePanel.js';
 import { toggleProgressPanel, useProgressPanel } from '../shared/progressPanel.js';
-import { useNoteWindows } from '../shared/noteWindows.js';
+import { closeNoteWindow, noteWindowsList, openNoteWindow, useNoteWindows } from '../shared/noteWindows.js';
 import { useQuadroRefs } from '../shared/quadroRefs.js';
 import { sfx } from './arvore/lib/sound.js';
 import { tx, useLanguage } from '../i18n/index.jsx';
@@ -46,6 +46,12 @@ const isTyping = (el) =>
 // 🪟 Notas e Kanban soltos no desktop: ao soltar, a de dentro fecha; ao voltar, abre de novo
 onDock('notes', { out: () => setNotesPanelOpen(false), back: () => setNotesPanelOpen(true) });
 onDock('kanban', { out: () => setKanbanOpen(false), back: () => setKanbanOpen(true) });
+onDock('quadro', { out: () => setQuadroOpen(false), back: () => setQuadroOpen(true) });
+onDock('organizador', { out: () => setOrganizadorOpen(false), back: () => setOrganizadorOpen(true) });
+onDock('note', {
+  out: (id) => noteWindowsList().filter((w) => w.id === id).forEach((w) => closeNoteWindow(w.key)),
+  back: (id) => id && openNoteWindow(id)
+});
 startDockWatch();
 
 export default function ModeRoot() {
@@ -58,6 +64,8 @@ export default function ModeRoot() {
   const kanbanDocked = useDocked('kanban');
   const quadroOpen = useQuadroOpen();
   const organizadorOpen = useOrganizadorOpen();
+  const quadroDocked = useDocked('quadro');
+  const organizadorDocked = useDocked('organizador');
   const videogameOpen = useVideogameOpen();
   const progressPanel = useProgressPanel();
   const noteWins = useNoteWindows();
@@ -150,7 +158,7 @@ export default function ModeRoot() {
         </SafeBoundary>
       )}
 
-      {organizadorOpen && (
+      {organizadorOpen && !organizadorDocked && (
         <SafeBoundary name="O Organizador">
           <Suspense fallback={null}>
             <Organizador key={profileId} />
@@ -158,7 +166,7 @@ export default function ModeRoot() {
         </SafeBoundary>
       )}
 
-      {quadroOpen && (
+      {quadroOpen && !quadroDocked && (
         <SafeBoundary name="O Quadro Digital">
           <Suspense fallback={null}>
             <QuadroDigital key={profileId} />

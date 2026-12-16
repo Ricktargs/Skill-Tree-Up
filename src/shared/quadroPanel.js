@@ -5,6 +5,7 @@
 // de fora. O "porteiro" é instalado antes de tudo no boot.jsx.
 // =========================================================
 import { useSyncExternalStore } from 'react';
+import { DOCK_KIND, focusDock, isDocked } from './dockWindows.js';
 
 let open = false;
 const listeners = new Set();
@@ -12,6 +13,11 @@ const emit = () => listeners.forEach((l) => l());
 
 export const setQuadroOpen = (value) => {
   const next = typeof value === 'function' ? value(open) : Boolean(value);
+  // 🪟 o Quadro está solto no desktop: abrir = trazer a janela solta para frente
+  if (next && !DOCK_KIND && isDocked('quadro')) {
+    focusDock('quadro');
+    return;
+  }
   if (next === open) return;
   open = next;
   emit();

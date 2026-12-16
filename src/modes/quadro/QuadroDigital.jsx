@@ -869,7 +869,7 @@ export default function QuadroDigital() {
   // janela pequena, grande ou tela cheia (igual ao Kanban); abre em tela cheia
   const isMobile = useIsMobile();
   const panelRef = useRef(null);
-  const win = useWindowSizes({ windowKey: 'qd-window', viewKey: 'qd-view', isMobile, panelRef, defaultView: 'full', small: { width: 900, height: 620 } });
+  const win = useWindowSizes({ windowKey: 'qd-window', viewKey: 'qd-view', isMobile, panelRef, defaultView: 'full', small: { width: 900, height: 620 }, dockKind: 'quadro' });
   const { view: winView, winStyle, startWinDrag } = win;
   const initial = useMemo(() => loadAll(pid), [pid]);
   const dataRef = useRef(initial); // todos os quadros (os outros ficam guardados aqui)
@@ -2729,6 +2729,7 @@ export default function QuadroDigital() {
               win.changeView(m);
             }}
             fullLabel="Tela cheia"
+            dockKind="quadro"
           />
         )}
         <div className="qd-bg-wrap">

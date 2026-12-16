@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { DockToggle } from '../shared/WindowSizes.jsx';
 import { IS_TOUCH } from '../shared/touch.js';
 import { ask } from '../shared/Dialog.jsx';
 import { createPortal } from 'react-dom';
@@ -110,6 +111,7 @@ export function FlashcardsModal({ fc, skills = [], playSound }) {
     <div className="modal-backdrop high-z-backdrop" onClick={close}>
       <div
         className={`modal-window high-z-window fc-window fc2 ${focus ? 'focus' : ''}`}
+        data-dock-kind="flash"
         onClick={(e) => {
           e.stopPropagation();
           if (menu) setMenu(null);
@@ -120,6 +122,7 @@ export function FlashcardsModal({ fc, skills = [], playSound }) {
           <aside className="fc2-side">
             <div className="fc2-brand">
               <h3>🎴 {tx('Flashcards')}</h3>
+              <DockToggle kind="flash" />
               <button type="button" className="st-close" onClick={close} title={tx('Fechar (F)')}>
                 ✕
               </button>

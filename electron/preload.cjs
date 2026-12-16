@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
     open: (kind, opts) => ipcRenderer.invoke('orbe:dock-open', kind, opts),
     close: (kind) => ipcRenderer.invoke('orbe:dock-close', kind),
     focusMain: () => ipcRenderer.invoke('orbe:dock-focus-main'),
+    fullscreen: (on) => ipcRenderer.invoke('orbe:dock-fullscreen', on),
+    isFullscreen: () => ipcRenderer.invoke('orbe:dock-is-fullscreen'),
     onClosed: (cb) => {
       const h = (_e, kind) => cb(kind);
       ipcRenderer.on('orbe:dock-closed', h);

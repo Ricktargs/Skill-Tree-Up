@@ -59,7 +59,7 @@ export default function Organizador() {
   const dark = useUiTheme().dark;
   const isMobile = useIsMobile();
   const panelRef = useRef(null);
-  const win = useWindowSizes({ windowKey: 'og-window', viewKey: 'og-view', isMobile, panelRef, defaultView: 'large', small: { width: 920, height: 640 } });
+  const win = useWindowSizes({ windowKey: 'og-window', viewKey: 'og-view', isMobile, panelRef, defaultView: 'large', small: { width: 920, height: 640 }, dockKind: 'organizador' });
   const { view, winStyle, startWinDrag } = win;
   const changeView = (m) => {
     sfx.play('tick');
@@ -290,7 +290,7 @@ export default function Organizador() {
           ))}
         </nav>
         <span className="og-gap" />
-        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" />}
+        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" dockKind="organizador" />}
         <button type="button" className="nr-window-close" onClick={close} title="Fechar (Esc)" aria-label="Fechar">
           ✕
         </button>

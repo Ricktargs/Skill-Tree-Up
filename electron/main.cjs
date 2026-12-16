@@ -334,9 +334,10 @@ function openPopout(id, opts = {}) {
 // (com barra, muda de tamanho, aparece na barra de tarefas). Os dados vêm do
 // mesmo lugar; a página principal manda as cores do tema pelo BroadcastChannel.
 const docks = new Map(); // 'notes' | 'kanban' -> BrowserWindow
-const DOCK_TITLES = { notes: 'Notas · ORBE-G', kanban: 'Kanban · ORBE-G' };
+const DOCK_TITLES = { notes: 'Notas · ORBE-G', kanban: 'Kanban · ORBE-G', quadro: 'Quadro Digital · ORBE-G', organizador: 'Organizador · ORBE-G', tasks: 'Tarefas · ORBE-G', flash: 'Flashcards · ORBE-G' };
+const validDock = (kind) => Boolean(DOCK_TITLES[kind]) || /^note-[A-Za-z0-9_-]{1,80}$/.test(String(kind || ''));
 function openDock(kind, opts = {}) {
-  if (!DOCK_TITLES[kind]) return false;
+  if (!validDock(kind)) return false;
   const old = docks.get(kind);
   if (old && !old.isDestroyed()) {
     if (old.isMinimized()) old.restore();
@@ -357,7 +358,7 @@ function openDock(kind, opts = {}) {
     minWidth: 420,
     minHeight: 360,
     show: false,
-    title: DOCK_TITLES[kind],
+    title: DOCK_TITLES[kind] || 'Nota · ORBE-G',
     icon: ICON,
     backgroundColor: '#0b0f1a',
     autoHideMenuBar: true,
@@ -399,6 +400,17 @@ ipcMain.handle('orbe:dock-close', (_e, kind) => {
   const w = docks.get(kind);
   if (w && !w.isDestroyed()) w.close();
   return true;
+});
+// tela cheia da janela solta (botão ⛶ ou F11 dentro dela)
+ipcMain.handle('orbe:dock-fullscreen', (e, on) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (!w || w.isDestroyed()) return false;
+  w.setFullScreen(typeof on === 'boolean' ? on : !w.isFullScreen());
+  return w.isFullScreen();
+});
+ipcMain.handle('orbe:dock-is-fullscreen', (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  return Boolean(w && !w.isDestroyed() && w.isFullScreen());
 });
 ipcMain.handle('orbe:dock-focus-main', () => {
   showWindow();

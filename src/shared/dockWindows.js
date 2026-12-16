@@ -1,5 +1,6 @@
 // =========================================================
-// 🪟 NOTAS E KANBAN SOLTOS NO DESKTOP (app de PC)
+// 🪟 JANELAS SOLTAS NO DESKTOP (app de PC): Notas, Kanban, Quadro Digital,
+// Organizador, Tarefas, Flashcards e notas abertas com Shift
 // Arrastar a barra de cima do editor de notas ou do Kanban para FORA do
 // programa (ou o botão "Soltar no desktop") abre a mesma janela numa janela
 // própria do Windows — o mesmo editor, o mesmo Kanban, funcionando igual.
@@ -12,11 +13,14 @@
 import { useSyncExternalStore } from 'react';
 import { onActiveProfileChange } from './activeProfile.js';
 
-const KINDS = ['notes', 'kanban'];
+const KINDS = ['notes', 'kanban', 'quadro', 'organizador', 'tasks', 'flash'];
+// janela de uma nota só (Shift + clique): note-<id da nota>
+const validKind = (k) => KINDS.includes(k) || /^note-[A-Za-z0-9_-]{1,80}$/.test(String(k || ''));
+const baseOf = (k) => (String(k).startsWith('note-') ? 'note' : k);
 /** Nesta janela: qual janela solta ela é (null = janela principal) */
 export const DOCK_KIND = (() => {
   if (typeof location === 'undefined') return null;
-  const m = /^#dock=(notes|kanban)\b/.exec(location.hash || '');
+  const m = /^#dock=(notes|kanban|quadro|organizador|tasks|flash|note-[A-Za-z0-9_-]+)/.exec(location.hash || '');
   return m ? m[1] : null;
 })();
 
@@ -58,8 +62,9 @@ const browserWins = {};
 
 /** Solta a janela no desktop. at: { x, y, width, height } em pixels da tela */
 export function dockOut(kind, at = {}) {
-  if (!KINDS.includes(kind) || !canDock()) return;
-  if (outHandlers[kind]) outHandlers[kind]();
+  if (!validKind(kind) || !canDock()) return;
+  const out = outHandlers[baseOf(kind)];
+  if (out) out(kind.startsWith('note-') ? kind.slice(5) : undefined);
   setDocked(kind, true);
   const opts = {};
   ['x', 'y', 'width', 'height'].forEach((k) => Number.isFinite(at[k]) && (opts[k] = Math.round(at[k])));
@@ -79,7 +84,8 @@ export function focusDock(kind) {
 function closedOutside(kind, back) {
   if (!isDocked(kind)) return;
   setDocked(kind, false);
-  if (back && backHandlers[kind]) backHandlers[kind]();
+  const h = backHandlers[baseOf(kind)];
+  if (back && h) h(kind.startsWith('note-') ? kind.slice(5) : undefined);
 }
 
 /* ---------- cores do tema: a principal manda, a solta aplica ---------- */
@@ -123,6 +129,11 @@ if (chan) {
       // janela solta
       if (m.t === 'theme') applyTheme(m.theme);
       else if (m.t === 'focus' && m.kind === DOCK_KIND) window.focus();
+      else if (m.t === 'appdata' && dockHandlers.appdata) dockHandlers.appdata(m.data);
+      else if (m.t === 'run' && m.kind === DOCK_KIND && dockHandlers[m.name]) {
+        dockHandlers[m.name](...(Array.isArray(m.args) ? m.args : []));
+        window.focus();
+      }
       else if (m.t === 'open-note' && DOCK_KIND === 'notes' && dockHandlers.openNote) {
         dockHandlers.openNote(m.id);
         window.focus();
@@ -130,12 +141,20 @@ if (chan) {
       return;
     }
     // janela principal
-    if (m.t === 'hello' && KINDS.includes(m.kind)) {
+    if (m.t === 'hello' && validKind(m.kind)) {
       setDocked(m.kind, true);
       sendTheme();
-    } else if (m.t === 'back' && KINDS.includes(m.kind)) closedOutside(m.kind, true);
-    else if (m.t === 'gone' && KINDS.includes(m.kind)) closedOutside(m.kind, false);
-    else if (m.t === 'open-note' && !isDocked('notes') && dockHandlers.openNote) {
+      if (lastAppData) post({ t: 'appdata', data: lastAppData });
+    } else if (m.t === 'back' && validKind(m.kind)) closedOutside(m.kind, true);
+    else if (m.t === 'gone' && validKind(m.kind)) closedOutside(m.kind, false);
+    else if (m.t === 'call' && callHandlers[m.name]) {
+      // XP, diamantes… de uma janela solta (Tarefas, Flashcards): quem aplica é a principal
+      try {
+        callHandlers[m.name](...(Array.isArray(m.args) ? m.args : []));
+      } catch {
+        /* segue */
+      }
+    } else if (m.t === 'open-note' && !isDocked('notes') && dockHandlers.openNote) {
       dockHandlers.openNote(m.id);
       const d = desk();
       if (d && d.focusMain) d.focusMain();
@@ -144,15 +163,38 @@ if (chan) {
   };
 }
 
+// ponte janela solta → principal: recompensas e afins (App registra o que cada uma faz)
+const callHandlers = {};
+export const registerDockCall = (name, fn) => {
+  callHandlers[name] = fn;
+};
+// dados do App (missões, tarefas, habilidades, decks) para as janelas soltas (Organizador…)
+let lastAppData = null;
+export const shareAppData = (data) => {
+  if (DOCK_KIND) return;
+  lastAppData = data;
+  if (docked.length) post({ t: 'appdata', data });
+};
+
+/** Na janela solta: pede para a principal fazer (ex.: dar o XP de uma tarefa) */
+export const dockCall = (name, ...args) => post({ t: 'call', name, args });
+
 // handlers desta janela (notesPanel.js registra o "abrir nota")
 const dockHandlers = {};
 export const setDockHandler = (name, fn) => {
   dockHandlers[name] = fn;
 };
 
+/** Janela principal: pede para a janela solta fazer algo (ex.: Organizador abrir numa aba) */
+export const sendToDock = (kind, name, ...args) => {
+  post({ t: 'run', kind, name, args });
+  focusDock(kind);
+};
+
 /** Kanban solto: abrir uma nota manda para as Notas (soltas ou de dentro) */
 export const routeOpenNote = (id) => {
-  if (DOCK_KIND !== 'kanban') return false;
+  // (qualquer janela solta que não seja as próprias Notas: Kanban, Quadro, Organizador…)
+  if (!DOCK_KIND || DOCK_KIND === 'notes') return false;
   post({ t: 'open-note', id });
   return true;
 };
@@ -203,3 +245,10 @@ export function startDockWatch() {
   // trocou de perfil: as janelas soltas recarregam com os dados do novo perfil
   onActiveProfileChange(() => post({ t: 'reload' }));
 }
+
+/** Traz a janela principal para frente (app de PC) */
+export const focusMainWindow = () => {
+  const d = desk();
+  if (d && d.focusMain) d.focusMain();
+  else window.focus();
+};

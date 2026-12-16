@@ -24,7 +24,8 @@ import SkillsManager from './atualizacao2_0/SkillsManager.jsx';
 import ModuleTabs, { openModule } from './atualizacao2_0/ModuleTabs.jsx';
 import AppIcon from './shared/AppIcon.jsx';
 import { registerAppActions } from './shared/globalContextMenu.js';
-import { publishAppData, setBridgeActions } from './shared/appBridge.js';
+import { bridgeActions, publishAppData, setBridgeActions } from './shared/appBridge.js';
+import { focusDock, focusMainWindow, onDock, registerDockCall, shareAppData, useDocked } from './shared/dockWindows.js';
 import { raiseWindow } from './shared/windowManager.js';
 import { useHabitReminders } from './modes/organizador/habitReminders.js';
 import { habitFromMission, triggerHabits } from './modes/organizador/habits.js';
@@ -1299,8 +1300,60 @@ const handleSaveMiniEdit = (idx, oldText) => {
   }, [pomodoro.isAlarmRinging, activeProfileId]);
   // Ponte para o Organizador (O): missões, tarefas e habilidades ao vivo
   useEffect(() => {
-    publishAppData({ missions: dailyMissions || [], taskLists: taskState.taskLists || [], decks: (flashcards.decks || []).map((d) => ({ id: d.id, name: d.name, emoji: d.emoji })), skills: (skills || []).map((sk) => ({ id: sk.id, title: sk.title || sk.name, category: sk.category, color: sk.color })) });
+    const appData = { missions: dailyMissions || [], taskLists: taskState.taskLists || [], decks: (flashcards.decks || []).map((d) => ({ id: d.id, name: d.name, emoji: d.emoji })), skills: (skills || []).map((sk) => ({ id: sk.id, title: sk.title || sk.name, category: sk.category, color: sk.color })) };
+    publishAppData(appData);
+    // 🪟 as janelas soltas (Organizador, Tarefas…) recebem os mesmos dados
+    shareAppData(appData);
   }, [dailyMissions, taskState.taskLists, skills, flashcards.decks]);
+  // 🪟 o que as janelas soltas pedem para esta fazer (XP, diamantes, abrir missões…)
+  const dockCallsRef = useRef({});
+  dockCallsRef.current = {
+    bridge: (name, ...args) => bridgeActions[name] && bridgeActions[name](...args),
+    taskXp: (xp, title, _list, ids) => {
+      grantBonusXp(xp, `✅ Tarefa: ${title}`, 'Tarefas');
+      triggerHabits(activeProfileId, 'task', { ...ids, label: `✅ ${title}` });
+      rewardTask(title);
+    },
+    listComplete: (listTitle) => {
+      grantTaskDiamond(listTitle);
+      rewardList(listTitle);
+      sfx.play('grow');
+    },
+    flashReward: (xp, deckName, skill) => {
+      grantBonusXp(xp, `🎴 Flashcards: ${deckName}`, (skill && skill.category) || 'Flashcards');
+      rewardFlashcards(deckName);
+    },
+    flashStudied: (deckName, deckIds) => triggerHabits(activeProfileId, 'flashcards', { deckIds, label: `🎴 ${deckName}` }),
+    // N e P dentro de uma janela solta (Quadro…): abrem aqui, e esta janela vem para frente
+    openNotes: () => {
+      setNotesPanelOpen(true);
+      focusMainWindow();
+    },
+    openPomodoro: () => {
+      pomodoro.setIsOpen(true);
+      focusMainWindow();
+    }
+  };
+  useEffect(() => {
+    ['bridge', 'taskXp', 'listComplete', 'flashReward', 'flashStudied', 'openNotes', 'openPomodoro'].forEach((n) => registerDockCall(n, (...a) => dockCallsRef.current[n](...a)));
+  }, []);
+  // 🪟 Tarefas e Flashcards soltos no desktop: a janela de dentro não abre; vai para a solta
+  const tasksDocked = useDocked('tasks');
+  const flashDocked = useDocked('flash');
+  onDock('tasks', { out: () => taskState.setIsOpen(false), back: () => taskState.setIsOpen(true) });
+  onDock('flash', { out: () => flashcards.setIsOpen(false), back: () => flashcards.setIsOpen(true) });
+  useEffect(() => {
+    if (tasksDocked && taskState.isOpen) {
+      taskState.setIsOpen(false);
+      focusDock('tasks');
+    }
+  }, [tasksDocked, taskState.isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (flashDocked && flashcards.isOpen) {
+      flashcards.setIsOpen(false);
+      focusDock('flash');
+    }
+  }, [flashDocked, flashcards.isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setBridgeActions({
       toggleTask: (taskId, listId) => taskState.toggleTask(taskId, listId),
@@ -5321,8 +5374,8 @@ editingSkill.miniMissions.map((mm, idx) => {
       <PomodoroWidget pomodoro={pomodoro} playSound={playSound} />
       <AlarmClockHost />
       <DictionaryHost />
-      <TaskModal taskState={taskState} playSound={playSound} />
-      <FlashcardsModal fc={flashcards} skills={skills} playSound={playSound} />
+      {!tasksDocked && <TaskModal taskState={taskState} playSound={playSound} />}
+      {!flashDocked && <FlashcardsModal fc={flashcards} skills={skills} playSound={playSound} />}
 {/* ... outros modais do final do App.jsx ... */}
 
       <EditMissionsModal

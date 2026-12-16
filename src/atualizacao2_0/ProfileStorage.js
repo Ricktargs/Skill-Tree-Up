@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useUndoRestore } from './GlobalUndo.js';
 import { isLogKey, keepRecords } from '../shared/logMerge.js';
 
@@ -142,6 +142,26 @@ export function useProfileStoredState(base, profileId, fallback) {
     (k) => k === profileKey(base, current.pid),
     () => setState((s) => ({ pid: s.pid, value: readProfileValue(base, s.pid, fallback) }))
   );
+
+  // 🪟 outra janela do programa (Tarefas, Flashcards… soltos no desktop) salvou:
+  // recarrega daqui também, para esta janela não gravar por cima o que a outra fez
+  const pidRef = useRef(current.pid);
+  pidRef.current = current.pid;
+  useEffect(() => {
+    const onRemote = (key) => {
+      if (key !== profileKey(base, pidRef.current)) return;
+      setState((s) => ({ pid: s.pid, value: readProfileValue(base, s.pid, fallback) }));
+    };
+    const a = (e) => onRemote(e.detail && e.detail.key);
+    const b = (e) => onRemote(e.key);
+    window.addEventListener('orbe-remote-change', a);
+    window.addEventListener('storage', b);
+    return () => {
+      window.removeEventListener('orbe-remote-change', a);
+      window.removeEventListener('storage', b);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fallback é só o valor padrão
+  }, [base]);
 
   return [current.value, setValue];
 }

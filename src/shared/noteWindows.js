@@ -16,6 +16,8 @@ const subscribe = (l) => {
 };
 const snapshot = () => wins;
 export const useNoteWindows = () => useSyncExternalStore(subscribe, snapshot);
+/** As janelas abertas agora (fora do React) */
+export const noteWindowsList = () => wins;
 
 let seq = 0;
 /** Abre a nota numa janela extra (se já estiver aberta numa, traz ela para frente) */

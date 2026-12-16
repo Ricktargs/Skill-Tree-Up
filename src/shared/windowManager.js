@@ -9,6 +9,7 @@
 // No celular/tablet as janelas já ocupam a tela: só o "vir para frente".
 // =========================================================
 import { MOBILE_MQ } from './useFloatingWindow.js';
+import { canDock, dockOut } from './dockWindows.js';
 
 const WINDOW_SEL = '.modal-window, .nt-window, .np-preset-window, .modal-overlay > .modal-content, .est-window';
 // fundos escuros das janelas (clicar neles fecha; em cima de outra janela, traz ela)
@@ -143,10 +144,21 @@ function drag(e, win, mode) {
     }
     applyBox(win, b);
   };
-  const up = () => {
+  let last = null;
+  const track = (ev) => (last = ev);
+  window.addEventListener('pointermove', track);
+  const up = (ev) => {
     document.body.classList.remove('fw-dragging', 'wm-moving', 'wm-resizing');
     window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointermove', track);
     window.removeEventListener('pointerup', up);
+    // 🪟 soltou FORA do programa (Tarefas, Flashcards…): vira uma janela do Windows ali
+    const p = ev && Number.isFinite(ev.clientX) ? ev : last;
+    const kind = win.dataset && win.dataset.dockKind;
+    if (moved && mode === 'move' && kind && canDock() && p && (p.clientX < 0 || p.clientY < 0 || p.clientX > window.innerWidth || p.clientY > window.innerHeight)) {
+      dockOut(kind, { x: p.screenX - (sx - start.left), y: p.screenY - (sy - start.top), width: start.width, height: start.height });
+      return;
+    }
     if (moved) {
       swallowNextClick();
       const nr = win.getBoundingClientRect();

@@ -1337,6 +1337,10 @@ html.is-touch .nr-tags-arrow { display: none; }
 :is(.nr-editor-pane, .nw-win .nw-body) .nr-footer { padding: 8px 0 12px; }
 :is(.nr-editor-pane, .nw-win .nw-body) .nr-page-window { position: absolute !important; inset: 0 !important; width: auto !important; margin: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; background: var(--surface) !important; animation: np-page-in 0.18s ease-out; }
 :is(.nr-editor-pane, .nw-win .nw-body) .nr-page-window > .nr-editor { height: 100%; padding: 0 !important; }
+/* página aberta numa janela extra (Shift) ou na janela do neurônio: rola inteira,
+   igual à nota (antes o texto ficava preso numa caixa e o fim não aparecia) */
+:is(.nr-editor-pane, .nw-win .nw-body) .nr-page-window > .nr-editor { display: block !important; overflow-y: auto !important; overflow-x: hidden; }
+:is(.nr-editor-pane, .nw-win .nw-body) .nr-editor-wrap { overflow: visible !important; height: auto !important; max-height: none !important; }
 .nr-editor-pane { display: flex; flex-direction: column; }
 .nw-win .nw-body { display: flex; flex-direction: column; min-height: 0; }
 

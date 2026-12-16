@@ -9,3 +9,26 @@ html.orbe-dock :is(.np-panel, .kb-root) {
 /* sem as alças de mudar o tamanho (a janela do Windows faz isso) */
 html.orbe-dock :is(.np-panel, .kb-root) :is(.fw-grip, .fw-resize, .np-grip, .kb-grip, [class*='grip']) { display: none !important; }
 .dock-wait { display: grid; place-items: center; height: 100vh; font-size: 28px; opacity: 0.6; }
+/* uma nota solta: a janela extra de nota ocupando a janela inteira */
+html.orbe-dock .nw-win.nw-dock { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; border: 0; border-radius: 0; box-shadow: none; animation: none; }
+html.orbe-dock .nw-dock .nw-head { cursor: default; }
+/* Tarefas e Flashcards soltos: a janela deles ocupa a janela do Windows inteira, sem fundo escuro */
+html.orbe-dock :is(.orbe-dock-tasks, .orbe-dock-flash) .modal-backdrop,
+html.orbe-dock-tasks .modal-backdrop.high-z-backdrop,
+html.orbe-dock-flash .modal-backdrop.high-z-backdrop { padding: 0 !important; background: transparent !important; }
+html.orbe-dock-tasks .modal-window.ck-window,
+html.orbe-dock-flash .modal-window.fc-window {
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100vh !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  left: 0 !important;
+  top: 0 !important;
+}
+/* Quadro e Organizador soltos: sem cantos e sem as alças de tamanho */
+html.orbe-dock :is(.qd-root, .og-root) { border-radius: 0 !important; box-shadow: none !important; border: 0 !important; }
+html.orbe-dock :is(.qd-root, .og-root) :is(.fw-resize, [class*='grip']) { display: none !important; }

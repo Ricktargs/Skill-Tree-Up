@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { tx, getLocale } from '../i18n/index.jsx';
+import { DockToggle } from '../shared/WindowSizes.jsx';
 import './TaskUpdate.css';
 import EmojiTableButton from '../shared/EmojiTableButton.jsx';
 import { parseQuickTask } from './quickParse.js';
@@ -863,11 +864,12 @@ export function TaskModal({ taskState, playSound }) {
   return (
     <>
       <div className="modal-backdrop high-z-backdrop" onClick={close}>
-        <div className="modal-window ck-window ck2 high-z-window" onClick={(e) => e.stopPropagation()} style={{ '--ck2-accent': smart ? 'var(--theme-accent, #38bdf8)' : listColor(currentList) }}>
+        <div className="modal-window ck-window ck2 high-z-window" data-dock-kind="tasks" onClick={(e) => e.stopPropagation()} style={{ '--ck2-accent': smart ? 'var(--theme-accent, #38bdf8)' : listColor(currentList) }}>
           {/* ---------- barra lateral ---------- */}
           <aside className="ck2-side">
             <div className="ck2-brand">
               <h3>{tx('📋 Checklists')}</h3>
+              <DockToggle kind="tasks" />
               <button type="button" className="ck-icon-btn close" onClick={close} title={tx('Fechar (T)')}>
                 ✕
               </button>

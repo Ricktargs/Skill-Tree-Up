@@ -2,6 +2,9 @@
 // ORGANIZADOR (P) — aberto ou fechado, em qualquer modo
 // =========================================================
 import { useSyncExternalStore } from 'react';
+import { DOCK_KIND, focusDock, isDocked, sendToDock, setDockHandler } from './dockWindows.js';
+// 🪟 Organizador solto no desktop (só na janela principal)
+const docked = () => !DOCK_KIND && isDocked('organizador');
 
 let open = false;
 const listeners = new Set();
@@ -9,6 +12,11 @@ const emit = () => listeners.forEach((l) => l());
 
 export const setOrganizadorOpen = (value) => {
   const next = typeof value === 'function' ? value(open) : Boolean(value);
+  // solto: abrir = trazer a janela solta para frente
+  if (next && docked()) {
+    focusDock('organizador');
+    return;
+  }
   if (next === open) return;
   open = next;
   emit();
@@ -23,6 +31,7 @@ export const useOrganizadorOpen = () => useSyncExternalStore(subscribe, isOrgani
 
 /** Abre o Organizador já na aba 📝 Hábitos (botão/tecla H). Aberto nos Hábitos: fecha. */
 export const toggleHabits = () => {
+  if (docked()) return sendToDock('organizador', 'openAt', 'routine');
   let cur = '';
   try {
     cur = localStorage.getItem('og-tab') || '';
@@ -50,6 +59,8 @@ export const takePendingDay = () => {
 
 /** Abre o Organizador na aba pedida (e no dia, se vier). Já aberto na mesma aba e sem dia: fecha. */
 export const openOrganizadorAt = (tab, day = null) => {
+  // solto: a aba (e o dia) vão para a janela solta
+  if (docked()) return sendToDock('organizador', 'openAt', tab, day);
   let cur = '';
   try {
     cur = localStorage.getItem('og-tab') || '';
@@ -69,3 +80,19 @@ export const openOrganizadorAt = (tab, day = null) => {
   }
   setOrganizadorOpen(true);
 };
+
+// pedido da janela principal (Organizador solto): abre aqui na aba/dia
+// (sem o "fecha se já estiver nessa aba": a janela solta fecharia e voltaria para o programa)
+setDockHandler('openAt', (tab, day) => {
+  try {
+    localStorage.setItem('og-tab', tab);
+  } catch {
+    /* sem armazenamento */
+  }
+  window.dispatchEvent(new CustomEvent('og-set-tab', { detail: { tab } }));
+  if (day) {
+    if (open) window.dispatchEvent(new CustomEvent('og-set-day', { detail: { day } }));
+    else pendingDay = day;
+  }
+  setOrganizadorOpen(true);
+});
