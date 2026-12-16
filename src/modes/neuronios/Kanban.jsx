@@ -1727,7 +1727,7 @@ export default function Kanban() {
   useEffect(() => () => relockScope('kb'), []);
   const isMobile = useIsMobile();
   const panelRef = useRef(null);
-  const win = useWindowSizes({ windowKey: 'kb-window', viewKey: 'kb-view', isMobile, panelRef, small: { width: 760, height: 580 } });
+  const win = useWindowSizes({ windowKey: 'kb-window', viewKey: 'kb-view', isMobile, panelRef, small: { width: 760, height: 580 }, dockKind: 'kanban' });
   const { view, winStyle, startWinDrag } = win;
   const changeView = (m) => {
     sfx.play('tick');
@@ -1990,7 +1990,7 @@ export default function Kanban() {
         >
           ⚙
         </button>
-        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" />}
+        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" dockKind="kanban" />}
         <button type="button" className="nr-window-close" onClick={() => setKanbanOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
           ✕
         </button>

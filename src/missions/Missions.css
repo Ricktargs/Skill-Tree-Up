@@ -578,3 +578,8 @@ html[data-ui-dark='false'] .ms-float span { --op: 0.22; }
 .ms-habit-subs li.on button { background: var(--hc); border-color: var(--hc); }
 .ms-habit-subs li.on > span { color: var(--tx3, #94a3b8); }
 .ms-card.ms-habit.is-sub { border-style: dashed; }
+
+/* ícones de traço nos quadradinhos do topo (Histórico, Aviso, Editor) */
+.ms-tile b svg { display: block; margin: 0 auto; }
+.ms-bell.is-muted { color: #f87171; }
+.ms-bell.is-muted b svg { color: #f87171; }

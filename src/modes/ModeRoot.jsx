@@ -6,8 +6,9 @@ import { DialogHost } from '../shared/Dialog.jsx';
 import SafeBoundary from '../shared/SafeBoundary.jsx';
 import { CloudBanner } from '../shared/cloud/CloudPanel.jsx';
 import { useActiveProfileId } from '../shared/activeProfile.js';
-import { useNotesPanelOpen } from '../shared/notesPanel.js';
-import { toggleKanban, useKanbanOpen } from '../shared/kanbanPanel.js';
+import { setNotesPanelOpen, useNotesPanelOpen } from '../shared/notesPanel.js';
+import { onDock, startDockWatch, useDocked } from '../shared/dockWindows.js';
+import { setKanbanOpen, toggleKanban, useKanbanOpen } from '../shared/kanbanPanel.js';
 import { toggleQuadro, useQuadroOpen } from '../shared/quadroPanel.js';
 import { toggleOrganizador, useOrganizadorOpen } from '../shared/organizadorPanel.js';
 import { toggleVideogame, useVideogameOpen } from '../shared/videogamePanel.js';
@@ -42,11 +43,19 @@ const QuadroRefs = lazy(() => import('./quadro/References.jsx'));
 const isTyping = (el) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 
+// 🪟 Notas e Kanban soltos no desktop: ao soltar, a de dentro fecha; ao voltar, abre de novo
+onDock('notes', { out: () => setNotesPanelOpen(false), back: () => setNotesPanelOpen(true) });
+onDock('kanban', { out: () => setKanbanOpen(false), back: () => setKanbanOpen(true) });
+startDockWatch();
+
 export default function ModeRoot() {
   const mode = useMode();
   const profileId = useActiveProfileId();
   const notesOpen = useNotesPanelOpen();
   const kanbanOpen = useKanbanOpen();
+  // 🪟 soltas no desktop: não aparecem aqui dentro
+  const notesDocked = useDocked('notes');
+  const kanbanDocked = useDocked('kanban');
   const quadroOpen = useQuadroOpen();
   const organizadorOpen = useOrganizadorOpen();
   const videogameOpen = useVideogameOpen();
@@ -116,7 +125,7 @@ export default function ModeRoot() {
         </SafeBoundary>
       )}
 
-      {kanbanOpen && (
+      {kanbanOpen && !kanbanDocked && (
         // sem tela de "carregando" (era ela que piscava branca): a janela aparece em seguida
         <SafeBoundary name="O Kanban">
           <Suspense fallback={null}>
@@ -157,7 +166,7 @@ export default function ModeRoot() {
         </SafeBoundary>
       )}
 
-      {notesOpen && (
+      {notesOpen && !notesDocked && (
         <SafeBoundary name="As notas">
           <Suspense fallback={null}>
             <NotesPanel key={profileId} />

@@ -164,7 +164,7 @@ export default function NotesPanel() {
   // A lista de pastas abre e fecha ao lado (lembrada para cada tamanho).
   const isMobile = useIsMobile();
   const panelRef = useRef(null);
-  const win = useWindowSizes({ windowKey: 'nr-notes-window', viewKey: VIEW_KEY, isMobile, panelRef });
+  const win = useWindowSizes({ windowKey: 'nr-notes-window', viewKey: VIEW_KEY, isMobile, panelRef, dockKind: 'notes' });
   const { view, lastWin, winStyle, startWinDrag } = win;
   const changeView = (m) => {
     sfx.play('tick');
@@ -988,7 +988,7 @@ export default function NotesPanel() {
           </button>
         )}
 
-        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia — só a nota (Ctrl+Shift+F)" />}
+        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia — só a nota (Ctrl+Shift+F)" dockKind="notes" />}
         <button type="button" className="nr-window-close" onClick={() => setNotesPanelOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
           ✕
         </button>

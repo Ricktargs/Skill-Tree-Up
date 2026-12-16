@@ -1111,3 +1111,6 @@ html .modal-backdrop.pomo-backdrop {
 /* ícones do app (tinta + aquarela) no lugar de alguns emojis da janela do Pomodoro */
 .pomo-ic-label { display: inline-flex; align-items: center; gap: 0.35em; }
 .pomo-mini-btn .app-ic { flex: none; vertical-align: middle; }
+/* nome do som nos cartões dos timers: ícone de som do app + nome (sem o 🎵) */
+.pomo-sound-name { display: inline; }
+.pomo-sound-name .app-ic { vertical-align: -2px; margin-right: 2px; }

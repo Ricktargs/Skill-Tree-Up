@@ -57,6 +57,7 @@ const notesInside = (notes, rootId, byId) => {
   const m = new Map();
   (notes || []).forEach((n) => {
     if (n.hubOf === rootId) return; // o neurônio da própria pasta não vira cartão
+    if (n.pageOf) return; // página que "virou neurônio": é parte da nota dona, não vira cartão
     const p = placeOf(n, rootId, byId);
     if (p) m.set(n.id, p);
   });
@@ -95,7 +96,8 @@ function reconcile(board, data, byId) {
   const subs = subfoldersOf(rootId, data.folders);
   const inside = notesInside(data.notes, rootId, byId);
   let b = ensureGroups(board);
-  const cards = (b.cards || []).filter((c) => notesById.has(c.noteId));
+  // (cartões de páginas que viraram neurônio saem: elas moram dentro da nota dona)
+  const cards = (b.cards || []).filter((c) => notesById.has(c.noteId) && !notesById.get(c.noteId).pageOf);
   const onBoard = new Set(cards.map((c) => c.noteId));
   const moves = new Map();
   inside.forEach((p, id) => {
@@ -187,11 +189,14 @@ function syncPass(prev, next) {
         touched = true;
       }
     });
-    // cartão de nota que não existe mais
-    if (cards.some((c) => !notesN.has(c.noteId))) {
-      cards = cards.filter((c) => notesN.has(c.noteId));
+    // cartão de nota que não existe mais (ou de página que virou neurônio)
+    if (cards.some((c) => !notesN.has(c.noteId) || notesN.get(c.noteId).pageOf)) {
+      cards = cards.filter((c) => notesN.has(c.noteId) && !notesN.get(c.noteId).pageOf);
       touched = true;
     }
+    cardsN.forEach((_, id) => {
+      if (!notesN.has(id) || notesN.get(id).pageOf) cardsN.delete(id);
+    });
     // cartão novo → nota vai para a pasta
     cardsN.forEach((c, id) => {
       if (!cardsP.has(id) && !inN.has(id) && notesN.has(id)) moves.set(id, subForGroup(board, c.groupId, subs) || rootId);

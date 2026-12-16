@@ -224,7 +224,13 @@ export async function installLsdb({ timeout = 4000 } = {}) {
         }
       }
     }
-    if (chan) chan.onmessage = (e) => store.applyRemote(e.data);
+    if (chan)
+      chan.onmessage = (e) => {
+        store.applyRemote(e.data);
+        // avisa quem guarda cópia na memória (notas, Kanban…) que outra janela mudou esta chave
+        const m = e.data;
+        if (m && (m.t === 's' || m.t === 'r')) window.dispatchEvent(new CustomEvent('orbe-remote-change', { detail: { key: m.k } }));
+      };
 
     // primeira vez (ou o localStorage venceu): grava tudo no IndexedDB
     if (pick.from === 'ls') {

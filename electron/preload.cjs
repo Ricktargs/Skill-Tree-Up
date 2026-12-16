@@ -31,6 +31,17 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
     save: (name, bytes) => ipcRenderer.invoke('orbe:autobackup-save', name, bytes),
     openFolder: () => ipcRenderer.invoke('orbe:autobackup-open')
   },
+  // Notas e Kanban soltos no desktop (janela própria do Windows)
+  dock: {
+    open: (kind, opts) => ipcRenderer.invoke('orbe:dock-open', kind, opts),
+    close: (kind) => ipcRenderer.invoke('orbe:dock-close', kind),
+    focusMain: () => ipcRenderer.invoke('orbe:dock-focus-main'),
+    onClosed: (cb) => {
+      const h = (_e, kind) => cb(kind);
+      ipcRenderer.on('orbe:dock-closed', h);
+      return () => ipcRenderer.removeListener('orbe:dock-closed', h);
+    }
+  },
   // Janelinhas soltas no desktop (Pomodoro, timers, alarmes)
   popout: {
     open: (id, opts) => ipcRenderer.invoke('orbe:popout-open', id, opts),

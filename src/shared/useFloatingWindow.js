@@ -5,6 +5,7 @@
 // No celular/tablet (disabled) não faz nada.
 // =========================================================
 import { useEffect, useRef, useState } from 'react';
+import { DOCK_KIND, canDock, dockOut } from './dockWindows.js';
 
 export const MOBILE_MQ =
   '(max-width: 760px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (min-width: 761px) and (max-width: 1400px) and (min-height: 521px)';
@@ -29,7 +30,7 @@ export function useIsMobile() {
   return m;
 }
 
-export function useFloatingWindow(storageKey, { disabled = false, minW = 380, minH = 320 } = {}) {
+export function useFloatingWindow(storageKey, { disabled = false, minW = 380, minH = 320, onDropOutside = null } = {}) {
   const [win, setWin] = useState(() => read(storageKey));
   useEffect(() => {
     try {
@@ -58,8 +59,10 @@ export function useFloatingWindow(storageKey, { disabled = false, minW = 380, mi
     const base = { left: r.left, top: r.top, width: r.width, height: r.height };
     const sx = e.clientX;
     const sy = e.clientY;
+    let last = null;
     document.body.classList.add('fw-dragging');
     const move = (ev) => {
+      last = ev;
       const dx = ev.clientX - sx;
       const dy = ev.clientY - sy;
       let next;
@@ -72,10 +75,15 @@ export function useFloatingWindow(storageKey, { disabled = false, minW = 380, mi
       }
       setWin(clamp(next));
     };
-    const up = () => {
+    const up = (ev) => {
       document.body.classList.remove('fw-dragging');
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      // 🪟 soltou a barra FORA do programa: vira uma janela do Windows ali
+      const p = ev && Number.isFinite(ev.clientX) ? ev : last;
+      if (mode === 'move' && onDropOutside && p && (p.clientX < 0 || p.clientY < 0 || p.clientX > window.innerWidth || p.clientY > window.innerHeight)) {
+        onDropOutside({ x: p.screenX - (sx - r.left), y: p.screenY - (sy - r.top), width: r.width, height: r.height });
+      }
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -101,17 +109,22 @@ const readView = (key, fallback) => {
   }
 };
 
-export function useWindowSizes({ windowKey, viewKey, isMobile, panelRef, defaultView = 'large', small = { width: 520, height: 700 } }) {
-  const fw = useFloatingWindow(windowKey, { disabled: isMobile });
-  const [view, setView] = useState(() => readView(viewKey, defaultView));
+export function useWindowSizes({ windowKey, viewKey, isMobile, panelRef, defaultView = 'large', small = { width: 520, height: 700 }, dockKind = null }) {
+  // 🪟 dá para arrastar para fora do programa (Notas e Kanban, no app de PC)
+  const dockable = Boolean(dockKind) && !isMobile && canDock();
+  const fw = useFloatingWindow(windowKey, { disabled: isMobile, onDropOutside: dockable ? (at) => dockOut(dockKind, at) : null });
+  // 🪟 esta é a janela solta: ocupa a janela do Windows inteira, sem arrastar
+  const inDock = Boolean(dockKind) && DOCK_KIND === dockKind;
+  const [view, setView] = useState(() => (inDock ? 'large' : readView(viewKey, defaultView)));
   const lastWin = useRef(view === 'full' ? 'large' : view); // para onde a Tela cheia volta
   useEffect(() => {
+    if (inDock) return;
     try {
       localStorage.setItem(viewKey, JSON.stringify(view));
     } catch {
       /* só não lembra */
     }
-  }, [viewKey, view]);
+  }, [viewKey, view, inDock]);
 
   const sizeFor = (m) => {
     const W = window.innerWidth;
@@ -126,6 +139,7 @@ export function useWindowSizes({ windowKey, viewKey, isMobile, panelRef, default
     return { left, top: 16, width: Math.min(1280, W - left - 24), height: H - 16 - 76 };
   };
   const changeView = (m) => {
+    if (inDock) return;
     if (m === 'full') {
       if (view !== 'full') lastWin.current = view;
     } else {
@@ -137,14 +151,18 @@ export function useWindowSizes({ windowKey, viewKey, isMobile, panelRef, default
   };
   // Primeira vez (ou sem tamanho salvo): já abre no tamanho escolhido
   useEffect(() => {
-    if (!isMobile && view !== 'full' && !fw.floating) fw.set(sizeFor(view));
+    if (!inDock && !isMobile && view !== 'full' && !fw.floating) fw.set(sizeFor(view));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
   }, [isMobile]);
 
-  const winStyle = isMobile || view === 'full' ? undefined : fw.style;
+  const winStyle = inDock
+    ? { position: 'fixed', left: 0, top: 0, right: 'auto', bottom: 'auto', width: '100vw', height: '100vh', maxWidth: 'none', margin: 0 }
+    : isMobile || view === 'full'
+      ? undefined
+      : fw.style;
   const startWinDrag = (e, mode) => {
-    if (view === 'full') return;
+    if (view === 'full' || inDock) return;
     fw.start(e, mode, panelRef.current);
   };
-  return { view, changeView, lastWin, winStyle, startWinDrag, fw };
+  return { view, changeView, lastWin, winStyle, startWinDrag, fw, inDock, dockable };
 }

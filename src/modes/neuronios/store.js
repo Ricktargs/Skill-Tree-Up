@@ -209,6 +209,20 @@ const scheduleSave = () => {
   shared.saveTimer = setTimeout(flushSave, 300);
 };
 
+// 🪟 outra janela do programa (Notas ou Kanban soltos no desktop) salvou as
+// notas: recarrega daqui também, para uma janela não apagar o que a outra fez.
+// (Se esta janela tem algo para salvar agora, o dela vale: salva por cima.)
+if (typeof window !== 'undefined') {
+  const onRemote = (key) => {
+    if (!shared.state || !shared.pid || key !== profileKey(STORAGE_KEY, shared.pid)) return;
+    if (shared.saveTimer) return;
+    shared.state = { ...shared.state, data: load(shared.pid) };
+    emit();
+  };
+  window.addEventListener('orbe-remote-change', (e) => onRemote(e.detail && e.detail.key));
+  window.addEventListener('storage', (e) => onRemote(e.key));
+}
+
 // 🔐 cadeado que protege a nota agora (aberto ou não): o dela, o de uma pasta
 // acima dela, o de um quadro do Kanban onde ela é cartão ou o da pasta do quadro
 const lockOwner = (note, data) => {

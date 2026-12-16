@@ -4,7 +4,7 @@ import AppIcon from '../shared/AppIcon.jsx';
 import EmojiPicker from '../shared/EmojiPickerLazy.jsx';
 import './Update_2.css';
 import { ClockTab, useAlarmCount, useAlarmRinging } from './AlarmClock.jsx';
-import { usePomodoro, useDraggable, ALARM_SOUNDS, DEFAULT_TIMER_EMOJI } from './Update_2.js';
+import { usePomodoro, useDraggable, ALARM_SOUNDS, DEFAULT_TIMER_EMOJI, soundLabel } from './Update_2.js';
 import { FloatShell, FloatMenu, setFloatScale } from '../shared/FloatShell.jsx';
 import { canPopout, popOut, usePopped, usePoppedList, usePopoutFeed, themeColors } from '../shared/popouts.js';
 
@@ -266,7 +266,7 @@ function TimerForm({ title, initial, presets, defaultSound, testSound, click, on
           title={tx("Som do alarme deste timer")}
         >
           {SOUND_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>🔊 {tx(opt.label)}</option>
+            <option key={opt.value} value={opt.value}>{soundLabel(opt.label, tx)}</option>
           ))}
         </select>
       </div>
@@ -344,7 +344,7 @@ function TimerCard({ timer, pomodoro, click }) {
         <span className="pomo-card-name" title={timer.title}>{timer.title}</span>
         <span className="pomo-card-time">{ringing ? tx("Acabou!") : formatSeconds(remaining)}</span>
         <span className="pomo-card-meta">
-          {formatSeconds(total)} · {tx(SOUND_OPTIONS.find((o) => o.value === (timer.soundOption || 'clock'))?.label)}
+          {formatSeconds(total)} · <span className="pomo-ic-label pomo-sound-name"><AppIcon name="sound" size={13} /> {soundLabel(SOUND_OPTIONS.find((o) => o.value === (timer.soundOption || 'clock'))?.label, tx)}</span>
         </span>
       </div>
 
@@ -1072,7 +1072,7 @@ export function PomodoroModal({ pomodoro, playSound }) {
                 }}
               >
                 {SOUND_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{tx(opt.label)}</option>
+                  <option key={opt.value} value={opt.value}>{soundLabel(opt.label, tx)}</option>
                 ))}
               </select>
               <button type="button" className="pomo-icon-btn" onClick={() => testSound(soundOption)} title={tx("Testar som")}>

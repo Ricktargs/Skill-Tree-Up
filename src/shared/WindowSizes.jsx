@@ -1,4 +1,5 @@
 import './WindowSizes.css';
+import { DOCK_KIND, canDock, dockBack, dockOut } from './dockWindows.js';
 
 // =========================================================
 // Botões de tamanho da janela: Pequena · Grande · Tela cheia
@@ -24,10 +25,47 @@ const ICONS = {
   )
 };
 
-export default function WindowSizes({ view, onChange, fullLabel = 'Tela cheia (Ctrl+Shift+F)' }) {
+const DOCK_OUT = (
+  <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+    <path d="M9 4H4.5A1.5 1.5 0 0 0 3 5.5v10A1.5 1.5 0 0 0 4.5 17h10a1.5 1.5 0 0 0 1.5-1.5V11M12 3h5v5M17 3l-7 7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const DOCK_IN = (
+  <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+    <path d="M9 4H4.5A1.5 1.5 0 0 0 3 5.5v10A1.5 1.5 0 0 0 4.5 17h10a1.5 1.5 0 0 0 1.5-1.5V11M17 3l-7 7M10 5v5h5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/** dockKind ('notes' | 'kanban'): mostra o botão de soltar no desktop (app de PC) */
+export default function WindowSizes({ view, onChange, fullLabel = 'Tela cheia (Ctrl+Shift+F)', dockKind = null }) {
   const labels = { small: 'Janela pequena', large: 'Janela grande', full: fullLabel };
+  // 🪟 esta janela está solta no desktop: só o botão de voltar
+  if (dockKind && DOCK_KIND === dockKind) {
+    return (
+      <div className="win-sizes" role="group" aria-label="Janela solta">
+        <button type="button" className="win-size win-dock" onClick={dockBack} title="Voltar para dentro do programa" aria-label="Voltar para dentro do programa">
+          {DOCK_IN}
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="win-sizes" role="group" aria-label="Tamanho da janela">
+      {dockKind && canDock() && (
+        <button
+          type="button"
+          className="win-size win-dock"
+          onClick={(e) => {
+            const panel = e.currentTarget.closest('.np-panel, .kb-root');
+            const r = panel ? panel.getBoundingClientRect() : null;
+            dockOut(dockKind, r ? { x: window.screenX + r.left, y: window.screenY + r.top, width: r.width, height: r.height } : {});
+          }}
+          title="Soltar no desktop (ou arraste a barra de cima para fora do programa)"
+          aria-label="Soltar no desktop"
+        >
+          {DOCK_OUT}
+        </button>
+      )}
       {['small', 'large', 'full'].map((m) => (
         <button key={m} type="button" className={`win-size ${view === m ? 'on' : ''}`} onClick={() => onChange(m)} title={labels[m]} aria-label={labels[m]} aria-pressed={view === m}>
           {ICONS[m]}

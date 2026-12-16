@@ -30,3 +30,5 @@ const subscribe = (l) => {
 };
 
 export const useActiveProfileId = () => useSyncExternalStore(subscribe, getActiveProfileId);
+/** Avisa quando o perfil ativo muda (fora do React) */
+export const onActiveProfileChange = subscribe;

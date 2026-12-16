@@ -157,6 +157,7 @@ export function NotesMini() {
 // e a vista (semana ou mês). Ficam guardadas e entram no Ctrl+Z/Y.
 const HB_POS_KEY = 'orbe-hb-pos';
 const HB_VIEW_KEY = 'orbe-hb-view';
+const HB_ALL_KEY = 'orbe-hb-all'; // true = mostra todos os hábitos (botão direito → Expandir +hábitos)
 const readJSON = (k, d) => {
   try {
     const v = JSON.parse(localStorage.getItem(k) || 'null');
@@ -199,6 +200,12 @@ function HabitsCard({ floating = false }) {
   const ref = useRef(null);
   const [pos, setPosRaw] = useState(() => readJSON(HB_POS_KEY, null)); // { x, y } em fração da tela
   const [view, setViewRaw] = useState(() => (readJSON(HB_VIEW_KEY, 'week') === 'month' ? 'month' : 'week'));
+  const [showAll, setShowAllRaw] = useState(() => readJSON(HB_ALL_KEY, false) === true);
+  const setShowAll = (v) => {
+    setShowAllRaw(v);
+    writeJSON(HB_ALL_KEY, v);
+  };
+  const [menu, setMenu] = useState(null); // { x, y } do botão direito
   const [, setTick] = useState(0);
   // desfazer/refazer: relê posição e vista
   useEffect(() => {
@@ -206,6 +213,7 @@ function HabitsCard({ floating = false }) {
       const keys = (e.detail && e.detail.keys) || [];
       if (keys.includes(HB_POS_KEY)) setPosRaw(readJSON(HB_POS_KEY, null));
       if (keys.includes(HB_VIEW_KEY)) setViewRaw(readJSON(HB_VIEW_KEY, 'week') === 'month' ? 'month' : 'week');
+      if (keys.includes(HB_ALL_KEY)) setShowAllRaw(readJSON(HB_ALL_KEY, false) === true);
     };
     const onResize = () => setTick((n) => n + 1);
     window.addEventListener('rpg-undo-restore', on);
@@ -284,7 +292,7 @@ function HabitsCard({ floating = false }) {
       ? Array.from({ length: new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate() }, (_, i) => `${today.slice(0, 8)}${String(i + 1).padStart(2, '0')}`)
       : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(today, weekStart), i));
   const habits = data.habits.filter((h) => !h.parentId);
-  const shown = habits.slice(0, 7);
+  const shown = showAll ? habits : habits.slice(0, 7);
   const placed = Boolean(pos) || floating;
   const style = pos
     ? { position: 'fixed', left: Math.round(pos.x * window.innerWidth), top: Math.round(pos.y * window.innerHeight), translate: 'none' }
@@ -298,6 +306,12 @@ function HabitsCard({ floating = false }) {
       style={style}
       title={tx('Hábitos (H) · arraste para mudar de lugar')}
       onPointerDown={onPointerDown}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        sfx.play('tick');
+        setMenu({ x: Math.min(e.clientX, window.innerWidth - 200), y: Math.min(e.clientY, window.innerHeight - 60) });
+      }}
       onClick={() => {
         if (drag.current && drag.current.justDragged) return;
         sfx.play('tick');
@@ -346,7 +360,45 @@ function HabitsCard({ floating = false }) {
       ) : (
         <span className="dp-empty">{tx('Nenhum hábito ainda. Clique para criar.')}</span>
       )}
+      {menu && (
+        <HabitsMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          label={showAll ? tx('Esconder +hábitos') : tx('Expandir +hábitos')}
+          disabled={!showAll && habits.length <= 7}
+          onPick={() => {
+            sfx.play('tick');
+            setShowAll(!showAll);
+            setMenu(null);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+// menuzinho do botão direito do Hábitos (fica no <body>: o quadradinho tem zoom)
+function HabitsMenu({ x, y, label, disabled, onPick, onClose }) {
+  useEffect(() => {
+    const down = (e) => !e.target.closest('.dp-hb-menu') && onClose();
+    const key = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('keydown', key);
+    window.addEventListener('resize', onClose);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('resize', onClose);
+    };
+  }, [onClose]);
+  return createPortal(
+    <div className="dp-hb-menu" role="menu" style={{ left: x, top: y }} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
+      <button type="button" role="menuitem" disabled={disabled} onClick={onPick} title={disabled ? tx('Todos os hábitos já aparecem') : undefined}>
+        {label}
+      </button>
+    </div>,
+    document.body
   );
 }
 

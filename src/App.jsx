@@ -43,6 +43,7 @@ import ReleaseNotes from './shared/ReleaseNotes.jsx';
 import MobileHub, { useMobile as useMobileLayout } from './shared/MobileHub.jsx';
 import TopLeftCalendar from './shared/TopLeftCalendar.jsx';
 import DiamondIcon from './shared/DiamondIcon.jsx';
+import { useMissionsBadgeMuted } from './shared/missionsBadge.js';
 import { FlashSide, SideArrow, TasksSide, announceSide, useSideExclusive } from './shared/DeskSidePanels.jsx';
 import DeskToolButtons from './shared/DeskToolButtons.jsx';
 import ToolIcon from './shared/ToolIcon.jsx';
@@ -262,6 +263,8 @@ export default function App() {
   const pomodoro = usePomodoro();
   // celular (tela inicial do MobileHub) ou PC/tablet: muda o canto superior esquerdo
   const mobileLayout = useMobileLayout();
+  // 🔔 o sino da janela de Missões pode silenciar o contador vermelho do botão
+  const missionsBadgeMuted = useMissionsBadgeMuted();
   useLanguage(); // re-renderiza o app inteiro quando o idioma muda
   const [customThemes, setCustomThemes] = useCustomThemes();
   const [isLanguageModalOpen, setIsLanguageModalOpen] = useState(false);
@@ -2409,7 +2412,7 @@ if (folderSortOrder === 'a-z') {
     >
       <AppIcon name={pendingMissionsCount > 0 ? 'missions' : 'missionsDone'} />
       {rectLabel('Missões')}
-      {pendingMissionsCount > 0 && (
+      {pendingMissionsCount > 0 && !missionsBadgeMuted && (
         <span className="subtle-mission-badge" title={tx('{n} missão(ões) para concluir!', { n: pendingMissionsCount })}>
           {pendingMissionsCount}
         </span>

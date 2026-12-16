@@ -131,14 +131,54 @@ export function createFromPreset(store, preset) {
     presetId: preset.id,
     order: -Math.round(Date.now() / 1000) // entra no topo da pasta (a mais nova primeiro)
   });
-  // páginas próprias do presset: nascem dentro da nota, com link no fim do texto
-  const pages = (preset.pages || []).map((pg) => fillTokens(pg.title || '', preset, ctx).trim()).filter(Boolean);
-  if (pages.length && store.addPage) {
-    const links = pages.map((title) => `<p>📄 ${pagelinkHtml(store.addPage(note.id, { title }))}</p>`).join('');
-    store.updateNote(note.id, { content: `${note.content || ''}${links}` });
+  // páginas próprias do presset: nascem dentro da nota. O link entra onde está
+  // o marcador {pagina-N} no texto inicial; sem marcador, vai para o fim do texto.
+  const pages = (preset.pages || []).map((pg, i) => ({ n: i + 1, title: fillTokens(pg.title || '', preset, ctx).trim() }));
+  let content = note.content || '';
+  let tail = '';
+  let changed = false;
+  if (store.addPage) {
+    pages.forEach(({ n, title }) => {
+      const mark = new RegExp(`\\{pagina-${n}\\}`, 'gi');
+      if (!title) {
+        // página sem nome: o marcador some
+        if (mark.test(content)) {
+          content = content.replace(mark, '');
+          changed = true;
+        }
+        return;
+      }
+      const link = `📄 ${pagelinkHtml(store.addPage(note.id, { title }))}`;
+      if (mark.test(content)) content = content.replace(mark, link);
+      else tail += `<p>${link}</p>`;
+      changed = true;
+    });
   }
+  // marcadores de páginas que não existem mais
+  if (/\{pagina-\d+\}/i.test(content)) {
+    content = content.replace(/\{pagina-\d+\}/gi, '');
+    changed = true;
+  }
+  if (changed) store.updateNote(note.id, { content: `${content}${tail}` });
   return note;
 }
+
+// Põe um texto (token ou marcador de página) onde está o cursor do texto inicial
+const insertAtCursor = (tk, set) => {
+  const area = document.querySelector('.np-preset-window .np-rt-area');
+  const sel = window.getSelection();
+  if (area && sel && sel.rangeCount && area.contains(sel.anchorNode)) document.execCommand('insertText', false, tk);
+  else if (area) {
+    area.focus();
+    const r = document.createRange();
+    r.selectNodeContents(area);
+    r.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(r);
+    document.execCommand('insertText', false, tk);
+  }
+  if (area) set({ contentHtml: sanitizeHtml(area.innerHTML) });
+};
 
 // Caminho da pasta ("Estudos / Inglês") para as listas de escolha
 export const folderPaths = (folders) => {
@@ -774,7 +814,28 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
                     placeholder="Nome da página (ex.: Tarefas de {dia-semana})"
                     onChange={(e) => set({ pages: (p.pages || []).map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })}
                   />
-                  <button type="button" title="Tirar esta página" onClick={() => set({ pages: (p.pages || []).filter((_, j) => j !== i) })}>
+                  <button
+                    type="button"
+                    className={`np-pf-page-place ${String(p.contentHtml || '').includes(`{pagina-${i + 1}}`) ? 'is-placed' : ''}`}
+                    title={`Põe o marcador {pagina-${i + 1}} onde está o cursor no texto: o link da página entra ali`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => insertAtCursor(`{pagina-${i + 1}}`, set)}
+                  >
+                    {String(p.contentHtml || '').includes(`{pagina-${i + 1}}`) ? '📍 No texto ✓' : '📍 Pôr no texto'}
+                  </button>
+                  <button
+                    type="button"
+                    title="Tirar esta página"
+                    onClick={() =>
+                      // some a página e o marcador dela; os das seguintes andam uma casa
+                      set({
+                        pages: (p.pages || []).filter((_, j) => j !== i),
+                        contentHtml: String(p.contentHtml || '')
+                          .replace(new RegExp(`\\{pagina-${i + 1}\\}`, 'g'), '')
+                          .replace(/\{pagina-(\d+)\}/g, (m, k) => (Number(k) > i + 1 ? `{pagina-${Number(k) - 1}}` : m))
+                      })
+                    }
+                  >
                     ✕
                   </button>
                 </div>
@@ -782,7 +843,7 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
               <button type="button" className="np-pf-page-add" onClick={() => set({ pages: [...(p.pages || []), { title: '' }] })}>
                 ＋ Página com nome próprio
               </button>
-              <small>Cada uma vira uma página dentro da nota, com o link no fim do texto. Dá para usar {'{data}'}, {'{n}'}… no nome.</small>
+              <small>Cada uma vira uma página dentro da nota. Com “📍 Pôr no texto” o link entra onde está o cursor no texto inicial; sem isso, vai para o fim. Dá para usar {'{data}'}, {'{n}'}… no nome.</small>
             </div>
           </div>
 

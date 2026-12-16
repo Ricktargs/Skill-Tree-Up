@@ -360,3 +360,31 @@ html:not(.mh-mobile) #root .app-screen .diamonds-box .diamonds-count { color: va
   font-weight: 700;
   opacity: 0.6;
 }
+
+/* Hábitos: menuzinho do botão direito (Expandir / Esconder +hábitos) */
+.dp-hb-menu {
+  position: fixed;
+  z-index: 9000;
+  min-width: 170px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--theme-modal-bg, #0f172a);
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 45%, transparent);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+}
+.dp-hb-menu button {
+  display: block;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--opt-fg, #e2e8f0);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.dp-hb-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--theme-accent, #38bdf8) 25%, transparent); }
+.dp-hb-menu button:disabled { opacity: 0.45; cursor: default; }

@@ -60,6 +60,9 @@ installTouch()
 // 💎 nos textos vira o desenho do diamante do ORBE-G
 import { installGemText } from './shared/gemText.js'
 installGemText()
+// barra dos modos: some só com janela aberta e visível (sem :has no CSS)
+import { installModalWatch } from './shared/modalWatch.js'
+installModalWatch()
 // 🛡️ avisa se o espaço do navegador acabar (antes as mudanças deixavam de ser salvas em silêncio)
 import { installStorageGuard } from './shared/storageGuard.js'
 installStorageGuard()

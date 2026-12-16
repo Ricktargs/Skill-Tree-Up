@@ -21,6 +21,14 @@ import {
 import OddsEditor, { OddsBar, oddsSummary } from './OddsEditor.jsx';
 import MissionHabits, { HabitLink, useHabitsToday } from './MissionHabits.jsx';
 import './Missions.css';
+import { LINE_ICONS, setMissionsBadgeMuted, useMissionsBadgeMuted } from '../shared/missionsBadge.js';
+
+// ícone de traço (mesmo estilo do sino das Notificações)
+const LineIcon = ({ d }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
 import { gameNow } from '../shared/gameDay.js';
 
 const TAB_KEY = 'orbe-missions-tab';
@@ -329,6 +337,8 @@ export default function MissionsPanel({
   onOpenEditor,
   onOpenHistory
 }) {
+  // 🔔 contador vermelho do botão Missões (tela inicial): ligado ou silenciado
+  const badgeMuted = useMissionsBadgeMuted();
   const [tab, setTab] = useState(() => {
     try {
       const v = localStorage.getItem(TAB_KEY);
@@ -472,11 +482,22 @@ export default function MissionsPanel({
               <small>{tx('ganhos')}</small>
             </div>
             <button type="button" className="ms-tile" onClick={() => (click(), onOpenHistory && onOpenHistory())} title={tx('Ver o histórico das missões')}>
-              <b>📜</b>
+              <b><LineIcon d={LINE_ICONS.history} /></b>
               <small>{tx('Histórico')}</small>
             </button>
+            {/* 🔔 contador vermelho do botão Missões na tela inicial: ligado ou silenciado */}
+            <button
+              type="button"
+              className={`ms-tile ms-bell ${badgeMuted ? 'is-muted' : ''}`}
+              onClick={() => (click(), setMissionsBadgeMuted(!badgeMuted))}
+              title={badgeMuted ? tx('Contador da tela inicial silenciado: clique para mostrar') : tx('Silenciar o contador vermelho da tela inicial')}
+              aria-pressed={badgeMuted}
+            >
+              <b><LineIcon d={badgeMuted ? LINE_ICONS.bellOff : LINE_ICONS.bell} /></b>
+              <small>{badgeMuted ? tx('Silenciado') : tx('Aviso')}</small>
+            </button>
             <button type="button" className="ms-tile" onClick={() => (click(), onOpenEditor && onOpenEditor(tab))} title={tx('Editar missões, marcos e chances')}>
-              <b>✏️</b>
+              <b><LineIcon d={LINE_ICONS.pencil} /></b>
               <small>{tx('Editor')}</small>
             </button>
           </div>

@@ -202,6 +202,7 @@ function createWindow(show = true) {
     win = null;
     // sem a janela principal as janelinhas soltas não têm quem as atualize
     closeAllPopouts();
+    closeAllDocks();
     if (!settings.closeToTray) app.quit();
   });
   return win;
@@ -327,6 +328,82 @@ function openPopout(id, opts = {}) {
   });
   return true;
 }
+
+// ---------- Notas e Kanban soltos no desktop (#dock=notes | #dock=kanban) ----------
+// É o mesmo editor de notas / Kanban da página, numa janela própria do Windows
+// (com barra, muda de tamanho, aparece na barra de tarefas). Os dados vêm do
+// mesmo lugar; a página principal manda as cores do tema pelo BroadcastChannel.
+const docks = new Map(); // 'notes' | 'kanban' -> BrowserWindow
+const DOCK_TITLES = { notes: 'Notas · ORBE-G', kanban: 'Kanban · ORBE-G' };
+function openDock(kind, opts = {}) {
+  if (!DOCK_TITLES[kind]) return false;
+  const old = docks.get(kind);
+  if (old && !old.isDestroyed()) {
+    if (old.isMinimized()) old.restore();
+    old.show();
+    old.focus();
+    return true;
+  }
+  const saved = readPopBounds()[`dock-${kind}`];
+  const num = (v) => (Number.isFinite(v) ? Math.round(v) : undefined);
+  // soltou arrastando: abre onde soltou; senão, onde estava da última vez
+  const at = Number.isFinite(opts.x) ? opts : saved || {};
+  const width = Math.max(420, Math.min(2400, num(at.width) || 1000));
+  const height = Math.max(360, Math.min(1600, num(at.height) || 720));
+  const w = new BrowserWindow({
+    width,
+    height,
+    ...(Number.isFinite(at.x) ? { x: num(at.x), y: num(at.y) } : {}),
+    minWidth: 420,
+    minHeight: 360,
+    show: false,
+    title: DOCK_TITLES[kind],
+    icon: ICON,
+    backgroundColor: '#0b0f1a',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: true
+    }
+  });
+  docks.set(kind, w);
+  w.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: `dock=${kind}` });
+  w.once('ready-to-show', () => w.show());
+  const remember = () => {
+    if (w.isDestroyed() || w.isMinimized() || w.isMaximized()) return;
+    readPopBounds()[`dock-${kind}`] = w.getBounds();
+    savePopBounds();
+  };
+  w.on('moved', remember);
+  w.on('resized', remember);
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  w.webContents.on('will-navigate', (e) => e.preventDefault());
+  w.on('closed', () => {
+    if (docks.get(kind) === w) docks.delete(kind);
+    if (!quitting) tellMain('orbe:dock-closed', kind);
+  });
+  return true;
+}
+function closeAllDocks() {
+  for (const w of docks.values()) if (!w.isDestroyed()) w.close();
+  docks.clear();
+}
+ipcMain.handle('orbe:dock-open', (_e, kind, opts) => openDock(kind, opts && typeof opts === 'object' ? opts : {}));
+ipcMain.handle('orbe:dock-close', (_e, kind) => {
+  const w = docks.get(kind);
+  if (w && !w.isDestroyed()) w.close();
+  return true;
+});
+ipcMain.handle('orbe:dock-focus-main', () => {
+  showWindow();
+  return true;
+});
 ipcMain.handle('orbe:popout-open', (_e, id, opts) => openPopout(id, opts && typeof opts === 'object' ? opts : {}));
 ipcMain.handle('orbe:popout-close', (_e, id) => {
   const w = popouts.get(id);

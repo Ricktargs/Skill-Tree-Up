@@ -7,7 +7,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { tx } from '../i18n/index.jsx';
-import { ALARM_SOUNDS, getAlarmRepeatMs, playWebAudioAlarm, useDraggable } from './Update_2.js';
+import { ALARM_SOUNDS, getAlarmRepeatMs, playWebAudioAlarm, soundLabel, useDraggable } from './Update_2.js';
 import { FloatShell, FloatMenu, setFloatScale } from '../shared/FloatShell.jsx';
 import { canPopout, popOut, popIn, usePopped, usePopoutFeed, themeColors } from '../shared/popouts.js';
 import './AlarmClock.css';
@@ -422,7 +422,7 @@ export function ClockTab({ click }) {
             <select className="alc-sound" value={draft.sound} onChange={(e) => setDraft({ ...draft, sound: e.target.value })}>
               {ALARM_SOUNDS.map((o) => (
                 <option key={o.value} value={o.value}>
-                  🔊 {tx(o.label)}
+                  {soundLabel(o.label, tx)}
                 </option>
               ))}
             </select>

@@ -76,6 +76,8 @@ export const ALARM_SOUNDS = [
   { value: 'windchimes', label: '🎵 Sinos de Vento', repeatMs: 2400 },
   { value: 'tibetan', label: '🎵 Tigela Tibetana', repeatMs: 3200 }
 ];
+// nome do som para mostrar: sem o 🎵/🔊 do começo (a chave de tradução continua a mesma)
+export const soundLabel = (label, t = (x) => x) => String(t(label) || '').replace(/^\s*(?:🎵|🔊)\uFE0F?\s*/u, '');
 
 export const getAlarmRepeatMs = (sound) => ALARM_SOUNDS.find((s) => s.value === sound)?.repeatMs || 1500;
 

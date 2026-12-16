@@ -20,7 +20,7 @@ import { setQuadroOpen, setQuadroKeyHandler } from '../../shared/quadroPanel.js'
 import { ask, askText } from '../../shared/Dialog.jsx';
 import { useNeuronios } from '../neuronios/store.js';
 import { setKanbanOpen } from '../../shared/kanbanPanel.js';
-import { setNotesPanelOpen } from '../../shared/notesPanel.js';
+import { setNotesPanelOpen, toggleNotesPanel } from '../../shared/notesPanel.js';
 import { raiseWindow } from '../../shared/windowManager.js';
 import { addQuadroRef, sendToQuadroRef, showHiddenQuadroRefs, useQuadroRefs } from '../../shared/quadroRefs.js';
 
@@ -49,14 +49,14 @@ const BGS = [
 const TOOLS = [
   ['select', '↖', 'Selecionar (V)', 'v'],
   ['hand', '✋', 'Mover o quadro (H)', 'h'],
-  ['pen', '✎', 'Caneta (P)', 'p'],
+  ['pen', '✎', 'Caneta (C)', 'c'],
   ['marker', '🖍', 'Marcador de texto (M)', 'm'],
   ['lasso', '➰', 'Laço: contorne para escolher (L)', 'l'],
   ['rect', '▭', 'Retângulo (R)', 'r'],
   ['ellipse', '◯', 'Elipse (O)', 'o'],
   ['arrow', '↗', 'Seta (A)', 'a'],
   ['text', 'T', 'Texto (T)', 't'],
-  ['sticky', '▤', 'Notinha (N)', 'n'],
+  ['sticky', '▤', 'Notinha (B)', 'b'],
   ['eraser', '⌫', 'Borracha (E)', 'e']
 ];
 const FONT = "'Segoe UI', system-ui, sans-serif";
@@ -1268,6 +1268,18 @@ export default function QuadroDigital() {
     if (e.key === '+' || e.key === '=') return zoomCenter(1.2);
     if (e.key === '-') return zoomCenter(1 / 1.2);
     if (e.key === '0') return fitAll();
+    // N: abre/fecha as Notas · P: abre/fecha o Pomodoro (a caneta é C, a notinha é B)
+    if (k === 'n') {
+      e.preventDefault();
+      toggleNotesPanel();
+      setTimeout(() => raiseWindow('.np-panel'), 0);
+      return;
+    }
+    if (k === 'p') {
+      e.preventDefault();
+      window.dispatchEvent(new Event('orbe-open-pomodoro'));
+      return;
+    }
     const t = TOOLS.find((x) => x[3] === k);
     if (t) {
       e.preventDefault();

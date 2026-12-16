@@ -1,0 +1,11 @@
+/* 🪟 janela solta das Notas / do Kanban: a janela ocupa tudo, sem cantos e sem sombra */
+html.orbe-dock, html.orbe-dock body { margin: 0; height: 100%; overflow: hidden; background: var(--g-modal, var(--theme-modal-bg, #0f172a)); }
+html.orbe-dock :is(.np-panel, .kb-root) {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  resize: none !important;
+}
+/* sem as alças de mudar o tamanho (a janela do Windows faz isso) */
+html.orbe-dock :is(.np-panel, .kb-root) :is(.fw-grip, .fw-resize, .np-grip, .kb-grip, [class*='grip']) { display: none !important; }
+.dock-wait { display: grid; place-items: center; height: 100vh; font-size: 28px; opacity: 0.6; }
