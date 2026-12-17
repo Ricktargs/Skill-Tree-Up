@@ -7,10 +7,10 @@
 // =========================================================
 const IGNORE = 'input, textarea, select, button, a, [contenteditable="true"], [contenteditable=""]';
 
-export function startLongPressReorder(e, { itemSelector, getKey, onMove, onLift, delay = 1000 }) {
+export function startLongPressReorder(e, { itemSelector, getKey, onMove, onLift, delay = 1000, ignore = IGNORE }) {
   if (e.button !== undefined && e.button !== 0) return;
   const t = e.target;
-  if (!t || t.closest(IGNORE)) return;
+  if (!t || t.closest(ignore)) return;
   const card = t.closest(itemSelector);
   if (!card) return;
 
@@ -80,6 +80,8 @@ export function startLongPressReorder(e, { itemSelector, getKey, onMove, onLift,
     active = true;
     card.classList.add('lp-lifted');
     document.body.classList.add('lp-reordering');
+    // segurou em cima de um campo de texto: ele larga o foco (vai arrastar, não escrever)
+    if (document.activeElement && card.contains(document.activeElement)) document.activeElement.blur();
     const sel = window.getSelection && window.getSelection();
     if (sel) sel.removeAllRanges();
     if (navigator.vibrate) navigator.vibrate(25);

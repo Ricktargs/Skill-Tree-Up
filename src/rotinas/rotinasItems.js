@@ -48,7 +48,27 @@ const findTask = (lists, id) => {
  * { icon, label, sub, done } — done: true/false quando o programa sabe dizer
  * (hábito, tarefa, lista), null quando só você sabe (o Chefe pergunta).
  */
+/**
+ * As ligações da atividade: a principal (o tipo dela) + as extras (item.links).
+ * Cada uma: { id, type, ref, primary? }
+ */
+export const itemLinks = (item) => [
+  ...(item.type && item.type !== 'activity' ? [{ id: '__main', type: item.type, ref: item.ref, primary: true }] : []),
+  ...(Array.isArray(item.links) ? item.links.filter((l) => l && l.type) : [])
+];
+
+/** com o nome e o ícone escolhidos na rotina (a ligação em si não muda) */
 export function itemInfo(item, src) {
+  const base = baseInfo(item, src);
+  const out = { ...base, linkLabel: base.label };
+  if (item.name && String(item.name).trim()) out.label = String(item.name).trim();
+  if (item.emoji) out.icon = item.emoji;
+  // ligações extras: feito quando alguma delas está feita (hábito, tarefa…)
+  if (out.done !== true && Array.isArray(item.links) && item.links.some((l) => baseInfo(l, src).done === true)) out.done = true;
+  return out;
+}
+
+function baseInfo(item, src) {
   const type = ITEM_TYPES[item.type] || ITEM_TYPES.activity;
   const base = { icon: type.icon, label: item.label || type.name, sub: type.name, done: null, missing: false };
   const today = todayKey();

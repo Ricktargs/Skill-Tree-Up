@@ -31,6 +31,8 @@ import { useHabitReminders } from './modes/organizador/habitReminders.js';
 import { summonChefe, useRotinasEngine } from './rotinas/rotinasEngine.js';
 import { setRotinasOpen, useRotinasOpen } from './rotinas/rotinasStore.js';
 import { ChefeOverlay } from './rotinas/ChefeCerebro.jsx';
+import RoutineFloats from './rotinas/RoutineFloat.jsx';
+import HubZoom from './shared/HubZoom.jsx';
 import { openItem as openRotinaItem } from './rotinas/rotinasItems.js';
 const RotinasWindow = lazy(() => import('./rotinas/RotinasWindow.jsx'));
 import { habitFromMission, triggerHabits } from './modes/organizador/habits.js';
@@ -340,6 +342,7 @@ export default function App() {
     grantTaskDiamond,
     grantHabitDiamonds,
     spendDiamonds,
+    penalizeDiamonds,
     setDiamondsTo,
     dailyMissions,
     dailyRefreshesLeft,
@@ -1331,6 +1334,25 @@ const handleSaveMiniEdit = (idx, oldText) => {
       if (sk) setEditingSkill({ ...sk });
     };
     window.addEventListener('orbe-open-skill', onSkill);
+    // ⏱️ atividade de rotina com Pomodoro: "você tem X para finalizar" — um timer na tela
+    // (o mesmo timer da atividade é retomado, não cria outro)
+    const onRtTimer = (e) => {
+      const p = pomoRef.current;
+      const d = (e && e.detail) || {};
+      if (!p || !d.key) return;
+      const secs = Math.max(60, Math.round(d.seconds || 1500));
+      const ex = (p.extraTimers || []).find((t) => t.rotinaKey === d.key);
+      if (ex) {
+        if (ex.endAt == null) {
+          p.updateExtraPomodoro(ex.id, { title: d.title, totalSeconds: secs, initialTotalSeconds: secs, isAlarmRinging: false });
+          p.startExtra(ex.id);
+        }
+        if (!ex.onScreen) p.setExtraOnScreen(ex.id, true);
+        return;
+      }
+      p.addExtraPomodoro({ title: d.title, emoji: d.emoji, seconds: secs, start: true, onScreen: true, meta: { rotinaKey: d.key } });
+    };
+    window.addEventListener('orbe-rotina-timer', onRtTimer);
     // Pomodoro ligado a uma rotina: só abre (o P liga/desliga)
     const onShowPomo = () => pomoRef.current && pomoRef.current.setIsOpen(true);
     window.addEventListener('orbe-show-pomodoro', onShowPomo);
@@ -1341,6 +1363,7 @@ const handleSaveMiniEdit = (idx, oldText) => {
       window.removeEventListener('orbe-open-flash', onFlash);
       window.removeEventListener('orbe-open-skill', onSkill);
       window.removeEventListener('orbe-show-pomodoro', onShowPomo);
+      window.removeEventListener('orbe-rotina-timer', onRtTimer);
     };
   }, []);
   // 🍅 Pomodoro terminou (o alarme começou a tocar): hábitos ligados ao Pomodoro
@@ -1389,13 +1412,18 @@ const handleSaveMiniEdit = (idx, oldText) => {
       if (openRotinaItem(item)) focusMainWindow();
     },
     // "Chamar o Chefe" na janela solta das Rotinas: ele aparece aqui
+    // timer de atividade pedido na janela solta das Rotinas
+    rotinaTimer: (detail) => {
+      window.dispatchEvent(new CustomEvent('orbe-rotina-timer', { detail }));
+      focusMainWindow();
+    },
     summonChefe: () => {
       summonChefe(activeProfileId);
       focusMainWindow();
     }
   };
   useEffect(() => {
-    ['bridge', 'taskXp', 'listComplete', 'flashReward', 'flashStudied', 'openNotes', 'openPomodoro', 'openRotinaItem', 'summonChefe'].forEach((n) => registerDockCall(n, (...a) => dockCallsRef.current[n](...a)));
+    ['bridge', 'taskXp', 'listComplete', 'flashReward', 'flashStudied', 'openNotes', 'openPomodoro', 'openRotinaItem', 'summonChefe', 'rotinaTimer'].forEach((n) => registerDockCall(n, (...a) => dockCallsRef.current[n](...a)));
   }, []);
   // 🪟 Tarefas e Flashcards soltos no desktop: a janela de dentro não abre; vai para a solta
   const tasksDocked = useDocked('tasks');
@@ -1425,6 +1453,7 @@ const handleSaveMiniEdit = (idx, oldText) => {
       openMissions: () => setIsMissionsModalOpen(true),
       grantXp: (xp, title, category) => grantBonusXp(xp, title, category),
       grantDiamonds: (n, label) => grantHabitDiamonds(n, label),
+      takeDiamonds: (n, label) => penalizeDiamonds(n, label),
       getSkills: () => (skills || []).map((sk) => ({ id: sk.id, title: sk.title || sk.name, category: sk.category })),
       openOrganizer: (tab) => {
         try {
@@ -2899,6 +2928,7 @@ if (folderSortOrder === 'a-z') {
         </div>
       </div>
 
+      {!mobileLayout && <HubZoom />}
       <div className="dashboard-container">
         <aside className="character-panel">
           <div className="avatar-wrapper-relative" style={{ position: 'relative', display: 'inline-block' }}>
@@ -5445,6 +5475,7 @@ editingSkill.miniMissions.map((mm, idx) => {
         </Suspense>
       )}
       <ChefeOverlay pid={activeProfileId} playSound={playSound} />
+      {!mobileLayout && <RoutineFloats playSound={playSound} />}
       {!flashDocked && <FlashcardsModal fc={flashcards} skills={skills} playSound={playSound} />}
 {/* ... outros modais do final do App.jsx ... */}
 

@@ -9,13 +9,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { tx } from '../i18n/index.jsx';
 import { answerChefe, chefeDismiss, useChefeQueue } from './rotinasEngine.js';
-import { dayOn, getRotinas, localDay, resumeRun, startNow, statusOf, useRotinas } from './rotinasStore.js';
+import { dayOn, delayLoggedToday, delayNow, runOf, waitingCheckIn, getRotinas, localDay, resumeRun, startNow, statusOf, uniqueDelays, useRotinas } from './rotinasStore.js';
 import { addDaysKey, dayWork } from './rotinasStats.js';
 import { readSources } from './rotinasItems.js';
 import WorkPanel from './WorkPanel.jsx';
 import RtIcon from './RtIcon.jsx';
-import './chefe.css';
 import Emo from '../shared/Emo.jsx';
+import './chefe.css';
+
+const fmtMinutes = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)}min`);
 
 /** O cérebro com o orbe orbitando e as mãos (prancheta e lápis). mood: 'calm' | 'ask' | 'angry' | 'happy' */
 export function ChefeSprite({ size = 96, mood = 'calm', className = '' }) {
@@ -132,7 +134,8 @@ export function ChefeOverlay({ pid, playSound }) {
       if (q.kind !== 'nag') return;
       const rr = rot.data.routines.find((x) => x.id === q.rid);
       const st = rr ? statusOf(rr).status : 'off';
-      if (q.resume ? st !== 'paused' : st !== 'ready') chefeDismiss(q.id);
+      const waiting = rr && st === 'running' && waitingCheckIn(runOf(rr.id));
+      if (q.resume ? st !== 'paused' : st !== 'ready' && !waiting) chefeDismiss(q.id);
     });
   }, [queue, rot]);
   const msg = queue[0] || null;
@@ -300,10 +303,20 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
   }, [answers, log, rid]);
 
   const hard = stats.acts.find((a) => a.n >= 1 && a.diff > 0) || null;
+  // atrasando agora: no horário e ainda sem clicar em Começar (atualiza a cada 30 s)
+  const [tickNow, setTickNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setTickNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const liveLate = data.routines
+    .filter((r) => !r.disabled && r.countDelay !== false && (rid === 'all' || r.id === rid) && (statusOf(r, tickNow).status === 'ready' || waitingCheckIn(runOf(r.id))) && !delayLoggedToday(r.id, allLog))
+    .map((r) => ({ r, min: delayNow(r, tickNow) }))
+    .filter((x) => x.min >= 1);
   // ⏰ atrasos (rotinas com "Contar atraso")
   const delays = useMemo(() => {
     const since = days ? localDay(Date.now() - (days - 1) * 86400000) : '';
-    const list = log.filter((x) => x.type === 'delay' && (rid === 'all' || x.rid === rid) && (!since || x.date >= since));
+    const list = uniqueDelays(log).filter((x) => (rid === 'all' || x.rid === rid) && (!since || x.date >= since));
     const late = list.filter((x) => !x.missed);
     const avg = late.length ? late.reduce((n, x) => n + (x.delayMin || 0), 0) / late.length : 0;
     const max = late.reduce((m, x) => Math.max(m, x.delayMin || 0), 0);
@@ -320,7 +333,7 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
     const rows = [...by.values()].map((o) => ({ ...o, avg: o.n ? o.sum / o.n : 0 })).sort((a, b) => b.avg - a.avg);
     const rowMax = Math.max(1, ...rows.map((o) => o.avg));
     const paid = log.filter((x) => x.type === 'pay' && (rid === 'all' || x.rid === rid)).reduce((n, x) => n + (x.payMin || 0), 0);
-    const owedAll = log.filter((x) => x.type === 'delay' && !x.missed && (rid === 'all' || x.rid === rid)).reduce((n, x) => n + (x.delayMin || 0), 0);
+    const owedAll = uniqueDelays(log).filter((x) => !x.missed && (rid === 'all' || x.rid === rid)).reduce((n, x) => n + (x.delayMin || 0), 0);
     const extraEarned = log.filter((x) => x.type === 'extra' && (rid === 'all' || x.rid === rid)).reduce((n, x) => n + (x.extraMin || 0), 0);
     const extraUsed = log.filter((x) => x.type === 'pay' && x.fromExtra && (rid === 'all' || x.rid === rid)).reduce((n, x) => n + (x.payMin || 0), 0);
     return { list, late, avg, max, missed: list.length - late.length, rows, rowMax, paid, left: Math.max(0, owedAll - paid), extraLeft: Math.max(0, extraEarned - extraUsed) };
@@ -407,9 +420,15 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
             </div>
             )}
 
-            {delays.list.length > 0 && (
+            {(delays.list.length > 0 || liveLate.length > 0 || data.routines.length > 0) && (
               <section className="cs-card">
                 <h4><RtIcon name="alarm" /> {tx('Atrasos')}</h4>
+                <p className="cs-hint">{tx('O atraso conta do horário de início até você clicar em Começar (nas rotinas com “Contar atraso” e sem “Começar sozinha”).')}</p>
+                {liveLate.map(({ r, min }) => (
+                  <div key={r.id} className="cs-live-late">
+                    <Emo value={r.emoji} /> <b>{r.name}</b> {tx('está atrasando agora:')} <em>{fmtMinutes(min)}</em>
+                  </div>
+                ))}
                 <div className="cs-kpis cs-kpis-sm">
                   <div className="cs-kpi">
                     <b>{delays.late.length}</b>

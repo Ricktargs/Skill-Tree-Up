@@ -980,6 +980,15 @@ export function useGameData() {
     return true;
   };
 
+  // ⏱️ rotina não feita: tira os diamantes escolhidos (até zerar, nunca negativo)
+  const penalizeDiamonds = (amount, label) => {
+    const n = Math.min(Math.round(Number(amount) || 0), diamonds);
+    if (n <= 0) return 0;
+    setDiamonds((d) => Math.max(0, d - n));
+    setDiamondLog((prev) => [makeLogEntry(-n, 'penalty', { label }), ...prev]);
+    return n;
+  };
+
   const setDiamondsTo = (value, label = 'Saldo definido manualmente') => {
     const target = Math.max(0, Math.round(Number(value) || 0));
     const delta = target - diamonds;
@@ -1486,6 +1495,7 @@ const trainSkill = (skillId) => {
     grantTaskDiamond,
     grantHabitDiamonds,
     spendDiamonds,
+    penalizeDiamonds,
     setDiamondsTo,
     dailyMissions,
     dailyBonusClaimed,

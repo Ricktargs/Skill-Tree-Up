@@ -23,7 +23,9 @@ import { peekNeuronios } from '../neuronios/store.js';
 import { moodByDay } from '../../atualizacao2_0/moodLog.js';
 import MoodIcon from '../../shared/MoodIcon.jsx';
 import { isFinished, readEstudos } from '../../estudos/estudos.js';
-import { useRotinas } from '../../rotinas/rotinasStore.js';
+import { segmentsOf, useRotinas } from '../../rotinas/rotinasStore.js';
+import RtIcon from '../../rotinas/RtIcon.jsx';
+import Emo from '../../shared/Emo.jsx';
 import WorkPanel from '../../rotinas/WorkPanel.jsx';
 import { ChefeSprite, ChefeStats } from '../../rotinas/ChefeCerebro.jsx';
 
@@ -376,15 +378,39 @@ function Estatisticas() {
   // clicou num número: os gráficos de baixo mostram só ele (clicar de novo volta ao normal)
   const [focusField, setFocusField] = useState(null);
   const [bind, tipEl] = useTip();
-  const life = useMemo(() => lifetime(), [tick]);
+  // ⏱️ filtro por rotina: só o que aconteceu enquanto ela estava rodando
+  const rot = useRotinas();
+  const [rtSel, setRtSel] = useState('all');
+  const rtR = rtSel === 'all' ? null : rot.data.routines.find((x) => x.id === rtSel) || null;
+  const life = useMemo(
+    () => (rtR ? lifetime(undefined, { rid: rtR.id, segs: segmentsOf(rtR.id, rot.log) }) : lifetime()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rotinas mudam junto
+    [tick, rtR, rot]
+  );
   const g = useMemo(() => loadGarden(), [tick]);
   // junta as partes novas (hábitos, Espelho, ideias) aos números de cada dia
+  // (com uma rotina escolhida: o tempo dela e os itens do checklist feitos)
   const days = useMemo(() => {
-    const ex = extraDays();
     const d = { ...life.days };
+    if (rtR) {
+      segmentsOf(rtR.id, rot.log).forEach((sg) => {
+        const k = dayKey(gameNow(sg.from));
+        const o = (d[k] = { ...(d[k] || {}) });
+        o.rtmin = (o.rtmin || 0) + Math.max(0, (sg.to - sg.from) / 60000);
+      });
+      rot.log
+        .filter((a) => a.rid === rtR.id && a.ans === 'sim' && a.itemId)
+        .forEach((a) => {
+          const k = dayKey(gameNow(a.at));
+          const o = (d[k] = { ...(d[k] || {}) });
+          o.rtitems = (o.rtitems || 0) + 1;
+        });
+      return d;
+    }
+    const ex = extraDays();
     Object.entries(ex).forEach(([k, v]) => (d[k] = { ...(d[k] || {}), ...v }));
     return d;
-  }, [life]);
+  }, [life, rtR, rot]);
   const moods = useMemo(() => moodByDay(), [tick]);
   // "Tudo": do primeiro dia com algo registrado até hoje
   const firstKey = Object.keys(days).sort()[0];
@@ -392,7 +418,19 @@ function Estatisticas() {
   const n = period === 'all' ? allN : period;
   const list = lastDays(n);
   const prev = period === 'all' ? [] : lastDays(n, new Date(Date.now() - n * 86400000));
-  const KPIS = [
+  const KPIS = rtR
+    ? [
+        ['rtmin', <RtIcon key="i" name="clock" size={13} />, 'Tempo de rotina', (v) => fmtMin(Math.round(v))],
+        ['rtitems', <RtIcon key="i" name="check" size={13} />, 'Itens do checklist', fmtNum],
+        ['focus', '⏱️', 'Foco', (v) => fmtMin(v)],
+        ['pomos', '🍅', 'Pomodoros', fmtNum],
+        ['tasks', '✅', 'Tarefas', fmtNum],
+        ['levels', '⬆️', 'Níveis', fmtNum],
+        ['flash', '🎴', 'Flashcards', fmtNum],
+        ['xp', '✨', 'XP ganho', fmtNum],
+        ['diamonds', '💎', 'Diamantes', fmtNum]
+      ]
+    : [
     ['focus', '⏱️', 'Foco', (v) => fmtMin(v)],
     ['pomos', '🍅', 'Pomodoros', fmtNum],
     ['tasks', '✅', 'Tarefas', fmtNum],
@@ -445,6 +483,28 @@ function Estatisticas() {
           </button>
         ))}
       </div>
+      {rot.data.routines.length > 0 && (
+        <div className="pg-chips pg-rt-chips" role="tablist" aria-label="Filtrar por rotina">
+          <span className="pg-rt-lbl">Rotina:</span>
+          {[{ id: 'all', name: 'Todas', emoji: null }, ...rot.data.routines].map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              aria-selected={rtSel === x.id}
+              className={`pg-chip ${rtSel === x.id ? 'on' : ''}`}
+              onClick={() => {
+                click();
+                setRtSel(x.id);
+                setFocusField(null);
+              }}
+            >
+              {x.emoji ? <Emo value={x.emoji} /> : null} {x.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {rtR && <p className="pg-rt-note">Mostrando só o que aconteceu enquanto <b>{rtR.name}</b> estava rodando (conta a partir desta versão).</p>}
       {empty && <p className="pg-empty">Os números aparecem conforme você usa: termine Pomodoros, tarefas, níveis e flashcards.</p>}
 
       <div className="pg-kpis">
@@ -475,11 +535,14 @@ function Estatisticas() {
             </div>
           );
         })}
+        {!rtR && (
         <div className="pg-kpi">
           <small>😊 Humor mais comum</small>
           <b>{topMood ? <MoodIcon value={topMood[0]} /> : '—'}</b>
           <span className="pg-delta">{topMood ? `${topMood[1].name || ''} · ${topMood[1].n} ${topMood[1].n === 1 ? 'dia' : 'dias'}` : 'marque no balão do herói'}</span>
         </div>
+        )}
+        {!rtR && (
         <div className="pg-kpi streak">
           <small>🔥 Sequência</small>
           <b>
@@ -487,6 +550,7 @@ function Estatisticas() {
           </b>
           <span className="pg-delta">melhor: {life.best} · {life.activeDays} dias ativos</span>
         </div>
+        )}
       </div>
 
       {focusKpi ? (
@@ -503,14 +567,14 @@ function Estatisticas() {
       ) : (
         <>
           <div className="pg-two">
-            <Bars days={days} list={list} field="focus" title="⏱️ Minutos de foco por dia" unit="min" bind={bind} />
+            {rtR ? <Bars days={days} list={list} field="rtmin" title={`Tempo de ${rtR.name} por dia`} unit="min" bind={bind} /> : <Bars days={days} list={list} field="focus" title="⏱️ Minutos de foco por dia" unit="min" bind={bind} />}
             <Bars days={days} list={list} field="tasks" title="✅ Tarefas por dia" unit="tarefas" bind={bind} />
           </div>
           <Heatmap days={days} bind={bind} />
         </>
       )}
 
-      <RotinasStats />
+      <RotinasStats rid={rtR ? rtR.id : 'all'} />
 
       <div className="pg-two">
         <section className="pg-card">
@@ -558,7 +622,7 @@ function Estatisticas() {
 }
 
 /* ====================== ⏱️ rotinas (as mesmas do Chefe Cérebro) ====================== */
-function RotinasStats() {
+function RotinasStats({ rid = 'all' }) {
   const { data, log } = useRotinas();
   const [chefe, setChefe] = useState(false);
   if (!data.routines.length) return null;
@@ -567,6 +631,7 @@ function RotinasStats() {
       <WorkPanel
         routines={data.routines}
         log={log}
+        rid={rid}
         extra={
           <button type="button" className="pg-chefe-btn" onClick={() => (click(), setChefe(true))} title="Todas as estatísticas do Chefe Cérebro">
             <ChefeSprite size={26} /> Chefe Cérebro

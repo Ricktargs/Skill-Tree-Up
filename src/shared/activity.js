@@ -18,7 +18,7 @@ export const dayKey = (d = gameNow()) => {
 export function readActivity(pid) {
   try {
     const v = JSON.parse(localStorage.getItem(keyOf(pid)) || 'null');
-    if (v && typeof v === 'object') return { days: v.days || {}, totals: v.totals || {}, unlocked: v.unlocked || {}, protected: v.protected || {}, firstDay: v.firstDay || dayKey() };
+    if (v && typeof v === 'object') return { days: v.days || {}, totals: v.totals || {}, unlocked: v.unlocked || {}, protected: v.protected || {}, firstDay: v.firstDay || dayKey(), rt: v.rt || {} };
   } catch {
     /* começa do zero */
   }
@@ -34,6 +34,11 @@ export function writeActivity(a, pid) {
 }
 
 /** Soma no dia de hoje (e no total). Ex.: logActivity({ focus: 25, pomos: 1 }) */
+// ⏱️ quem diz quais rotinas estão rodando (as Rotinas registram isto ao carregar)
+let runningRoutines = () => [];
+export const setRunningRoutinesGetter = (fn) => {
+  runningRoutines = fn;
+};
 export function logActivity(add) {
   const a = readActivity();
   const k = dayKey();
@@ -43,6 +48,21 @@ export function logActivity(add) {
     a.totals[f] = (a.totals[f] || 0) + n;
   });
   a.days[k] = day;
+  // e também na(s) rotina(s) rodando agora (Estatísticas › filtro por rotina)
+  let running = [];
+  try {
+    running = runningRoutines() || [];
+  } catch {
+    running = [];
+  }
+  if (running.length) {
+    a.rt = a.rt || {};
+    running.forEach((rid) => {
+      const rd = (a.rt[rid] = a.rt[rid] || {});
+      const d = (rd[k] = { ...(rd[k] || {}) });
+      Object.entries(add).forEach(([f, n]) => (d[f] = (d[f] || 0) + n));
+    });
+  }
   writeActivity(a);
 }
 
@@ -62,12 +82,24 @@ export function readProfile(pid) {
   }
 }
 /** Junta tudo por dia: { 'aaaa-mm-dd': { focus, pomos, games, lists, tasks, levels, flash, xp } } */
-export function dailyStats(pid) {
+// a hora de verdade do registro (sem o "dia do ORBE-G")
+const realTimeBr = (s) => {
+  const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(String(s || ''));
+  if (!m || m[4] === undefined) return null;
+  return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0)).getTime();
+};
+/**
+ * filter: { rid, segs: [{from, to}] } — só o que aconteceu enquanto a rotina rodava
+ * (foco/Pomodoros anotados na rotina; XP, tarefas, níveis, flashcards e diamantes pela hora)
+ */
+export function dailyStats(pid, filter = null) {
   const a = readActivity(pid);
   const out = {};
-  Object.entries(a.days).forEach(([k, v]) => (out[k] = { ...v }));
+  const inSegs = (t) => filter && t != null && filter.segs.some((s) => t >= s.from && t <= s.to);
+  Object.entries(filter ? (a.rt || {})[filter.rid] || {} : a.days).forEach(([k, v]) => (out[k] = { ...v }));
   const prof = readProfile(pid);
   (prof.xpHistory || []).forEach((e) => {
+    if (filter && !inSegs(realTimeBr(e.date))) return;
     const d = parseBr(e.date);
     if (!d) return;
     const k = dayKey(d);
@@ -84,6 +116,7 @@ export function dailyStats(pid) {
   // 💎 diamantes ganhos e gastos (registro com data ISO)
   (prof.diamondLog || []).forEach((e) => {
     if (!e || !e.at) return;
+    if (filter && !inSegs(new Date(e.at).getTime())) return;
     const k = dayKey(gameNow(e.at));
     const o = (out[k] = out[k] || {});
     const n = Number(e.amount) || 0;
@@ -126,8 +159,8 @@ export function streaks(days, prot = readActivity().protected || {}) {
   return { current: cur, best: Math.max(best, cur), activeDays: real.length };
 }
 /** Totais da vida toda (para as conquistas). */
-export function lifetime(pid) {
-  const days = dailyStats(pid);
+export function lifetime(pid, filter = null) {
+  const days = dailyStats(pid, filter);
   const t = { focus: 0, pomos: 0, games: 0, lists: 0, tasks: 0, levels: 0, flash: 0, xp: 0, diamonds: 0, diamondsSpent: 0 };
   Object.values(days).forEach((o) => Object.keys(t).forEach((f) => (t[f] += o[f] || 0)));
   return { totals: t, days, ...streaks(days) };

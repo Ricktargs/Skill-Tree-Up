@@ -190,3 +190,6 @@
 /* estatísticas dentro da janela das Rotinas */
 .cs-embed { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
 .cs-embed .cs-body { overflow: visible; padding-right: 0; }
+
+.cs-live-late { margin: 0 0 8px; padding: 6px 10px; border-radius: 9px; background: color-mix(in srgb, #ef4444 12%, transparent); font-size: 12.5px; }
+.cs-live-late em { font-style: normal; font-weight: 800; color: #f87171; }

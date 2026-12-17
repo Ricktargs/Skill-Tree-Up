@@ -4,6 +4,7 @@ import AppIcon from '../shared/AppIcon.jsx';
 import EmojiPicker from '../shared/EmojiPickerLazy.jsx';
 import './Update_2.css';
 import { ClockTab, useAlarmCount, useAlarmRinging } from './AlarmClock.jsx';
+import RoutineTimesTab from '../rotinas/RoutineTimes.jsx';
 import { usePomodoro, useDraggable, ALARM_SOUNDS, DEFAULT_TIMER_EMOJI, soundLabel } from './Update_2.js';
 import { FloatShell, FloatMenu, setFloatScale } from '../shared/FloatShell.jsx';
 import { canPopout, popOut, usePopped, usePoppedList, usePopoutFeed, themeColors } from '../shared/popouts.js';
@@ -841,6 +842,16 @@ export function PomodoroModal({ pomodoro, playSound }) {
           <button
             type="button"
             role="tab"
+            aria-selected={modalTab === 'rotina'}
+            className={`pomo-tab ${modalTab === 'rotina' ? 'active' : ''}`}
+            onClick={() => switchTab('rotina')}
+            title={tx('Tempos salvos para usar nas rotinas')}
+          >
+            {tx('Rotina')}
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={modalTab === 'clock'}
             className={`pomo-tab ${modalTab === 'clock' ? 'active' : ''}`}
             onClick={() => switchTab('clock')}
@@ -854,6 +865,8 @@ export function PomodoroModal({ pomodoro, playSound }) {
           <TimersTab pomodoro={pomodoro} click={click} />
         ) : modalTab === 'clock' ? (
           <ClockTab click={click} />
+        ) : modalTab === 'rotina' ? (
+          <RoutineTimesTab click={click} />
         ) : (
           <>
             {/* Criar novo botão de tempo */}

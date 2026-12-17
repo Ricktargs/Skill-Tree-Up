@@ -622,7 +622,8 @@ export function usePomodoro() {
     t.endAt != null ? Math.max(0, Math.ceil((t.endAt - Date.now()) / 1000)) : t.totalSeconds;
 
   // Criar timer extra
-  const addExtraPomodoro = ({ title, emoji, seconds: totalSecs = 25 * 60, sound, start = false, onScreen = false } = {}) => {
+  // meta: campos a mais guardados no timer (ex.: de qual atividade de rotina ele é)
+  const addExtraPomodoro = ({ title, emoji, seconds: totalSecs = 25 * 60, sound, start = false, onScreen = false, meta = null } = {}) => {
     closeContextMenu();
     const secs = Math.max(1, Math.round(totalSecs));
     const usedNames = new Set(extraTimers.map((t) => t.title));
@@ -642,10 +643,12 @@ export function usePomodoro() {
       isAlarmRinging: false,
       soundOption: sound || soundOption,
       onScreen,
-      position: onScreen ? nextExtraPosition(extraTimers.filter((t) => t.onScreen).length) : null
+      position: onScreen ? nextExtraPosition(extraTimers.filter((t) => t.onScreen).length) : null,
+      ...(meta || {})
     };
 
     setExtraTimers((prev) => [...prev, newTimer]);
+    return newTimer.id;
   };
 
   const removeExtraPomodoro = useCallback((id) => {

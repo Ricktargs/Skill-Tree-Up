@@ -159,3 +159,8 @@
 .pg-focus-note { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; font-size: 13px; opacity: 0.9; }
 .pg-focus-note button { padding: 4px 10px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 99px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .pg-focus-note button:hover { border-color: var(--theme-accent, #a78bfa); }
+
+/* ⏱️ filtro por rotina */
+.pg-rt-chips { align-items: center; }
+.pg-rt-lbl { font-size: 12px; font-weight: 800; opacity: 0.7; margin-right: 2px; }
+.pg-rt-note { margin: -4px 0 10px; font-size: 12px; opacity: 0.75; }

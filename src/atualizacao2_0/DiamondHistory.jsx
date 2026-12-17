@@ -7,6 +7,8 @@ import { dailyStats, dayKey as actDayKey, isActiveDay, protectDay, readActivity,
 import { tx, getLocale } from '../i18n/index.jsx';
 import { FloatingEmojis } from '../missions/MissionsPanel.jsx';
 import './DiamondHistory.css';
+import { addFolgaCredits } from '../rotinas/rotinasStore.js';
+import RtIcon from '../rotinas/RtIcon.jsx';
 
 const DP_FLOAT = ['💎', '✨', '🎁', '💠', '⭐', '🪙', '💎', '🌟'];
 
@@ -26,7 +28,8 @@ const SOURCE_META = {
   reward: { icon: '🎁', label: 'Recompensa' },
   streak: { icon: '🛡️', label: 'Sequência' },
   energy: { icon: '⚡', label: 'Energia' },
-  exchange: { icon: '🪙', label: 'Troca de moedas' }
+  exchange: { icon: '🪙', label: 'Troca de moedas' },
+  penalty: { icon: '⏱️', label: 'Rotina não feita' }
 };
 
 // ---------- 🎁 recompensas pessoais (por perfil): você escreve, escolhe o emoji e o preço ----------
@@ -193,11 +196,13 @@ function RewardEditor({ initial, onSave, onCancel, playSound }) {
   const [emoji, setEmoji] = useState(initial ? initial.emoji : '🎁');
   const [name, setName] = useState(initial ? initial.name : '');
   const [cost, setCost] = useState(initial ? initial.cost : 1);
+  // F (folgar): resgatar dá dias de folga extra para as Rotinas
+  const [folga, setFolga] = useState(initial && initial.folga ? initial.folga : 0);
   const click = () => playSound && playSound('click');
   const save = () => {
     const n = name.trim();
     if (!n) return;
-    onSave({ emoji: (emoji || '🎁').trim().slice(0, 4) || '🎁', name: n.slice(0, 60), cost: Math.max(1, Math.min(999, Math.round(Number(cost) || 1))) });
+    onSave({ emoji: (emoji || '🎁').trim().slice(0, 4) || '🎁', name: n.slice(0, 60), cost: Math.max(1, Math.min(999, Math.round(Number(cost) || 1))), folga: Math.max(0, Math.min(30, Math.round(Number(folga) || 0))) });
   };
   return (
     <div className="dp-card dp-editor" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && save()}>
@@ -215,6 +220,28 @@ function RewardEditor({ initial, onSave, onCancel, playSound }) {
               +
             </button>
             <span className="dp-gem-sm">💎</span>
+          </div>
+          <div className="dp-cost-row dp-folga-row">
+            <button
+              type="button"
+              className={`dp-folga-btn ${folga > 0 ? 'on' : ''}`}
+              onClick={() => (click(), setFolga((f) => (f > 0 ? 0 : 1)))}
+              title={tx('Folgar: resgatar dá dias de folga extra para as suas Rotinas (o dia não é cobrado)')}
+            >
+              <b className="dp-folga-badge" aria-hidden="true">F</b> {tx('Folgar')}
+            </button>
+            {folga > 0 && (
+              <>
+                <button type="button" className="dp-step" onClick={() => (click(), setFolga((f) => Math.max(1, f - 1)))} aria-label={tx('Menos')}>
+                  −
+                </button>
+                <input className="dp-input dp-cost" type="number" min="1" max="30" value={folga} onChange={(e) => setFolga(Math.max(1, Math.min(30, Math.round(Number(e.target.value)) || 1)))} aria-label={tx('Dias de folga')} />
+                <button type="button" className="dp-step" onClick={() => (click(), setFolga((f) => Math.min(30, f + 1)))} aria-label={tx('Mais')}>
+                  +
+                </button>
+                <span className="dp-folga-txt">{folga === 1 ? tx('dia de folga') : tx('dias de folga')}</span>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -269,6 +296,11 @@ function RewardCard({ r, diamonds, stats, onBuy, onEdit, onDelete, playSound, dr
       </div>
       <span className="dp-emoji">{r.emoji}</span>
       <b className="dp-reward-name">{r.name}</b>
+      {r.folga > 0 && (
+        <span className="dp-folga-chip" title={tx('Resgatar dá {n} dia(s) de folga extra nas Rotinas', { n: r.folga })}>
+          <b className="dp-folga-badge" aria-hidden="true">F</b> {r.folga === 1 ? tx('1 folga') : tx('{n} folgas', { n: r.folga })}
+        </span>
+      )}
       <span className="dp-price">
         {r.cost} <i>💎</i>
       </span>
@@ -532,7 +564,7 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
               </div>
               {editing !== 'new' && (
                 <button type="button" className="dp-btn primary" onClick={() => (click(), setEditing('new'))}>
-                  ➕ {tx('Nova recompensa')}
+                  <RtIcon name="plus" size={15} /> {tx('Nova recompensa')}
                 </button>
               )}
             </header>
@@ -573,6 +605,8 @@ export function DiamondHistoryModal({ isOpen, onClose, diamondLog = [], diamonds
                     onDelete={() => (click(), put(list.filter((x) => x.id !== r.id)))}
                     onBuy={() => {
                       const ok = onSpend && onSpend(r.cost, `${r.emoji} ${r.name}`, 'reward', { reward: r.name });
+                      // F: as folgas ficam pendentes nas Rotinas (usa escolhendo os dias lá)
+                      if (ok && r.folga > 0) addFolgaCredits(r.folga);
                       playSound && playSound(ok ? 'train' : 'error');
                       return ok;
                     }}

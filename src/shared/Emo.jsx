@@ -22,7 +22,7 @@ export default function Emo({ value, fallback = '' }) {
 export const emoText = (value, fallback = '') => (isIconUrl(value) ? fallback : value || fallback);
 
 /** Botão que mostra o ícone atual e abre o seletor do "Ícone da nota" */
-export function IconPickButton({ value, onChange, className = '', title = 'Escolher ícone', fallback = '☺', playSound = null }) {
+export function IconPickButton({ value, onChange, className = '', title = 'Escolher ícone', fallback = '☺', playSound = null, onReset = null, resetLabel = 'Padrão', children = null }) {
   const [at, setAt] = useState(null);
   return (
     <>
@@ -37,7 +37,7 @@ export function IconPickButton({ value, onChange, className = '', title = 'Escol
           setAt({ x: r.left, y: r.bottom + 6, host: e.currentTarget.closest('.arvore-root') || document.body });
         }}
       >
-        <Emo value={value} fallback={fallback} />
+        {children || <Emo value={value} fallback={fallback} />}
       </button>
       {at && (
         <Suspense fallback={null}>
@@ -56,6 +56,15 @@ export function IconPickButton({ value, onChange, className = '', title = 'Escol
               setAt(null);
             }}
             onClose={() => setAt(null)}
+            onReset={
+              onReset
+                ? () => {
+                    onReset();
+                    setAt(null);
+                  }
+                : undefined
+            }
+            resetLabel={resetLabel}
           />
         </Suspense>
       )}

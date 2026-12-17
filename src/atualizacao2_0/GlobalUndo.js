@@ -34,6 +34,7 @@ const IGNORED = [
   // Rotinas: o timer (rodando/pausada) e a memória do Chefe não são edições
   /^orbe-rotinas-dia/,
   /^orbe-chefe-rt/,
+  /^orbe-rt-floats/,
   // nuvem: horários e controle internos da sincronização (gravados ~1 s depois de
   // cada mudança; antes viravam uma "ação" própria e o Ctrl+Z parecia não fazer nada)
   /^orbe-sync/,

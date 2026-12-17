@@ -4,7 +4,7 @@
 // mês. Hoje conta também o que o programa já sabe (hábito marcado, tarefa
 // concluída, missão feita) e o tempo que está rodando agora.
 // =========================================================
-import { dayOn, itemOn, localDay, runOf, windowOf, workedMs } from './rotinasStore.js';
+import { dayOn, delayNow, waitingCheckIn, itemOn, localDay, runOf, statusOf, uniqueDelays, windowOf, workedMs } from './rotinasStore.js';
 import { itemInfo } from './rotinasItems.js';
 
 const ymd = (d) => localDay(d.getTime());
@@ -33,7 +33,9 @@ export function dayWork(routines, log, dk, { rid = 'all', src = null } = {}) {
       return { id: it.id, label, done, no: Boolean(last && last.ans === 'nao') };
     });
     const doneN = items.filter((i) => i.done).length;
-    const delay = dayLog.filter((a) => a.rid === r.id && a.type === 'delay').reduce((n, a) => n + (a.missed ? 0 : a.delayMin || 0), 0);
+    let delay = uniqueDelays(dayLog).filter((a) => a.rid === r.id).reduce((n, a) => n + (a.missed ? 0 : a.delayMin || 0), 0);
+    // hoje, no horário e sem começar: o atraso de agora (ao vivo)
+    if (dk === today && !delay && r.countDelay !== false && (statusOf(r).status === 'ready' || waitingCheckIn(runOf(r.id)))) delay = delayNow(r);
     const missed = dayLog.some((a) => a.rid === r.id && a.type === 'delay' && a.missed);
     let runMin = dayLog.filter((a) => a.rid === r.id && a.type === 'run').reduce((n, a) => n + (a.workedMin || 0), 0);
     // rodando agora: o tempo de hoje entra na hora

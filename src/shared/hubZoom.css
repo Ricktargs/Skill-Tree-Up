@@ -1,0 +1,33 @@
+/* 🔍 zoom do personagem e das habilidades (Ctrl + rodinha no fundo da tela) */
+.dashboard-container > .character-panel,
+.dashboard-container > .skills-panel {
+  zoom: var(--hub-zoom, 1);
+}
+/* o Hábitos (dentro das habilidades) fica do mesmo tamanho */
+.dashboard-container > .skills-panel > .dp-habits {
+  zoom: calc(1 / var(--hub-zoom, 1));
+}
+.hub-zoom-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px)); /* acima da barra dos modos */
+  translate: -50% 0;
+  z-index: 2147483600;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--theme-accent, #f472b6) 55%, transparent);
+  background: var(--theme-modal-bg, #16121f);
+  color: var(--opt-fg, #f4f4f5);
+  font: inherit;
+  font-size: 13px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  animation: hub-zoom-in 0.15s ease-out;
+}
+.hub-zoom-toast b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.hub-zoom-toast span { opacity: 0.65; font-size: 12px; }
+.hub-zoom-toast:hover { border-color: var(--theme-accent, #f472b6); }
+@keyframes hub-zoom-in { from { opacity: 0; translate: -50% 6px; } }

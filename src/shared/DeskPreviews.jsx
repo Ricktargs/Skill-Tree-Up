@@ -20,10 +20,11 @@ import { isRecurringDueOn, isTaskDone } from '../atualizacao2_0/TaskUpdate.js';
 import { dueToday, habitDone, plannedOn } from '../modes/organizador/habits.js';
 import { sfx } from '../modes/arvore/lib/sound.js';
 import { TOOL_PATHS } from './ToolIcon.jsx';
-import { delayDebt, isToday, openRoutine, setRotinasOpen, statusOf, useRotinas, fmtClock, fmtHours, runOf } from '../rotinas/rotinasStore.js';
+import { delayDebt, waitingCheckIn, isToday, openRoutine, setRotinasOpen, statusOf, useRotinas, fmtClock, fmtHours, runOf } from '../rotinas/rotinasStore.js';
 import './deskPreviews.css';
 import '../rotinas/rotinas.css';
 import Emo from './Emo.jsx';
+import RtIcon from '../rotinas/RtIcon.jsx';
 
 // o Kanban de verdade, reduzido (carrega só quando aparece)
 const KanbanMiniBoards = lazy(() => import('./KanbanMiniBoards.jsx'));
@@ -385,16 +386,37 @@ function HabitsCard({ floating = false }) {
 // Um quadradinho separado, logo embaixo do dos Hábitos: acompanha o lugar e o
 // tamanho dele (inclusive quando ele é arrastado). As rotinas de hoje, em ordem
 // de horário: a que está rodando mostra quanto falta.
+// só um cartão das Rotinas por vez (a tela de Habilidades e o Neurônios montam um cada)
+let rtMiniOwner = null;
+const rtMiniWait = new Set();
 export function RotinasMini() {
   const [place, setPlace] = useState(null);
+  const [me] = useState(() => ({}));
+  const [isOwner, setIsOwner] = useState(false);
   useEffect(() => {
+    const claim = () => {
+      if (!rtMiniOwner) rtMiniOwner = me;
+      setIsOwner(rtMiniOwner === me);
+    };
+    rtMiniWait.add(claim);
+    claim();
+    return () => {
+      rtMiniWait.delete(claim);
+      if (rtMiniOwner === me) {
+        rtMiniOwner = null;
+        rtMiniWait.forEach((fn) => fn());
+      }
+    };
+  }, [me]);
+  useEffect(() => {
+    if (!isOwner) return undefined;
     let last = '';
     let raf = 0;
     // a cada quadro: lê onde o Hábitos está e move o cartão das Rotinas junto,
     // direto no estilo (sem redesenhar) — fica colado nele, sem travar
     const follow = () => {
-      raf = requestAnimationFrame(follow);
-      const hb = document.querySelector('.dp-habits');
+      // o Hábitos que está à vista (no Neurônios o da tela de Habilidades fica escondido)
+      const hb = [...document.querySelectorAll('.dp-habits')].find((e) => e.offsetWidth > 0 && e.getClientRects().length > 0);
       if (!hb || !hb.parentElement) {
         if (last) setPlace(null);
         last = '';
@@ -411,9 +433,11 @@ export function RotinasMini() {
       // tamanho na tela ÷ tamanho real = o zoom/escala que o Hábitos tem
       const scale = hb.offsetWidth ? r.width / hb.offsetWidth : 1;
       const next = { left: r.left, top: r.bottom + 10 * scale, width: hb.offsetWidth, scale: Math.round(scale * 1000) / 1000 };
-      const key = `${Math.round(next.left * 2)}|${Math.round(next.top * 2)}|${next.width}|${next.scale}`;
+      // flutuando (Neurônios): o cartão fica na mesma camada do Hábitos
+      next.floating = hb.classList.contains('is-floating');
+      const key = `${Math.round(next.left * 2)}|${Math.round(next.top * 2)}|${next.width}|${next.scale}|${next.floating}`;
       if (key === last) return;
-      if (!last || !card) {
+      if (!last || !card || !last.endsWith(String(next.floating))) {
         last = key;
         setPlace(next); // primeira vez: monta o cartão
         return;
@@ -424,25 +448,37 @@ export function RotinasMini() {
       card.style.width = `${next.width}px`;
       card.style.scale = String(next.scale);
     };
-    raf = requestAnimationFrame(follow);
+    // a cada quadro (fluido ao arrastar) + de reserva a cada meio segundo
+    // (com a janela escondida/minimizada os quadros param)
+    const loop = () => {
+      follow();
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    follow();
+    const backup = setInterval(follow, 500);
     return () => {
       cancelAnimationFrame(raf);
+      clearInterval(backup);
       const hb = document.querySelector('.dp-habits');
       if (hb) hb.style.marginBottom = '';
     };
-  }, []);
-  if (!place) return null;
+  }, [isOwner]);
+  if (!place || !isOwner) return null;
   // fica na tela do app (pega as cores do tema), fora do lugar dos Hábitos (que tem zoom)
-  return createPortal(<RotinasCard place={place} />, document.querySelector('.app-screen') || document.body);
+  const floatHost = place.floating ? document.querySelector('.tree-page.nr-page') : null;
+  return createPortal(<RotinasCard place={place} />, floatHost || document.querySelector('.app-screen') || document.body);
 }
 
 function RotinasCard({ place }) {
   const { data } = useRotinas();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 5000);
+    // pagando atraso: a cada segundo (senão a contagem pulava de 5 em 5)
+    const paying = data.routines.some((r) => (runOf(r.id) || {}).payAt);
+    const t = setInterval(() => setNow(Date.now()), paying ? 1000 : 5000);
     return () => clearInterval(t);
-  }, []);
+  }, [data]);
   const list = data.routines
     .map((r) => ({ r, st: statusOf(r, now), pay: (runOf(r.id) || {}).payAt || null }))
     .filter(({ r, st, pay }) => !r.disabled && (isToday(r, now) || st.status === 'running' || st.status === 'paused' || pay))
@@ -454,7 +490,15 @@ function RotinasCard({ place }) {
   };
   const label = ({ r, st, pay }) => {
     // ⏳ pagando atraso: aparece aqui enquanto o cronômetro roda
-    if (pay) return `${tx('pagando')} ${fmtClock(now - pay)}`;
+    if (pay) {
+      // o mesmo do timer da tela: quanto falta pagar, descendo
+      const left = Math.max(0, delayDebt(r.id).left * 60000 - (now - pay));
+      return (
+        <span className="dp-rt-pay" title={tx('Pagando atraso · falta {t}', { t: fmtClock(left) })}>
+          <RtIcon name="hourglass" size={11} /> {fmtClock(left)}
+        </span>
+      );
+    }
     if (st.status === 'running') return `${fmtHours(st.end - now)}`;
     if (st.status === 'paused') return tx('pausada');
     if (st.status === 'skipped') return tx('pulada');
@@ -645,7 +689,8 @@ function useNotifGroups({ missionsLeft = 0, taskState, flashDue = 0, espelhoPend
       const icon = <Emo value={r.emoji} fallback="⏱️" />;
       const open = () => openRoutine(r.id);
       if (run.payAt) rtRows.push({ key: `rp${r.id}`, icon, text: tx('{n}: pagando atraso', { n: r.name }), sub: fmtClock(nowT - run.payAt), onClick: open });
-      if (st.status === 'running') rtRows.push({ key: `rr${r.id}`, icon, text: tx('{n} rodando', { n: r.name }), sub: tx('faltam {t}', { t: fmtHours(st.end - nowT) }), onClick: open });
+      if (st.status === 'running' && waitingCheckIn(run)) rtRows.push({ key: `rr${r.id}`, icon, text: tx('{n} já começou', { n: r.name }), sub: tx('esperando você'), late: true, onClick: open });
+      else if (st.status === 'running') rtRows.push({ key: `rr${r.id}`, icon, text: tx('{n} rodando', { n: r.name }), sub: tx('faltam {t}', { t: fmtHours(st.end - nowT) }), onClick: open });
       else if (st.status === 'paused') rtRows.push({ key: `rr${r.id}`, icon, text: tx('{n} pausada', { n: r.name }), sub: tx('até {t}', { t: r.end }), late: true, onClick: open });
       else if (st.status === 'ready') rtRows.push({ key: `rr${r.id}`, icon, text: tx('{n} já começou', { n: r.name }), sub: tx('esperando você'), late: true, onClick: open });
       else if (st.status === 'waiting') rtRows.push({ key: `rr${r.id}`, icon, text: r.name, sub: tx('hoje às {t}', { t: r.start }), onClick: open });

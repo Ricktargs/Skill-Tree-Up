@@ -23,6 +23,12 @@ import {
   itemWhen,
   localDay,
   delayNow,
+  delayLoggedToday,
+  spendFolgaDay,
+  unuseFolgaDay,
+  waitingCheckIn,
+  delayTodayOf,
+  delayBaseOf,
   delayDebt,
   finishRun,
   continueRun,
@@ -50,9 +56,13 @@ import {
   useRotinas,
   workedMs
 } from './rotinasStore.js';
-import { itemInfo, openItem, optionsFor, readSources } from './rotinasItems.js';
+import { itemInfo, itemLinks, openItem, optionsFor, readSources } from './rotinasItems.js';
 import { chefeClearRoutine, summonChefe } from './rotinasEngine.js';
 import { markHabit } from '../modes/organizador/habits.js';
+import DiamondIcon from '../shared/DiamondIcon.jsx';
+import { useRoutineTimes } from './RoutineTimes.jsx';
+import { startLongPressReorder } from '../shared/longPressReorder.js';
+import { setOnScreen, useRoutineFloats } from './RoutineFloat.jsx';
 import { ChefeSprite, ChefeStats } from './ChefeCerebro.jsx';
 import RtIcon from './RtIcon.jsx';
 
@@ -64,7 +74,7 @@ import { DOCK_KIND, dockCall } from '../shared/dockWindows.js';
 import '../modes/arvore/App.css';
 import '../modes/arvore/ui.css';
 import './rotinas.css';
-import Emo, { IconPickButton } from '../shared/Emo.jsx';
+import Emo, { IconPickButton, emoText } from '../shared/Emo.jsx';
 
 const LINK_TYPES = ['skill', 'mission', 'habit', 'list', 'task', 'deck', 'note', 'board', 'pomodoro'];
 const ASK_EVERY = [0.5, 1, 2, 3, 4];
@@ -339,7 +349,10 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
   const run = runOf(r.id);
   const st = statusOf(r, now, run);
   const [calView, setCalView] = useState('week'); // 'week' | 'month'
-  const [itemsView, setItemsView] = useState('day'); // Parte da rotina: 'day' | 'week' | 'month'
+  const [itemsView, setItemsView] = useState('day');
+  const [folgaOpen, setFolgaOpen] = useState(false);
+  const credits = Math.max(0, Math.round(Number(prefs.folgaCredits) || 0)); // folgas resgatadas e ainda não usadas
+  const onScreen = Boolean(useRoutineFloats()[r.id]); // Parte da rotina: 'day' | 'week' | 'month'
   const todayItems = itemsOn(r);
   const [picker, setPicker] = useState(null); // tipo sendo ligado
   const [q, setQ] = useState('');
@@ -361,6 +374,12 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
   const debt = useMemo(() => delayDebt(r.id, log), [r.id, log]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- log muda quando anota/paga
   const bank = useMemo(() => extraBank(r.id, log), [r.id, log]);
+  // no horário e ainda não começou: o atraso está acontecendo agora
+  // o atraso de hoje (ajustado: rotina criada depois do horário conta da criação)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- log muda quando anota
+  const todayDelay = useMemo(() => delayTodayOf(r.id, log), [r.id, log]);
+  const waiting = waitingCheckIn(run); // ligou sozinha e você ainda não clicou em Começar
+  const liveLate = (st.status === 'ready' || waiting) && r.countDelay !== false && !delayLoggedToday(r.id, log) ? delayNow(r, now) : 0;
   const payingMin = run && run.payAt ? Math.floor((now - run.payAt) / 60000) : 0;
 
   const addItem = (item) => {
@@ -435,15 +454,28 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
           <div className="rt-clock">{live ? fmtClock(left) : st.status === 'waiting' ? fmtClock(left) : st.status === 'done' || st.status === 'stopped' ? fmtHours(worked) : '—'}</div>
           <div className="rt-timer-info">
             <b>
-              {tx(STATUS_TEXT[st.status] || '')}
-              {(live || st.status === 'done' || st.status === 'stopped') && r.countDelay !== false && run && run.delayMin > 0 && (
-                <span className="rt-delay-tag">
-                  {fmtHours(run.delayMin * 60000)} {tx('de atraso')}
+              {st.status === 'off' && (r.folgaDates || []).includes(localDay()) ? tx('Folga extra hoje (não cobra nada)') : tx(STATUS_TEXT[st.status] || '')}
+              {(live || st.status === 'done' || st.status === 'stopped') && r.countDelay !== false && todayDelay && todayDelay.delayMin > 0 && (
+                <span
+                  className="rt-delay-tag"
+                  title={tx('Era para começar às {s} · começou às {c}', {
+                    s: new Date(delayBaseOf(r, st)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                    c: new Date(todayDelay.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                  })}
+                >
+                  {fmtHours(todayDelay.delayMin * 60000)} {tx('de atraso')}
                 </span>
               )}
             </b>
             <small>
               {live && `${tx('termina às')} ${r.end}`}
+              {waiting && (
+                <span className="rt-late">
+                  {' '}
+                  · {tx('esperando você começar')}
+                  {r.countDelay !== false && delayNow(r, now) >= 1 ? ` · ${tx('atrasada há')} ${fmtHours(delayNow(r, now) * 60000)}` : ''}
+                </span>
+              )}
               {st.status === 'waiting' && `${tx('começa às')} ${r.start}${r.auto ? ` · ${tx('sozinha')}` : ''}`}
               {(st.status === 'done' || st.status === 'stopped') && tx('tempo rodado hoje')}
               {st.status === 'ready' && `${r.start}–${r.end}`}
@@ -456,6 +488,19 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
           <i style={{ width: `${progress * 100}%` }} />
         </div>
         <div className="rt-timer-btns">
+          <button
+            type="button"
+            className={`rt-btn rt-onscreen ${onScreen ? 'on' : ''}`}
+            onClick={() => (click(), setOnScreen(r.id, !onScreen))}
+            title={onScreen ? tx('Tirar o timer da tela') : tx('Mostrar o timer na tela (igual ao Pomodoro; dá para fixar fora do programa)')}
+          >
+            <RtIcon name="clock" /> {onScreen ? tx('Na tela') : tx('Timer na tela')}
+          </button>
+          {waiting && (
+            <button type="button" className="rt-btn primary rt-checkin" onClick={() => (click(), startNow(r))} title={tx('O timer ligou sozinho no horário; clique quando você começar de verdade (o atraso conta até aqui)')}>
+              <RtIcon name="play" /> {tx('Começar (comecei agora)')}
+            </button>
+          )}
           {(st.status === 'waiting' || st.status === 'ready' || (st.status === 'off' && !badTime && now < st.end)) && (
             <button type="button" className="rt-btn primary" onClick={() => (click(), startNow(r))}>
               <RtIcon name="play" /> {st.status === 'ready' ? tx('Começar') : tx('Começar agora')}
@@ -508,7 +553,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
       </section>
 
       {/* ⏳ banco de atraso */}
-      {r.countDelay !== false && (debt.owed > 0 || bank.earned > 0 || (run && run.payAt)) && (
+      {r.countDelay !== false && (debt.owed > 0 || bank.earned > 0 || (run && run.payAt) || liveLate > 0) && (
         <section className={`rt-debt ${run && run.payAt ? 'is-paying' : ''}`}>
           <span className="rt-debt-icon"><RtIcon name="hourglass" size={20} /></span>
           <span className="rt-debt-text">
@@ -519,6 +564,12 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
             <small>
               {debt.owed > 0 ? tx('atrasou {a} no total · já pagou {p}', { a: fmtHours(debt.owed * 60000), p: fmtHours(debt.paid * 60000) }) : tx('nenhum atraso para pagar')}
               {bank.earned > 0 && <span className="rt-extra"> · <RtIcon name="extra" size={12} /> {tx('hora extra')}: {fmtHours(bank.left * 60000)}</span>}
+              {liveLate > 0 && (
+                <span className="rt-live-late">
+                  {' '}
+                  · {tx('atrasando agora: {t} (entra no devendo quando você clicar em Começar)', { t: fmtHours(liveLate * 60000) })}
+                </span>
+              )}
             </small>
           </span>
           {debt.left > 0 && bank.left > 0 && !(run && run.payAt) && (
@@ -552,6 +603,15 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
       <section className="rt-section">
         <h4>
           {tx('Quando')}
+          <button
+            type="button"
+            className={`rt-folga-btn ${folgaOpen ? 'on' : ''}`}
+            onClick={() => (click(), setFolgaOpen((v) => !v))}
+            title={tx('Folga extra: use as folgas resgatadas nas recompensas dos Diamantes (o dia não é cobrado)')}
+          >
+            <b className="rt-folga-badge" aria-hidden="true">F</b> {tx('Folga extra')}
+            {credits > 0 && <small className="rt-folga-n">{credits}</small>}
+          </button>
           <span className="rt-seg">
             <button type="button" className={calView === 'week' ? 'on' : ''} onClick={() => (click(), setCalView('week'))}>
               {tx('Semana')}
@@ -568,6 +628,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
             </button>
           ))}
         </div>
+        {folgaOpen && <FolgaPick r={r} credits={credits} click={click} />}
         {calView === 'month' && <MonthCal r={r} upd={upd} click={click} />}
         <div className="rt-times">
           <label>
@@ -607,6 +668,15 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
             </span>
           </label>
         </div>
+      </section>
+
+      {/* 💎 diamantes: ganhar ao concluir · perder se não fizer */}
+      <section className="rt-section rt-gems">
+        <h4>
+          <DiamondIcon size={16} animated={false} /> {tx('Diamantes')}
+        </h4>
+        <GemPick label={tx('Ao concluir, ganha')} hint={tx('no horário do fim ou no “Concluir rotina” (uma vez por dia)')} value={r.gemsDone || 0} onChange={(v) => (click(), upd({ gemsDone: v }))} />
+        <GemPick label={tx('Se não fizer, perde')} hint={tx('passou o horário sem clicar em Começar (pular o dia e folga não contam)')} value={r.gemsMiss || 0} onChange={(v) => (click(), upd({ gemsMiss: v }))} danger />
       </section>
 
       {/* 📊 resumo do trabalho hoje (o checklist da rotina) */}
@@ -663,10 +733,34 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
             const ans = todayAnswers.get(it.id) || [];
             const last = ans[ans.length - 1];
             const state = info.done === true || (last && last.ans === 'sim') ? 'yes' : last && last.ans === 'nao' ? 'no' : '';
-            const openable = it.type !== 'activity' && !info.missing;
             const notToday = !itemOn(r, it, localDay());
             return (
-              <div key={it.id} className={`rt-item ${info.missing ? 'is-missing' : ''} ${state ? `is-${state}` : ''} ${notToday ? 'is-not-today' : ''}`}>
+              <div
+                key={it.id}
+                data-item-id={it.id}
+                className={`rt-item ${info.missing ? 'is-missing' : ''} ${state ? `is-${state}` : ''} ${notToday ? 'is-not-today' : ''}`}
+                // segurar 1 s (até em cima do nome) e arrastar: muda a atividade de lugar
+                onPointerDown={(e) =>
+                  startLongPressReorder(e, {
+                    itemSelector: '.rt-items .rt-item',
+                    ignore: 'button, select, a, input[type="time"], .rt-links, .np-emoji-pop',
+                    getKey: (el) => el.getAttribute('data-item-id'),
+                    onLift: () => click(),
+                    onMove: (from, to) => {
+                      if (playSound) playSound('drop');
+                      upd((x) => {
+                        const items = [...x.items];
+                        const i = items.findIndex((y) => y.id === from);
+                        const j = items.findIndex((y) => y.id === to);
+                        if (i < 0 || j < 0) return {};
+                        const [moved] = items.splice(i, 1);
+                        items.splice(j, 0, moved);
+                        return { items };
+                      });
+                    }
+                  })
+                }
+              >
                 <button
                   type="button"
                   className={`rt-check ${state === 'yes' ? 'on' : ''}`}
@@ -688,12 +782,32 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
                 >
                   {state === 'yes' ? <RtIcon name="check" size={14} /> : null}
                 </button>
-                <span className="rt-item-icon">{info.icon ? <Emo value={info.icon} /> : <RtIcon name={it.type} />}</span>
+                {/* ícone: o emoji escolhido (ou o da ligação) */}
+                <IconPickButton
+                  className="rt-item-icon rt-item-icon-btn"
+                  value={info.icon}
+                  title={tx('Trocar o ícone desta atividade')}
+                  playSound={playSound}
+                  onChange={(v) => setItem(it.id, { emoji: v })}
+                  onReset={it.emoji ? () => setItem(it.id, { emoji: null }) : null}
+                  resetLabel={tx('Ícone original')}
+                >
+                  {info.icon ? <Emo value={info.icon} /> : <RtIcon name={it.type} />}
+                </IconPickButton>
                 <span className="rt-item-text">
+                  {/* nome: muda só aqui na rotina (a ligação continua com o nome dela) */}
                   {it.type === 'activity' ? (
                     <input className="rt-item-edit" value={it.label} onChange={(ev) => setItem(it.id, { label: ev.target.value })} aria-label={tx('Atividade')} />
                   ) : (
-                    <b>{info.label}</b>
+                    <input
+                      className="rt-item-edit"
+                      value={it.name != null ? it.name : info.linkLabel}
+                      placeholder={info.linkLabel}
+                      onChange={(ev) => setItem(it.id, { name: ev.target.value })}
+                      onBlur={(ev) => !ev.target.value.trim() && setItem(it.id, { name: null })}
+                      title={tx('Nome nesta rotina (apague para voltar ao nome original)')}
+                      aria-label={tx('Nome da atividade')}
+                    />
                   )}
                   <small>
                     {tx(info.sub)} · <span className="rt-when">{tx(itemWhen(it))}</span>
@@ -703,21 +817,9 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
                 {state === 'yes' && <span className="rt-chip yes"><RtIcon name="check" size={11} /> {tx('feito hoje')}</span>}
                 {state === 'no' && <span className="rt-chip no"><RtIcon name="x" size={11} /> {tx('não hoje')}</span>}
                 <input className="rt-item-time" type="time" value={it.time || ''} onChange={(ev) => setItem(it.id, { time: ev.target.value })} title={tx('Horário (opcional): o Chefe só pergunta depois dele')} />
+                {/* ligações: um quadradinho por ligação (abre · × tira) e o + para ligar mais */}
+                <ItemLinks rid={r.id} it={it} src={src} click={click} onChange={(patch) => setItem(it.id, patch)} />
                 <span className="rt-item-tools">
-                  {openable && (
-                    <button
-                      type="button"
-                      className="rt-icon-btn"
-                      onClick={() => {
-                        click();
-                        if (DOCK_KIND) dockCall('openRotinaItem', it);
-                        else openItem(it); // a Rotinas continua aberta; a outra janela vem na frente
-                      }}
-                      title={tx('Abrir')}
-                    >
-                      <RtIcon name="open" />
-                    </button>
-                  )}
                   <button type="button" className="rt-icon-btn" disabled={idx === 0} onClick={() => moveItem(it.id, -1)} title={tx('Subir')}>
                     <RtIcon name="up" />
                   </button>
@@ -1224,6 +1326,279 @@ function ItemsMonth({ r, upd, click, src }) {
         </span>
         <em>{tx('Clique num dia para colocar ou tirar o item.')}</em>
       </p>
+    </div>
+  );
+}
+
+const LINKABLE = ['skill', 'mission', 'habit', 'list', 'task', 'deck', 'note', 'board', 'pomodoro'];
+
+/** Quadradinhos das ligações de uma atividade (combinar várias; abrir; tirar) */
+const fmtMinLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}min`);
+
+function ItemLinks({ rid, it, src, click, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [pomoMin, setPomoMin] = useState(25); // tempo do Pomodoro ao ligar
+  const savedTimes = useRoutineTimes(); // aba Rotina do Pomodoro
+  const [pomoMenu, setPomoMenu] = useState(null); // { link, left, top }
+  // ⏱️ "você tem X para finalizar": um timer na tela com o nome da atividade
+  const startTimer = (l) => {
+    const info = itemInfo(it, src);
+    const minutes = l.primary ? it.minutes || 25 : l.minutes || 25;
+    const detail = { key: `${rid}:${it.id}:${l.id}`, title: info.label, emoji: emoText(info.icon) || '⏱️', seconds: minutes * 60 };
+    if (DOCK_KIND) dockCall('rotinaTimer', detail);
+    else window.dispatchEvent(new CustomEvent('orbe-rotina-timer', { detail }));
+  };
+  const setLinkMinutes = (l, m) => {
+    const minutes = Math.max(1, Math.min(600, Math.round(Number(m) || 0)));
+    if (l.primary) onChange({ minutes });
+    else onChange({ links: (it.links || []).map((x) => (x.id === l.id ? { ...x, minutes } : x)) });
+  };
+  const [at, setAt] = useState({ left: 0, top: 0 });
+  const [type, setType] = useState('skill');
+  const [q, setQ] = useState('');
+  const links = itemLinks(it);
+  const has = new Set(links.map((l) => `${l.type}|${l.ref}`));
+  const add = (link) => {
+    click();
+    if (has.has(`${link.type}|${link.ref}`)) return;
+    onChange({ links: [...(it.links || []), { id: rtUid('l'), ...link }] });
+    setOpen(false);
+  };
+  const remove = (l) => {
+    click();
+    if (l.primary) {
+      // tirar a ligação principal: vira uma atividade com o mesmo nome
+      const label = itemInfo(it, src).label;
+      onChange({ type: 'activity', ref: null, label, name: null });
+    } else onChange({ links: (it.links || []).filter((x) => x.id !== l.id) });
+  };
+  const opts = type === 'pomodoro' ? [] : optionsFor(type, src).filter((o) => !q.trim() || `${o.label} ${o.sub || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <span
+      className="rt-links"
+      // muitas ligações: a rodinha anda para o lado
+      onWheel={(e) => {
+        const el = e.currentTarget;
+        if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
+      }}
+    >
+      {links.map((l) => {
+        const info = itemInfo({ type: l.type, ref: l.ref }, src);
+        return (
+          <span key={l.id} className={`rt-link ${info.missing ? 'is-missing' : ''}`} title={`${tx(ITEM_TYPES[l.type] ? ITEM_TYPES[l.type].name : '')}: ${info.label}`}>
+            <button
+              type="button"
+              className="rt-link-open"
+              onClick={(e) => {
+                click();
+                // Pomodoro: o menu "você tem X para finalizar"
+                if (l.type === 'pomodoro') {
+                  const b = e.currentTarget.getBoundingClientRect();
+                  setPomoMenu({ link: l, left: Math.max(8, Math.min(window.innerWidth - 248, b.left - 100)), top: Math.min(window.innerHeight - 170, b.bottom + 6) });
+                  return;
+                }
+                if (DOCK_KIND) dockCall('openRotinaItem', { type: l.type, ref: l.ref });
+                else openItem({ type: l.type, ref: l.ref });
+              }}
+            >
+              {info.icon && l.type !== 'pomodoro' ? <Emo value={info.icon} /> : <RtIcon name={l.type} size={13} />}
+              {l.type === 'pomodoro' && <em className="rt-link-min">{fmtMinLabel(l.primary ? it.minutes || 25 : l.minutes || 25)}</em>}
+            </button>
+            <button type="button" className="rt-link-x" onClick={() => remove(l)} title={tx('Tirar esta ligação')} aria-label={tx('Tirar esta ligação')}>
+              <RtIcon name="x" size={9} />
+            </button>
+          </span>
+        );
+      })}
+      {pomoMenu && (() => {
+        const l = pomoMenu.link;
+        const minutes = l.primary ? it.minutes || 25 : l.minutes || 25;
+        return (
+          <>
+            <div className="rt-pop-shield" onClick={() => setPomoMenu(null)} />
+            <div className="rt-link-pop rt-pomo-pop" style={{ position: 'fixed', left: pomoMenu.left, top: pomoMenu.top, right: 'auto', width: 240 }}>
+              <b className="rt-link-pop-title">
+                <RtIcon name="pomodoro" size={13} /> {tx('Pomodoro desta atividade')}
+              </b>
+              <div className="rt-pomo-set">
+                <span>{tx('Você tem')}</span>
+                <input type="number" min="1" max="600" value={minutes} onChange={(ev) => setLinkMinutes(l, ev.target.value)} aria-label={tx('Minutos')} />
+                <span>{tx('min para finalizar')}</span>
+              </div>
+              {savedTimes.length > 0 && (
+                <div className="rt-pomo-saved">
+                  {savedTimes.map((x) => (
+                    <button key={x.id} type="button" className={minutes === x.minutes ? 'on' : ''} onClick={() => (click(), setLinkMinutes(l, x.minutes))} title={x.label}>
+                      {x.label} · {fmtMinLabel(x.minutes)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                className="rt-btn primary"
+                onClick={() => {
+                  click();
+                  startTimer(l);
+                  setPomoMenu(null);
+                }}
+              >
+                <RtIcon name="play" /> {tx('Iniciar ({t})', { t: fmtMinLabel(minutes) })}
+              </button>
+              <button
+                type="button"
+                className="rt-btn"
+                onClick={() => {
+                  click();
+                  setPomoMenu(null);
+                  if (DOCK_KIND) dockCall('openRotinaItem', { type: 'pomodoro', ref: null });
+                  else openItem({ type: 'pomodoro', ref: null });
+                }}
+              >
+                {tx('Abrir o Pomodoro')}
+              </button>
+            </div>
+          </>
+        );
+      })()}
+      <span className="rt-link-add-wrap">
+        <button type="button" className={`rt-link rt-link-add ${open ? 'on' : ''}`} onClick={(e) => {
+            click();
+            setQ('');
+            // a janelinha abre solta na tela (a fileira de ligações rola e cortaria ela)
+            const b = e.currentTarget.getBoundingClientRect();
+            setAt({ left: Math.max(8, Math.min(window.innerWidth - 258, b.right - 250)), top: Math.min(window.innerHeight - 330, b.bottom + 6) });
+            setOpen((v) => !v);
+          }} title={tx('Ligar a uma habilidade, missão, hábito, tarefa…')}>
+          <RtIcon name="plus" size={13} />
+        </button>
+        {open && (
+          <>
+            <div className="rt-pop-shield" onClick={() => setOpen(false)} />
+            <div className="rt-link-pop" style={{ position: 'fixed', left: at.left, top: at.top, right: 'auto' }}>
+              <div className="rt-link-pop-types">
+                {LINKABLE.map((t) => (
+                  <button key={t} type="button" className={type === t ? 'on' : ''} onClick={() => (click(), setType(t), setQ(''))} title={tx(ITEM_TYPES[t].name)}>
+                    <RtIcon name={t} size={13} />
+                  </button>
+                ))}
+              </div>
+              <b className="rt-link-pop-title">{tx(ITEM_TYPES[type].name)}</b>
+              {type !== 'pomodoro' && <input autoFocus value={q} onChange={(ev) => setQ(ev.target.value)} placeholder={tx('Buscar…')} />}
+              {type === 'pomodoro' && (
+                <div className="rt-pomo-set">
+                  <span>{tx('Você terá')}</span>
+                  <input type="number" min="1" max="600" value={pomoMin} onChange={(ev) => setPomoMin(ev.target.value)} aria-label={tx('Minutos')} />
+                  <span>{tx('min para finalizar')}</span>
+                  <button type="button" className="rt-btn primary" onClick={() => add({ type: 'pomodoro', ref: null, minutes: Math.max(1, Math.min(600, Math.round(Number(pomoMin) || 25))) })}>
+                    {tx('Ligar')}
+                  </button>
+                </div>
+              )}
+              {type === 'pomodoro' && savedTimes.length > 0 && (
+                <div className="rt-pomo-saved">
+                  {savedTimes.map((x) => (
+                    <button key={x.id} type="button" className={Number(pomoMin) === x.minutes ? 'on' : ''} onClick={() => (click(), setPomoMin(x.minutes))} title={x.label}>
+                      {x.label} · {fmtMinLabel(x.minutes)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="rt-link-pop-list">
+                {opts.length === 0 && type !== 'pomodoro' && <small className="rt-muted">{tx('Nada para ligar aqui ainda.')}</small>}
+                {opts.slice(0, 40).map((o) => {
+                  const already = has.has(`${o.asType || type}|${o.asType ? undefined : o.ref}`);
+                  return (
+                    <button key={o.ref} type="button" disabled={already} onClick={() => add(o.asType ? { type: o.asType, ref: null } : { type, ref: type === 'pomodoro' ? null : o.ref })}>
+                      <span>{o.icon ? <Emo value={o.icon} /> : <RtIcon name={o.asType || type} size={12} />}</span>
+                      <em>{o.label}</em>
+                      {already && <small>{tx('ligado')}</small>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+      </span>
+    </span>
+  );
+}
+
+/** escolher quantos diamantes (0, 1, 2, 5 ou outro valor) */
+function GemPick({ label, hint, value, onChange, danger = false }) {
+  const opts = [0, 1, 2, 5];
+  const [custom, setCustom] = useState(!opts.includes(value));
+  return (
+    <div className={`rt-gem-row ${danger ? 'is-danger' : ''}`}>
+      <span className="rt-gem-lbl">
+        <b>{label}</b>
+        <small>{hint}</small>
+      </span>
+      <span className="rt-gem-opts">
+        {opts.map((v) => (
+          <button key={v} type="button" className={!custom && value === v ? 'on' : ''} onClick={() => (setCustom(false), onChange(v))}>
+            {v === 0 ? tx('nada') : v}
+          </button>
+        ))}
+        <button type="button" className={custom ? 'on' : ''} onClick={() => setCustom(true)}>
+          {tx('Escolher')}
+        </button>
+        {custom && (
+          <input
+            type="number"
+            min={0}
+            max={100}
+            autoFocus
+            value={value}
+            aria-label={label}
+            onChange={(e) => onChange(Math.max(0, Math.min(100, Math.round(Number(e.target.value)) || 0)))}
+          />
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** 🏖️ Folga extra: escolher em quais dias da rotina usar as folgas resgatadas */
+function FolgaPick({ r, credits, click }) {
+  const today = localDay();
+  // os próximos 21 dias em que a rotina acontece (ou que já viraram folga extra)
+  const days = [];
+  for (let i = 0; i < 28 && days.length < 14; i += 1) {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    const dk = localDay(d.getTime());
+    const extra = (r.folgaDates || []).includes(dk);
+    if (extra || dayOn(r, dk)) days.push({ dk, d, extra });
+  }
+  return (
+    <div className="rt-folga-pick">
+      <p>
+        {credits > 0
+          ? tx('Você tem {n} folga(s) para usar. Escolha o(s) dia(s): a rotina não acontece e não cobra nada.', { n: credits })
+          : tx('Nenhuma folga pendente. Ganhe resgatando uma recompensa com “F Folgar” nos Diamantes.')}
+      </p>
+      <div className="rt-folga-days">
+        {days.map(({ dk, d, extra }) => (
+          <button
+            key={dk}
+            type="button"
+            className={extra ? 'on' : ''}
+            disabled={!extra && credits <= 0}
+            onClick={() => {
+              click();
+              if (extra) unuseFolgaDay(r, dk);
+              else spendFolgaDay(r, dk);
+            }}
+            title={extra ? tx('Folga extra (clique para desfazer e a folga volta)') : tx('Usar uma folga neste dia')}
+          >
+            <small>{dk === today ? tx('hoje') : tx(WD[d.getDay()])}</small>
+            <b>{d.getDate()}</b>
+            {extra && <em className="rt-folga-badge">F</em>}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -15,6 +15,7 @@
 import { useSyncExternalStore } from 'react';
 import { getActiveProfileId, onActiveProfileChange } from '../shared/activeProfile.js';
 import { DOCK_KIND, focusDock, isDocked } from '../shared/dockWindows.js';
+import { setRunningRoutinesGetter } from '../shared/activity.js';
 
 export const RT_KEY = 'orbe-rotinas-v1';
 export const RT_DAY_KEY = 'orbe-rotinas-dia-v1';
@@ -228,7 +229,7 @@ export function statusOf(r, now = Date.now(), run = runOf(r.id)) {
 
 /** tempo trabalhado hoje (ms): do começo até agora, sem as pausas */
 export const workedMs = (run, now = Date.now(), end = Infinity) => {
-  if (!run || !run.startedAt) return 0;
+  if (!run || !run.startedAt || waitingCheckIn(run)) return 0;
   const stopAt = Math.min(now, end, run.endedAt || Infinity);
   const pausedNow = run.status === 'paused' && run.pausedAt ? Math.max(0, stopAt - run.pausedAt) : 0;
   return Math.max(0, stopAt - run.startedAt - (run.pausedMs || 0) - pausedNow);
@@ -236,24 +237,56 @@ export const workedMs = (run, now = Date.now(), end = Infinity) => {
 
 // ---------- atraso ----------
 /** minutos de atraso agora (no horário e ainda não começou); 0 se não está atrasada */
+/** quando a rotina foi criada (as antigas: pela hora guardada no próprio id) */
+export const createdAtOf = (r) => {
+  if (!r) return 0;
+  if (r.createdAt) return r.createdAt;
+  const t = parseInt(String(r.id || '').slice(1, -4), 36);
+  return Number.isFinite(t) && t > 1.5e12 && t <= Date.now() ? t : 0;
+};
+/** de quando conta o atraso: o horário de início — ou a hora em que a rotina foi criada, se foi depois */
+export const delayBaseOf = (r, w) => Math.max(w.start, createdAtOf(r) || 0);
 export const delayNow = (r, now = Date.now()) => {
   const w = windowOf(r, now);
   if (!w || !isToday(r, now) || now < w.start || now >= w.end) return 0;
   const run = runOf(r.id);
-  if (run && run.startedAt) return 0;
-  return Math.floor((now - w.start) / 60000);
+  if (run && run.startedAt && !waitingCheckIn(run)) return 0;
+  return Math.max(0, Math.floor((now - delayBaseOf(r, w)) / 60000));
 };
 const DELAY_TOLERANCE_MIN = 1; // 1 minuto de folga
 
 // ---------- ações do timer ----------
 /** auto: começou sozinha no horário (aí não é atraso seu) */
+/**
+ * Começou sozinha no horário, mas você ainda não clicou em Começar: o timer
+ * corre, só que o atraso continua contando e o seu tempo de rotina ainda não.
+ */
+export const waitingCheckIn = (run) => Boolean(run && run.autoStarted && !run.checkedIn && (run.status === 'running' || run.status === 'paused'));
 export const startNow = (r, { auto = false } = {}) => {
   const run = runOf(r.id);
+  // ligou sozinha no horário: o timer corre, mas espera você clicar em Começar
+  if (auto) {
+    setRun(r.id, { status: 'running', autoStarted: true, checkedIn: false, startedAt: Date.now(), segFrom: null, pausedAt: null, endedAt: null, pausedMs: 0, delayMin: 0 });
+    return;
+  }
+  // clicou em Começar numa rotina que já tinha ligado sozinha: agora começou de verdade
+  if (waitingCheckIn(run)) {
+    const late = r.countDelay !== false ? delayNow(r) : 0;
+    const today = localDay();
+    const already = ensure().log.some((a) => a.type === 'delay' && !a.missed && a.rid === r.id && a.date === today);
+    if (late >= DELAY_TOLERANCE_MIN && !already) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: late });
+    setRun(r.id, { status: 'running', checkedIn: true, startedAt: Date.now(), segFrom: Date.now(), pausedAt: null, pausedMs: 0, delayMin: late >= DELAY_TOLERANCE_MIN ? late : 0 });
+    return;
+  }
   // começou depois do horário (à mão): anota o atraso para o Chefe Cérebro
   const late = !auto && r.countDelay !== false && !(run && run.startedAt) ? delayNow(r) : 0;
-  if (late >= DELAY_TOLERANCE_MIN) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: late });
+  // um atraso por dia: recomeçar no mesmo dia não anota de novo
+  const today = localDay();
+  const already = ensure().log.some((a) => a.type === 'delay' && !a.missed && a.rid === r.id && a.date === today);
+  if (late >= DELAY_TOLERANCE_MIN && !already) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: late });
   setRun(r.id, {
     status: 'running',
+    segFrom: run && run.status === 'running' && run.segFrom ? run.segFrom : Date.now(),
     startedAt: (run && run.startedAt) || Date.now(),
     pausedAt: null,
     endedAt: null,
@@ -261,14 +294,38 @@ export const startNow = (r, { auto = false } = {}) => {
     delayMin: run && run.startedAt ? run.delayMin || 0 : late >= DELAY_TOLERANCE_MIN ? late : 0
   });
 };
-export const pauseRun = (r) => setRun(r.id, { status: 'paused', pausedAt: Date.now() });
+// ---------- períodos em que a rotina rodou (para filtrar as Estatísticas) ----------
+// cada trecho rodando vira { type: 'seg', rid, from, to } (pausar fecha um trecho)
+export const closeSeg = (r, run, at = Date.now()) => {
+  if (!run || !run.segFrom || at <= run.segFrom) return;
+  logAnswer({ type: 'seg', rid: r.id, rname: r.name, label: r.name, from: run.segFrom, to: at });
+};
+/** os trechos de uma rotina (com o que está rodando agora) */
+export const segmentsOf = (rid, log = ensure().log, now = Date.now()) => {
+  const segs = log.filter((a) => a.type === 'seg' && a.rid === rid).map((a) => ({ from: a.from, to: a.to }));
+  const run = runOf(rid);
+  if (run && run.status === 'running' && run.segFrom) segs.push({ from: run.segFrom, to: now });
+  return segs;
+};
+/** quais rotinas estão rodando agora */
+export const runningRoutineIds = () => {
+  const c = ensure();
+  return c.data.routines.filter((r) => (runOf(r.id) || {}).status === 'running').map((r) => r.id);
+};
+
+export const pauseRun = (r) => {
+  const run = runOf(r.id) || {};
+  closeSeg(r, run);
+  setRun(r.id, { status: 'paused', pausedAt: Date.now(), segFrom: null });
+};
 export const resumeRun = (r) => {
   const run = runOf(r.id) || {};
   const extra = run.pausedAt ? Date.now() - run.pausedAt : 0;
-  setRun(r.id, { status: 'running', pausedAt: null, pausedMs: (run.pausedMs || 0) + extra });
+  setRun(r.id, { status: 'running', pausedAt: null, pausedMs: (run.pausedMs || 0) + extra, segFrom: Date.now() });
 };
 export const stopRun = (r) => {
   const run = runOf(r.id) || {};
+  if (run.status === 'running') closeSeg(r, run);
   const extra = run.status === 'paused' && run.pausedAt ? Date.now() - run.pausedAt : 0;
   const next = { status: 'stopped', endedAt: Date.now(), pausedAt: null, pausedMs: (run.pausedMs || 0) + extra };
   setRun(r.id, next);
@@ -286,7 +343,8 @@ export const finishRun = (r) => {
   const run = runOf(r.id) || {};
   const now = Date.now();
   const extra = run.status === 'paused' && run.pausedAt ? now - run.pausedAt : 0;
-  const next = { status: 'done', endedAt: now, pausedAt: null, pausedMs: (run.pausedMs || 0) + extra };
+  const next = { status: 'done', endedAt: now, pausedAt: null, pausedMs: (run.pausedMs || 0) + extra, segFrom: null };
+  if (run.status === 'running') closeSeg(r, run, now);
   const ids = [logRun(r, { ...run, ...next })];
   // ➕ concluiu antes da hora: o que faltava vira hora extra
   const w = windowOf(r, now);
@@ -305,7 +363,7 @@ export const continueRun = (r) => {
     .map((a) => a.id);
   removeLog([...(run.finishLogIds || []), ...usedAfter]);
   const gap = run.endedAt ? Date.now() - run.endedAt : 0;
-  setRun(r.id, { status: 'running', endedAt: null, finishLogIds: null, pausedMs: (run.pausedMs || 0) + gap });
+  setRun(r.id, { status: 'running', endedAt: null, finishLogIds: null, pausedMs: (run.pausedMs || 0) + gap, segFrom: Date.now() });
 };
 /** ➕ hora extra: ganha ao concluir antes da hora; dá para usar para pagar atraso */
 export const extraBank = (rid, log = ensure().log) => {
@@ -332,13 +390,45 @@ export const onRoutineFinished = (fn) => {
 export const routineFinished = (r) => finishListeners.forEach((fn) => fn(r));
 
 // ---------- ⏳ banco de atraso: o que você deve e o que já pagou ----------
+/**
+ * Os atrasos de verdade: no máximo UM por rotina por dia (o do primeiro começo).
+ * Antes, parar → reativar → começar de novo anotava o atraso outra vez e o
+ * "devendo" dobrava; os repetidos que já estavam salvos ficam de fora aqui.
+ */
+/** o atraso de hoje já foi anotado? (só conta uma vez por dia) */
+export const delayLoggedToday = (rid, log = ensure().log) => {
+  const today = localDay();
+  return log.some((a) => a.type === 'delay' && !a.missed && a.rid === rid && a.date === today);
+};
+export const uniqueDelays = (log) => {
+  const seen = new Set();
+  const routines = ensure().data.routines;
+  return log
+    .filter((a) => {
+      if (a.type !== 'delay') return false;
+      const k = `${a.rid}|${a.date}|${a.missed ? 'm' : 'd'}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map((a) => {
+      // criada no mesmo dia, depois do horário: o atraso conta da criação (não do início)
+      const created = createdAtOf(routines.find((x) => x.id === a.rid));
+      if (a.missed || !created || !a.at || localDay(created) !== a.date) return a;
+      const fair = Math.max(0, Math.floor((a.at - created) / 60000));
+      return fair < (a.delayMin || 0) ? { ...a, delayMin: fair } : a;
+    });
+};
+/** o atraso de hoje de uma rotina (já ajustado), ou null */
+export const delayTodayOf = (rid, log = ensure().log) => uniqueDelays(log).find((a) => a.rid === rid && !a.missed && a.date === localDay()) || null;
 export const delayDebt = (rid, log = ensure().log) => {
   let owed = 0;
   let paid = 0;
+  uniqueDelays(log).forEach((a) => {
+    if (a.rid === rid && !a.missed) owed += a.delayMin || 0;
+  });
   log.forEach((a) => {
-    if (a.rid !== rid) return;
-    if (a.type === 'delay' && !a.missed) owed += a.delayMin || 0;
-    if (a.type === 'pay') paid += a.payMin || 0;
+    if (a.rid === rid && a.type === 'pay') paid += a.payMin || 0;
   });
   return { owed, paid, left: Math.max(0, owed - paid) };
 };
@@ -346,7 +436,8 @@ export const startPay = (r) => setRun(r.id, { payAt: Date.now() });
 export const stopPay = (r) => {
   const run = runOf(r.id) || {};
   if (!run.payAt) return;
-  const min = Math.floor((Date.now() - run.payAt) / 60000);
+  // conta os segundos também (antes só minutos inteiros: 1min50s virava 1min)
+  const min = Math.round(((Date.now() - run.payAt) / 60000) * 100) / 100;
   setRun(r.id, { payAt: null });
   const left = delayDebt(r.id).left;
   const pay = Math.min(left, min);
@@ -460,7 +551,7 @@ export const TEMPLATES = [
   { name: 'Treino', emoji: '🏋️', color: '#22c55e', days: [1, 3, 5], start: '06:30', end: '07:30' },
   { name: 'Noite', emoji: '🌙', color: '#ec4899', days: [0, 1, 2, 3, 4, 5, 6], start: '22:00', end: '23:00' }
 ];
-export const newRoutine = (base = {}) => normRoutine({ id: rtUid('r'), name: 'Nova rotina', createdOn: localDay(), ...base });
+export const newRoutine = (base = {}) => normRoutine({ id: rtUid('r'), name: 'Nova rotina', createdOn: localDay(), createdAt: Date.now(), ...base });
 
 /** ⏱️ as rotinas de um dia (para o Organizador, calendários…): { r, start, end } em minutos */
 export const routinesOn = (routines, dk) =>
@@ -478,4 +569,36 @@ export const openRotinasSheet = (mode = 'week') => {
 export const openRoutine = (id) => {
   setRotinasOpen(true, id);
   window.dispatchEvent(new CustomEvent('orbe-rotina-focus', { detail: { id } }));
+};
+
+// foco e Pomodoros anotam também a rotina que estava rodando
+setRunningRoutinesGetter(() => runningRoutineIds());
+
+// ---------- 🏖️ folga extra (resgatada nas recompensas dos Diamantes) ----------
+// fica pendente; ao usar num dia da rotina, aquele dia vira folga (sem cobrar nada)
+export const folgaCredits = () => Math.max(0, Math.round(Number(ensure().data.prefs.folgaCredits) || 0));
+export const addFolgaCredits = (n) => {
+  const add = Math.max(0, Math.round(Number(n) || 0));
+  if (!add) return;
+  updateRotinas((d) => ({ ...d, prefs: { ...d.prefs, folgaCredits: Math.max(0, Math.round(Number(d.prefs.folgaCredits) || 0)) + add } }));
+};
+/** usa uma folga num dia da rotina (hoje ou depois). true = usou */
+export const spendFolgaDay = (r, dk) => {
+  if (folgaCredits() <= 0 || dk < localDay() || !dayOn(r, dk)) return false;
+  updateRotinas((d) => ({
+    ...d,
+    prefs: { ...d.prefs, folgaCredits: Math.max(0, folgaCredits() - 1) },
+    routines: d.routines.map((x) => (x.id === r.id ? { ...x, offDates: [...(x.offDates || []), dk].sort(), folgaDates: [...(x.folgaDates || []), dk].sort() } : x))
+  }));
+  return true;
+};
+/** desfaz a folga extra de um dia (a folga volta a ficar pendente) */
+export const unuseFolgaDay = (r, dk) => {
+  if (!(r.folgaDates || []).includes(dk) || dk < localDay()) return false;
+  updateRotinas((d) => ({
+    ...d,
+    prefs: { ...d.prefs, folgaCredits: folgaCredits() + 1 },
+    routines: d.routines.map((x) => (x.id === r.id ? { ...x, offDates: (x.offDates || []).filter((y) => y !== dk), folgaDates: (x.folgaDates || []).filter((y) => y !== dk) } : x))
+  }));
+  return true;
 };

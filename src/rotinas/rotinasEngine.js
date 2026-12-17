@@ -10,10 +10,11 @@
 // =========================================================
 import { useEffect, useSyncExternalStore } from 'react';
 import { markHabit } from '../modes/organizador/habits.js';
-import { itemsOn, answeredToday, fmtHours, getRotinas, hmToMin, logAnswer, logRun, onRoutineFinished, routineFinished, runOf, setRun, startNow, statusOf, workedMs } from './rotinasStore.js';
+import { closeSeg, delayLoggedToday, localDay, waitingCheckIn, itemsOn, answeredToday, fmtHours, getRotinas, hmToMin, logAnswer, logRun, onRoutineFinished, routineFinished, runOf, setRun, startNow, statusOf, workedMs } from './rotinasStore.js';
 import { triggerHabits } from '../modes/organizador/habits.js';
 import { itemInfo, readSources } from './rotinasItems.js';
 import { emoText } from '../shared/Emo.jsx';
+import { bridgeActions } from '../shared/appBridge.js';
 
 // ---------- fila de falas do Chefe ----------
 // { id, kind: 'say' | 'ask' | 'nag', text, rid, item?, ttl? }
@@ -167,6 +168,22 @@ export function summonChefe(pid) {
   else chefeSay({ kind: 'say', rid: null, text: 'Você ainda não tem rotinas. Crie uma no Início e eu cuido da supervisão.' });
 }
 
+/** 💎 não fez a rotina no dia: tira os diamantes escolhidos (uma vez por dia; pular/folga não conta) */
+function routineMissed(r, st) {
+  const n = Math.round(Number(r.gemsMiss) || 0);
+  const day = localDay(st.start);
+  if (n <= 0 || rtOf(r.id).penaltyOn === day || !bridgeActions.takeDiamonds) return;
+  setRt(r.id, { penaltyOn: day });
+  const lost = bridgeActions.takeDiamonds(n, `Rotina não feita: ${r.name}`);
+  const got = typeof lost === 'number' ? lost : n;
+  chefeSay({
+    kind: 'say',
+    rid: r.id,
+    text: got > 0 ? `${r.name} passou sem ser feita hoje. Perdeu ${got} diamante(s) — amanhã a gente recupera!` : `${r.name} passou sem ser feita hoje (não tinha diamantes para perder). Amanhã a gente recupera!`,
+    emoji: r.emoji
+  });
+}
+
 /** Liga o motor (uma vez, na janela principal) */
 export function useRotinasEngine(pid, playSound) {
   useEffect(() => {
@@ -189,13 +206,20 @@ export function useRotinasEngine(pid, playSound) {
             notify(`${emoText(r.emoji) ? `${emoText(r.emoji)} ` : ''}${r.name}`, 'A rotina começou agora. O timer já está rodando.');
             if (playSound) playSound('train');
           }
-          if (supervise) chefeSay({ kind: 'say', rid: r.id, text: `Hora de ${r.name}! O timer já começou. Até ${r.end}.`, ttl: 9000, emoji: r.emoji });
+          if (supervise) chefeSay({ kind: 'say', rid: r.id, text: `Hora de ${r.name}! O timer já ligou. Clique em Começar quando começar de verdade (o atraso conta até lá).`, ttl: 9000, emoji: r.emoji });
           return;
         }
         // chegou no fim
+        if (run && waitingCheckIn(run) && now >= st.end) {
+          setRun(r.id, { status: 'stopped', endedAt: st.end, pausedAt: null, segFrom: null, notDone: true });
+          if (r.countDelay !== false && !delayLoggedToday(r.id)) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: Math.round((st.end - st.start) / 60000), missed: true });
+          routineMissed(r, st);
+          return;
+        }
         if (run && (run.status === 'running' || run.status === 'paused') && now >= st.end) {
           const extra = run.status === 'paused' && run.pausedAt ? st.end - run.pausedAt : 0;
-          setRun(r.id, { status: 'done', endedAt: st.end, pausedAt: null, pausedMs: (run.pausedMs || 0) + Math.max(0, extra) });
+          if (run.status === 'running') closeSeg(r, run, st.end);
+          setRun(r.id, { status: 'done', endedAt: st.end, pausedAt: null, segFrom: null, pausedMs: (run.pausedMs || 0) + Math.max(0, extra) });
           logRun(r, { ...run, endedAt: st.end, pausedMs: (run.pausedMs || 0) + Math.max(0, extra) });
           routineFinished(r);
           if (r.notify !== false) {
@@ -210,12 +234,20 @@ export function useRotinasEngine(pid, playSound) {
           return;
         }
         // passou o horário inteiro sem começar (e ela não começa sozinha): conta como falta
-        if (st.status === 'missed' && !r.auto && r.countDelay !== false && rt.missedOn !== st.start) {
+        if (st.status === 'missed' && rt.missedOn !== st.start) {
           setRt(r.id, { missedOn: st.start });
-          logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: Math.round((st.end - st.start) / 60000), missed: true });
+          if (r.countDelay !== false) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: Math.round((st.end - st.start) / 60000), missed: true });
+          routineMissed(r, st);
           return;
         }
         if (!supervise) return;
+        // ligou sozinha e você ainda não clicou em Começar: cobra (com soneca), sem perguntar das atividades
+        if (st.status === 'running' && waitingCheckIn(run)) {
+          if ((rt.snoozeUntil || 0) > now || now - st.start < NAG_AFTER_MS) return;
+          setRt(r.id, { snoozeUntil: now + SNOOZE_MS });
+          chefeSay({ kind: 'nag', rid: r.id, text: `${r.name} ligou às ${r.start}. Já começou? Clique em Começar quando começar de verdade.`, start: true, emoji: r.emoji });
+          return;
+        }
         if (st.status === 'running') {
           const startedAt = (run && run.startedAt) || now;
           // a cada X horas: pergunta das atividades
@@ -248,6 +280,13 @@ export function useRotinasEngine(pid, playSound) {
     // ✔ rotina concluída: hábitos com o gatilho "Concluir rotina"
     const offFinish = onRoutineFinished((r) => {
       triggerHabits(pid, 'routine', { routineId: r.id, label: `Rotina: ${r.name}` });
+      // 💎 concluiu: os diamantes escolhidos (uma vez por dia)
+      const today = localDay();
+      const gems = Math.round(Number(r.gemsDone) || 0);
+      if (gems > 0 && rtOf(r.id).gemsOn !== today && bridgeActions.grantDiamonds) {
+        setRt(r.id, { gemsOn: today });
+        bridgeActions.grantDiamonds(gems, `Rotina: ${r.name}`);
+      }
       const { data } = getRotinas();
       if (data.prefs.chefe === false || r.chefe === false) return;
       // primeiro o que faltou conferir; por último a despedida (a conta é feita quando ela aparece)
