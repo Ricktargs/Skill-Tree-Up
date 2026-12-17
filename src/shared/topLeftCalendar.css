@@ -535,3 +535,56 @@ html:not(.mh-mobile) body:has(.tl-desk) :is(.notes-dock, .corner-br-dock, .mode-
 .ag-deck > em.is-due { color: var(--theme-accent, #38bdf8); opacity: 1; }
 /* com um painel lateral aberto (agenda, tarefas, flashcards), ele fica na frente do balão do personagem */
 #root .app-screen > .tl-desk:has(.tl-side-wrap, .tl-agenda-wrap) { z-index: 40; }
+
+/* 📋 preview de Tarefas ao lado (escolher o grupo e concluir aqui) */
+.tl-agenda .ts-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+.tl-agenda .ts-groups button { width: auto; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--opt-fg, #e2e8f0) 18%, transparent); background: none; font-size: 0.68rem; font-weight: 700; }
+.tl-agenda .ts-groups button small { opacity: 0.6; font-weight: 700; }
+.tl-agenda .ts-groups button.on { border-color: var(--theme-accent, #38bdf8); background: color-mix(in srgb, var(--theme-accent, #38bdf8) 22%, transparent); }
+.ts-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.ts-list { display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+.ts-row { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 8px; background: color-mix(in srgb, var(--theme-modal-bg, #0f172a) 55%, transparent); transition: opacity 0.3s, transform 0.3s; }
+.ts-row.is-done { opacity: 0.45; }
+.ts-row.is-done .ts-title span { text-decoration: line-through; }
+.tl-agenda .ts-check { flex: none; width: 18px; height: 18px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--c); background: none; color: #052e16; font-size: 11px; font-weight: 900; }
+.tl-agenda .ts-check:hover { background: color-mix(in srgb, var(--c) 30%, transparent); }
+.ts-row.is-done .ts-check { background: #22c55e; border-color: #22c55e; }
+.tl-agenda .ts-title { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 0; background: none; }
+.tl-agenda .ts-title:hover { background: none; }
+.ts-title span { max-width: 100%; font-size: 0.72rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-title small { font-size: 0.6rem; opacity: 0.6; }
+.tl-agenda .ts-open { margin-top: auto; justify-content: center; padding: 6px; font-size: 0.7rem; font-weight: 800; border: 1px dashed color-mix(in srgb, var(--opt-fg, #e2e8f0) 25%, transparent); background: none; }
+/* Rotinas de hoje no painel: o mesmo visual das Tarefas, menor */
+.tl-agenda .ck2-rotina { font-size: 0.72rem; }
+.tl-agenda .ck2-rotina .ck-task { padding: 4px 6px; }
+
+/* preview de Tarefas: quadradinho compacto (5 tarefas à vista, o resto rolando) */
+.tl-side-wrap.is-compact { bottom: auto; width: 260px; }
+.tl-agenda.is-compact { height: auto; gap: 0.45rem; padding: 0.55rem; }
+.tl-agenda.is-compact .ts-groups { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 1px; }
+.tl-agenda.is-compact .ts-groups::-webkit-scrollbar { display: none; }
+.tl-agenda.is-compact .ts-groups button { flex: none; white-space: nowrap; }
+.tl-agenda.is-compact .ts-list { max-height: calc(5 * 2.15rem + 4 * 3px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scroll-behavior: smooth; }
+.tl-agenda.is-compact .ts-row { min-height: 2.15rem; box-sizing: border-box; }
+.tl-agenda.is-compact .ts-open { margin-top: 0; padding: 4px; }
+
+/* mesma cara (fundo, borda, sombra) dos outros previews; sem o "pular" do hover */
+.tl-agenda.is-compact.dp-card { cursor: default; flex-direction: column; }
+.tl-agenda.is-compact.dp-card:hover { transform: none; }
+
+/* um grupo só à vista; clicar abre a lista dos outros */
+.ts-group-pick { position: relative; }
+.tl-agenda .ts-group-cur { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--theme-accent, #38bdf8) 40%, transparent); background: color-mix(in srgb, var(--theme-accent, #38bdf8) 14%, transparent); font-size: 0.74rem; }
+.ts-group-cur b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.ts-group-cur small, .ts-group-menu small { opacity: 0.65; font-weight: 700; }
+.ts-group-menu { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; padding: 4px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--opt-fg, #e2e8f0) 14%, transparent); max-height: 9rem; overflow-y: auto; scrollbar-width: thin; }
+.tl-agenda .ts-group-menu button { display: flex; align-items: center; gap: 6px; padding: 5px 7px; font-size: 0.72rem; }
+.ts-group-menu button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-group-none { padding: 4px 6px; font-size: 0.66rem; }
+
+/* sem a barra de rolagem à vista (a rodinha continua rolando) */
+.tl-agenda.is-compact .ts-list, .tl-agenda.is-compact .ts-group-menu { scrollbar-width: none; }
+.tl-agenda.is-compact .ts-list::-webkit-scrollbar, .tl-agenda.is-compact .ts-group-menu::-webkit-scrollbar { display: none; }
+
+.ts-group-kind { font-style: normal; font-size: 0.6rem; opacity: 0.55; }
+.ts-group-menu button span + .ts-group-kind { margin-left: -2px; }

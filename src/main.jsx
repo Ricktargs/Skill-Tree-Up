@@ -20,6 +20,11 @@ window.addEventListener('vite:preloadError', (e) => {
   }
 })
 
+// ⌨️ som de teclado ao digitar em qualquer campo (todas as janelas do programa)
+import('./shared/typingSound.js')
+  .then((m) => m.installTypingSound())
+  .catch(() => {})
+
 if (location.hash.startsWith('#dock=')) {
   // 🪟 Notas ou Kanban soltos no desktop: o mesmo editor/Kanban, numa janela própria
   installLsdb()

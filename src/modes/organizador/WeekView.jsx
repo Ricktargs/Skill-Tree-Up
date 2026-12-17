@@ -9,10 +9,14 @@ import { MONTHS, WD_SHORT, addDays, blockXp, blocksOn, catOf, colorOf, dowOf, ev
 import { TaskChip } from './Editors.jsx';
 import { bridgeActions, useAppData } from '../../shared/appBridge.js';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
+import { openRoutine, routinesOn, useRotinas } from '../../rotinas/rotinasStore.js';
+import Emo from '../../shared/Emo.jsx';
+import { sfx } from '../arvore/lib/sound.js';
 
 const ROW = { compacta: 34, normal: 50, grande: 70 };
 
 export default function WeekView({ data, update, tasks, cursor, onEditBlock, onEditEvent, onOpenTasks, isMobile }) {
+  const rotinas = useRotinas().data; // ⏱️ as Rotinas aparecem na semana
   const p = data.prefs;
   const ws = startOfWeek(cursor, p.weekStart);
   const allDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(ws, i)), [ws]);
@@ -250,6 +254,8 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
                   .filter((b) => !(drag && drag.kind !== 'create' && b.id === drag.id && dk === drag.origDk))
                   .map((b) => ({ b, start: b.start, end: b.end }));
                 if (drag && drag.kind !== 'create' && drag.dk === dk) items.push({ b: drag.block, start: drag.start, end: drag.end, ghost: true });
+                // ⏱️ as Rotinas do dia (abrem a janela das Rotinas)
+                routinesOn(rotinas.routines, dk).forEach((x) => items.push({ b: { id: `rt_${x.r.id}`, title: x.r.name, routine: x.r }, start: x.start, end: x.end }));
                 const laid = layoutDay(items);
                 return (
                   <div
@@ -263,6 +269,33 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
                       const h = (Math.min(it.end, to) - Math.max(it.start, from)) * ppm;
                       if (h <= 0) return null;
                       const b = it.b;
+                      if (b.routine) {
+                        const short = h < 34;
+                        return (
+                          <div
+                            key={b.id}
+                            className={`og-block og-routine ${short ? 'short' : ''}`}
+                            style={{ top, height: Math.max(14, h - 2), left: `calc(${(it.lane / it.lanes) * 100}% + 2px)`, width: `calc(${100 / it.lanes}% - 4px)`, '--c': b.routine.color }}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => (sfx.play('tick'), openRoutine(b.routine.id))}
+                            title={`Rotina: ${b.title} · ${fmtMin(it.start)}–${fmtMin(it.end)} (abrir nas Rotinas)`}
+                          >
+                            <div className="og-block-in">
+                              <b>
+                                <span className="og-b-emo">
+                                  <Emo value={b.routine.emoji} />
+                                </span>{' '}
+                                {b.title}
+                              </b>
+                              {!short && (
+                                <small>
+                                  {fmtMin(it.start)}–{fmtMin(it.end)} · rotina
+                                </small>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }
                       const cat = catOf(data, b.catId);
                       const isDone = Boolean((b.done || {})[dk]);
                       const short = h < 34;

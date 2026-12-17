@@ -33,6 +33,7 @@ import { bridgeActions } from '../shared/appBridge.js';
 import { reward } from '../shared/rewards.js';
 import { dayKey } from '../shared/activity.js';
 import { sfx } from '../modes/arvore/lib/sound.js';
+import Emo, { emoText } from '../shared/Emo.jsx';
 
 const play = (n) => {
   try {
@@ -405,7 +406,7 @@ function MarkPill({ b, onChange }) {
   const habit = b.habitId ? habits.find((h) => h.id === b.habitId) : null;
   const mission = b.missionKey ? missions.find((m) => missionKey(m) === b.missionKey) : null;
   const missionName = mission ? mission.title || mission.text : b.missionLabel || '';
-  const habitName = habit ? `${habit.emoji || '📝'} ${habit.name}` : b.habitId ? 'Hábito apagado' : '';
+  const habitName = habit ? `${emoText(habit.emoji, '📝')} ${habit.name}` : b.habitId ? 'Hábito apagado' : '';
   const count = (missionName ? 1 : 0) + (habitName ? 1 : 0);
   useLayoutEffect(() => {
     if (!open) return undefined;
@@ -477,7 +478,7 @@ function MarkPill({ b, onChange }) {
                 </span>
               </button>
               {habits.map((h) => (
-                <PopItem key={h.id} on={b.habitId === h.id} icon={h.emoji || '📝'} label={h.name} sub={h.parentId ? 'sub-hábito' : ''} onClick={() => choose({ habitId: h.id })} />
+                <PopItem key={h.id} on={b.habitId === h.id} icon={<Emo value={h.emoji} fallback="📝" />} label={h.name} sub={h.parentId ? 'sub-hábito' : ''} onClick={() => choose({ habitId: h.id })} />
               ))}
             </div>
           </div>,
@@ -497,7 +498,7 @@ function BookLinks({ b, save }) {
     <div className="est-links">
       <MarkPill b={b} onChange={save} />
       {missionName && <span className="est-link-chip">🎯 {missionName}</span>}
-      {b.habitId && <span className="est-link-chip">{habit ? `${habit.emoji || '📝'} ${habit.name}` : 'Hábito apagado'}</span>}
+      {b.habitId && <span className="est-link-chip">{habit ? <><Emo value={habit.emoji} fallback="📝" /> {habit.name}</> : 'Hábito apagado'}</span>}
     </div>
   );
 }

@@ -1,0 +1,481 @@
+// =========================================================
+// ⏱️ ROTINAS
+// Uma rotina (Trabalho, Estudos…) tem dias, horário de início e de fim e
+// os itens que fazem parte dela (hábitos, tarefas, flashcards, notas,
+// Kanban, Pomodoro ou atividades escritas à mão).
+// O timer funciona como o Pomodoro, mas preso ao relógio: começa sozinho
+// no horário (se a rotina deixar) e termina no horário do fim. Dá para
+// pausar, começar antes, parar e pular o dia.
+//
+// Dados (por perfil):
+//  • orbe-rotinas-v1      → as rotinas e as preferências (entra no Ctrl+Z/Y)
+//  • orbe-rotinas-dia-v1  → o estado de hoje (rodando, pausada, pulada…)
+//  • orbe-chefe-log-v1    → as respostas dadas ao Chefe Cérebro
+// =========================================================
+import { useSyncExternalStore } from 'react';
+import { getActiveProfileId, onActiveProfileChange } from '../shared/activeProfile.js';
+import { DOCK_KIND, focusDock, isDocked } from '../shared/dockWindows.js';
+
+export const RT_KEY = 'orbe-rotinas-v1';
+export const RT_DAY_KEY = 'orbe-rotinas-dia-v1';
+export const CHEFE_LOG_KEY = 'orbe-chefe-log-v1';
+const LOG_MAX = 4000;
+
+export const rtUid = (p = 'r') => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+export const RT_COLORS = ['#7c5cff', '#38bdf8', '#22c55e', '#f59e0b', '#ef4444', '#ec4899', '#14b8a6', '#a3a3a3'];
+export const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+export const ITEM_TYPES = {
+  activity: { icon: null, name: 'Atividade' },
+  missions: { icon: null, name: 'Missões do dia' },
+  mission: { icon: null, name: 'Missão' },
+  skill: { icon: null, name: 'Habilidade' },
+  habit: { icon: null, name: 'Hábito' },
+  list: { icon: null, name: 'Lista de tarefas' },
+  task: { icon: null, name: 'Tarefa' },
+  deck: { icon: null, name: 'Flashcards' },
+  note: { icon: null, name: 'Nota' },
+  board: { icon: null, name: 'Kanban' },
+  pomodoro: { icon: null, name: 'Pomodoro' }
+};
+
+const EMPTY = { routines: [], prefs: { chefe: true, askEveryH: 2 } };
+
+// ---------- armazenamento ----------
+const k = (base, pid) => `${base}__${pid}`;
+const readJSON = (key, fallback) => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return v === null ? fallback : v;
+  } catch {
+    return fallback;
+  }
+};
+const writeJSON = (key, v) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* sem espaço: só não guarda */
+  }
+};
+
+const normalize = (v) => ({
+  routines: Array.isArray(v && v.routines) ? v.routines.filter((r) => r && r.id).map(normRoutine) : [],
+  prefs: { ...EMPTY.prefs, ...((v && v.prefs) || {}) }
+});
+const normRoutine = (r) => ({
+  emoji: '⏱️',
+  color: RT_COLORS[0],
+  days: [1, 2, 3, 4, 5],
+  start: '08:00',
+  end: '12:00',
+  auto: true,
+  chefe: true,
+  countDelay: true,
+  ...r,
+  items: Array.isArray(r.items) ? r.items.filter((i) => i && i.id) : []
+});
+
+let cache = { pid: null, data: EMPTY, day: { date: '', runs: {} }, log: [] };
+const listeners = new Set();
+const emit = () => listeners.forEach((l) => l());
+const subscribe = (l) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+const load = (pid) => {
+  cache = {
+    pid,
+    data: normalize(readJSON(k(RT_KEY, pid), EMPTY)),
+    day: readJSON(k(RT_DAY_KEY, pid), { date: '', runs: {} }),
+    log: readJSON(k(CHEFE_LOG_KEY, pid), [])
+  };
+  if (!Array.isArray(cache.log)) cache.log = [];
+  if (!cache.day || typeof cache.day !== 'object' || !cache.day.runs) cache.day = { date: '', runs: {} };
+};
+const ensure = () => {
+  const pid = getActiveProfileId();
+  if (pid !== cache.pid) load(pid);
+  return cache;
+};
+if (typeof window !== 'undefined') {
+  onActiveProfileChange(() => {
+    load(getActiveProfileId());
+    emit();
+  });
+  // desfazer/refazer e outras janelas do programa (soltas no desktop)
+  const reloadIf = (keys) => {
+    const pid = cache.pid;
+    if (!pid) return;
+    if (keys.some((x) => x === k(RT_KEY, pid) || x === k(RT_DAY_KEY, pid) || x === k(CHEFE_LOG_KEY, pid))) {
+      load(pid);
+      emit();
+    }
+  };
+  window.addEventListener('rpg-undo-restore', (e) => reloadIf((e.detail && e.detail.keys) || []));
+  window.addEventListener('orbe-remote-change', (e) => reloadIf([e.detail && e.detail.key]));
+  window.addEventListener('storage', (e) => e.key && reloadIf([e.key]));
+}
+
+const snap = () => ensure();
+export const useRotinas = () => useSyncExternalStore(subscribe, snap);
+export const getRotinas = () => ensure();
+
+export const updateRotinas = (fn) => {
+  const c = ensure();
+  if (!c.pid) return;
+  const data = normalize(fn(c.data));
+  cache = { ...c, data };
+  writeJSON(k(RT_KEY, c.pid), data);
+  emit();
+};
+export const updateRoutine = (id, patch) =>
+  updateRotinas((d) => ({ ...d, routines: d.routines.map((r) => (r.id === id ? { ...r, ...(typeof patch === 'function' ? patch(r) : patch) } : r)) }));
+
+// ---------- estado de hoje ----------
+export const localDay = (t = Date.now()) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const dayState = () => {
+  const c = ensure();
+  const today = localDay();
+  return c.day.date === today ? c.day : { date: today, runs: {} };
+};
+export const runOf = (rid) => dayState().runs[rid] || null;
+export const setRun = (rid, patch) => {
+  const c = ensure();
+  if (!c.pid) return;
+  const d = dayState();
+  const prev = d.runs[rid] || {};
+  const next = patch === null ? null : { ...prev, ...patch };
+  const runs = { ...d.runs };
+  if (next) runs[rid] = next;
+  else delete runs[rid];
+  const day = { date: d.date, runs };
+  cache = { ...c, day };
+  writeJSON(k(RT_DAY_KEY, c.pid), day);
+  emit();
+};
+
+// ---------- horário ----------
+export const hmToMin = (s) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ''));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+const atMin = (min, base = Date.now()) => {
+  const d = new Date(base);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime() + min * 60000;
+};
+export const windowOf = (r, base = Date.now()) => {
+  const s = hmToMin(r.start);
+  const e = hmToMin(r.end);
+  if (s === null || e === null || e <= s) return null;
+  return { start: atMin(s, base), end: atMin(e, base) };
+};
+/** a rotina acontece neste dia? (dias da semana + folgas e dias extras marcados no mês) */
+export const dayOn = (r, dk) => {
+  if ((r.offDates || []).includes(dk)) return false;
+  if ((r.extraDates || []).includes(dk)) return true;
+  const [y, m, d] = dk.split('-').map(Number);
+  return (r.days || []).includes(new Date(y, m - 1, d).getDay());
+};
+export const isToday = (r, t = Date.now()) => dayOn(r, localDay(t));
+/**
+ * O item da rotina acontece neste dia? Nunca em folga. Regra da semana (wdays:
+ * só nesses dias da semana; sem ela, todo dia da rotina) + ajustes do mês
+ * (skipDates: tirou aquele dia · addDates: colocou aquele dia).
+ */
+export const itemOn = (r, it, dk) => {
+  if (!dayOn(r, dk)) return false;
+  if ((it.addDates || []).includes(dk)) return true;
+  if ((it.skipDates || []).includes(dk)) return false;
+  if (!Array.isArray(it.wdays)) return true;
+  const [y, m, d] = dk.split('-').map(Number);
+  return it.wdays.includes(new Date(y, m - 1, d).getDay());
+};
+/** os itens de hoje (os que não são de hoje ficam de fora do checklist do dia) */
+export const itemsOn = (r, dk = localDay()) => (r.items || []).filter((it) => itemOn(r, it, dk));
+const WD_S = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+/** "todo dia" · "seg e qua" · "+2 datas" */
+export const itemWhen = (it) => {
+  const base = Array.isArray(it.wdays) ? (it.wdays.length ? [1, 2, 3, 4, 5, 6, 0].filter((d) => it.wdays.includes(d)).map((d) => WD_S[d]).join(', ') : 'só datas escolhidas') : 'todo dia da rotina';
+  const add = (it.addDates || []).length;
+  const skip = (it.skipDates || []).length;
+  return [base, add ? `+${add} data(s)` : '', skip ? `−${skip} data(s)` : ''].filter(Boolean).join(' · ');
+};
+
+/**
+ * Como está a rotina agora:
+ *  off (não é dia dela) · waiting (antes do horário) · ready (no horário, esperando você começar)
+ *  running · paused · skipped (pulada hoje) · stopped (parada hoje) · done (acabou) · missed (passou sem rodar)
+ */
+export function statusOf(r, now = Date.now(), run = runOf(r.id)) {
+  const w = windowOf(r, now);
+  if (r.disabled) return { status: 'disabled', ...(w || {}) };
+  if (!w) return { status: 'off' };
+  const today = isToday(r, now);
+  if (run && run.status === 'skipped') return { status: 'skipped', ...w };
+  if (run && run.status === 'stopped') return { status: 'stopped', ...w };
+  if (run && run.status === 'done') return { status: 'done', ...w };
+  if (now >= w.end) return { status: run && run.startedAt ? 'done' : today ? 'missed' : 'off', ...w };
+  if (run && (run.status === 'running' || run.status === 'paused')) return { status: run.status, ...w };
+  if (!today) return { status: 'off', ...w };
+  if (now < w.start) return { status: 'waiting', ...w };
+  return { status: r.auto ? 'running' : 'ready', ...w, autoPending: Boolean(r.auto) };
+}
+
+/** tempo trabalhado hoje (ms): do começo até agora, sem as pausas */
+export const workedMs = (run, now = Date.now(), end = Infinity) => {
+  if (!run || !run.startedAt) return 0;
+  const stopAt = Math.min(now, end, run.endedAt || Infinity);
+  const pausedNow = run.status === 'paused' && run.pausedAt ? Math.max(0, stopAt - run.pausedAt) : 0;
+  return Math.max(0, stopAt - run.startedAt - (run.pausedMs || 0) - pausedNow);
+};
+
+// ---------- atraso ----------
+/** minutos de atraso agora (no horário e ainda não começou); 0 se não está atrasada */
+export const delayNow = (r, now = Date.now()) => {
+  const w = windowOf(r, now);
+  if (!w || !isToday(r, now) || now < w.start || now >= w.end) return 0;
+  const run = runOf(r.id);
+  if (run && run.startedAt) return 0;
+  return Math.floor((now - w.start) / 60000);
+};
+const DELAY_TOLERANCE_MIN = 1; // 1 minuto de folga
+
+// ---------- ações do timer ----------
+/** auto: começou sozinha no horário (aí não é atraso seu) */
+export const startNow = (r, { auto = false } = {}) => {
+  const run = runOf(r.id);
+  // começou depois do horário (à mão): anota o atraso para o Chefe Cérebro
+  const late = !auto && r.countDelay !== false && !(run && run.startedAt) ? delayNow(r) : 0;
+  if (late >= DELAY_TOLERANCE_MIN) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: late });
+  setRun(r.id, {
+    status: 'running',
+    startedAt: (run && run.startedAt) || Date.now(),
+    pausedAt: null,
+    endedAt: null,
+    pausedMs: (run && run.pausedMs) || 0,
+    delayMin: run && run.startedAt ? run.delayMin || 0 : late >= DELAY_TOLERANCE_MIN ? late : 0
+  });
+};
+export const pauseRun = (r) => setRun(r.id, { status: 'paused', pausedAt: Date.now() });
+export const resumeRun = (r) => {
+  const run = runOf(r.id) || {};
+  const extra = run.pausedAt ? Date.now() - run.pausedAt : 0;
+  setRun(r.id, { status: 'running', pausedAt: null, pausedMs: (run.pausedMs || 0) + extra });
+};
+export const stopRun = (r) => {
+  const run = runOf(r.id) || {};
+  const extra = run.status === 'paused' && run.pausedAt ? Date.now() - run.pausedAt : 0;
+  const next = { status: 'stopped', endedAt: Date.now(), pausedAt: null, pausedMs: (run.pausedMs || 0) + extra };
+  setRun(r.id, next);
+  logRun(r, { ...run, ...next });
+};
+/** anota quanto a rotina rodou hoje (para as estatísticas) */
+export const logRun = (r, run) => {
+  if (!run || !run.startedAt) return;
+  const end = run.endedAt || Date.now();
+  const min = Math.round(Math.max(0, end - run.startedAt - (run.pausedMs || 0)) / 60000);
+  return min > 0 ? logAnswer({ type: 'run', rid: r.id, rname: r.name, label: r.name, workedMin: min }) : null;
+};
+/** ✔ Concluir a rotina agora (conta como feita: marca os hábitos ligados a ela) */
+export const finishRun = (r) => {
+  const run = runOf(r.id) || {};
+  const now = Date.now();
+  const extra = run.status === 'paused' && run.pausedAt ? now - run.pausedAt : 0;
+  const next = { status: 'done', endedAt: now, pausedAt: null, pausedMs: (run.pausedMs || 0) + extra };
+  const ids = [logRun(r, { ...run, ...next })];
+  // ➕ concluiu antes da hora: o que faltava vira hora extra
+  const w = windowOf(r, now);
+  const extraMin = w && now < w.end ? Math.floor((w.end - now) / 60000) : 0;
+  if (extraMin > 0) ids.push(logAnswer({ type: 'extra', rid: r.id, rname: r.name, label: r.name, extraMin }));
+  setRun(r.id, { ...next, finishLogIds: ids.filter(Boolean) });
+  routineFinished(r);
+};
+/** ↺ voltou atrás no Concluir: a rotina continua (o tempo parado conta como pausa) */
+export const continueRun = (r) => {
+  const run = runOf(r.id) || {};
+  if (run.status !== 'done') return;
+  // sai o tempo e a hora extra do Concluir, e o que foi pago com essa hora extra depois dele
+  const usedAfter = ensure()
+    .log.filter((a) => a.rid === r.id && a.type === 'pay' && a.fromExtra && run.endedAt && a.at >= run.endedAt)
+    .map((a) => a.id);
+  removeLog([...(run.finishLogIds || []), ...usedAfter]);
+  const gap = run.endedAt ? Date.now() - run.endedAt : 0;
+  setRun(r.id, { status: 'running', endedAt: null, finishLogIds: null, pausedMs: (run.pausedMs || 0) + gap });
+};
+/** ➕ hora extra: ganha ao concluir antes da hora; dá para usar para pagar atraso */
+export const extraBank = (rid, log = ensure().log) => {
+  let earned = 0;
+  let used = 0;
+  log.forEach((a) => {
+    if (a.rid !== rid) return;
+    if (a.type === 'extra') earned += a.extraMin || 0;
+    if (a.type === 'pay' && a.fromExtra) used += a.payMin || 0;
+  });
+  return { earned, used, left: Math.max(0, earned - used) };
+};
+export const payWithExtra = (r) => {
+  const pay = Math.min(delayDebt(r.id).left, extraBank(r.id).left);
+  if (pay > 0) logAnswer({ type: 'pay', rid: r.id, rname: r.name, label: r.name, payMin: pay, fromExtra: true });
+  return pay;
+};
+// quem quer saber que uma rotina foi concluída (hábitos com o gatilho "Concluir rotina")
+const finishListeners = new Set();
+export const onRoutineFinished = (fn) => {
+  finishListeners.add(fn);
+  return () => finishListeners.delete(fn);
+};
+export const routineFinished = (r) => finishListeners.forEach((fn) => fn(r));
+
+// ---------- ⏳ banco de atraso: o que você deve e o que já pagou ----------
+export const delayDebt = (rid, log = ensure().log) => {
+  let owed = 0;
+  let paid = 0;
+  log.forEach((a) => {
+    if (a.rid !== rid) return;
+    if (a.type === 'delay' && !a.missed) owed += a.delayMin || 0;
+    if (a.type === 'pay') paid += a.payMin || 0;
+  });
+  return { owed, paid, left: Math.max(0, owed - paid) };
+};
+export const startPay = (r) => setRun(r.id, { payAt: Date.now() });
+export const stopPay = (r) => {
+  const run = runOf(r.id) || {};
+  if (!run.payAt) return;
+  const min = Math.floor((Date.now() - run.payAt) / 60000);
+  setRun(r.id, { payAt: null });
+  const left = delayDebt(r.id).left;
+  const pay = Math.min(left, min);
+  if (pay > 0) logAnswer({ type: 'pay', rid: r.id, rname: r.name, label: r.name, payMin: pay });
+};
+/** 🔒 desativar / ativar a rotina (desativada: sem timer, sem Chefe, cinza na lista) */
+export const setRoutineDisabled = (r, on) => {
+  if (on) {
+    const run = runOf(r.id);
+    if (run && (run.status === 'running' || run.status === 'paused')) stopRun(r);
+    if (run && run.payAt) stopPay(r);
+  }
+  updateRoutine(r.id, on ? { disabled: true, disabledOn: localDay() } : { disabled: false, disabledOn: null });
+};
+export const skipToday = (r) => setRun(r.id, { status: 'skipped' });
+export const reactivateToday = (r) => setRun(r.id, null);
+
+// ---------- Chefe Cérebro: respostas ----------
+export const logAnswer = (entry) => {
+  const c = ensure();
+  if (!c.pid) return;
+  const at = Date.now();
+  const d = new Date(at);
+  const item = { id: rtUid('a'), at, date: localDay(at), hour: d.getHours(), ...entry };
+  const log = [...c.log, item].slice(-LOG_MAX);
+  cache = { ...c, log };
+  writeJSON(k(CHEFE_LOG_KEY, c.pid), log);
+  emit();
+  return item.id;
+};
+/** tira anotações (ex.: "Continuar rotina" desfaz o tempo e a hora extra do Concluir) */
+export const removeLog = (ids) => {
+  const c = ensure();
+  if (!c.pid || !ids || !ids.length) return;
+  const log = c.log.filter((a) => !ids.includes(a.id));
+  cache = { ...c, log };
+  writeJSON(k(CHEFE_LOG_KEY, c.pid), log);
+  emit();
+};
+/** apaga tudo o que o Chefe anotou de uma rotina (ao excluir a rotina) */
+export const purgeRoutineLog = (rid) => {
+  const c = ensure();
+  if (!c.pid) return;
+  const log = c.log.filter((a) => a.rid !== rid);
+  if (log.length === c.log.length) return;
+  cache = { ...c, log };
+  writeJSON(k(CHEFE_LOG_KEY, c.pid), log);
+  emit();
+};
+/** tira as respostas de hoje de um item (desmarcar o quadradinho) */
+export const clearToday = (rid, itemId) => {
+  const c = ensure();
+  if (!c.pid) return;
+  const today = localDay();
+  const log = c.log.filter((a) => !(a.rid === rid && a.itemId === itemId && a.date === today));
+  cache = { ...c, log };
+  writeJSON(k(CHEFE_LOG_KEY, c.pid), log);
+  emit();
+};
+export const answeredToday = (rid, itemId) => {
+  const today = localDay();
+  return ensure().log.filter((a) => a.rid === rid && a.itemId === itemId && a.date === today);
+};
+
+// ---------- janela aberta ----------
+let open = false;
+let focusId = null;
+const openListeners = new Set();
+export const setRotinasOpen = (v, id = null) => {
+  const next = typeof v === 'function' ? v(open) : v;
+  // 🪟 solta no desktop: abrir = trazer a janela solta para frente
+  if (next && !DOCK_KIND && isDocked('rotinas')) {
+    focusDock('rotinas');
+    return;
+  }
+  open = next;
+  if (id) focusId = id;
+  openListeners.forEach((l) => l());
+};
+// lê sem apagar (o React pode chamar a inicialização duas vezes); quem abriu apaga depois
+export const takeFocusId = () => focusId;
+export const clearFocusId = () => {
+  focusId = null;
+};
+export const useRotinasOpen = () =>
+  useSyncExternalStore(
+    (l) => {
+      openListeners.add(l);
+      return () => openListeners.delete(l);
+    },
+    () => open
+  );
+
+// ---------- textos ----------
+export const fmtClock = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+};
+export const fmtHours = (ms) => {
+  const min = Math.round(ms / 60000);
+  if (min < 60) return `${min}min`;
+  return `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`;
+};
+
+export const TEMPLATES = [
+  { name: 'Trabalho', emoji: '💼', color: '#38bdf8', days: [1, 2, 3, 4, 5], start: '08:00', end: '12:00' },
+  { name: 'Estudos', emoji: '📚', color: '#7c5cff', days: [1, 2, 3, 4, 5], start: '19:00', end: '21:00' },
+  { name: 'Treino', emoji: '🏋️', color: '#22c55e', days: [1, 3, 5], start: '06:30', end: '07:30' },
+  { name: 'Noite', emoji: '🌙', color: '#ec4899', days: [0, 1, 2, 3, 4, 5, 6], start: '22:00', end: '23:00' }
+];
+export const newRoutine = (base = {}) => normRoutine({ id: rtUid('r'), name: 'Nova rotina', createdOn: localDay(), ...base });
+
+/** ⏱️ as rotinas de um dia (para o Organizador, calendários…): { r, start, end } em minutos */
+export const routinesOn = (routines, dk) =>
+  (routines || [])
+    .filter((r) => !r.disabled && dayOn(r, dk))
+    .map((r) => ({ r, start: hmToMin(r.start), end: hmToMin(r.end) }))
+    .filter((x) => x.start !== null && x.end !== null && x.end > x.start)
+    .sort((a, b) => a.start - b.start);
+/** abre a janela das Rotinas já na Planilha (semana ou mês) */
+export const openRotinasSheet = (mode = 'week') => {
+  setRotinasOpen(true, `__sheet__${mode}`);
+  window.dispatchEvent(new CustomEvent('orbe-rotina-focus', { detail: { id: `__sheet__${mode}` } }));
+};
+/** abre a janela das Rotinas já nesta rotina (e traz para a frente) */
+export const openRoutine = (id) => {
+  setRotinasOpen(true, id);
+  window.dispatchEvent(new CustomEvent('orbe-rotina-focus', { detail: { id } }));
+};

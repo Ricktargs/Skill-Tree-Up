@@ -28,3 +28,6 @@
 @media (max-width: 760px), (max-height: 520px) and (orientation: landscape) {
   .sq-panel { position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: 10px; width: min(280px, calc(100vw - 20px)); }
 }
+
+/* opção que depende dos efeitos sonoros: apagada quando eles estão desligados */
+.sq-off { opacity: 0.45; pointer-events: none; }

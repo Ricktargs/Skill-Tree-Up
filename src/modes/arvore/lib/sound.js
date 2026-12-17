@@ -14,7 +14,7 @@ import { IS_TOUCH } from "../../../shared/touch.js";
 const KEY = "eu-sou-arvore-sound";
 // Todos os sons (efeitos e ambiente) vêm ligados de padrão
 // ambient = música ligada · music = qual música · musicVolume/sfxVolume = canais
-const DEFAULTS = { enabled: true, ambient: true, volume: 0.45, music: "forest", musicVolume: 0.5, sfxVolume: 0.8 };
+const DEFAULTS = { enabled: true, ambient: true, volume: 0.45, music: "forest", musicVolume: 0.5, sfxVolume: 0.8, typing: true, typingVolume: 0.6, typingStyle: "silver" };
 
 function loadSettings() {
   try {
@@ -507,6 +507,92 @@ export const sfx = {
   },
 };
 
+/* ---------------- teclado (digitar em qualquer lugar) ----------------
+   Som de tecla de teclado mecânico, gerado na hora (cada tecla sai um pouco diferente).
+   Tem volume próprio (typingVolume) e 4 tipos (typingStyle). Teclas grandes
+   (Espaço, Enter, Backspace…) saem mais graves; soltar a tecla faz um "tic" baixinho. */
+export const KEY_STYLES = [
+  { id: "silver", icon: "🩶", name: "Linear leve", desc: "Macio e cremoso, tipo Gateron Silver" },
+  { id: "clicky", icon: "🔷", name: "Clicky", desc: "Clique agudo e nítido, tipo switch azul" },
+  { id: "thock", icon: "🪨", name: "Thock", desc: "Grave e encorpado, teclado pesado" },
+  { id: "typewriter", icon: "📠", name: "Máquina de escrever", desc: "Batida metálica e sino no Enter" },
+];
+let keyBus = null;
+const jitter = (v, amt) => v * (1 + (Math.random() * 2 - 1) * amt);
+const KEY_GAIN = 2.5;
+const KEY_VOICES = {
+  silver(c, big, up, bus, pan) {
+    if (up) {
+      noise(c, { type: "bandpass", freq: jitter(big ? 3200 : 4300, 0.08), q: 2.2, attack: 0.0008, decay: 0.009, gain: big ? 0.022 : 0.017, bus });
+      tone(c, { freq: jitter(big ? 420 : 610, 0.05), type: "sine", attack: 0.001, decay: 0.014, gain: big ? 0.02 : 0.014, pan, bus });
+      return;
+    }
+    tone(c, { freq: jitter(big ? 205 : 330, 0.05), to: big ? 150 : 250, type: "sine", attack: 0.0015, decay: big ? 0.05 : 0.034, gain: big ? 0.11 : 0.085, pan, bus });
+    noise(c, { type: "lowpass", freq: jitter(big ? 700 : 1100, 0.1), q: 0.8, attack: 0.001, decay: big ? 0.03 : 0.022, gain: big ? 0.09 : 0.065, bus });
+    noise(c, { type: "bandpass", freq: jitter(big ? 2600 : 3600, 0.12), q: 1.8, attack: 0.0006, decay: 0.011, gain: big ? 0.035 : 0.042, bus });
+    if (big) tone(c, { freq: jitter(128, 0.04), type: "triangle", start: 0.004, attack: 0.002, decay: 0.06, gain: 0.04, bus });
+  },
+  clicky(c, big, up, bus, pan) {
+    // o "clique" da jaqueta: dois estalos agudos bem juntinhos
+    const click = (start, g) => {
+      noise(c, { type: "bandpass", freq: jitter(5200, 0.06), q: 4, attack: 0.0004, decay: 0.006, gain: g, start, bus });
+      tone(c, { freq: jitter(2900, 0.04), type: "triangle", attack: 0.0005, decay: 0.008, gain: g * 0.45, start, pan, bus });
+    };
+    if (up) {
+      click(0, big ? 0.03 : 0.035);
+      return;
+    }
+    click(0, 0.075);
+    click(0.006, 0.04);
+    tone(c, { freq: jitter(big ? 230 : 380, 0.05), to: big ? 170 : 300, type: "sine", start: 0.008, attack: 0.0015, decay: big ? 0.045 : 0.03, gain: big ? 0.09 : 0.06, pan, bus });
+    noise(c, { type: "lowpass", freq: jitter(1300, 0.1), q: 0.8, start: 0.008, attack: 0.001, decay: 0.02, gain: big ? 0.07 : 0.05, bus });
+  },
+  thock(c, big, up, bus, pan) {
+    if (up) {
+      tone(c, { freq: jitter(big ? 260 : 340, 0.05), type: "sine", attack: 0.001, decay: 0.018, gain: 0.018, pan, bus });
+      noise(c, { type: "bandpass", freq: jitter(2200, 0.1), q: 1.5, attack: 0.001, decay: 0.008, gain: 0.012, bus });
+      return;
+    }
+    tone(c, { freq: jitter(big ? 118 : 165, 0.05), to: big ? 85 : 120, type: "sine", attack: 0.002, decay: big ? 0.085 : 0.06, gain: big ? 0.17 : 0.14, pan, bus });
+    tone(c, { freq: jitter(big ? 240 : 310, 0.05), type: "triangle", attack: 0.0015, decay: 0.03, gain: 0.04, pan, bus });
+    noise(c, { type: "lowpass", freq: jitter(big ? 420 : 560, 0.1), q: 1, attack: 0.001, decay: big ? 0.05 : 0.038, gain: big ? 0.15 : 0.12, bus });
+    noise(c, { type: "bandpass", freq: jitter(1800, 0.12), q: 1.4, attack: 0.0008, decay: 0.01, gain: 0.018, bus });
+  },
+  typewriter(c, big, up, bus, pan, kind) {
+    if (up) {
+      noise(c, { type: "highpass", freq: jitter(3500, 0.1), q: 0.7, attack: 0.0008, decay: 0.012, gain: 0.014, bus });
+      return;
+    }
+    // a haste de metal batendo no papel + o "tlec" da mecânica
+    noise(c, { type: "highpass", freq: jitter(2400, 0.1), q: 0.9, attack: 0.0006, decay: big ? 0.035 : 0.025, gain: 0.08, bus });
+    tone(c, { freq: jitter(1750, 0.06), type: "triangle", attack: 0.0006, decay: 0.022, gain: 0.03, pan, bus });
+    tone(c, { freq: jitter(125, 0.05), to: 90, type: "sine", attack: 0.002, decay: 0.05, gain: 0.1, pan, bus });
+    noise(c, { type: "bandpass", freq: jitter(900, 0.1), q: 1.2, start: 0.012, attack: 0.001, decay: 0.03, gain: 0.04, bus });
+    if (kind === "enter") {
+      // o sino do fim da linha + o carro voltando
+      tone(c, { freq: 2093, type: "sine", start: 0.03, attack: 0.002, decay: 0.9, gain: 0.05, bus });
+      tone(c, { freq: 4186, type: "sine", start: 0.03, attack: 0.002, decay: 0.4, gain: 0.012, bus });
+      noise(c, { type: "bandpass", freq: 1400, to: 700, q: 0.9, start: 0.09, attack: 0.04, decay: 0.28, gain: 0.03, bus });
+    }
+  },
+};
+export function keySound(kind = "key", up = false, style = null) {
+  if (settings.typing === false && !style) return;
+  try {
+    const c = ready();
+    if (!c) return;
+    if (!keyBus) {
+      // canal próprio, direto no volume geral (não depende dos efeitos sonoros)
+      keyBus = gainNode(c, KEY_GAIN * (settings.typingVolume ?? 0.6));
+      keyBus.connect(master);
+    }
+    const voice = KEY_VOICES[style || settings.typingStyle] || KEY_VOICES.silver;
+    voice(c, kind !== "key", up, keyBus, (Math.random() * 2 - 1) * 0.12, kind);
+  } catch {
+    /* áudio indisponível: ignora */
+  }
+}
+
 /** Sons da interface do programa inteiro (antes cada um criava o próprio áudio, sem volume) */
 const UI_MAP = { click: "ui", train: "success", delete: "remove", error: "error", drop: "drop", tick: "tick" };
 export function uiSound(type) {
@@ -534,6 +620,7 @@ export function setSoundSettings(patch) {
     master.gain.setTargetAtTime(settings.volume, ctx.currentTime, 0.05);
     sfxBus.gain.setTargetAtTime(settings.sfxVolume, ctx.currentTime, 0.05);
     musicBus.gain.setTargetAtTime(settings.musicVolume, ctx.currentTime, 0.05);
+    if (keyBus) keyBus.gain.setTargetAtTime(KEY_GAIN * (settings.typingVolume ?? 0.6), ctx.currentTime, 0.03);
   }
   // trocou de música: a atual sai devagar e a nova entra
   if (ambient && ambient.id !== settings.music) stopAmbient();

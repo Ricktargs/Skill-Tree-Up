@@ -6,7 +6,7 @@ import { useLanguage, LANGUAGES, tx } from '../i18n/index.jsx';
 import { useMode, MODES, setMode } from '../modes/modeState.js';
 import { useUiTheme, setDark, setStyle, setPadraoAccent, PADRAO_ACCENTS } from '../shared/uiTheme.js';
 import { useModeActions } from '../shared/modeBridge.js';
-import { useSoundSettings, setSoundSettings, sfx } from '../modes/arvore/lib/sound.js';
+import { useSoundSettings, setSoundSettings, sfx, keySound, KEY_STYLES } from '../modes/arvore/lib/sound.js';
 import { TRACKS } from '../modes/arvore/lib/music.js';
 import { isDesktopApp, useDesktopSettings } from '../shared/desktop.js';
 import { setReleaseNotesOpen } from '../shared/ReleaseNotes.jsx';
@@ -444,6 +444,39 @@ export function SettingsModal({
             }}
           />
           {slider(tx('Volume dos efeitos'), 'sfxVolume', !sound.enabled)}
+          <Toggle
+            title={tx('⌨️ Som de teclado')}
+            desc={tx('Ao digitar em qualquer lugar do programa (notas, tarefas, buscas…)')}
+            checked={sound.typing !== false}
+            onChange={(v) => {
+              setSoundSettings({ typing: v });
+              if (v) setTimeout(() => keySound('key'), 30);
+            }}
+          />
+          {slider(tx('Volume do teclado'), 'typingVolume', sound.typing === false)}
+          <div className={`st-tracks ${sound.typing === false ? 'st-off' : ''}`}>
+            {KEY_STYLES.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                className={`st-track ${(sound.typingStyle || 'silver') === k.id ? 'on' : ''}`}
+                onClick={() => {
+                  setSoundSettings({ typingStyle: k.id });
+                  // amostra: algumas teclas e um Enter
+                  [['key', 0], ['key', 110], ['key', 200], ['enter', 330]].forEach(([kd, at]) =>
+                    setTimeout(() => {
+                      keySound(kd, false, k.id);
+                      setTimeout(() => keySound(kd, true, k.id), 60);
+                    }, at)
+                  );
+                }}
+              >
+                <span>{k.icon}</span>
+                <b>{tx(k.name)}</b>
+                <small>{tx(k.desc)}</small>
+              </button>
+            ))}
+          </div>
           {sound.enabled && (
             <div className="st-row st-sound-test">
               <div className="st-row-text">

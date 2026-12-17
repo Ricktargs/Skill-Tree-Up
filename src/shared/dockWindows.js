@@ -13,14 +13,14 @@
 import { useSyncExternalStore } from 'react';
 import { onActiveProfileChange } from './activeProfile.js';
 
-const KINDS = ['notes', 'kanban', 'quadro', 'organizador', 'tasks', 'flash'];
+const KINDS = ['notes', 'kanban', 'quadro', 'organizador', 'tasks', 'flash', 'rotinas'];
 // janela de uma nota só (Shift + clique): note-<id da nota>
 const validKind = (k) => KINDS.includes(k) || /^note-[A-Za-z0-9_-]{1,80}$/.test(String(k || ''));
 const baseOf = (k) => (String(k).startsWith('note-') ? 'note' : k);
 /** Nesta janela: qual janela solta ela é (null = janela principal) */
 export const DOCK_KIND = (() => {
   if (typeof location === 'undefined') return null;
-  const m = /^#dock=(notes|kanban|quadro|organizador|tasks|flash|note-[A-Za-z0-9_-]+)/.exec(location.hash || '');
+  const m = /^#dock=(notes|kanban|quadro|organizador|tasks|flash|rotinas|note-[A-Za-z0-9_-]+)/.exec(location.hash || '');
   return m ? m[1] : null;
 })();
 

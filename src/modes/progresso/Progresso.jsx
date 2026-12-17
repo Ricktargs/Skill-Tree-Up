@@ -23,6 +23,9 @@ import { peekNeuronios } from '../neuronios/store.js';
 import { moodByDay } from '../../atualizacao2_0/moodLog.js';
 import MoodIcon from '../../shared/MoodIcon.jsx';
 import { isFinished, readEstudos } from '../../estudos/estudos.js';
+import { useRotinas } from '../../rotinas/rotinasStore.js';
+import WorkPanel from '../../rotinas/WorkPanel.jsx';
+import { ChefeSprite, ChefeStats } from '../../rotinas/ChefeCerebro.jsx';
 
 // Números das partes novas, por dia: hábitos feitos, reflexões do Espelho e ideias (💭)
 function extraDays() {
@@ -507,6 +510,8 @@ function Estatisticas() {
         </>
       )}
 
+      <RotinasStats />
+
       <div className="pg-two">
         <section className="pg-card">
           <header>
@@ -549,6 +554,27 @@ function Estatisticas() {
         </section>
       </div>
     </>
+  );
+}
+
+/* ====================== ⏱️ rotinas (as mesmas do Chefe Cérebro) ====================== */
+function RotinasStats() {
+  const { data, log } = useRotinas();
+  const [chefe, setChefe] = useState(false);
+  if (!data.routines.length) return null;
+  return (
+    <div className="pg-rotinas">
+      <WorkPanel
+        routines={data.routines}
+        log={log}
+        extra={
+          <button type="button" className="pg-chefe-btn" onClick={() => (click(), setChefe(true))} title="Todas as estatísticas do Chefe Cérebro">
+            <ChefeSprite size={26} /> Chefe Cérebro
+          </button>
+        }
+      />
+      {chefe && <ChefeStats onClose={() => setChefe(false)} playSound={() => click()} />}
+    </div>
   );
 }
 

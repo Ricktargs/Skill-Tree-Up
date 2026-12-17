@@ -10,8 +10,11 @@ import { TaskChip } from './Editors.jsx';
 import { billsOn, debtsOn, fmtBRL, invoicesOn } from './money.js';
 import { bridgeActions, useAppData } from '../../shared/appBridge.js';
 import { askText } from '../../shared/Dialog.jsx';
+import { openRoutine, routinesOn, useRotinas } from '../../rotinas/rotinasStore.js';
+import Emo from '../../shared/Emo.jsx';
 
 export default function MonthView({ data, update, tasks, cursor, sel, setSel, onEditEvent, onEditBlock, onOpenTasks, onGoWeek, isMobile }) {
+  const rotinas = useRotinas().data; // ⏱️ as Rotinas aparecem no mês
   const p = data.prefs;
   const ms = startOfMonth(cursor);
   const gs = startOfWeek(ms, p.weekStart);
@@ -89,7 +92,7 @@ export default function MonthView({ data, update, tasks, cursor, sel, setSel, on
             const cats = [...new Set(bl.map((b) => colorOf(data, b)))].slice(0, 5);
             const bills = [...billsOn(data.money, dk), ...debtsOn(data.money, dk).map((d) => ({ bill: { id: d.id, title: `📕 ${d.title}`, amount: d.amount, type: 'out' }, paid: Boolean(d.paidTxId) }))];
             const invs = invoicesOn(data.money, dk);
-            const list = [...evs.map((ev) => ({ k: 'e', ev })), ...invs.map((iv) => ({ k: 'i', iv })), ...bills.map((b) => ({ k: 'b', b })), ...tks.map((t) => ({ k: 't', t }))];
+            const list = [...routinesOn(rotinas.routines, dk).map((x) => ({ k: 'r', x })), ...evs.map((ev) => ({ k: 'e', ev })), ...invs.map((iv) => ({ k: 'i', iv })), ...bills.map((b) => ({ k: 'b', b })), ...tks.map((t) => ({ k: 't', t }))];
             const MAX = isMobile ? 1 : 3;
             const wkend = d.getDay() === 0 || d.getDay() === 6;
             return (
@@ -112,7 +115,23 @@ export default function MonthView({ data, update, tasks, cursor, sel, setSel, on
                   )}
                 </div>
                 {list.slice(0, MAX).map((x) =>
-                  x.k === 'i' ? (
+                  x.k === 'r' ? (
+                    <button
+                      key={`rt_${x.x.r.id}`}
+                      type="button"
+                      className="og-chip ev og-chip-routine"
+                      style={{ '--c': x.x.r.color }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openRoutine(x.x.r.id);
+                      }}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      title={`Rotina: ${x.x.r.name} · ${x.x.r.start}–${x.x.r.end}`}
+                    >
+                      <Emo value={x.x.r.emoji} /> <em>{x.x.r.start}</em> {x.x.r.name}
+                    </button>
+                  ) : x.k === 'i' ? (
                     <span key={`${x.iv.card.id}_${x.iv.inv}`} className={`og-chip bill invoice ${x.iv.left === 0 ? 'done' : ''}`} title={`Fatura ${x.iv.card.name} · ${fmtBRL(x.iv.total)} (pague na aba 💰 Dinheiro)`}>
                       💳 {x.iv.card.name} <em>{fmtBRL(x.iv.total)}</em>
                     </span>
@@ -159,10 +178,12 @@ export default function MonthView({ data, update, tasks, cursor, sel, setSel, on
 
 export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTasks, onGoWeek, newEvent }) {
   const { missions } = useAppData(); // hook antes do "return"
+  const rotinas = useRotinas().data;
   if (!dk) return null;
   const evs = eventsOn(data, dk);
   const tks = tasksOn(tasks, dk);
   const bl = blocksOn(data, dk).sort((a, b) => a.start - b.start);
+  const rts = routinesOn(rotinas.routines, dk);
   const today = todayKey();
   const diff = daysBetween(today, dk);
   const rel = diff === 0 ? 'Hoje' : diff === 1 ? 'Amanhã' : diff === -1 ? 'Ontem' : null;
@@ -172,7 +193,7 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
     ...billsOn(data.money, dk),
     ...debtsOn(data.money, dk).map((d) => ({ bill: { id: d.id, title: `📕 ${d.title}`, amount: d.amount, type: 'out' }, paid: Boolean(d.paidTxId) }))
   ];
-  const empty = !evs.length && !tks.length && !bl.length && !dayBills.length && !(isToday && missions.length);
+  const empty = !rts.length && !evs.length && !tks.length && !bl.length && !dayBills.length && !(isToday && missions.length);
   const newTask = async () => {
     const title = await askText({ title: 'Nova tarefa', message: `Vai para as Tarefas com a data de ${parseDateKey(dk).toLocaleDateString('pt-BR')}.`, placeholder: 'Nome da tarefa', yes: 'Criar' });
     if (title && title.trim() && bridgeActions.addTask) bridgeActions.addTask(title.trim(), { dueDate: dk });
@@ -264,6 +285,24 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
                 </span>
               </button>
             </span>
+          ))}
+        </section>
+      )}
+      {rts.length > 0 && (
+        <section>
+          <h4>Rotinas</h4>
+          {rts.map(({ r }) => (
+            <button key={r.id} type="button" className="og-ag-row" style={{ '--c': r.color }} onClick={() => openRoutine(r.id)} title="Abrir nas Rotinas">
+              <span className="og-ag-emo">
+                <Emo value={r.emoji} />
+              </span>
+              <span className="og-ag-txt">
+                <b>{r.name}</b>
+                <small>
+                  {r.start}–{r.end} · {(r.items || []).length} item(ns)
+                </small>
+              </span>
+            </button>
           ))}
         </section>
       )}

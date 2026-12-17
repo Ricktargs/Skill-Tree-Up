@@ -729,6 +729,12 @@
 @media (prefers-reduced-motion: reduce) {
   .nr-root .nr-text a.pagelink { animation: none; }
 }
+/* páginas dentro de páginas: a mesma marca, só que sem o brilho */
+.nr-root .nr-page-window .nr-text a.pagelink,
+.nr-root .nr-page-window .nr-text a.pagelink:hover {
+  animation: none;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
 
 /* Janela da página, por cima do texto do neurônio (e páginas dentro de páginas) */
 .nr-page-window {

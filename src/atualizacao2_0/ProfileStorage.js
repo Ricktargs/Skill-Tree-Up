@@ -30,6 +30,9 @@ export const PER_PROFILE_KEYS = [
   'orbe-estudos-v1', // 📚 Biblioteca: livros, citações e gêneros
   'orbe-stickers-v1', // 🏷️ figurinhas do fundo das Habilidades
   'orbe-stickers-v2', // 🏷️ layouts de figurinhas
+  'orbe-rotinas-v1', // ⏱️ rotinas (horários, itens ligados)
+  'orbe-rotinas-dia-v1', // ⏱️ rotinas: estado de hoje (rodando, pausada…)
+  'orbe-chefe-log-v1', // 🧠 Chefe Cérebro: respostas (estatísticas)
   // Árvore
   'eu-sou-arvore-tree',
   'eu-sou-arvore-records',

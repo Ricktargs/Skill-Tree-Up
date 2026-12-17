@@ -1,0 +1,32 @@
+/* 📋 Planilha de Rotinas dentro das Notas e do Quadro */
+.nr-rotinas, .qd-rotinas-box {
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  font-size: 12px;
+  line-height: 1.25;
+  user-select: none;
+  overflow: auto;
+}
+.nr-rotinas { cursor: pointer; }
+.nr-rotinas:hover { border-color: color-mix(in srgb, currentColor 30%, transparent); }
+.rts-title { margin-bottom: 8px; font-size: 13px; font-weight: 800; }
+.rts-empty { opacity: 0.7; }
+.rts-week { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.rts-week th, .rts-week td { border: 1px solid color-mix(in srgb, currentColor 10%, transparent); padding: 2px; vertical-align: top; }
+.rts-week thead th { padding: 5px 2px; font-weight: 800; text-align: center; }
+.rts-week thead th small { opacity: 0.6; font-weight: 600; }
+.rts-week thead th.today { color: #a78bfa; }
+.rts-week tbody th { width: 46px; font-size: 10.5px; font-weight: 700; opacity: 0.65; text-align: right; padding-right: 5px; }
+.rts-week td { height: 26px; }
+.rts-week td.today { background: color-mix(in srgb, #a78bfa 7%, transparent); }
+.rts-chip { display: flex; align-items: center; gap: 3px; margin-bottom: 2px; padding: 2px 5px; border-left: 3px solid var(--rt); border-radius: 5px; background: color-mix(in srgb, var(--rt) 24%, transparent); font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rts-chip.cont { background: color-mix(in srgb, var(--rt) 13%, transparent); }
+.rts-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.rts-wd { text-align: center; font-size: 10.5px; opacity: 0.7; }
+.rts-day { min-height: 54px; padding: 3px; border-radius: 7px; border: 1px solid color-mix(in srgb, currentColor 9%, transparent); min-width: 0; }
+.rts-day > i { display: block; font-style: normal; font-size: 10.5px; font-weight: 800; opacity: 0.6; }
+.rts-day.today { border-color: #a78bfa; }
+.rts-day .rts-chip { font-size: 10px; padding: 1px 4px; }

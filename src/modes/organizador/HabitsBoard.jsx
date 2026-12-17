@@ -19,6 +19,8 @@ import { ColorRow, DaysPick } from './Editors.jsx';
 import { WD_SHORT, addDays, dowOf, startOfWeek, todayKey, uid } from './store.js';
 import { readEstudos } from '../../estudos/estudos.js';
 import { DEFAULT_HABIT_GEMS, MAX_HABIT_GEMS, MILESTONES, TRIGGERS, bestStreak, changeHabit, skillIdsOf, describeFreq, dueToday, freezesLeft, groupedHabits, habitDone, habitGems, habitValue, isDayOff, isFrozen, isHeld, plannedOn, rateOf, skippedOn, streakOf, toggleDayOff, toggleFreeze, weekCount } from './habits.js';
+import { getRotinas } from '../../rotinas/rotinasStore.js';
+import Emo, { IconPickButton } from '../../shared/Emo.jsx';
 
 export function rewardText(r, name) {
   const parts = [];
@@ -173,7 +175,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
         <div className="og-hsum-stat">
           <small>Maior sequência</small>
           <b>🔥 {topStreak ? topStreak.s.n : 0}</b>
-          <em>{topStreak && topStreak.s.n ? `${topStreak.h.emoji} ${topStreak.h.name}` : 'marque hoje para começar'}</em>
+          <em>{topStreak && topStreak.s.n ? <><Emo value={topStreak.h.emoji} /> {topStreak.h.name}</> : 'marque hoje para começar'}</em>
         </div>
         <div className={`og-hsum-stat bonus ${bonusGot ? 'got' : ''}`}>
           <small>Bônus</small>
@@ -292,7 +294,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                         </span>
                         {depth > 0 && <span className="og-hbranch" aria-hidden="true">↳</span>}
                         <button type="button" className="og-hlabel og-hlabel-v2" onClick={() => setEdit({ ...h, mode: h.mode || 'days', times: h.times || 3, useGoal: Boolean(h.goal), goal: h.goal || 8, unit: h.unit || '', time: h.time || '', triggers: h.triggers || [], parentId: h.parentId || null })} title="Editar">
-                          <span className="og-hemoji">{h.emoji}</span>
+                          <span className="og-hemoji"><Emo value={h.emoji} /></span>
                           <span className="og-hlabel-txt">
                             <span className="og-hlabel-name">
                               {h.name}
@@ -522,7 +524,7 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
   return (
     <div className="og-habit-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text' && onSave()}>
       <div className="og-row">
-        <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{edit.emoji}</span>} onPick={(v) => set({ emoji: v })} />
+        <IconPickButton className="og-emoji-btn og-emoji-now" value={edit.emoji} title="Ícone do hábito" onChange={(v) => set({ emoji: v })} />
         <input autoFocus className="og-title-in" value={edit.name} onChange={(e) => set({ name: e.target.value })} placeholder={edit.parentId ? 'Ex.: Ler tirinha, Estudar Java, Correr…' : 'Ex.: Beber água, Ler, Treinar, Meditar…'} maxLength={60} />
       </div>
       <div className="og-row og-habit-kind">
@@ -679,6 +681,17 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
                     onDrop={(gone) => setEdit((x) => ({ ...x, onlyBooks: (x.onlyBooks || []).filter((y) => !gone.includes(y)) }))}
                   />
                 </>
+              )}
+              {k === 'routine' && on && (
+                <TriggerPick
+                  hint="Qual rotina? Sem escolher, vale concluir qualquer uma (no horário do fim ou no botão ✔ Concluir rotina)."
+                  empty="Nenhuma rotina criada ainda (preview Rotinas, embaixo dos Hábitos)."
+                  groups={[{ id: 'rt', items: getRotinas().data.routines.map((x) => ({ id: x.id, label: `${x.emoji} ${x.name}` })) }]}
+                  names={['rotina', 'rotinas']}
+                  value={edit.onlyRoutines || []}
+                  onToggle={(id) => setEdit((h) => ({ ...h, onlyRoutines: flip(h.onlyRoutines, id) }))}
+                  onDrop={(gone) => setEdit((h) => ({ ...h, onlyRoutines: (h.onlyRoutines || []).filter((x) => !gone.includes(x)) }))}
+                />
               )}
               {k === 'flashcards' && on && (
                 <TriggerPick

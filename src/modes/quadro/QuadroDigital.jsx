@@ -30,6 +30,10 @@ import { KanbanBoard, KbLayerHost } from '../neuronios/Kanban.jsx';
 const ImageStudio = lazy(() => import('../neuronios/ImageStudio.jsx'));
 import { sfx } from '../arvore/lib/sound.js';
 import './quadro.css';
+import { rotinasSheetInner } from '../../rotinas/sheetHtml.js';
+import { openRotinasSheet, useRotinas } from '../../rotinas/rotinasStore.js';
+import RtIcon from '../../rotinas/RtIcon.jsx';
+import { choose } from '../../shared/Dialog.jsx';
 
 export const keyFor = (pid) => `orbe-quadro-v1__${pid || 'default'}`;
 const uid = () => `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -154,7 +158,7 @@ const inPoly = (x, y, poly) => {
   return inside;
 };
 // nome de cada coisa na lista de camadas
-const LAYER_NAMES = { pen: '✎ Desenho', rect: '▭ Forma', ellipse: '◯ Elipse', arrow: '↗ Seta', text: 'T Texto', sticky: '▤ Notinha', image: '🖼 Imagem', kanban: 'K Kanban', link: '🔗 Ligação', chart: '📊 Gráfico' };
+const LAYER_NAMES = { pen: '✎ Desenho', rect: '▭ Forma', ellipse: '◯ Elipse', arrow: '↗ Seta', text: 'T Texto', sticky: '▤ Notinha', image: '🖼 Imagem', kanban: 'K Kanban', link: '🔗 Ligação', chart: '📊 Gráfico', rotinas: 'Planilha de Rotinas' };
 const layerName = (it) => {
   if (it.name) return it.name;
   if (it.type === 'pen' && it.hl) return '🖍 Marcador';
@@ -503,6 +507,18 @@ function elbowPoints(it) {
 
 const colorOf = (c) => (c === 'ink' || !c ? 'var(--qd-ink)' : c);
 
+// 📋 Planilha de Rotinas no quadro: sempre com as rotinas de agora (duplo clique abre nas Rotinas)
+function QdRotinas({ it }) {
+  const { data } = useRotinas();
+  return (
+    <g data-id={it.id}>
+      <foreignObject x={it.x} y={it.y} width={Math.max(1, it.w)} height={Math.max(1, it.h)}>
+        <div className="qd-rotinas-box" style={{ width: '100%', height: '100%', boxSizing: 'border-box', margin: 0 }} dangerouslySetInnerHTML={{ __html: rotinasSheetInner(it.mode, data.routines) }} />
+      </foreignObject>
+    </g>
+  );
+}
+
 export function Item({ it, editing }) {
   const stroke = colorOf(it.color);
   if (it.type === 'pen' && it.hl) {
@@ -626,6 +642,7 @@ export function Item({ it, editing }) {
       </g>
     );
   }
+  if (it.type === 'rotinas') return <QdRotinas it={it} />;
   if (it.type === 'chart') {
     const c = renderChart(it.chart);
     const pad = Math.min(it.w, it.h) * 0.03;
@@ -1837,6 +1854,12 @@ export default function QuadroDigital() {
       setChartEdit({ id, model: it.chart });
       return;
     }
+    if (it && it.type === 'rotinas') {
+      setSelected([id]);
+      sfx.play('open');
+      openRotinasSheet(it.mode);
+      return;
+    }
     if (!id && tool === 'select') {
       // duplo clique no vazio: escrever ali
       const [wx, wy] = toWorld(e.clientX, e.clientY);
@@ -1868,7 +1891,7 @@ export default function QuadroDigital() {
         { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity }
       )
     : null;
-  const canResize = sel.length === 1 && ['rect', 'ellipse', 'sticky', 'image', 'text', 'chart'].includes(sel[0].type);
+  const canResize = sel.length === 1 && ['rect', 'ellipse', 'sticky', 'image', 'text', 'chart', 'rotinas'].includes(sel[0].type);
   const penSel = sel.length > 0 && sel.every((i) => i.type === 'pen' && !i.hl);
   const penKindNow = penSel ? sel[0].kind || 'pen' : pen.kind || 'pen';
   const hlSel = sel.length > 0 && sel.every((i) => i.type === 'pen' && i.hl);
@@ -1892,9 +1915,9 @@ export default function QuadroDigital() {
   const markTip = hlSel ? sel[0].tip || 'round' : mark.tip || 'round';
   const setSelColor = (c) => {
     setColor(c);
-    if (sel.length) commit(items.map((i) => (selected.includes(i.id) && !['image', 'sticky', 'kanban', 'chart'].includes(i.type) ? { ...i, color: c } : i)));
+    if (sel.length) commit(items.map((i) => (selected.includes(i.id) && !['image', 'sticky', 'kanban', 'chart', 'rotinas'].includes(i.type) ? { ...i, color: c } : i)));
   };
-  const showStyle = ['pen', 'rect', 'ellipse', 'arrow', 'text'].includes(tool) || sel.some((i) => !['image', 'sticky', 'kanban', 'chart'].includes(i.type) && !i.hl);
+  const showStyle = ['pen', 'rect', 'ellipse', 'arrow', 'text'].includes(tool) || sel.some((i) => !['image', 'sticky', 'kanban', 'chart', 'rotinas'].includes(i.type) && !i.hl);
   const showMark = tool === 'marker' || hlSel;
   const setMarkOpt = (patch) => {
     setMark((m) => ({ ...m, ...patch }));
@@ -2102,6 +2125,18 @@ export default function QuadroDigital() {
           <span className="qd-ctx-sep" />
           {(() => {
             const one = selected.length === 1 ? items.find((i) => i.id === selected[0]) : null;
+            if (one && one.type === 'rotinas')
+              return (
+                <>
+                  <button type="button" onClick={() => (commit(itemsRef.current.map((i) => (i.id === one.id ? { ...i, mode: one.mode === 'month' ? 'week' : 'month' } : i))), setCtx(null))}>
+                    {one.mode === 'month' ? 'Ver a semana' : 'Ver o mês'}
+                  </button>
+                  <button type="button" onClick={() => (openRotinasSheet(one.mode), setCtx(null))}>
+                    Abrir nas Rotinas
+                  </button>
+                  <span className="qd-ctx-sep" />
+                </>
+              );
             if (one && one.type === 'chart')
               return (
                 <>
@@ -2325,6 +2360,34 @@ export default function QuadroDigital() {
           }}
         >
           📊
+        </button>
+        <button
+          type="button"
+          className="qd-tool"
+          title="Planilha de Rotinas (semana ou mês) · duplo clique nela abre as Rotinas"
+          aria-label="Planilha de Rotinas"
+          onClick={async () => {
+            const mode = await choose({
+              title: 'Planilha de Rotinas',
+              message: 'Ela fica no quadro e se atualiza sozinha com as suas rotinas.',
+              options: [
+                { value: 'week', label: 'Semana', hint: 'horários × dias da semana' },
+                { value: 'month', label: 'Mês', hint: 'o calendário do mês' }
+              ]
+            });
+            if (!mode) return;
+            const r = rootRef.current.getBoundingClientRect();
+            const [wx, wy] = toWorld(r.left + r.width / 2, r.top + r.height / 2);
+            const w = 760 / viewRef.current.z;
+            const h = (mode === 'month' ? 560 : 440) / viewRef.current.z;
+            const it = { id: uid(), type: 'rotinas', mode, x: wx - w / 2, y: wy - h / 2, w, h };
+            addItems([it], false);
+            setSelected([it.id]);
+            setTool('select');
+            sfx.play('drop');
+          }}
+        >
+          <RtIcon name="table" size={17} />
         </button>
         <button
           type="button"

@@ -694,3 +694,6 @@ html[data-ui-dark='false'] .pw-secret { background: rgba(0, 0, 0, 0.06); }
 .st-sound-btns { display: flex; gap: 6px; }
 .st-sound-btns .st-btn { padding: 0 10px; }
 @media (max-width: 560px) { .st-tracks { grid-template-columns: minmax(0, 1fr); } }
+
+/* tipos de som de teclado: apagados quando o som de teclado está desligado */
+.st-tracks.st-off { opacity: 0.45; pointer-events: none; }

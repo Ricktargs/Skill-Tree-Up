@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { tx, getLocale } from '../i18n/index.jsx';
+import Emo from '../shared/Emo.jsx';
+import RotinasTaskSection, { useRotinaTasksToday } from '../rotinas/RotinasTaskSection.jsx';
 import { DockToggle } from '../shared/WindowSizes.jsx';
 import './TaskUpdate.css';
 import EmojiTableButton from '../shared/EmojiTableButton.jsx';
@@ -701,6 +703,7 @@ export function TaskModal({ taskState, playSound }) {
   useEffect(() => {
     escapeRef.current = editor ? () => setEditor(null) : null;
   }, [editor, escapeRef]);
+  const rotinaGroups = useRotinaTasksToday(); // ⏱️ a Parte da rotina de hoje
 
   if (!isOpen) return null;
 
@@ -728,7 +731,8 @@ export function TaskModal({ taskState, playSound }) {
     })(),
     routines: ({ t }) => t.isRecurring
   };
-  const habitsPending = habitsToday.list.length - habitsToday.done;
+  const rotinaPending = rotinaGroups.reduce((n, g) => n + g.items.filter((x) => !x.done).length, 0);
+  const habitsPending = habitsToday.list.length - habitsToday.done + rotinaPending;
   const smartCount = (id) => all.filter(smartFilter[id]).filter(({ t }) => id === 'routines' || !isTaskDone(t, todayKey)).length + (id === 'routines' ? habitsPending : 0);
   const hitHabit = (h) => {
     const atGoal = h.goal && habitValue(h, habitsToday.today) >= h.goal;
@@ -987,6 +991,8 @@ export function TaskModal({ taskState, playSound }) {
                   </span>
                 </div>
                 <div className="ck-tasks ck2-tasks">
+                  {/* ⏱️ a Parte da rotina de hoje de cada rotina (marca junto com as Rotinas) */}
+                  {smart === 'routines' && <RotinasTaskSection playSound={click} />}
                   {smart === 'routines' && habitsToday.list.length > 0 && (
                     <div className="ck2-section">
                       <span className="ck2-section-title">
@@ -1004,7 +1010,7 @@ export function TaskModal({ taskState, playSound }) {
                             </button>
                             <div className="ck-task-body" onClick={() => hitHabit(h)}>
                               <span className="ck-task-title">
-                                {h.emoji} {h.name}
+                                <Emo value={h.emoji} /> {h.name}
                               </span>
                               <div className="ck-chips">
                                 <span className="ck-chip list">📝 {tx('Hábito')}</span>
@@ -1025,7 +1031,7 @@ export function TaskModal({ taskState, playSound }) {
                     </div>
                   )}
                   {smart === 'routines' && habitsToday.list.length > 0 && smartItems.length > 0 && <span className="ck2-section-title">🔁 {tx('Tarefas que repetem')}</span>}
-                  {!smartItems.length && !(smart === 'routines' && habitsToday.list.length) && <div className="ck2-empty">{smart === 'overdue' ? tx('Nada atrasado. 👏') : smart === 'routines' ? tx('Nenhuma rotina ainda. Ex.: “Beber água todo dia 8x”.') : tx('Nada por aqui. 🎉')}</div>}
+                  {!smartItems.length && !(smart === 'routines' && (habitsToday.list.length || rotinaGroups.length)) && <div className="ck2-empty">{smart === 'overdue' ? tx('Nada atrasado. 👏') : smart === 'routines' ? tx('Nenhuma rotina ainda. Ex.: “Beber água todo dia 8x”.') : tx('Nada por aqui. 🎉')}</div>}
                   {smart === 'week'
                     ? grouped(smartItems).map((g) => (
                         <div key={g.k} className="ck2-section">

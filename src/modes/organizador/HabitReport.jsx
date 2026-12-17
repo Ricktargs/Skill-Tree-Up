@@ -12,6 +12,7 @@ import React, { useMemo, useState } from 'react';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { MONTHS, WD_SHORT, addDays, startOfWeek, todayKey } from './store.js';
 import { MILESTONES, groupedHabits, habitDone, habitValue, isDayOff, isFrozen, isHeld, plannedOn, skippedOn } from './habits.js';
+import Emo from '../../shared/Emo.jsx';
 
 const PERIODS = [
   ['week', 'Semana'],
@@ -263,7 +264,7 @@ export default function HabitReport({ data, cursor, onClose }) {
             <div key={r.h.id} className={`og-hrep-row ${r.depth ? 'sub' : ''}`} style={{ '--c': r.h.color || '#12b886' }}>
               <span className="og-hrep-name">
                 {r.depth ? '↳ ' : ''}
-                {r.h.emoji} {r.h.name}
+                <Emo value={r.h.emoji} /> {r.h.name}
                 {r.h.goal ? <small>{` · ${r.total} ${r.h.unit || ''}`}</small> : null}
                 {r.awards.length > 0 && <em>{r.awards.map((m) => m.icon).join('')}</em>}
               </span>

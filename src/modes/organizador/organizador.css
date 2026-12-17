@@ -1582,3 +1582,8 @@ html[data-ui-dark='false'] .og-btn.og-folga-btn.on { color: #1864ab !important; 
 .og-mode-phone .og-hlabel-v2 { gap: 6px !important; padding: 4px 2px; }
 .og-mode-phone .og-habits-card .og-hrow:not(.head) { padding: 4px 2px; }
 .og-mode-phone .og-mobile-agenda { position: static; max-height: none; overflow: visible; flex: none; }
+
+/* ⏱️ Rotinas no calendário (abrem a janela das Rotinas) */
+.og-block.og-routine { cursor: pointer; border-style: dashed; background: color-mix(in srgb, var(--c) 14%, transparent); }
+.og-block.og-routine:hover { background: color-mix(in srgb, var(--c) 24%, transparent); }
+.og-chip.og-chip-routine { border-left-style: dashed; }

@@ -15,6 +15,7 @@ import { bridgeActions } from '../shared/appBridge.js';
 import { addDays, startOfWeek, todayKey, useOrganizer } from '../modes/organizador/store.js';
 import { MILESTONES, habitFromNewMission, changeHabit, describeFreq, dueToday, groupedHabits, habitDone, habitOfMission, habitValue, isHeld, linkMission, plannedOn, streakOf, weekCount } from '../modes/organizador/habits.js';
 import { rewardText } from '../modes/organizador/HabitsBoard.jsx';
+import Emo, { emoText } from '../shared/Emo.jsx';
 
 export function useHabitsToday() {
   const pid = useActiveProfileId();
@@ -35,7 +36,7 @@ export function HabitLink({ m }) {
   return (
     <label className={`ms-hlink ${h ? 'on' : ''}`} title={h ? `Ao concluir, marca o hábito “${h.name}”` : tx('Ligar a um hábito ou criar um hábito com esta missão')} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
       {/* ligado: só o emoji do hábito (o nome aparece ao passar o mouse) */}
-      <span aria-label={h ? h.name : undefined}>{h ? h.emoji || '📝' : '📝'}</span>
+      <span aria-label={h ? h.name : undefined}>{h ? <Emo value={h.emoji} fallback="📝" /> : '📝'}</span>
       <select
         value={cur || ''}
         onChange={(e) => {
@@ -127,7 +128,7 @@ export default function MissionHabits({ playSound, burst, setToast }) {
           </span>
         </div>
         <div className="ms-habit-main">
-          <span className="ms-habit-emoji">{h.emoji}</span>
+          <span className="ms-habit-emoji"><Emo value={h.emoji} /></span>
           <div>
             <p className="ms-text">{h.name}</p>
             {h.goal ? (
@@ -226,7 +227,7 @@ export default function MissionHabits({ playSound, burst, setToast }) {
       )}
       {others.length > 0 && (
         <p className="ms-hint">
-          {tx('Fora de hoje')}: {others.map((h) => `${h.emoji} ${h.name}`).join(' · ')}
+          {tx('Fora de hoje')}: {others.map((h) => `${emoText(h.emoji)} ${h.name}`.trim()).join(' · ')}
         </p>
       )}
     </section>

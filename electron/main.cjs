@@ -334,7 +334,7 @@ function openPopout(id, opts = {}) {
 // (com barra, muda de tamanho, aparece na barra de tarefas). Os dados vêm do
 // mesmo lugar; a página principal manda as cores do tema pelo BroadcastChannel.
 const docks = new Map(); // 'notes' | 'kanban' -> BrowserWindow
-const DOCK_TITLES = { notes: 'Notas · ORBE-G', kanban: 'Kanban · ORBE-G', quadro: 'Quadro Digital · ORBE-G', organizador: 'Organizador · ORBE-G', tasks: 'Tarefas · ORBE-G', flash: 'Flashcards · ORBE-G' };
+const DOCK_TITLES = { notes: 'Notas · ORBE-G', kanban: 'Kanban · ORBE-G', quadro: 'Quadro Digital · ORBE-G', organizador: 'Organizador · ORBE-G', tasks: 'Tarefas · ORBE-G', flash: 'Flashcards · ORBE-G', rotinas: 'Rotinas · ORBE-G' };
 const validDock = (kind) => Boolean(DOCK_TITLES[kind]) || /^note-[A-Za-z0-9_-]{1,80}$/.test(String(kind || ''));
 function openDock(kind, opts = {}) {
   if (!validDock(kind)) return false;

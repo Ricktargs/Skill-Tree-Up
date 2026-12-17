@@ -4,7 +4,7 @@
 // (liga/desliga, qual tocar, volume) e efeitos. Clicar fora fecha.
 // =========================================================
 import React, { useEffect, useRef, useState } from 'react';
-import { useSoundSettings, setSoundSettings, sfx } from '../modes/arvore/lib/sound.js';
+import { useSoundSettings, setSoundSettings, sfx, keySound } from '../modes/arvore/lib/sound.js';
 import { TRACKS } from '../modes/arvore/lib/music.js';
 import { tx } from '../i18n/index.jsx';
 import AppIcon from './AppIcon.jsx';
@@ -88,6 +88,11 @@ export default function SoundQuick({ label = null } = {}) {
           {slider(tx('Volume da música'), 'musicVolume', !sound.ambient)}
           {toggle(tx('Efeitos sonoros'), 'enabled', () => setTimeout(() => sfx.play('success'), 30))}
           {slider(tx('Volume dos efeitos'), 'sfxVolume', !sound.enabled)}
+          {toggle(tx('⌨️ Som de teclado'), 'typing', () => setTimeout(() => {
+            keySound('key');
+            setTimeout(() => keySound('key', true), 70);
+          }, 30))}
+          {slider(tx('Volume do teclado'), 'typingVolume', sound.typing === false)}
         </div>
       )}
     </div>

@@ -20,7 +20,10 @@ import { isRecurringDueOn, isTaskDone } from '../atualizacao2_0/TaskUpdate.js';
 import { dueToday, habitDone, plannedOn } from '../modes/organizador/habits.js';
 import { sfx } from '../modes/arvore/lib/sound.js';
 import { TOOL_PATHS } from './ToolIcon.jsx';
+import { delayDebt, isToday, openRoutine, setRotinasOpen, statusOf, useRotinas, fmtClock, fmtHours, runOf } from '../rotinas/rotinasStore.js';
 import './deskPreviews.css';
+import '../rotinas/rotinas.css';
+import Emo from './Emo.jsx';
 
 // o Kanban de verdade, reduzido (carrega só quando aparece)
 const KanbanMiniBoards = lazy(() => import('./KanbanMiniBoards.jsx'));
@@ -345,7 +348,7 @@ function HabitsCard({ floating = false }) {
         <span className="dp-hb-list">
           {shown.map((h) => (
             <span key={h.id} className="dp-hb-row" style={{ '--h': h.color || 'var(--theme-accent, #7c5cff)' }} title={h.name}>
-              <span className="dp-hb-name">{h.emoji || '•'}</span>
+              <span className="dp-hb-name"><Emo value={h.emoji} fallback="•" /></span>
               <span className="dp-hb-dots" aria-hidden="true">
                 {days.map((dk) => {
                   const done = habitDone(h, dk);
@@ -373,6 +376,139 @@ function HabitsCard({ floating = false }) {
             setMenu(null);
           }}
         />
+      )}
+    </div>
+  );
+}
+
+// ---------- Rotinas (embaixo dos Hábitos) ----------
+// Um quadradinho separado, logo embaixo do dos Hábitos: acompanha o lugar e o
+// tamanho dele (inclusive quando ele é arrastado). As rotinas de hoje, em ordem
+// de horário: a que está rodando mostra quanto falta.
+export function RotinasMini() {
+  const [place, setPlace] = useState(null);
+  useEffect(() => {
+    let last = '';
+    let raf = 0;
+    // a cada quadro: lê onde o Hábitos está e move o cartão das Rotinas junto,
+    // direto no estilo (sem redesenhar) — fica colado nele, sem travar
+    const follow = () => {
+      raf = requestAnimationFrame(follow);
+      const hb = document.querySelector('.dp-habits');
+      if (!hb || !hb.parentElement) {
+        if (last) setPlace(null);
+        last = '';
+        return;
+      }
+      const card = document.querySelector('.dp-rotinas');
+      // Hábitos no meio da página (telas menores): guarda espaço embaixo dele para as Rotinas
+      if (card && !document.body.classList.contains('fw-dragging')) {
+        const inFlow = !/^(absolute|fixed)$/.test(getComputedStyle(hb).position);
+        const room = inFlow ? `${Math.round(card.getBoundingClientRect().height + 24)}px` : '';
+        if (hb.style.marginBottom !== room) hb.style.marginBottom = room;
+      }
+      const r = hb.getBoundingClientRect();
+      // tamanho na tela ÷ tamanho real = o zoom/escala que o Hábitos tem
+      const scale = hb.offsetWidth ? r.width / hb.offsetWidth : 1;
+      const next = { left: r.left, top: r.bottom + 10 * scale, width: hb.offsetWidth, scale: Math.round(scale * 1000) / 1000 };
+      const key = `${Math.round(next.left * 2)}|${Math.round(next.top * 2)}|${next.width}|${next.scale}`;
+      if (key === last) return;
+      if (!last || !card) {
+        last = key;
+        setPlace(next); // primeira vez: monta o cartão
+        return;
+      }
+      last = key;
+      card.style.left = `${next.left}px`;
+      card.style.top = `${next.top}px`;
+      card.style.width = `${next.width}px`;
+      card.style.scale = String(next.scale);
+    };
+    raf = requestAnimationFrame(follow);
+    return () => {
+      cancelAnimationFrame(raf);
+      const hb = document.querySelector('.dp-habits');
+      if (hb) hb.style.marginBottom = '';
+    };
+  }, []);
+  if (!place) return null;
+  // fica na tela do app (pega as cores do tema), fora do lugar dos Hábitos (que tem zoom)
+  return createPortal(<RotinasCard place={place} />, document.querySelector('.app-screen') || document.body);
+}
+
+function RotinasCard({ place }) {
+  const { data } = useRotinas();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, []);
+  const list = data.routines
+    .map((r) => ({ r, st: statusOf(r, now), pay: (runOf(r.id) || {}).payAt || null }))
+    .filter(({ r, st, pay }) => !r.disabled && (isToday(r, now) || st.status === 'running' || st.status === 'paused' || pay))
+    .sort((a, b) => String(a.r.start).localeCompare(String(b.r.start)));
+  const open = (id = null) => {
+    sfx.play('tick');
+    if (id) openRoutine(id);
+    else setRotinasOpen(true);
+  };
+  const label = ({ r, st, pay }) => {
+    // ⏳ pagando atraso: aparece aqui enquanto o cronômetro roda
+    if (pay) return `${tx('pagando')} ${fmtClock(now - pay)}`;
+    if (st.status === 'running') return `${fmtHours(st.end - now)}`;
+    if (st.status === 'paused') return tx('pausada');
+    if (st.status === 'skipped') return tx('pulada');
+    if (st.status === 'done') return tx('feita');
+    return r.start;
+  };
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className="dp-card dp-rotinas"
+      style={{ position: 'fixed', left: place.left, top: place.top, width: place.width, scale: String(place.scale) }}
+      title={tx('Rotinas: horários com timer e o Chefe Cérebro')}
+      onClick={(e) => {
+        e.stopPropagation();
+        open();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        e.stopPropagation();
+        open();
+      }}
+    >
+      <span className="dp-head">
+        <Icon d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5M12 7v5l3 2" />
+        <b>{tx('Rotinas')}</b>
+      </span>
+      {list.length ? (
+        <span className="dp-rt-list">
+          {list.slice(0, 4).map(({ r, st, pay }) => (
+            <span
+              key={r.id}
+              className={`dp-rt-row is-${st.status} ${(runOf(r.id) || {}).payAt ? 'is-paying' : ''}`}
+              style={{ '--rt': r.color }}
+              onClick={(e) => {
+                e.stopPropagation();
+                open(r.id);
+              }}
+            >
+              <span><Emo value={r.emoji} /></span>
+              <b>{r.name}</b>
+              <small>{label({ r, st, pay })}</small>
+              {(st.status === 'running' || st.status === 'paused') && (
+                <span className="dp-rt-bar">
+                  <i style={{ width: `${Math.min(100, Math.max(0, ((now - st.start) / (st.end - st.start)) * 100))}%` }} />
+                </span>
+              )}
+            </span>
+          ))}
+          {list.length > 4 && <span className="dp-kb-more">+{list.length - 4}</span>}
+        </span>
+      ) : (
+        <span className="dp-empty">{data.routines.length ? tx('Nenhuma rotina hoje.') : tx('Crie uma rotina: horário, timer e o Chefe Cérebro.')}</span>
       )}
     </div>
   );
@@ -493,8 +629,32 @@ function useNotifGroups({ missionsLeft = 0, taskState, flashDue = 0, espelhoPend
     .filter((e) => !isHidden(data, e))
     .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
   const openDay = () => openOrganizadorAt('month', today);
+  // ⏱️ Rotinas: rodando, esperando você, pausada, a próxima de hoje e atraso devendo
+  const rot = useRotinas();
+  const [nowT, setNowT] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowT(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const rtRows = [];
+  rot.data.routines
+    .filter((r) => !r.disabled && r.notify !== false)
+    .forEach((r) => {
+      const st = statusOf(r, nowT);
+      const run = runOf(r.id) || {};
+      const icon = <Emo value={r.emoji} fallback="⏱️" />;
+      const open = () => openRoutine(r.id);
+      if (run.payAt) rtRows.push({ key: `rp${r.id}`, icon, text: tx('{n}: pagando atraso', { n: r.name }), sub: fmtClock(nowT - run.payAt), onClick: open });
+      if (st.status === 'running') rtRows.push({ key: `rr${r.id}`, icon, text: tx('{n} rodando', { n: r.name }), sub: tx('faltam {t}', { t: fmtHours(st.end - nowT) }), onClick: open });
+      else if (st.status === 'paused') rtRows.push({ key: `rr${r.id}`, icon, text: tx('{n} pausada', { n: r.name }), sub: tx('até {t}', { t: r.end }), late: true, onClick: open });
+      else if (st.status === 'ready') rtRows.push({ key: `rr${r.id}`, icon, text: tx('{n} já começou', { n: r.name }), sub: tx('esperando você'), late: true, onClick: open });
+      else if (st.status === 'waiting') rtRows.push({ key: `rr${r.id}`, icon, text: r.name, sub: tx('hoje às {t}', { t: r.start }), onClick: open });
+      const debt = delayDebt(r.id, rot.log);
+      if (r.countDelay !== false && debt.left > 0 && !run.payAt) rtRows.push({ key: `rd${r.id}`, icon, text: tx('{n}: devendo {t} de atraso', { n: r.name, t: fmtHours(debt.left * 60000) }), late: true, onClick: open });
+    });
 
   const groups = [];
+  if (rtRows.length) groups.push({ key: 'r', title: 'Rotinas', rows: rtRows });
   if (missionsLeft > 0) groups.push({ key: 'm', title: 'Missões', rows: [{ key: 'm', icon: '📜', text: tx('{n} missão(ões) para concluir', { n: missionsLeft }), onClick: onMissions }] });
   if (tasks.length)
     groups.push({
@@ -513,7 +673,7 @@ function useNotifGroups({ missionsLeft = 0, taskState, flashDue = 0, espelhoPend
       key: 'h',
       title: 'Hábitos que faltam',
       summary: { key: 'h', icon: '📝', text: tx('{n} hábito(s) para hoje', { n: habits.length }), sub: habits.slice(0, 2).map((h) => h.name).join(', '), onClick: toggleHabits },
-      rows: habits.map((h) => ({ key: `h${h.id}`, icon: h.emoji || '📝', text: h.name, onClick: toggleHabits }))
+      rows: habits.map((h) => ({ key: `h${h.id}`, icon: <Emo value={h.emoji} fallback="📝" />, text: h.name, onClick: toggleHabits }))
     });
   if (flashDue > 0) groups.push({ key: 'f', title: 'Flashcards', rows: [{ key: 'f', icon: '🎴', text: tx('{n} carta(s) para estudar', { n: flashDue }), onClick: onFlash }] });
   if (espelhoPending) groups.push({ key: 'p', title: 'Espelho', rows: [{ key: 'p', icon: '🪞', text: tx('A pergunta do dia está esperando'), onClick: onEspelho }] });

@@ -21,3 +21,4 @@ const subscribe = (l) => {
   return () => listeners.delete(l);
 };
 export const useAppData = () => useSyncExternalStore(subscribe, () => data);
+export const getAppData = () => data;

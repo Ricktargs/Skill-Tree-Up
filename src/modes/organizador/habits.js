@@ -16,6 +16,7 @@
 import { getOrganizerRaw, setOrganizerRaw } from '../../shared/organizerData.js';
 import { bridgeActions } from '../../shared/appBridge.js';
 import { addDays, dowOf, normalize, startOfWeek, todayKey } from './store.js';
+import { emoText } from '../../shared/Emo.jsx';
 
 export const MILESTONES = [
   { n: 7, gems: 1, icon: '🥉', name: '1 semana' },
@@ -236,7 +237,7 @@ export function changeHabit(pid, id, dk, { delta, set, src } = {}) {
       if (pi >= 0) {
         const p = habits[pi];
         if (!ch.wasDone && ch.nowDone) {
-          if (!habitDone(p, dk)) setVal(pi, p.goal ? val(p, dk) + 1 : true, { from: h.id, addSrc: `↳ ${h.emoji || ''} ${h.name}`.trim() });
+          if (!habitDone(p, dk)) setVal(pi, p.goal ? val(p, dk) + 1 : true, { from: h.id, addSrc: `↳ ${emoText(h.emoji)} ${h.name}`.replace(/\s+/g, ' ').trim() });
           else habits[pi] = { ...p, autoFrom: { ...(p.autoFrom || {}), [dk]: [...new Set([...((p.autoFrom || {})[dk] || []), h.id])] } };
         } else if (ch.wasDone && !ch.nowDone) {
           const from = ((p.autoFrom || {})[dk] || []).filter((x) => x !== h.id);
@@ -292,18 +293,20 @@ export const TRIGGERS = [
   ['task', '✅ Concluir uma tarefa'],
   ['pomodoro', '🍅 Terminar um Pomodoro'],
   ['flashcards', '🎴 Estudar flashcards'],
-  ['book', '📖 Atribuir livro (ler ou terminar um livro)']
+  ['book', '📖 Atribuir livro (ler ou terminar um livro)'],
+  ['routine', '⏱️ Concluir rotina']
 ];
 const has = (l) => Array.isArray(l) && l.length > 0;
 /**
  * O que aconteceu serve para este hábito? Sem escolher nada, qualquer um vale.
  *   habilidade: skillIds · tarefa: onlyTasks (tarefas) ou onlyLists (listas inteiras) · flashcards: onlyDecks
  */
-export function triggerMatches(h, kind, { skillId, taskId, listId, deckIds = [], bookId, event } = {}) {
+export function triggerMatches(h, kind, { skillId, taskId, listId, deckIds = [], bookId, event, routineId } = {}) {
   if (!(h.triggers || []).includes(kind)) return false;
   if (kind === 'skill') return !skillIdsOf(h).length || skillIdsOf(h).includes(skillId);
   if (kind === 'task') return (!has(h.onlyTasks) && !has(h.onlyLists)) || (h.onlyTasks || []).includes(taskId) || (h.onlyLists || []).includes(listId);
   if (kind === 'flashcards') return !has(h.onlyDecks) || deckIds.some((d) => h.onlyDecks.includes(d));
+  if (kind === 'routine') return !has(h.onlyRoutines) || h.onlyRoutines.includes(routineId);
   // livro: um específico ou todos (sem escolher) · ao ler (avançar páginas) ou ao terminar o livro
   if (kind === 'book') return (h.bookOn === 'finish' ? 'finish' : 'read') === event && (!has(h.onlyBooks) || h.onlyBooks.includes(bookId));
   return true;

@@ -3,7 +3,7 @@ import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, use
 import { getMediaUrl, putMedia, shrinkImage } from '../../shared/mediaStore.js';
 // Estúdio de imagem (cortar, girar, grifar, texto…): só carrega quando é aberto
 const ImageStudio = lazy(() => import('./ImageStudio.jsx'));
-import { ask } from '../../shared/Dialog.jsx';
+import { ask, choose } from '../../shared/Dialog.jsx';
 import SkillLink from '../../shared/SkillLink.jsx';
 import ToolIcon from '../../shared/ToolIcon.jsx';
 import { sfx } from '../arvore/lib/sound.js';
@@ -16,14 +16,20 @@ import ColorPicker from './ColorPicker.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import BalloonLayer from './BalloonLayer.jsx';
 import { chartFigureHtml, chartSvg, decodeChart } from '../../shared/charts/chartCore.js';
+import { refreshRotinasBlocks, rotinasFigureHtml } from '../../rotinas/sheetHtml.js';
+import { openRotinasSheet } from '../../rotinas/rotinasStore.js';
+import RtIcon from '../../rotinas/RtIcon.jsx';
 
 // 📊 gráficos da nota: redesenha com a versão atual do desenho (ex.: total nas barras)
-const refreshCharts = (el) =>
+const refreshCharts = (el) => {
   el.querySelectorAll('.nr-chart').forEach((f) => {
     f.setAttribute('contenteditable', 'false');
     const model = decodeChart(f.getAttribute('data-chart'));
     if (model) f.innerHTML = chartSvg(model);
   });
+  // 📋 Planilha de Rotinas: sempre com as rotinas de agora
+  refreshRotinasBlocks(el);
+};
 import '../../shared/charts/charts.css';
 const ChartEditor = lazy(() => import('../../shared/charts/ChartEditor.jsx'));
 import NoteIcon, { fileToIcon } from './NoteIcon.jsx';
@@ -1353,7 +1359,43 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     } else requestAnimationFrame(() => placeFig(f));
   };
 
+  // bloco (gráfico, planilha…) onde o cursor estava: fora de parágrafo, com uma linha vazia depois
+  const insertBlockHtml = (html) => {
+    const el = editorRef.current;
+    if (!el) return;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = `${html}<p><br></p>`;
+    const frag = tpl.content;
+    const last = frag.lastChild;
+    let range = savedRangeRef.current;
+    if (!range || !el.contains(range.startContainer)) {
+      range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+    }
+    let block = range.startContainer;
+    while (block && block.parentNode && block.parentNode !== el) block = block.parentNode;
+    if (block && block !== el && block.parentNode === el) el.insertBefore(frag, block.nextSibling);
+    else range.insertNode(frag);
+    const sel = window.getSelection();
+    const r2 = document.createRange();
+    r2.setStart(last, 0);
+    r2.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r2);
+    savedRangeRef.current = null;
+    save();
+  };
+
   const onEditorClick = (e) => {
+    // 📋 Planilha de Rotinas na nota: abre a Planilha nas Rotinas
+    const sheet = e.target.closest && e.target.closest('.nr-rotinas');
+    if (sheet && editorRef.current?.contains(sheet)) {
+      e.preventDefault();
+      sfx.play('open');
+      openRotinasSheet(sheet.getAttribute('data-rotinas') === 'month' ? 'month' : 'week');
+      return;
+    }
     const chart = e.target.closest && e.target.closest('.nr-chart');
     if (chart && editorRef.current?.contains(chart)) {
       e.preventDefault();
@@ -1816,6 +1858,27 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             title="Gráfico (pizza, colunas ou barras)"
           >
             📊
+          </button>
+          <button
+            type="button"
+            className="tool"
+            onClick={async () => {
+              rememberRange();
+              const mode = await choose({
+                title: 'Planilha de Rotinas',
+                message: 'Ela fica na nota e se atualiza sozinha com as suas rotinas.',
+                options: [
+                  { value: 'week', label: 'Semana', hint: 'horários × dias da semana' },
+                  { value: 'month', label: 'Mês', hint: 'o calendário do mês' }
+                ]
+              });
+              if (!mode) return;
+              insertBlockHtml(rotinasFigureHtml(mode));
+              sfx.play('drop');
+            }}
+            title="Planilha de Rotinas (semana ou mês)"
+          >
+            <RtIcon name="table" size={15} />
           </button>
           <button type="button" className="tool" onClick={() => exec('insertHorizontalRule')} title="Linha divisória">
             ―

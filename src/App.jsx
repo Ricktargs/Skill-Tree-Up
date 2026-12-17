@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { registerModeActions } from './shared/modeBridge.js';
 import { getMode, isSkillsMode, useMode } from './modes/modeState.js';
 import { useUiTheme, toggleDark, getPadraoAccent, setStyle as setUiStyle } from './shared/uiTheme.js';
@@ -28,6 +28,11 @@ import { bridgeActions, publishAppData, setBridgeActions } from './shared/appBri
 import { focusDock, focusMainWindow, onDock, registerDockCall, shareAppData, useDocked } from './shared/dockWindows.js';
 import { raiseWindow } from './shared/windowManager.js';
 import { useHabitReminders } from './modes/organizador/habitReminders.js';
+import { summonChefe, useRotinasEngine } from './rotinas/rotinasEngine.js';
+import { setRotinasOpen, useRotinasOpen } from './rotinas/rotinasStore.js';
+import { ChefeOverlay } from './rotinas/ChefeCerebro.jsx';
+import { openItem as openRotinaItem } from './rotinas/rotinasItems.js';
+const RotinasWindow = lazy(() => import('./rotinas/RotinasWindow.jsx'));
 import { habitFromMission, triggerHabits } from './modes/organizador/habits.js';
 import { ThemeModal } from './atualizacao2_0/Themes.jsx';
 import { HeroStage, HeroMenu } from './atualizacao2_0/Hero.jsx';
@@ -48,7 +53,7 @@ import { useMissionsBadgeMuted } from './shared/missionsBadge.js';
 import { FlashSide, SideArrow, TasksSide, announceSide, useSideExclusive } from './shared/DeskSidePanels.jsx';
 import DeskToolButtons from './shared/DeskToolButtons.jsx';
 import ToolIcon from './shared/ToolIcon.jsx';
-import { HabitsMini, KanbanMini, NotesMini, NotificationsMini } from './shared/DeskPreviews.jsx';
+import { HabitsMini, KanbanMini, NotesMini, NotificationsMini, RotinasMini } from './shared/DeskPreviews.jsx';
 import Stickers, { pasteSticker, setStickerEditing, hasStickers, setStickerLayoutsOpen } from './shared/Stickers.jsx';
 import { setEstudosOpen, readEstudos, bookTaskProgress } from './estudos/estudos.js';
 import BookTaskPicker, { BookTaskBadge } from './estudos/BookTaskPicker.jsx';
@@ -104,6 +109,7 @@ const PANEL_WINDOWS = [
   ['.kb-root', '.kb-top .nr-window-close'],
   ['.pl-root', '.pl-top .nr-window-close'],
   ['.og-root', '.og-top .nr-window-close'],
+  ['.rt-root', '.rt-head .nr-window-close'],
   ['.vg-root', '.vg-close'],
   ['.pg-root', '.pg-close']
 ];
@@ -158,7 +164,7 @@ function closeTopmostWindow() {
 // Não conta: clicar dentro de qualquer janela, em botões/campos, ou em menus e
 // janelinhas que estão por cima das janelas (emojis, dicionário, diálogos…).
 const ANY_WINDOW =
-  '.modal-backdrop, .nw-win, .np-panel, .kb-root, .pl-root, .og-root, .vg-root, .pg-root, .qd-root, .floating-window, .nr-map-float, .modal-window, .nt-window, .np-preset-window, .pw-panel, [role="dialog"], [role="menu"], [role="listbox"]';
+  '.modal-backdrop, .nw-win, .np-panel, .kb-root, .pl-root, .og-root, .rt-root, .vg-root, .pg-root, .qd-root, .floating-window, .nr-map-float, .modal-window, .nt-window, .np-preset-window, .pw-panel, [role="dialog"], [role="menu"], [role="listbox"]';
 const INTERACTIVE = 'button, a, input, textarea, select, label, [contenteditable="true"], [role="button"], [role="tab"], summary';
 function closeAllWindows() {
   let n = 0;
@@ -1292,6 +1298,51 @@ const handleSaveMiniEdit = (idx, oldText) => {
 
   // ⏰ lembretes dos hábitos (Organizador → Hábitos)
   useHabitReminders(activeProfileId, playSound);
+  // ⏱️ Rotinas: timer que liga e desliga no horário + 🧠 Chefe Cérebro
+  useRotinasEngine(activeProfileId, playSound);
+  const rotinasOpen = useRotinasOpen();
+  // itens das rotinas: abrem Tarefas (na lista certa) e Flashcards
+  const taskStateRef = useRef(null);
+  const flashRef = useRef(null);
+  taskStateRef.current = taskState;
+  const pomoRef = useRef(null);
+  pomoRef.current = pomodoro;
+  flashRef.current = flashcards;
+  useEffect(() => {
+    const onTasks = (e) => {
+      const ts = taskStateRef.current;
+      if (!ts) return;
+      const d = (e && e.detail) || {};
+      if (d.taskId) {
+        const l = (ts.taskLists || []).find((x) => (x.tasks || []).some((t) => t.id === d.taskId));
+        if (l && ts.goToTask) {
+          ts.goToTask({ listId: l.id, taskId: d.taskId });
+          return;
+        }
+      }
+      if (d.listId && ts.setActiveListId) ts.setActiveListId(d.listId);
+      ts.setIsOpen(true);
+    };
+    const onFlash = () => flashRef.current && flashRef.current.setIsOpen(true);
+    // habilidade ligada a uma rotina: abre a janela dela (igual ao "Abrir" das habilidades)
+    const onSkill = (e) => {
+      const id = e && e.detail && e.detail.id;
+      const sk = (skillsRef.current || []).find((x) => x.id === id);
+      if (sk) setEditingSkill({ ...sk });
+    };
+    window.addEventListener('orbe-open-skill', onSkill);
+    // Pomodoro ligado a uma rotina: só abre (o P liga/desliga)
+    const onShowPomo = () => pomoRef.current && pomoRef.current.setIsOpen(true);
+    window.addEventListener('orbe-show-pomodoro', onShowPomo);
+    window.addEventListener('orbe-open-tasks', onTasks);
+    window.addEventListener('orbe-open-flash', onFlash);
+    return () => {
+      window.removeEventListener('orbe-open-tasks', onTasks);
+      window.removeEventListener('orbe-open-flash', onFlash);
+      window.removeEventListener('orbe-open-skill', onSkill);
+      window.removeEventListener('orbe-show-pomodoro', onShowPomo);
+    };
+  }, []);
   // 🍅 Pomodoro terminou (o alarme começou a tocar): hábitos ligados ao Pomodoro
   const pomoRingRef = useRef(false);
   useEffect(() => {
@@ -1332,16 +1383,27 @@ const handleSaveMiniEdit = (idx, oldText) => {
     openPomodoro: () => {
       pomodoro.setIsOpen(true);
       focusMainWindow();
+    },
+    // item de uma rotina aberto na janela solta das Rotinas: abre aqui
+    openRotinaItem: (item) => {
+      if (openRotinaItem(item)) focusMainWindow();
+    },
+    // "Chamar o Chefe" na janela solta das Rotinas: ele aparece aqui
+    summonChefe: () => {
+      summonChefe(activeProfileId);
+      focusMainWindow();
     }
   };
   useEffect(() => {
-    ['bridge', 'taskXp', 'listComplete', 'flashReward', 'flashStudied', 'openNotes', 'openPomodoro'].forEach((n) => registerDockCall(n, (...a) => dockCallsRef.current[n](...a)));
+    ['bridge', 'taskXp', 'listComplete', 'flashReward', 'flashStudied', 'openNotes', 'openPomodoro', 'openRotinaItem', 'summonChefe'].forEach((n) => registerDockCall(n, (...a) => dockCallsRef.current[n](...a)));
   }, []);
   // 🪟 Tarefas e Flashcards soltos no desktop: a janela de dentro não abre; vai para a solta
   const tasksDocked = useDocked('tasks');
   const flashDocked = useDocked('flash');
   onDock('tasks', { out: () => taskState.setIsOpen(false), back: () => taskState.setIsOpen(true) });
   onDock('flash', { out: () => flashcards.setIsOpen(false), back: () => flashcards.setIsOpen(true) });
+  const rotinasDocked = useDocked('rotinas');
+  onDock('rotinas', { out: () => setRotinasOpen(false), back: () => setRotinasOpen(true) });
   useEffect(() => {
     if (tasksDocked && taskState.isOpen) {
       taskState.setIsOpen(false);
@@ -2506,6 +2568,7 @@ if (folderSortOrder === 'a-z') {
     >
       {/* Neurônios (PC/tablet): o quadradinho de Hábitos flutua do lado direito (arrastável) */}
       {!mobileLayout && mode === 'neuronios' && deskColumn && <HabitsMini floating />}
+      {!mobileLayout && mode === 'neuronios' && deskColumn && <RotinasMini />}
       {/* 🏷️ figurinhas de fundo (atrás de tudo) */}
       {inSkills && <Stickers />}
       {/* Canto superior esquerdo.
@@ -3121,6 +3184,7 @@ if (folderSortOrder === 'a-z') {
           {/* PC e tablet: hábitos da semana ao lado das habilidades (fora do fluxo no PC largo) */}
           {/* some junto quando a setinha esconde as prévias */}
           {!mobileLayout && deskColumn && <HabitsMini />}
+          {!mobileLayout && deskColumn && <RotinasMini />}
         </main>
 
       </div>
@@ -5375,6 +5439,12 @@ editingSkill.miniMissions.map((mm, idx) => {
       <AlarmClockHost />
       <DictionaryHost />
       {!tasksDocked && <TaskModal taskState={taskState} playSound={playSound} />}
+      {rotinasOpen && !rotinasDocked && (
+        <Suspense fallback={null}>
+          <RotinasWindow pid={activeProfileId} playSound={playSound} onClose={() => setRotinasOpen(false)} />
+        </Suspense>
+      )}
+      <ChefeOverlay pid={activeProfileId} playSound={playSound} />
       {!flashDocked && <FlashcardsModal fc={flashcards} skills={skills} playSound={playSound} />}
 {/* ... outros modais do final do App.jsx ... */}
 

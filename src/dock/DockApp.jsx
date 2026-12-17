@@ -47,6 +47,7 @@ import { setKanbanOpen, useKanbanOpen } from '../shared/kanbanPanel.js';
 import { installQuadroKeyGate, setQuadroOpen, useQuadroOpen } from '../shared/quadroPanel.js';
 import { setOrganizadorOpen, useOrganizadorOpen } from '../shared/organizadorPanel.js';
 import { publishAppData, setBridgeActions } from '../shared/appBridge.js';
+import { setRotinasOpen, useRotinasOpen } from '../rotinas/rotinasStore.js';
 import { dockCall, setDockHandler } from '../shared/dockWindows.js';
 
 const NotesPanel = lazy(() => import('../modes/neuronios/NotesPanel.jsx'));
@@ -55,6 +56,7 @@ const QuadroDigital = lazy(() => import('../modes/quadro/QuadroDigital.jsx'));
 const Organizador = lazy(() => import('../modes/organizador/Organizador.jsx'));
 const DockTasks = lazy(() => import('./DockModals.jsx').then((m) => ({ default: m.DockTasks })));
 const DockFlash = lazy(() => import('./DockModals.jsx').then((m) => ({ default: m.DockFlash })));
+const RotinasWindow = lazy(() => import('../rotinas/RotinasWindow.jsx'));
 
 // 🌉 ponte com a janela principal: os dados do App chegam por aqui e as ações
 // (marcar tarefa, dar XP, abrir missões…) vão para lá
@@ -77,6 +79,7 @@ if (DOCK_KIND === 'quadro') {
   setQuadroOpen(true);
 }
 if (DOCK_KIND === 'organizador') setOrganizadorOpen(true);
+if (DOCK_KIND === 'rotinas') setRotinasOpen(true);
 document.documentElement.classList.add('orbe-dock', `orbe-dock-${DOCK_KIND}`);
 
 export default function DockApp() {
@@ -85,13 +88,14 @@ export default function DockApp() {
   const kanbanOpen = useKanbanOpen();
   const quadroOpen = useQuadroOpen();
   const organizadorOpen = useOrganizadorOpen();
+  const rotinasOpen = useRotinasOpen();
   const isNote = String(DOCK_KIND).startsWith('note-');
   // Tarefas e Flashcards cuidam do próprio "fechou → volta" (DockModals.jsx)
   const open =
     isNote || DOCK_KIND === 'tasks' || DOCK_KIND === 'flash'
       ? true
-      : { notes: notesOpen, kanban: kanbanOpen, quadro: quadroOpen, organizador: organizadorOpen }[DOCK_KIND];
-  const NAMES = { notes: 'Notas', kanban: 'Kanban', quadro: 'Quadro Digital', organizador: 'Organizador', tasks: 'Tarefas', flash: 'Flashcards' };
+      : { notes: notesOpen, kanban: kanbanOpen, quadro: quadroOpen, organizador: organizadorOpen, rotinas: rotinasOpen }[DOCK_KIND];
+  const NAMES = { notes: 'Notas', kanban: 'Kanban', quadro: 'Quadro Digital', organizador: 'Organizador', tasks: 'Tarefas', flash: 'Flashcards', rotinas: 'Rotinas' };
   useEffect(() => {
     if (!isNote) document.title = `${NAMES[DOCK_KIND]} · ORBE-G`;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
@@ -111,6 +115,7 @@ export default function DockApp() {
           {DOCK_KIND === 'organizador' && open && <Organizador key={pid} />}
           {DOCK_KIND === 'tasks' && <DockTasks key={pid} />}
           {DOCK_KIND === 'flash' && <DockFlash key={pid} />}
+          {DOCK_KIND === 'rotinas' && open && <RotinasWindow key={pid} pid={pid} playSound={() => {}} onClose={() => setRotinasOpen(false)} />}
         </Suspense>
       </SafeBoundary>
       <DialogHost />

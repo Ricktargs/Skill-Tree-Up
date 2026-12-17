@@ -1178,3 +1178,9 @@ textarea.ck-input { resize: vertical; min-height: 60px; }
   .ck2 .ck-task > .ck-task-actions { margin-left: auto; }
   .ck2 .ck-task > .ck-task-actions :is(button, .ck-icon-btn) { min-width: 36px; min-height: 36px; }
 }
+
+/* ⏱️ Rotinas dentro das Tarefas */
+.ck2-rotina .ck2-section-title { display: flex; align-items: center; gap: 6px; }
+.ck2-rotina-time { font-weight: 600; opacity: 0.7; }
+.ck2-rotina-open { margin-left: auto; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: 7px; background: none; color: inherit; opacity: 0.7; cursor: pointer; }
+.ck2-rotina-open:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
