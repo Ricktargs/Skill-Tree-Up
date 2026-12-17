@@ -24,6 +24,9 @@ import {
   localDay,
   delayNow,
   delayLoggedToday,
+  startOvertime,
+  stopOvertime,
+  spendOvertimeOnDay,
   spendFolgaDay,
   unuseFolgaDay,
   waitingCheckIn,
@@ -351,6 +354,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
   const [calView, setCalView] = useState('week'); // 'week' | 'month'
   const [itemsView, setItemsView] = useState('day');
   const [folgaOpen, setFolgaOpen] = useState(false);
+  const [bankUse, setBankUse] = useState(false); // escolher o dia para usar o banco de horas
   const credits = Math.max(0, Math.round(Number(prefs.folgaCredits) || 0)); // folgas resgatadas e ainda não usadas
   const onScreen = Boolean(useRoutineFloats()[r.id]); // Parte da rotina: 'day' | 'week' | 'month'
   const todayItems = itemsOn(r);
@@ -496,6 +500,16 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
           >
             <RtIcon name="clock" /> {onScreen ? tx('Na tela') : tx('Timer na tela')}
           </button>
+          {/* ⏳ hora extra: um cronômetro; o tempo vai para o banco de horas */}
+          {run && run.extraAt ? (
+            <button type="button" className="rt-btn rt-overtime on" onClick={() => (click(), stopOvertime(r))} title={tx('Parar e guardar no banco de horas')}>
+              <RtIcon name="stop" /> {tx('Parar hora extra')} <b>{fmtClock(now - run.extraAt)}</b>
+            </button>
+          ) : (
+            <button type="button" className="rt-btn rt-overtime" onClick={() => (click(), startOvertime(r))} title={tx('Começa a contar hora extra (vai para o banco de horas: usar num dia ou abater horas devendo)')}>
+              <RtIcon name="extra" /> {tx('Fazer hora extra')}
+            </button>
+          )}
           {waiting && (
             <button type="button" className="rt-btn primary rt-checkin" onClick={() => (click(), startNow(r))} title={tx('O timer ligou sozinho no horário; clique quando você começar de verdade (o atraso conta até aqui)')}>
               <RtIcon name="play" /> {tx('Começar (comecei agora)')}
@@ -553,7 +567,42 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
       </section>
 
       {/* ⏳ banco de atraso */}
-      {r.countDelay !== false && (debt.owed > 0 || bank.earned > 0 || (run && run.payAt) || liveLate > 0) && (
+      {/* ⏳ banco de horas (hora extra): usar num dia ou converter em horas devendo */}
+      {(bank.earned > 0 || (run && run.extraAt)) && (
+        <section className={`rt-bank ${run && run.extraAt ? 'is-on' : ''}`}>
+          <span className="rt-debt-icon">
+            <RtIcon name="extra" size={20} />
+          </span>
+          <span className="rt-debt-text">
+            <b>
+              {tx('Banco de horas')}: {fmtHours(bank.left * 60000)}
+              {run && run.extraAt && <em> · {tx('fazendo hora extra')} {fmtClock(now - run.extraAt)}</em>}
+            </b>
+            <small>{tx('ganhou {g} · já usou {u}', { g: fmtHours(bank.earned * 60000), u: fmtHours(bank.used * 60000) })}</small>
+          </span>
+          {bank.left >= 1 && (
+            <button type="button" className={`rt-btn ${bankUse ? 'on' : ''}`} onClick={() => (click(), setBankUse((v) => !v))} title={tx('Escolha um dia: a rotina termina mais cedo nele (ou vira folga, se cobrir tudo)')}>
+              <RtIcon name="calendar" /> {tx('Usar num dia')}
+            </button>
+          )}
+          {debt.left > 0 && bank.left > 0 && !(run && run.payAt) && (
+            <button
+              type="button"
+              className="rt-btn"
+              onClick={() => {
+                if (playSound) playSound('success');
+                payWithExtra(r);
+              }}
+              title={tx('Usa o banco de horas para abater as horas devendo')}
+            >
+              <RtIcon name="hourglass" /> {tx('Converter em horas devendo')}
+            </button>
+          )}
+          {bankUse && <BankUsePick r={r} left={bank.left} click={click} onDone={() => setBankUse(false)} />}
+        </section>
+      )}
+
+      {r.countDelay !== false && (debt.owed > 0 || (run && run.payAt) || liveLate > 0) && (
         <section className={`rt-debt ${run && run.payAt ? 'is-paying' : ''}`}>
           <span className="rt-debt-icon"><RtIcon name="hourglass" size={20} /></span>
           <span className="rt-debt-text">
@@ -563,7 +612,6 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
             </b>
             <small>
               {debt.owed > 0 ? tx('atrasou {a} no total · já pagou {p}', { a: fmtHours(debt.owed * 60000), p: fmtHours(debt.paid * 60000) }) : tx('nenhum atraso para pagar')}
-              {bank.earned > 0 && <span className="rt-extra"> · <RtIcon name="extra" size={12} /> {tx('hora extra')}: {fmtHours(bank.left * 60000)}</span>}
               {liveLate > 0 && (
                 <span className="rt-live-late">
                   {' '}
@@ -572,19 +620,6 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
               )}
             </small>
           </span>
-          {debt.left > 0 && bank.left > 0 && !(run && run.payAt) && (
-            <button
-              type="button"
-              className="rt-btn"
-              onClick={() => {
-                if (playSound) playSound('success');
-                payWithExtra(r);
-              }}
-              title={tx('Usa a hora extra que você tem para abater o atraso')}
-            >
-              <RtIcon name="extra" /> {tx('Pagar com hora extra')}
-            </button>
-          )}
           {run && run.payAt ? (
             <button type="button" className="rt-btn" onClick={() => (click(), stopPay(r))}>
               <RtIcon name="stop" /> {tx('Parar de pagar')}
@@ -1525,7 +1560,7 @@ function ItemLinks({ rid, it, src, click, onChange }) {
   );
 }
 
-/** escolher quantos diamantes (0, 1, 2, 5 ou outro valor) */
+/** escolher quantos diamantes: 0, 1, 2, 5 ou outro (o "Outro" vira o campo, no mesmo lugar) */
 function GemPick({ label, hint, value, onChange, danger = false }) {
   const opts = [0, 1, 2, 5];
   const [custom, setCustom] = useState(!opts.includes(value));
@@ -1541,11 +1576,9 @@ function GemPick({ label, hint, value, onChange, danger = false }) {
             {v === 0 ? tx('nada') : v}
           </button>
         ))}
-        <button type="button" className={custom ? 'on' : ''} onClick={() => setCustom(true)}>
-          {tx('Escolher')}
-        </button>
-        {custom && (
+        {custom ? (
           <input
+            className="on"
             type="number"
             min={0}
             max={100}
@@ -1553,7 +1586,12 @@ function GemPick({ label, hint, value, onChange, danger = false }) {
             value={value}
             aria-label={label}
             onChange={(e) => onChange(Math.max(0, Math.min(100, Math.round(Number(e.target.value)) || 0)))}
+            onBlur={() => opts.includes(value) && setCustom(false)}
           />
+        ) : (
+          <button type="button" onClick={() => setCustom(true)} title={tx('Outro valor (até 100)')}>
+            {tx('Outro')}
+          </button>
         )}
       </span>
     </div>
@@ -1598,6 +1636,52 @@ function FolgaPick({ r, credits, click }) {
             {extra && <em className="rt-folga-badge">F</em>}
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** ⏳ usar o banco de horas num dia: a rotina termina mais cedo nele */
+function BankUsePick({ r, left, click, onDone }) {
+  const [dk, setDk] = useState(null);
+  const [min, setMin] = useState(Math.min(60, Math.floor(left)));
+  const today = localDay();
+  const days = [];
+  for (let i = 0; i < 28 && days.length < 14; i += 1) {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    const k = localDay(d.getTime());
+    if (dayOn(r, k)) days.push({ dk: k, d, short: Math.round(Number((r.shortDates || {})[k]) || 0) });
+  }
+  const dur = Math.max(0, (hmToMin(r.end) || 0) - (hmToMin(r.start) || 0));
+  return (
+    <div className="rt-bank-pick">
+      <p>{tx('Escolha o dia e quanto tempo usar: a rotina termina mais cedo nesse dia (se cobrir tudo, vira folga).')}</p>
+      <div className="rt-folga-days">
+        {days.map(({ dk: k, d, short }) => (
+          <button key={k} type="button" className={dk === k ? 'on' : ''} onClick={() => (click(), setDk(k))} title={short ? tx('Já usa {t} aqui', { t: fmtHours(short * 60000) }) : ''}>
+            <small>{k === today ? tx('hoje') : tx(WD[d.getDay()])}</small>
+            <b>{d.getDate()}</b>
+            {short > 0 && <em className="rt-bank-dot">−{short >= 60 ? `${Math.floor(short / 60)}h` : `${short}m`}</em>}
+          </button>
+        ))}
+      </div>
+      <div className="rt-pomo-set">
+        <span>{tx('Usar')}</span>
+        <input type="number" min={1} max={Math.floor(left)} value={min} onChange={(e) => setMin(Math.max(1, Math.min(Math.floor(left), Math.round(Number(e.target.value)) || 1)))} aria-label={tx('Minutos')} />
+        <span>{tx('min')}</span>
+        {dur > 0 && min >= dur && <small className="rt-extra">{tx('cobre a rotina inteira: vira folga')}</small>}
+        <button
+          type="button"
+          className="rt-btn primary"
+          disabled={!dk}
+          onClick={() => {
+            click();
+            if (spendOvertimeOnDay(r, dk, min) > 0) onDone();
+          }}
+        >
+          {tx('Usar')}
+        </button>
       </div>
     </div>
   );

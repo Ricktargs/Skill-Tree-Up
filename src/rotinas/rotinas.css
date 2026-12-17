@@ -525,3 +525,23 @@ body.lp-reordering .rt-items { user-select: none; }
 .rt-folga-days button.on { border-color: #7cc8ff; background: color-mix(in srgb, #7cc8ff 18%, transparent); }
 .rt-folga-days button .rt-folga-badge { position: absolute; top: -6px; right: -6px; width: 15px; height: 15px; font-size: 8px; }
 .rt-folga-days button:disabled { opacity: 0.4; cursor: default; }
+
+/* diamantes: as duas linhas com as mesmas colunas (5 opções do mesmo tamanho) */
+.rt-gem-opts { display: grid; grid-template-columns: repeat(5, 56px); gap: 5px; }
+.rt-gem-opts button, .rt-gem-opts input { width: 100%; height: 32px; box-sizing: border-box; padding: 0 4px; text-align: center; }
+.rt-gem-opts input { -moz-appearance: textfield; border-radius: 9px; font-weight: 800; }
+.rt-gem-opts input::-webkit-outer-spin-button, .rt-gem-opts input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.rt-gem-opts input.on { border-color: #22d3ee; background: color-mix(in srgb, #22d3ee 18%, transparent); }
+.rt-gem-row.is-danger .rt-gem-opts input.on { border-color: #ef4444; background: color-mix(in srgb, #ef4444 18%, transparent); }
+
+/* ⏳ banco de horas (hora extra) */
+.rt-btn.rt-overtime.on { border-color: #4ade80; color: #4ade80; background: color-mix(in srgb, #22c55e 14%, transparent); }
+.rt-btn.rt-overtime b { font-variant-numeric: tabular-nums; }
+.rt-bank { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, #22c55e 40%, transparent); background: color-mix(in srgb, #22c55e 7%, transparent); }
+.rt-bank .rt-debt-icon { color: #4ade80; }
+.rt-bank .rt-debt-text b { color: inherit; }
+.rt-bank .rt-debt-text em { font-style: normal; color: #4ade80; font-variant-numeric: tabular-nums; }
+.rt-bank .rt-btn.on { border-color: #4ade80; }
+.rt-bank-pick { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, #22c55e 35%, transparent); }
+.rt-bank-pick p { margin: 0; font-size: 12.5px; color: var(--tx2, #cbd5e1); }
+.rt-bank-dot { position: absolute; top: -7px; right: -6px; padding: 0 3px; border-radius: 5px; background: #22c55e; color: #052e16; font-style: normal; font-size: 8.5px; font-weight: 900; }

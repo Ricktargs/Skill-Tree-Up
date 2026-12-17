@@ -171,8 +171,12 @@ const atMin = (min, base = Date.now()) => {
 };
 export const windowOf = (r, base = Date.now()) => {
   const s = hmToMin(r.start);
-  const e = hmToMin(r.end);
+  let e = hmToMin(r.end);
   if (s === null || e === null || e <= s) return null;
+  // ⏳ hora extra usada neste dia: a rotina termina mais cedo (cobriu tudo = folga)
+  const short = Math.round(Number((r.shortDates || {})[localDay(base)]) || 0);
+  if (short > 0) e -= short;
+  if (e <= s) return null;
   return { start: atMin(s, base), end: atMin(e, base) };
 };
 /** a rotina acontece neste dia? (dias da semana + folgas e dias extras marcados no mês) */
@@ -373,8 +377,27 @@ export const extraBank = (rid, log = ensure().log) => {
     if (a.rid !== rid) return;
     if (a.type === 'extra') earned += a.extraMin || 0;
     if (a.type === 'pay' && a.fromExtra) used += a.payMin || 0;
+    if (a.type === 'extraUse') used += a.minutes || 0;
   });
   return { earned, used, left: Math.max(0, earned - used) };
+};
+// ---------- ⏳ fazer hora extra (cronômetro → banco de horas) ----------
+export const startOvertime = (r) => setRun(r.id, { extraAt: Date.now() });
+export const stopOvertime = (r) => {
+  const run = runOf(r.id) || {};
+  if (!run.extraAt) return 0;
+  const min = Math.round(((Date.now() - run.extraAt) / 60000) * 100) / 100;
+  setRun(r.id, { extraAt: null });
+  if (min > 0) logAnswer({ type: 'extra', rid: r.id, rname: r.name, label: r.name, extraMin: min, overtime: true });
+  return min;
+};
+/** usa minutos do banco de horas num dia: a rotina termina mais cedo naquele dia */
+export const spendOvertimeOnDay = (r, dk, minutes) => {
+  const m = Math.min(Math.round(Number(minutes) || 0), Math.floor(extraBank(r.id).left));
+  if (m <= 0) return 0;
+  logAnswer({ type: 'extraUse', rid: r.id, rname: r.name, label: r.name, minutes: m, day: dk });
+  updateRoutine(r.id, (x) => ({ shortDates: { ...(x.shortDates || {}), [dk]: Math.round(Number((x.shortDates || {})[dk]) || 0) + m } }));
+  return m;
 };
 export const payWithExtra = (r) => {
   const pay = Math.min(delayDebt(r.id).left, extraBank(r.id).left);
