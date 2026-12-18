@@ -4,8 +4,8 @@
 // =========================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { PALETTES, TYPES, chartStats, colorFor, newChart, NEW_PLACE, normalizeChart, orientOf, PIC_ZOOM, placePicture, renderChart, setOrient, STATS } from './chartCore.js';
-import { addItem, clearDate, copyDate, dateLabel, datesOf, hiddenItems, patchItem, putRows, removeItem, trimDetails, MAX_DETAILS, restoreItem, shareItem, sourceOf, viewChart } from './chartDates.js';
+import { PALETTES, TYPES, chartStats, colorFor, newChart, NEW_PLACE, normalizeChart, orientOf, PIC_ZOOM, placePicture, renderChart, setOrient, statName, STATS } from './chartCore.js';
+import { addItem, clearDate, copyDate, dateLabel, datesOf, hiddenItems, inherited, patchItem, putRows, removeItem, trimDetails, MAX_DETAILS, restoreItem, shareItem, sourceOf, viewChart } from './chartDates.js';
 import DatePick from './ChartDates.jsx';
 import { parseRows } from './chartParse.js';
 import { GIF_MAX, chartImage, isGif } from './chartSelection.js';
@@ -163,7 +163,7 @@ function StatsPick({ m, st, onChange }) {
           {STATS.map(([id, name, value]) => (
             <button key={id} type="button" role="switch" aria-checked={on(id)} className={`ch-toggle ${on(id) ? 'on' : ''}`} onClick={() => apply((x) => (x === id ? !on(x) : on(x)))}>
               <i />
-              <span>{name}</span>
+              <span>{statName(id, name, st)}</span>
               <b>{value(m, st)}</b>
             </button>
           ))}
@@ -643,7 +643,7 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                       e.target.value = '';
                     }}
                   />
-                  <button type="button" className="ch-add" onClick={() => (click(), setM((x) => normalizeChart(addItem(x, { id: newId(), label: `Item ${String.fromCharCode(65 + (x.items.length % 26))}`, value: 10, color: colorFor(x.items.length, x.palette), detail: '' }))))}>
+                  <button type="button" className="ch-add" onClick={() => (click(), setM((x) => normalizeChart(addItem(x, { id: newId(), label: `Item ${String.fromCharCode(65 + (x.items.length % 26))}`, value: 10, color: colorFor(x.items.length, x.palette), ...inherited(viewChart(x).items) }))))}>
                     <RtIcon name="plus" size={14} /> {m.date ? 'Adicionar item só nesta data' : 'Adicionar item'}
                   </button>
                   {hiddenItems(m).length > 0 && (

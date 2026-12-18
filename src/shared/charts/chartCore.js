@@ -143,8 +143,8 @@ export function chartStats(items) {
     total,
     mean,
     median,
-    min: { i: iMin, label: items[iMin].label, value: vals[iMin] },
-    max: { i: iMax, label: items[iMax].label, value: vals[iMax] },
+    min: { i: iMin, label: items[iMin].label, value: vals[iMin], when: items[iMin].when || '' },
+    max: { i: iMax, label: items[iMax].label, value: vals[iMax], when: items[iMax].when || '' },
     stdev: Math.sqrt(variance),
     range: vals[iMax] - vals[iMin],
     pct: vals.map((v) => (Math.abs(v) / abs) * 100)
@@ -175,6 +175,11 @@ export const STATS = [
   ['stdev', 'Desvio padrão', (m, s) => formatSmart(m, s.stdev)],
   ['count', 'Itens', (m, s) => String(s.n)]
 ];
+/** nome da estatística; Mínimo e Máximo levam o dia/mês do item, se ele tiver data ("Máximo · 18/12") */
+export const statName = (id, name, s) => {
+  const day = (id === 'min' && s.min && s.min.when) || (id === 'max' && s.max && s.max.when) || '';
+  return day ? `${name} · ${day.slice(8)}/${day.slice(5, 7)}` : name;
+};
 const OLD_STATS = ['total', 'mean', 'median', 'max']; // as que apareciam antes de dar para escolher
 
 /* ---------- desenho ---------- */
@@ -533,12 +538,12 @@ export function renderChart(model, { focus = -1, zoom = 1, full = zoom } = {}) {
     const y0 = H - statsH;
     const gap = 8;
     const cw = (W - 32 - gap * (statCols - 1)) / statCols;
-    statList.forEach(([, name, value], k) => {
+    statList.forEach(([id, name, value], k) => {
       const x = 16 + (k % statCols) * (cw + gap);
       const y = y0 + 4 + Math.floor(k / statCols) * 46;
       const room = Math.max(8, Math.floor((cw - 20) / 7.4));
       head += `<rect x="${x}" y="${y}" width="${cw}" height="40" rx="9" fill="currentColor" fill-opacity="0.05"/>`;
-      head += `<text x="${x + 10}" y="${y + 15}" font-size="10.5" fill="currentColor" opacity="0.6" ${FONT}>${esc(name)}</text>`;
+      head += `<text x="${x + 10}" y="${y + 15}" font-size="10.5" fill="currentColor" opacity="0.6" ${FONT}>${esc(statName(id, name, st))}</text>`;
       head += `<text x="${x + 10}" y="${y + 31}" font-size="13" font-weight="800" fill="currentColor" ${FONT}>${esc(cut(value(m, st), room))}</text>`;
     });
   }

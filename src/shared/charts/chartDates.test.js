@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { decodeChart, encodeChart, normalizeChart, renderChart, stretch } from './chartCore.js';
-import { addItem, clearDate, copyDate, dateLabel, hiddenItems, keyFor, monthOfWeek, patchItem, putRows, removeItem, restoreItem, shareItem, sourceOf, toDetails, trimDetails, viewChart, weeksOfMonth } from './chartDates.js';
+import { addItem, clearDate, copyDate, dateLabel, hiddenItems, inherited, keyFor, monthOfWeek, patchItem, putRows, removeItem, restoreItem, shareItem, sourceOf, toDetails, trimDetails, viewChart, weeksOfMonth } from './chartDates.js';
 
 const A = 'data:image/png;base64,AAAA';
 const B = 'data:image/png;base64,BBBB';
@@ -98,6 +98,16 @@ describe('gráfico com dados por data', () => {
     expect(toDetails('')).toEqual([]);
     expect(toDetails('às 10:30 e https://x.com')).toEqual([{ t: '', d: 'às 10:30 e https://x.com' }]);
   });
+  it('item novo: copia só o que é igual em todos (nome, títulos e foto)', () => {
+    const pic = (img) => ({ img, ratio: 1.5, zoom: 2, px: 0.1, py: 0.9 });
+    const d = (...t) => t.map((x) => ({ t: x, d: 'texto' }));
+    expect(inherited([{ ...pic(A), label: 'Camisa', detail: d('Loja', 'Cor') }, { ...pic(A), label: 'Camisa', detail: d('Cor', 'Loja') }])).toEqual({ label: 'Camisa', detail: [{ t: 'Cor', d: '' }, { t: 'Loja', d: '' }], ...pic(A) });
+    // diferentes: vem a mesma quantidade de detalhes, com o título em branco
+    expect(inherited([{ ...pic(A), label: 'A', detail: d('Cor', 'Tamanho') }, { ...pic(B), label: 'B', detail: d('Cor', 'Peso') }])).toEqual({ detail: [{ t: 'Cor', d: '' }, { t: '', d: '' }] });
+    expect(inherited([{ ...pic(A), label: 'A', detail: [] }, { ...pic(''), label: 'B', detail: d('Cor') }])).toEqual({ detail: [{ t: '', d: '' }] });
+    expect(inherited([{ label: 'Item A', detail: d('Cor') }])).toEqual({ detail: [{ t: 'Cor', d: '' }] });
+    expect(inherited([])).toEqual({ detail: [] });
+  });
   it('ordem pela data do item: mais novo primeiro, sem data no fim', () => {
     const items = [{ label: 'Velho', value: 1, when: '2025-01-02' }, { label: 'Sem', value: 2, when: 'x' }, { label: 'Novo', value: 3, when: '2026-12-18' }];
     const order = (sort) => ['Velho', 'Sem', 'Novo'].sort((a, b) => { const t = renderChart({ type: 'image', title: '', sort, items }).inner; return t.indexOf(`>${a}<`) - t.indexOf(`>${b}<`); });
@@ -126,6 +136,12 @@ describe('gráfico com dados por data', () => {
     expect(stretch({ w: 400, h: 200, z: 1 }, -150, 4)).toEqual({ w: 250, z: 1 });
     const both = stretch({ w: 400, h: 200, z: 1 }, 400, 210);
     expect([both.w, both.z]).toEqual([800, 2]);
+  });
+  it('Mínimo e Máximo mostram o dia/mês do item que tem data', () => {
+    const items = [{ label: 'A', value: 1 }, { label: 'B', value: 9, when: '2026-12-18' }];
+    const { inner } = renderChart({ type: 'bar', items, show: { stats: true }, stats: {} });
+    expect(inner).toContain('>Máximo · 18/12</text>');
+    expect(inner).toContain('>Mínimo</text>');
   });
   it('estreitar junta os itens e mantém a fileira', () => {
     const items = [...Array(8)].map((_, i) => ({ label: `Item ${i}`, value: i + 1 }));

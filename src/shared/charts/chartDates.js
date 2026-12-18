@@ -190,6 +190,24 @@ export function patchItem(m, id, patch) {
   return Object.keys(rec).length ? withRecord(next, id, rec) : next;
 }
 
+/**
+ * O que o item novo herda dos que já estão na tela: só o que for IGUAL em todos (nome do
+ * item, título de cada detalhe e foto). Vem a mesma quantidade de detalhes do último, com
+ * o texto em branco; título que muda de um item para outro também vem em branco.
+ */
+export function inherited(items) {
+  const last = items[items.length - 1];
+  if (!last) return { detail: [] };
+  const name = (t) => String(t || '').trim().toLowerCase();
+  const everyone = (t) => items.every((it) => toDetails(it.detail).some((x) => name(x.t) === name(t)));
+  const label = items.length > 1 && name(last.label) && items.every((it) => name(it.label) === name(last.label)) ? last.label : '';
+  return {
+    ...(label ? { label } : {}),
+    detail: toDetails(last.detail).map((x) => ({ t: name(x.t) && everyone(x.t) ? x.t : '', d: '' })),
+    ...(last.img && items.every((it) => it.img === last.img) ? picOf(last) : {})
+  };
+}
+
 /** item novo: com uma data na tela, ele é só dela */
 export function addItem(m, item) {
   if (!m.date) return { ...m, items: [...m.items, item] };
