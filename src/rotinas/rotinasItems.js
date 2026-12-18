@@ -166,7 +166,7 @@ export function openItem(item) {
       return true;
     case 'pomodoro':
       // só abre (o atalho P fecha se já estiver aberto)
-      window.dispatchEvent(new Event('orbe-show-pomodoro'));
+      window.dispatchEvent(new CustomEvent('orbe-show-pomodoro', { detail: { tab: 'rotina' } }));
       return true;
     case 'skill':
       window.dispatchEvent(new CustomEvent('orbe-open-skill', { detail: { id: item.ref } }));

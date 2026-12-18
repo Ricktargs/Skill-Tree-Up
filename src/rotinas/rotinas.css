@@ -545,3 +545,24 @@ body.lp-reordering .rt-items { user-select: none; }
 .rt-bank-pick { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px dashed color-mix(in srgb, #22c55e 35%, transparent); }
 .rt-bank-pick p { margin: 0; font-size: 12.5px; color: var(--tx2, #cbd5e1); }
 .rt-bank-dot { position: absolute; top: -7px; right: -6px; padding: 0 3px; border-radius: 5px; background: #22c55e; color: #052e16; font-style: normal; font-size: 8.5px; font-weight: 900; }
+
+/* janelinhas das ligações: soltas na tela, sempre inteiras e por cima */
+.rt-pop-layer { color: var(--tx1, #f1f5f9); }
+.rt-link-pop.is-anchored { position: fixed; left: 8px; top: 8px; right: auto; z-index: 1000005; box-sizing: border-box; max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: none; }
+.rt-link-pop.is-anchored::-webkit-scrollbar { display: none; }
+.rt-link-pop.is-anchored > * { flex-shrink: 0; }
+/* Pomodoro separado: ligações · Pomodoro · horário */
+.rt-pomo-slot { order: 3; flex: none; display: inline-flex; align-items: center; gap: 4px; min-width: 28px; }
+.rt-item .rt-item-time { order: 4; }
+.rt-item .rt-item-tools { order: 5; }
+/* "hoje não": cinza no texto; os botões continuam nítidos e clicáveis */
+.rt-item.is-not-today { opacity: 1; }
+.rt-item.is-not-today > .rt-check, .rt-item.is-not-today > .rt-item-icon, .rt-item.is-not-today > .rt-item-text, .rt-item.is-not-today > .rt-item-time { opacity: 0.5; }
+
+/* com o Pomodoro separado a linha ganhou um botão: aperta os espaços para caber em janela estreita */
+.rt-items .rt-item { gap: 7px; min-width: 0; }
+.rt-item .rt-links { min-width: 36px; }
+.rt-item .rt-item-text { min-width: 90px; }
+.rt-item .rt-item-time { width: 84px; flex: none; }
+.rt-item .rt-item-tools { flex: none; gap: 0; }
+.rt-item .rt-link { flex: none; }

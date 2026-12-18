@@ -697,3 +697,7 @@ html[data-ui-dark='false'] .pw-secret { background: rgba(0, 0, 0, 0.06); }
 
 /* tipos de som de teclado: apagados quando o som de teclado está desligado */
 .st-tracks.st-off { opacity: 0.45; pointer-events: none; }
+
+.st-track > span { display: grid; place-items: center; }
+.st-btn.st-more-sounds { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 8px 0; }
+.st-btn.st-more-sounds.st-off { opacity: 0.45; pointer-events: none; }

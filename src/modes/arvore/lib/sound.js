@@ -5,7 +5,7 @@
    - O limitador no fim nunca deixa estourar (mesmo com tudo junto).
    - Quando um efeito toca, a música abaixa um pouquinho e volta (não brigam).
    - Os efeitos melódicos usam o TOM da música que está tocando: sempre afinados.
-   - Músicas geradas ao vivo: ver music.js (Floresta, Lo-fi, Aventura, Noite).
+   - Músicas geradas ao vivo: ver music.js (Floresta, Lo-fi, Chuva na cabana, Aventura, Noite).
 ========================================================= */
 import { useSyncExternalStore } from "react";
 import { scaleNote, midiHz, startMusic, trackById } from "./music.js";
@@ -14,7 +14,7 @@ import { IS_TOUCH } from "../../../shared/touch.js";
 const KEY = "eu-sou-arvore-sound";
 // Todos os sons (efeitos e ambiente) vêm ligados de padrão
 // ambient = música ligada · music = qual música · musicVolume/sfxVolume = canais
-const DEFAULTS = { enabled: true, ambient: true, volume: 0.45, music: "forest", musicVolume: 0.5, sfxVolume: 0.8, typing: true, typingVolume: 0.6, typingStyle: "silver" };
+const DEFAULTS = { enabled: true, ambient: true, volume: 0.45, music: "forest", musicVolume: 0.5, sfxVolume: 0.8, typing: true, typingVolume: 0.6, typingStyle: "yellow" };
 
 function loadSettings() {
   try {
@@ -508,72 +508,133 @@ export const sfx = {
 };
 
 /* ---------------- teclado (digitar em qualquer lugar) ----------------
-   Som de tecla de teclado mecânico, gerado na hora (cada tecla sai um pouco diferente).
-   Tem volume próprio (typingVolume) e 4 tipos (typingStyle). Teclas grandes
-   (Espaço, Enter, Backspace…) saem mais graves; soltar a tecla faz um "tic" baixinho. */
+   Gerado na hora: cada tecla sai um pouco diferente. Volume próprio (typingVolume) e
+   teclados mecânicos por cor de switch; em "+Sons", os que não são de teclado. Teclas grandes (Espaço, Enter,
+   Backspace…) saem mais graves. Os tipos com nota usam o tom da música atual. */
 export const KEY_STYLES = [
-  { id: "silver", icon: "🩶", name: "Linear leve", desc: "Macio e cremoso, tipo Gateron Silver" },
-  { id: "clicky", icon: "🔷", name: "Clicky", desc: "Clique agudo e nítido, tipo switch azul" },
-  { id: "thock", icon: "🪨", name: "Thock", desc: "Grave e encorpado, teclado pesado" },
-  { id: "typewriter", icon: "📠", name: "Máquina de escrever", desc: "Batida metálica e sino no Enter" },
+  { id: "blue", icon: "switch", color: "#3b82f6", name: "Switch azul", desc: "Clique alto e estalado ao descer e ao soltar" },
+  { id: "brown", icon: "switch", color: "#b07a4a", name: "Switch marrom", desc: "Um degrauzinho macio antes da batida" },
+  { id: "red", icon: "switch", color: "#ef4444", name: "Switch vermelho", desc: "Liso e rápido, batida seca e curta" },
+  { id: "yellow", icon: "switch", color: "#facc15", name: "Switch amarelo", desc: "Liso e cremoso, batida mais cheia" },
+  { id: "black", icon: "switch", color: "#64748b", name: "Switch preto", desc: "Pesado, o famoso \"thock\" grave" },
+  { id: "pink", icon: "switch", color: "#f472b6", name: "Switch rosa silencioso", desc: "Abafado com borracha, quase sem barulho" },
 ];
+// sons que não são de teclado (botão "+Sons")
+export const KEY_EXTRAS = [
+  { id: "cream", icon: "keycap", name: "Cremoso", desc: "Teclado macio e abafado, sem agudo" },
+  { id: "wood", icon: "marimba", name: "Madeira", desc: "Toques de marimba, secos e quentes" },
+  { id: "pebble", icon: "pebble", name: "Pedrinhas", desc: "Pedrinhas lisas batendo uma na outra" },
+  { id: "drops", icon: "drop", name: "Gotinhas", desc: "Pingos d'água com um eco leve" },
+  { id: "kalimba", icon: "kalimba", name: "Kalimba", desc: "Cada tecla é uma nota, no tom da música" },
+  { id: "pencil", icon: "activity", name: "Lápis no papel", desc: "Riscos leves de grafite, bem discreto" },
+];
+const ALL_KEY_STYLES = [...KEY_STYLES, ...KEY_EXTRAS];
+const OLD_KEY_STYLES = { silver: "yellow", clicky: "blue", thock: "black", typewriter: "brown" }; // tipos que saíram
+export const keyStyleOf = (id) => (ALL_KEY_STYLES.some((k) => k.id === id) ? id : OLD_KEY_STYLES[id] || "yellow");
 let keyBus = null;
 const jitter = (v, amt) => v * (1 + (Math.random() * 2 - 1) * amt);
 const KEY_GAIN = 2.5;
-const KEY_VOICES = {
-  silver(c, big, up, bus, pan) {
+// melodia das teclas: anda de vizinho em vizinho na pentatônica do tom (nunca desafina)
+let keyWalk = 4;
+const keyNote = (octave = 0) => {
+  const tr = trackById(settings.music);
+  const penta = tr.scale.includes(4) ? [0, 2, 4, 7, 9] : [0, 3, 5, 7, 10];
+  const moves = [-2, -1, -1, 1, 1, 2];
+  keyWalk += moves[Math.floor(Math.random() * moves.length)];
+  if (keyWalk < 0) keyWalk = 1;
+  if (keyWalk > 9) keyWalk = 8;
+  // a tônica muda de música para música: traz para a oitava do Dó central
+  return 60 + (tr.root % 12) + penta[keyWalk % 5] + 12 * (Math.floor(keyWalk / 5) + octave);
+};
+/* Switch mecânico: ruído curtinho batendo nas ressonâncias da carcaça (sem "bip" de
+   oscilador). modes = [Hz, Q, volume, duração]; bump = ruído do meio do curso; click = jaqueta que estala. */
+const SWITCHES = {
+  blue: { modes: [[430, 2, 0.1, 0.026], [1250, 3, 0.07, 0.018], [3100, 3, 0.04, 0.01]], click: 0.16, up: 0.5 },
+  brown: { modes: [[360, 2, 0.15, 0.032], [980, 3, 0.085, 0.02], [2300, 3, 0.03, 0.01]], bump: [1700, 0.035], up: 0.3 },
+  red: { modes: [[520, 2, 0.12, 0.022], [1450, 3, 0.08, 0.014], [3400, 2.5, 0.035, 0.008]], up: 0.38 },
+  yellow: { modes: [[290, 2.2, 0.2, 0.042], [720, 3, 0.11, 0.026], [1600, 2.5, 0.03, 0.012]], up: 0.28 },
+  black: { modes: [[165, 2.4, 0.34, 0.06], [390, 3, 0.16, 0.036], [900, 2.5, 0.035, 0.014]], up: 0.22 },
+  pink: { modes: [[230, 1.2, 0.11, 0.026], [560, 1.2, 0.035, 0.014]], up: 0.18 },
+};
+const switchVoice = (id) => (c, big, up, bus) => {
+  const { modes, click = 0, bump, up: upLevel } = SWITCHES[id];
+  const level = id === "black" ? 3.8 : 3.2; // medido: mesmo volume dos outros sons (o grave parece mais baixo)
+  const body = jitter(big ? 0.72 : 1, 0.07); // tecla grande: carcaça mais grave
+  const snap = (start, g) => {
+    noise(c, { type: "bandpass", freq: jitter(4300, 0.05), q: 7, start, attack: 0.0004, decay: 0.009, gain: g * level, bus });
+    noise(c, { type: "bandpass", freq: jitter(6900, 0.05), q: 5, start, attack: 0.0004, decay: 0.005, gain: g * 0.55 * level, bus });
+  };
+  if (up) {
+    if (click) snap(0, click * 0.55);
+    // a tecla volta e bate no topo: mais leve e mais aguda
+    modes.forEach(([hz, q, g, d]) => noise(c, { type: "bandpass", freq: hz * body * 1.35, q, start: click ? 0.008 : 0, attack: 0.0008, decay: d * 0.6, gain: g * upLevel * level, bus }));
+    return;
+  }
+  if (click) snap(0, click);
+  if (bump) noise(c, { type: "bandpass", freq: jitter(bump[0], 0.08), q: 1.6, attack: 0.002, decay: 0.008, gain: bump[1] * level, bus });
+  const hit = click || bump ? 0.013 : 0; // fundo do curso
+  const force = jitter(1, 0.14);
+  modes.forEach(([hz, q, g, d]) => noise(c, { type: "bandpass", freq: hz * body, q, start: hit, attack: 0.0008, decay: d * (big ? 1.35 : 1), gain: g * level * force * (big ? 1.15 : 1), bus }));
+};
+export const KEY_VOICES = {
+  ...Object.fromEntries(Object.keys(SWITCHES).map((id) => [id, switchVoice(id)])),
+  cream(c, big, up, bus, pan) {
     if (up) {
-      noise(c, { type: "bandpass", freq: jitter(big ? 3200 : 4300, 0.08), q: 2.2, attack: 0.0008, decay: 0.009, gain: big ? 0.022 : 0.017, bus });
-      tone(c, { freq: jitter(big ? 420 : 610, 0.05), type: "sine", attack: 0.001, decay: 0.014, gain: big ? 0.02 : 0.014, pan, bus });
+      noise(c, { type: "lowpass", freq: jitter(1500, 0.1), q: 0.6, attack: 0.002, decay: 0.014, gain: 0.02, bus });
       return;
     }
-    tone(c, { freq: jitter(big ? 205 : 330, 0.05), to: big ? 150 : 250, type: "sine", attack: 0.0015, decay: big ? 0.05 : 0.034, gain: big ? 0.11 : 0.085, pan, bus });
-    noise(c, { type: "lowpass", freq: jitter(big ? 700 : 1100, 0.1), q: 0.8, attack: 0.001, decay: big ? 0.03 : 0.022, gain: big ? 0.09 : 0.065, bus });
-    noise(c, { type: "bandpass", freq: jitter(big ? 2600 : 3600, 0.12), q: 1.8, attack: 0.0006, decay: 0.011, gain: big ? 0.035 : 0.042, bus });
-    if (big) tone(c, { freq: jitter(128, 0.04), type: "triangle", start: 0.004, attack: 0.002, decay: 0.06, gain: 0.04, bus });
+    const f = jitter(big ? 150 : 215, 0.06);
+    tone(c, { freq: f * 1.25, to: f, attack: 0.003, decay: big ? 0.085 : 0.06, gain: big ? 0.13 : 0.11, pan, bus });
+    tone(c, { freq: f * 2.4, attack: 0.002, decay: 0.028, gain: 0.03, pan, bus });
+    noise(c, { type: "lowpass", freq: jitter(big ? 600 : 850, 0.1), q: 0.6, attack: 0.002, decay: 0.035, gain: 0.1, bus });
   },
-  clicky(c, big, up, bus, pan) {
-    // o "clique" da jaqueta: dois estalos agudos bem juntinhos
-    const click = (start, g) => {
-      noise(c, { type: "bandpass", freq: jitter(5200, 0.06), q: 4, attack: 0.0004, decay: 0.006, gain: g, start, bus });
-      tone(c, { freq: jitter(2900, 0.04), type: "triangle", attack: 0.0005, decay: 0.008, gain: g * 0.45, start, pan, bus });
+  wood(c, big, up, bus, pan) {
+    if (up) return;
+    const f = midiHz(keyNote(big ? -1 : 0));
+    tone(c, { freq: f, attack: 0.002, decay: big ? 0.26 : 0.17, gain: 0.1, pan, bus });
+    tone(c, { freq: f * 3.93, attack: 0.001, decay: 0.035, gain: 0.02, pan, bus });
+    noise(c, { type: "bandpass", freq: jitter(900, 0.1), q: 1.2, attack: 0.001, decay: 0.014, gain: 0.05, bus });
+  },
+  pebble(c, big, up, bus, pan) {
+    const f = jitter(big ? 980 : 1500, 0.14);
+    const hit = (start, g) => {
+      tone(c, { freq: f, start, attack: 0.0008, decay: 0.03, gain: g, pan, bus });
+      tone(c, { freq: f * 1.73, start, attack: 0.0006, decay: 0.016, gain: g * 0.4, pan, bus });
+      noise(c, { type: "bandpass", freq: f * 1.2, q: 1.5, start, attack: 0.0008, decay: 0.01, gain: g * 0.7, bus });
     };
     if (up) {
-      click(0, big ? 0.03 : 0.035);
+      hit(0, 0.012);
       return;
     }
-    click(0, 0.075);
-    click(0.006, 0.04);
-    tone(c, { freq: jitter(big ? 230 : 380, 0.05), to: big ? 170 : 300, type: "sine", start: 0.008, attack: 0.0015, decay: big ? 0.045 : 0.03, gain: big ? 0.09 : 0.06, pan, bus });
-    noise(c, { type: "lowpass", freq: jitter(1300, 0.1), q: 0.8, start: 0.008, attack: 0.001, decay: 0.02, gain: big ? 0.07 : 0.05, bus });
+    hit(0, 0.065);
+    if (big || Math.random() < 0.3) hit(0.03 + Math.random() * 0.015, 0.025); // quica
   },
-  thock(c, big, up, bus, pan) {
-    if (up) {
-      tone(c, { freq: jitter(big ? 260 : 340, 0.05), type: "sine", attack: 0.001, decay: 0.018, gain: 0.018, pan, bus });
-      noise(c, { type: "bandpass", freq: jitter(2200, 0.1), q: 1.5, attack: 0.001, decay: 0.008, gain: 0.012, bus });
-      return;
-    }
-    tone(c, { freq: jitter(big ? 118 : 165, 0.05), to: big ? 85 : 120, type: "sine", attack: 0.002, decay: big ? 0.085 : 0.06, gain: big ? 0.17 : 0.14, pan, bus });
-    tone(c, { freq: jitter(big ? 240 : 310, 0.05), type: "triangle", attack: 0.0015, decay: 0.03, gain: 0.04, pan, bus });
-    noise(c, { type: "lowpass", freq: jitter(big ? 420 : 560, 0.1), q: 1, attack: 0.001, decay: big ? 0.05 : 0.038, gain: big ? 0.15 : 0.12, bus });
-    noise(c, { type: "bandpass", freq: jitter(1800, 0.12), q: 1.4, attack: 0.0008, decay: 0.01, gain: 0.018, bus });
+  drops(c, big, up, bus, pan) {
+    if (up) return;
+    const f = jitter(big ? 430 : 720, 0.22);
+    const drop = (start, g, p) => tone(c, { freq: f, to: f * 1.9, start, attack: 0.004, decay: big ? 0.11 : 0.075, gain: g, pan: p, bus });
+    drop(0, 0.1, pan);
+    drop(0.13, 0.022, -0.5);
+    drop(0.26, 0.009, 0.5);
   },
-  typewriter(c, big, up, bus, pan, kind) {
-    if (up) {
-      noise(c, { type: "highpass", freq: jitter(3500, 0.1), q: 0.7, attack: 0.0008, decay: 0.012, gain: 0.014, bus });
-      return;
-    }
-    // a haste de metal batendo no papel + o "tlec" da mecânica
-    noise(c, { type: "highpass", freq: jitter(2400, 0.1), q: 0.9, attack: 0.0006, decay: big ? 0.035 : 0.025, gain: 0.08, bus });
-    tone(c, { freq: jitter(1750, 0.06), type: "triangle", attack: 0.0006, decay: 0.022, gain: 0.03, pan, bus });
-    tone(c, { freq: jitter(125, 0.05), to: 90, type: "sine", attack: 0.002, decay: 0.05, gain: 0.1, pan, bus });
-    noise(c, { type: "bandpass", freq: jitter(900, 0.1), q: 1.2, start: 0.012, attack: 0.001, decay: 0.03, gain: 0.04, bus });
-    if (kind === "enter") {
-      // o sino do fim da linha + o carro voltando
-      tone(c, { freq: 2093, type: "sine", start: 0.03, attack: 0.002, decay: 0.9, gain: 0.05, bus });
-      tone(c, { freq: 4186, type: "sine", start: 0.03, attack: 0.002, decay: 0.4, gain: 0.012, bus });
-      noise(c, { type: "bandpass", freq: 1400, to: 700, q: 0.9, start: 0.09, attack: 0.04, decay: 0.28, gain: 0.03, bus });
-    }
+  kalimba(c, big, up, bus, pan, kind) {
+    if (up) return;
+    const base = keyNote(big ? -1 : 0);
+    const note = (midi, start, g) => {
+      const f = midiHz(midi);
+      tone(c, { freq: f, start, attack: 0.002, decay: 0.55, gain: g, pan, bus });
+      tone(c, { freq: f * 2, start, attack: 0.002, decay: 0.22, gain: g * 0.22, pan, bus });
+      tone(c, { freq: f * 5.4, start, attack: 0.001, decay: 0.04, gain: g * 0.12, pan, bus });
+    };
+    note(base, 0, 0.07);
+    if (kind === "enter") note(base + 12, 0.07, 0.04);
+    noise(c, { type: "lowpass", freq: 700, attack: 0.001, decay: 0.012, gain: 0.03, bus });
+  },
+  pencil(c, big, up, bus) {
+    if (up) return;
+    const f = jitter(big ? 1900 : 2700, 0.15);
+    noise(c, { type: "bandpass", freq: f, to: f * (Math.random() < 0.5 ? 0.7 : 1.35), q: 0.9, attack: 0.012, decay: big ? 0.12 : 0.055, gain: 0.07, bus });
+    noise(c, { type: "lowpass", freq: 480, q: 0.7, attack: 0.002, decay: 0.022, gain: 0.07, bus }); // a ponta encostando na mesa
   },
 };
 export function keySound(kind = "key", up = false, style = null) {
@@ -586,7 +647,7 @@ export function keySound(kind = "key", up = false, style = null) {
       keyBus = gainNode(c, KEY_GAIN * (settings.typingVolume ?? 0.6));
       keyBus.connect(master);
     }
-    const voice = KEY_VOICES[style || settings.typingStyle] || KEY_VOICES.silver;
+    const voice = KEY_VOICES[keyStyleOf(style || settings.typingStyle)];
     voice(c, kind !== "key", up, keyBus, (Math.random() * 2 - 1) * 0.12, kind);
   } catch {
     /* áudio indisponível: ignora */

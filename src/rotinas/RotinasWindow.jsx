@@ -3,7 +3,7 @@
 // Esquerda: as rotinas. Direita: a rotina escolhida — o timer (como o
 // Pomodoro, preso ao horário), quando ela acontece e o que faz parte dela.
 // =========================================================
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { tx } from '../i18n/index.jsx';
 import { ask } from '../shared/Dialog.jsx';
@@ -778,7 +778,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
                 onPointerDown={(e) =>
                   startLongPressReorder(e, {
                     itemSelector: '.rt-items .rt-item',
-                    ignore: 'button, select, a, input[type="time"], .rt-links, .np-emoji-pop',
+                    ignore: 'button, select, a, input[type="time"], .rt-links, .rt-pomo-slot, .np-emoji-pop',
                     getKey: (el) => el.getAttribute('data-item-id'),
                     onLift: () => click(),
                     onMove: (from, to) => {
@@ -1365,16 +1365,90 @@ function ItemsMonth({ r, upd, click, src }) {
   );
 }
 
-const LINKABLE = ['skill', 'mission', 'habit', 'list', 'task', 'deck', 'note', 'board', 'pomodoro'];
+const LINKABLE = ['skill', 'mission', 'habit', 'list', 'task', 'deck', 'note', 'board']; // o Pomodoro tem botão próprio
 
 /** Quadradinhos das ligações de uma atividade (combinar várias; abrir; tirar) */
 const fmtMinLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}min`);
 
+/** Janelinha solta na tela, presa a um botão. Fica fora da linha (que pode estar cinza ou
+    cortada pela rolagem) e mede o próprio tamanho para nunca sair da tela. */
+function AnchoredPop({ anchor, className = '', width = 250, onClose, children }) {
+  const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const place = () => {
+      if (!anchor.isConnected) return;
+      const b = anchor.getBoundingClientRect();
+      const h = el.offsetHeight;
+      const w = el.offsetWidth;
+      const below = b.bottom + 6;
+      const above = b.top - 6 - h;
+      const top = below + h <= window.innerHeight - 8 ? below : above >= 8 ? above : window.innerHeight - 8 - h;
+      el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, b.left))}px`;
+      el.style.top = `${Math.max(8, top)}px`;
+    };
+    place();
+    const ro = new ResizeObserver(place); // a lista muda de tamanho ao trocar o tipo ou buscar
+    ro.observe(el);
+    window.addEventListener('resize', place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, [anchor]);
+  useEffect(() => {
+    const esc = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      closeRef.current();
+    };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
+  }, []);
+  const stop = (e) => e.stopPropagation(); // senão o clique "sobe" para a linha (segurar e arrastar)
+  return createPortal(
+    <div className="rt-pop-layer" style={{ '--rt': getComputedStyle(anchor).getPropertyValue('--rt') }} onPointerDown={stop} onMouseDown={stop} onClick={stop} onWheel={stop}>
+      <div className="rt-ctx-shield" onPointerDown={onClose} />
+      <div ref={ref} className={`rt-link-pop is-anchored ${className}`} style={{ width }}>
+        {children}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/** minutos (1 a 600): dá para apagar tudo e digitar outro número */
+function MinutesInput({ value, onChange }) {
+  const [draft, setDraft] = useState(null);
+  return (
+    <input
+      type="number"
+      min="1"
+      max="600"
+      value={draft ?? value}
+      aria-label={tx('Minutos')}
+      onChange={(ev) => {
+        const v = ev.target.value;
+        const n = Math.round(Number(v));
+        const ok = n >= 1 && n <= 600;
+        setDraft(ok ? null : v);
+        if (ok) onChange(n);
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
 function ItemLinks({ rid, it, src, click, onChange }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(null); // o botão + em que a janelinha está presa
   const [pomoMin, setPomoMin] = useState(25); // tempo do Pomodoro ao ligar
   const savedTimes = useRoutineTimes(); // aba Rotina do Pomodoro
-  const [pomoMenu, setPomoMenu] = useState(null); // { link, left, top }
+  const [pomoMenu, setPomoMenu] = useState(null); // { link, anchor } (link null = ainda sem Pomodoro)
   // ⏱️ "você tem X para finalizar": um timer na tela com o nome da atividade
   const startTimer = (l) => {
     const info = itemInfo(it, src);
@@ -1388,7 +1462,6 @@ function ItemLinks({ rid, it, src, click, onChange }) {
     if (l.primary) onChange({ minutes });
     else onChange({ links: (it.links || []).map((x) => (x.id === l.id ? { ...x, minutes } : x)) });
   };
-  const [at, setAt] = useState({ left: 0, top: 0 });
   const [type, setType] = useState('skill');
   const [q, setQ] = useState('');
   const links = itemLinks(it);
@@ -1397,7 +1470,8 @@ function ItemLinks({ rid, it, src, click, onChange }) {
     click();
     if (has.has(`${link.type}|${link.ref}`)) return;
     onChange({ links: [...(it.links || []), { id: rtUid('l'), ...link }] });
-    setOpen(false);
+    setOpen(null);
+    setPomoMenu(null);
   };
   const remove = (l) => {
     click();
@@ -1407,8 +1481,37 @@ function ItemLinks({ rid, it, src, click, onChange }) {
       onChange({ type: 'activity', ref: null, label, name: null });
     } else onChange({ links: (it.links || []).filter((x) => x.id !== l.id) });
   };
-  const opts = type === 'pomodoro' ? [] : optionsFor(type, src).filter((o) => !q.trim() || `${o.label} ${o.sub || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const opts = optionsFor(type, src).filter((o) => !q.trim() || `${o.label} ${o.sub || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const pomos = links.filter((l) => l.type === 'pomodoro');
+  const chip = (l) => {
+    const info = itemInfo({ type: l.type, ref: l.ref }, src);
+    return (
+      <span key={l.id} className={`rt-link ${info.missing ? 'is-missing' : ''}`} title={`${tx(ITEM_TYPES[l.type] ? ITEM_TYPES[l.type].name : '')}: ${info.label}`}>
+        <button
+          type="button"
+          className="rt-link-open"
+          onClick={(e) => {
+            click();
+            // Pomodoro: o menu "você tem X para finalizar"
+            if (l.type === 'pomodoro') {
+              setPomoMenu({ link: l, anchor: e.currentTarget });
+              return;
+            }
+            if (DOCK_KIND) dockCall('openRotinaItem', { type: l.type, ref: l.ref });
+            else openItem({ type: l.type, ref: l.ref });
+          }}
+        >
+          {info.icon && l.type !== 'pomodoro' ? <Emo value={info.icon} /> : <RtIcon name={l.type} size={13} />}
+          {l.type === 'pomodoro' && <em className="rt-link-min">{fmtMinLabel(l.primary ? it.minutes || 25 : l.minutes || 25)}</em>}
+        </button>
+        <button type="button" className="rt-link-x" onClick={() => remove(l)} title={tx('Tirar esta ligação')} aria-label={tx('Tirar esta ligação')}>
+          <RtIcon name="x" size={9} />
+        </button>
+      </span>
+    );
+  };
   return (
+    <>
     <span
       className="rt-links"
       // muitas ligações: a rodinha anda para o lado
@@ -1417,58 +1520,93 @@ function ItemLinks({ rid, it, src, click, onChange }) {
         if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY;
       }}
     >
-      {links.map((l) => {
-        const info = itemInfo({ type: l.type, ref: l.ref }, src);
-        return (
-          <span key={l.id} className={`rt-link ${info.missing ? 'is-missing' : ''}`} title={`${tx(ITEM_TYPES[l.type] ? ITEM_TYPES[l.type].name : '')}: ${info.label}`}>
-            <button
-              type="button"
-              className="rt-link-open"
-              onClick={(e) => {
-                click();
-                // Pomodoro: o menu "você tem X para finalizar"
-                if (l.type === 'pomodoro') {
-                  const b = e.currentTarget.getBoundingClientRect();
-                  setPomoMenu({ link: l, left: Math.max(8, Math.min(window.innerWidth - 248, b.left - 100)), top: Math.min(window.innerHeight - 170, b.bottom + 6) });
-                  return;
-                }
-                if (DOCK_KIND) dockCall('openRotinaItem', { type: l.type, ref: l.ref });
-                else openItem({ type: l.type, ref: l.ref });
-              }}
-            >
-              {info.icon && l.type !== 'pomodoro' ? <Emo value={info.icon} /> : <RtIcon name={l.type} size={13} />}
-              {l.type === 'pomodoro' && <em className="rt-link-min">{fmtMinLabel(l.primary ? it.minutes || 25 : l.minutes || 25)}</em>}
-            </button>
-            <button type="button" className="rt-link-x" onClick={() => remove(l)} title={tx('Tirar esta ligação')} aria-label={tx('Tirar esta ligação')}>
-              <RtIcon name="x" size={9} />
-            </button>
-          </span>
-        );
-      })}
+      {links.filter((l) => l.type !== 'pomodoro').map(chip)}
+      <span className="rt-link-add-wrap">
+        <button type="button" className={`rt-link rt-link-add ${open ? 'on' : ''}`} onClick={(e) => {
+            const b = e.currentTarget;
+            click();
+            setQ('');
+            setOpen((v) => (v ? null : b));
+          }} title={tx('Ligar a uma habilidade, missão, hábito, tarefa…')}>
+          <RtIcon name="plus" size={13} />
+        </button>
+        {open && (
+          <AnchoredPop anchor={open} onClose={() => setOpen(null)}>
+              <div className="rt-link-pop-types">
+                {LINKABLE.map((t) => (
+                  <button key={t} type="button" className={type === t ? 'on' : ''} onClick={() => (click(), setType(t), setQ(''))} title={tx(ITEM_TYPES[t].name)}>
+                    <RtIcon name={t} size={13} />
+                  </button>
+                ))}
+              </div>
+              <b className="rt-link-pop-title">{tx(ITEM_TYPES[type].name)}</b>
+              <input autoFocus value={q} onChange={(ev) => setQ(ev.target.value)} placeholder={tx('Buscar…')} />
+              <div className="rt-link-pop-list">
+                {opts.length === 0 && <small className="rt-muted">{tx('Nada para ligar aqui ainda.')}</small>}
+                {opts.slice(0, 40).map((o) => {
+                  const already = has.has(`${o.asType || type}|${o.asType ? undefined : o.ref}`);
+                  return (
+                    <button key={o.ref} type="button" disabled={already} onClick={() => add(o.asType ? { type: o.asType, ref: null } : { type, ref: o.ref })}>
+                      <span>{o.icon ? <Emo value={o.icon} /> : <RtIcon name={o.asType || type} size={12} />}</span>
+                      <em>{o.label}</em>
+                      {already && <small>{tx('ligado')}</small>}
+                    </button>
+                  );
+                })}
+              </div>
+          </AnchoredPop>
+        )}
+      </span>
+    </span>
+    {/* Pomodoro: separado das outras ligações, ao lado do horário */}
+    <span className="rt-pomo-slot">
+      {pomos.map(chip)}
+      {pomos.length === 0 && (
+        <button
+          type="button"
+          className={`rt-link rt-link-add ${pomoMenu ? 'on' : ''}`}
+          onClick={(e) => {
+            const anchor = e.currentTarget;
+            click();
+            setPomoMenu((v) => (v ? null : { link: null, anchor }));
+          }}
+          title={tx('Colocar um Pomodoro nesta atividade')}
+          aria-label={tx('Colocar um Pomodoro nesta atividade')}
+        >
+          <RtIcon name="pomodoro" size={14} />
+        </button>
+      )}
       {pomoMenu && (() => {
-        const l = pomoMenu.link;
-        const minutes = l.primary ? it.minutes || 25 : l.minutes || 25;
+        // sempre a ligação atual (a guardada no clique ficaria com o tempo antigo)
+        const l = pomoMenu.link && links.find((x) => x.id === pomoMenu.link.id);
+        if (pomoMenu.link && !l) return null;
+        const minutes = !l ? pomoMin : l.primary ? it.minutes || 25 : l.minutes || 25;
+        const setMin = (m) => (l ? setLinkMinutes(l, m) : setPomoMin(m));
         return (
-          <>
-            <div className="rt-pop-shield" onClick={() => setPomoMenu(null)} />
-            <div className="rt-link-pop rt-pomo-pop" style={{ position: 'fixed', left: pomoMenu.left, top: pomoMenu.top, right: 'auto', width: 240 }}>
+          <AnchoredPop anchor={pomoMenu.anchor} className="rt-pomo-pop" width={240} onClose={() => setPomoMenu(null)}>
               <b className="rt-link-pop-title">
                 <RtIcon name="pomodoro" size={13} /> {tx('Pomodoro desta atividade')}
               </b>
               <div className="rt-pomo-set">
                 <span>{tx('Você tem')}</span>
-                <input type="number" min="1" max="600" value={minutes} onChange={(ev) => setLinkMinutes(l, ev.target.value)} aria-label={tx('Minutos')} />
+                <MinutesInput value={minutes} onChange={setMin} />
                 <span>{tx('min para finalizar')}</span>
               </div>
               {savedTimes.length > 0 && (
                 <div className="rt-pomo-saved">
                   {savedTimes.map((x) => (
-                    <button key={x.id} type="button" className={minutes === x.minutes ? 'on' : ''} onClick={() => (click(), setLinkMinutes(l, x.minutes))} title={x.label}>
+                    <button key={x.id} type="button" className={Number(minutes) === x.minutes ? 'on' : ''} onClick={() => (click(), setMin(x.minutes))} title={x.label}>
                       {x.label} · {fmtMinLabel(x.minutes)}
                     </button>
                   ))}
                 </div>
               )}
+              {!l ? (
+                <button type="button" className="rt-btn primary" onClick={() => add({ type: 'pomodoro', ref: null, minutes: Math.max(1, Math.min(600, Math.round(Number(pomoMin) || 25))) })}>
+                  <RtIcon name="pomodoro" /> {tx('Colocar nesta atividade')}
+                </button>
+              ) : (
+              <>
               <button
                 type="button"
                 className="rt-btn primary"
@@ -1492,71 +1630,13 @@ function ItemLinks({ rid, it, src, click, onChange }) {
               >
                 {tx('Abrir o Pomodoro')}
               </button>
-            </div>
-          </>
+              </>
+              )}
+          </AnchoredPop>
         );
       })()}
-      <span className="rt-link-add-wrap">
-        <button type="button" className={`rt-link rt-link-add ${open ? 'on' : ''}`} onClick={(e) => {
-            click();
-            setQ('');
-            // a janelinha abre solta na tela (a fileira de ligações rola e cortaria ela)
-            const b = e.currentTarget.getBoundingClientRect();
-            setAt({ left: Math.max(8, Math.min(window.innerWidth - 258, b.right - 250)), top: Math.min(window.innerHeight - 330, b.bottom + 6) });
-            setOpen((v) => !v);
-          }} title={tx('Ligar a uma habilidade, missão, hábito, tarefa…')}>
-          <RtIcon name="plus" size={13} />
-        </button>
-        {open && (
-          <>
-            <div className="rt-pop-shield" onClick={() => setOpen(false)} />
-            <div className="rt-link-pop" style={{ position: 'fixed', left: at.left, top: at.top, right: 'auto' }}>
-              <div className="rt-link-pop-types">
-                {LINKABLE.map((t) => (
-                  <button key={t} type="button" className={type === t ? 'on' : ''} onClick={() => (click(), setType(t), setQ(''))} title={tx(ITEM_TYPES[t].name)}>
-                    <RtIcon name={t} size={13} />
-                  </button>
-                ))}
-              </div>
-              <b className="rt-link-pop-title">{tx(ITEM_TYPES[type].name)}</b>
-              {type !== 'pomodoro' && <input autoFocus value={q} onChange={(ev) => setQ(ev.target.value)} placeholder={tx('Buscar…')} />}
-              {type === 'pomodoro' && (
-                <div className="rt-pomo-set">
-                  <span>{tx('Você terá')}</span>
-                  <input type="number" min="1" max="600" value={pomoMin} onChange={(ev) => setPomoMin(ev.target.value)} aria-label={tx('Minutos')} />
-                  <span>{tx('min para finalizar')}</span>
-                  <button type="button" className="rt-btn primary" onClick={() => add({ type: 'pomodoro', ref: null, minutes: Math.max(1, Math.min(600, Math.round(Number(pomoMin) || 25))) })}>
-                    {tx('Ligar')}
-                  </button>
-                </div>
-              )}
-              {type === 'pomodoro' && savedTimes.length > 0 && (
-                <div className="rt-pomo-saved">
-                  {savedTimes.map((x) => (
-                    <button key={x.id} type="button" className={Number(pomoMin) === x.minutes ? 'on' : ''} onClick={() => (click(), setPomoMin(x.minutes))} title={x.label}>
-                      {x.label} · {fmtMinLabel(x.minutes)}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="rt-link-pop-list">
-                {opts.length === 0 && type !== 'pomodoro' && <small className="rt-muted">{tx('Nada para ligar aqui ainda.')}</small>}
-                {opts.slice(0, 40).map((o) => {
-                  const already = has.has(`${o.asType || type}|${o.asType ? undefined : o.ref}`);
-                  return (
-                    <button key={o.ref} type="button" disabled={already} onClick={() => add(o.asType ? { type: o.asType, ref: null } : { type, ref: type === 'pomodoro' ? null : o.ref })}>
-                      <span>{o.icon ? <Emo value={o.icon} /> : <RtIcon name={o.asType || type} size={12} />}</span>
-                      <em>{o.label}</em>
-                      {already && <small>{tx('ligado')}</small>}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </>
-        )}
-      </span>
     </span>
+    </>
   );
 }
 

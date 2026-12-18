@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSoundSettings, setSoundSettings, sfx, keySound } from '../modes/arvore/lib/sound.js';
 import { TRACKS } from '../modes/arvore/lib/music.js';
 import { tx } from '../i18n/index.jsx';
+import RtIcon from '../rotinas/RtIcon.jsx';
 import AppIcon from './AppIcon.jsx';
 import './soundQuick.css';
 
@@ -80,7 +81,7 @@ export default function SoundQuick({ label = null } = {}) {
                 title={tx(t.desc)}
                 onClick={() => setSoundSettings({ music: t.id, ambient: true })}
               >
-                <span>{t.icon}</span>
+                <RtIcon name={t.icon} size={13} />
                 {tx(t.name)}
               </button>
             ))}

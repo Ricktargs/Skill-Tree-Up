@@ -1343,8 +1343,9 @@ const handleSaveMiniEdit = (idx, oldText) => {
       const secs = Math.max(60, Math.round(d.seconds || 1500));
       const ex = (p.extraTimers || []).find((t) => t.rotinaKey === d.key);
       if (ex) {
-        if (ex.endAt == null) {
-          p.updateExtraPomodoro(ex.id, { title: d.title, totalSeconds: secs, initialTotalSeconds: secs, isAlarmRinging: false });
+        // parado, ou rodando com outro tempo (a pessoa trocou os minutos): começa com o tempo novo
+        if (ex.endAt == null || ex.initialTotalSeconds !== secs) {
+          p.updateExtraPomodoro(ex.id, { title: d.title, totalSeconds: secs, initialTotalSeconds: secs, isAlarmRinging: false, endAt: null });
           p.startExtra(ex.id);
         }
         if (!ex.onScreen) p.setExtraOnScreen(ex.id, true);
@@ -1354,7 +1355,12 @@ const handleSaveMiniEdit = (idx, oldText) => {
     };
     window.addEventListener('orbe-rotina-timer', onRtTimer);
     // Pomodoro ligado a uma rotina: só abre (o P liga/desliga)
-    const onShowPomo = () => pomoRef.current && pomoRef.current.setIsOpen(true);
+    const onShowPomo = (e) => {
+      const p = pomoRef.current;
+      if (!p) return;
+      if (e && e.detail && e.detail.tab) p.setModalTab(e.detail.tab); // direto na aba Rotina
+      p.setIsOpen(true);
+    };
     window.addEventListener('orbe-show-pomodoro', onShowPomo);
     window.addEventListener('orbe-open-tasks', onTasks);
     window.addEventListener('orbe-open-flash', onFlash);

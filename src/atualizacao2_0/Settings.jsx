@@ -6,7 +6,8 @@ import { useLanguage, LANGUAGES, tx } from '../i18n/index.jsx';
 import { useMode, MODES, setMode } from '../modes/modeState.js';
 import { useUiTheme, setDark, setStyle, setPadraoAccent, PADRAO_ACCENTS } from '../shared/uiTheme.js';
 import { useModeActions } from '../shared/modeBridge.js';
-import { useSoundSettings, setSoundSettings, sfx, keySound, KEY_STYLES } from '../modes/arvore/lib/sound.js';
+import RtIcon from '../rotinas/RtIcon.jsx';
+import { useSoundSettings, setSoundSettings, sfx, keySound, KEY_STYLES, KEY_EXTRAS, keyStyleOf } from '../modes/arvore/lib/sound.js';
 import { TRACKS } from '../modes/arvore/lib/music.js';
 import { isDesktopApp, useDesktopSettings } from '../shared/desktop.js';
 import { setReleaseNotesOpen } from '../shared/ReleaseNotes.jsx';
@@ -189,6 +190,7 @@ export function SettingsModal({
   const nr = useNeuronios();
   const nrView = nr.view || {};
   const sound = useSoundSettings();
+  const [moreSounds, setMoreSounds] = useState(null); // "+Sons" do teclado
   const [desk, setDesk] = useDesktopSettings();
   const upd = useUpdate();
   const [section, setSection] = useState(null);
@@ -237,7 +239,7 @@ export function SettingsModal({
   const summary = {
     aparencia: `${ui.style === 'padrao' ? tx('Padrão') : tx('Gameficado')} · ${ui.dark ? tx('Noturno') : tx('Claro')}`,
     idioma: (LANGUAGES.find((l) => l.code === lang) || {}).native || lang,
-    som: `${sound.ambient ? `${(TRACKS.find((t) => t.id === sound.music) || TRACKS[0]).icon} ${tx((TRACKS.find((t) => t.id === sound.music) || TRACKS[0]).name)}` : tx('Sem música')} · ${Math.round((sound.volume || 0) * 100)}%`,
+    som: `${sound.ambient ? `${tx((TRACKS.find((t) => t.id === sound.music) || TRACKS[0]).name)}` : tx('Sem música')} · ${Math.round((sound.volume || 0) * 100)}%`,
     habilidades: linkSkillsByCategory ? tx('Interligadas por categoria') : tx('Ordem manual'),
     santuario: mode === 'arvore' ? tx('Crescimento e restauração') : tx('Abre o Santuário'),
     neuronios: [nrView.tagNodes ? tx('Tags no mapa') : null, nrView.hideOrphans ? tx('Só ligados') : null].filter(Boolean).join(' · ') || tx('Mapa completo'),
@@ -412,6 +414,29 @@ export function SettingsModal({
           <input className="st-range" type="range" min="0" max="1" step="0.05" value={sound[keyName] ?? 0} disabled={disabled} onChange={(e) => setSoundSettings({ [keyName]: Number(e.target.value) })} />
         </div>
       );
+      const keyCard = (k) => (
+        <button
+          key={k.id}
+          type="button"
+          className={`st-track ${keyStyleOf(sound.typingStyle) === k.id ? 'on' : ''}`}
+          onClick={() => {
+            setSoundSettings({ typingStyle: k.id });
+            // amostra: algumas teclas e um Enter
+            [['key', 0], ['key', 130], ['key', 250], ['key', 390], ['space', 540], ['enter', 760]].forEach(([kd, at]) =>
+              setTimeout(() => {
+                keySound(kd, false, k.id);
+                setTimeout(() => keySound(kd, true, k.id), 60);
+              }, at)
+            );
+          }}
+        >
+          <span style={k.color ? { color: k.color } : undefined}><RtIcon name={k.icon} size={22} /></span>
+          <b>{tx(k.name)}</b>
+          <small>{tx(k.desc)}</small>
+        </button>
+      );
+      // aberto se a pessoa abriu, ou se o som atual é um dos extras
+      const showExtras = moreSounds ?? KEY_EXTRAS.some((k) => k.id === keyStyleOf(sound.typingStyle));
       return (
         <>
           {slider(tx('Volume geral'), 'volume')}
@@ -427,7 +452,7 @@ export function SettingsModal({
                   setTimeout(() => sfx.play('ui'), 50);
                 }}
               >
-                <span>{t.icon}</span>
+                <span><RtIcon name={t.icon} size={22} /></span>
                 <b>{tx(t.name)}</b>
                 <small>{tx(t.desc)}</small>
               </button>
@@ -455,28 +480,17 @@ export function SettingsModal({
           />
           {slider(tx('Volume do teclado'), 'typingVolume', sound.typing === false)}
           <div className={`st-tracks ${sound.typing === false ? 'st-off' : ''}`}>
-            {KEY_STYLES.map((k) => (
-              <button
-                key={k.id}
-                type="button"
-                className={`st-track ${(sound.typingStyle || 'silver') === k.id ? 'on' : ''}`}
-                onClick={() => {
-                  setSoundSettings({ typingStyle: k.id });
-                  // amostra: algumas teclas e um Enter
-                  [['key', 0], ['key', 110], ['key', 200], ['enter', 330]].forEach(([kd, at]) =>
-                    setTimeout(() => {
-                      keySound(kd, false, k.id);
-                      setTimeout(() => keySound(kd, true, k.id), 60);
-                    }, at)
-                  );
-                }}
-              >
-                <span>{k.icon}</span>
-                <b>{tx(k.name)}</b>
-                <small>{tx(k.desc)}</small>
-              </button>
-            ))}
+            {KEY_STYLES.map(keyCard)}
           </div>
+          <button
+            type="button"
+            className={`st-btn st-more-sounds ${sound.typing === false ? 'st-off' : ''}`}
+            aria-expanded={showExtras}
+            onClick={() => setMoreSounds(!showExtras)}
+          >
+            <RtIcon name={showExtras ? 'up' : 'plus'} size={14} /> {tx('Sons')}
+          </button>
+          {showExtras && <div className={`st-tracks ${sound.typing === false ? 'st-off' : ''}`}>{KEY_EXTRAS.map(keyCard)}</div>}
           {sound.enabled && (
             <div className="st-row st-sound-test">
               <div className="st-row-text">
