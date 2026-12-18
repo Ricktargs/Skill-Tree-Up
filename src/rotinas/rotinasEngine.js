@@ -4,9 +4,9 @@
 //  • começa sozinha a rotina que chegou no horário (se ela deixar)
 //  • termina a rotina no horário do fim
 //  • o Chefe Cérebro aparece de vez em quando: confere se o timer está
-//    rodando, cobra quando está parado e, a cada X horas, pergunta se as
-//    atividades da rotina foram feitas (Sim / Não). Tudo vai para as
-//    estatísticas dele.
+//    rodando, cobra quando está parado e, a cada X horas, pergunta se você
+//    concluiu alguma atividade (Sim → você marca quais, em qualquer ordem).
+//    Tudo vai para as estatísticas dele.
 // =========================================================
 import { useEffect, useSyncExternalStore } from 'react';
 import { markHabit } from '../modes/organizador/habits.js';
@@ -32,7 +32,7 @@ export const useChefeQueue = () =>
 let seq = 0;
 export const chefeSay = (msg) => {
   // a mesma pergunta não entra duas vezes na fila
-  if (msg.kind === 'ask' && queue.some((q) => q.kind === 'ask' && q.rid === msg.rid && q.item && msg.item && q.item.id === msg.item.id)) return;
+  if (msg.kind === 'ask' && queue.some((q) => q.kind === 'ask' && q.rid === msg.rid)) return;
   if (msg.kind === 'nag' && queue.some((q) => q.kind === 'nag' && q.rid === msg.rid)) return;
   queue = [...queue, { id: ++seq, ...msg }];
   emit();
@@ -112,29 +112,23 @@ export function pendingItems(r, pid, { all = false } = {}) {
   return out;
 }
 
-export function answerChefe(msg, yes, pid) {
+/** Você marcou as atividades concluídas: anota cada uma (o hábito ligado também é marcado) */
+export function answerChefe(msg, done, pid) {
   const r = getRotinas().data.routines.find((x) => x.id === msg.rid);
-  if (msg.item) {
-    logAnswer({ rid: msg.rid, rname: r ? r.name : '', itemId: msg.item.id, label: msg.label, type: msg.item.type, ans: yes ? 'sim' : 'nao' });
-    // hábito ligado: "Sim" já marca o hábito de hoje
-    if (yes && msg.item.type === 'habit' && msg.item.ref) markHabit(pid, msg.item.ref, r ? `Rotina: ${r.name}` : 'Rotina');
-  }
+  done.forEach(({ item, label }) => {
+    logAnswer({ rid: msg.rid, rname: r ? r.name : '', itemId: item.id, label, type: item.type, ans: 'sim' });
+    if (item.type === 'habit' && item.ref) markHabit(pid, item.ref, r ? `Rotina: ${r.name}` : 'Rotina');
+  });
   chefeDismiss(msg.id);
 }
 
 /**
- * Pergunta de UMA atividade por vez (nada de cobrança em sequência): a primeira
- * da lista que ainda não foi perguntada; na próxima vez, a seguinte. Quem já foi
- * perguntado volta para o fim da fila. true = perguntou algo.
+ * Uma pergunta só, sem apontar nenhuma atividade: "Você concluiu alguma atividade?".
+ * Quem responde Sim escolhe quais, na ordem que quiser. true = tem algo para perguntar.
  */
 const askAbout = (r, pid, opts) => {
-  const list = pendingItems(r, pid, opts);
-  if (!list.length) return false;
-  if (queue.some((q) => q.kind === 'ask' && q.rid === r.id)) return true; // já tem uma esperando resposta
-  const asked = rtOf(r.id).asked || {};
-  const p = list.slice().sort((a, b) => (asked[a.item.id] || 0) - (asked[b.item.id] || 0))[0];
-  setRt(r.id, { asked: { ...asked, [p.item.id]: Date.now() } });
-  chefeSay({ kind: 'ask', rid: r.id, item: p.item, label: p.label, icon: p.icon, text: `Você fez “${p.label}”?`, rname: r.name, emoji: r.emoji });
+  if (!pendingItems(r, pid, opts).length) return false;
+  chefeSay({ kind: 'ask', rid: r.id, text: 'Você concluiu alguma atividade?', rname: r.name, emoji: r.emoji });
   return true;
 };
 

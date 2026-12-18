@@ -3,6 +3,7 @@
 // Cada neurônio é uma nota em HTML. As ligações entre neurônios
 // ficam no próprio texto como <a class="wikilink" data-id="...">.
 // =========================================================
+import { adoptInNotes, syncInNotes } from '../../shared/charts/chartLinks.js';
 import { reconcileAll, syncLinkedBoards } from './boardLink.js';
 import { useMemo, useSyncExternalStore } from 'react';
 import { sanitizeHtml } from '../arvore/lib/html.js';
@@ -81,7 +82,9 @@ export const fullContent = (note) =>
   [note.content || '', ...Object.values(note.pages || {}).map((p) => p.content || '')].join('\n');
 
 // Mantém as ligações e checklists, remove o perigoso
-export const cleanHtml = (html) => sanitizeHtml(html);
+// GIF dentro de um gráfico já está guardado nos dados dele (data-chart): não repete no
+// desenho salvo, que é refeito ao abrir a nota (dobraria o peso)
+export const cleanHtml = (html) => sanitizeHtml(html).replace(/(<image\b[^>]*?\shref=")data:image\/gif;base64,[^"]*"/g, '$1"');
 // Todas as ligações de uma nota: as do texto ([[ ]]) + as do botão Ligações
 // (que ficam guardadas na nota, sem aparecer escritas no texto)
 export const noteLinks = (n) => [...linksIn(fullContent(n)), ...((n && Array.isArray(n.links) && n.links) || [])];
@@ -427,6 +430,14 @@ const actions = {
       ...d,
       notes: d.notes.map((n) => (n.id === id ? { ...n, ...fields, updatedAt: nowIso() } : n))
     })),
+
+  /** o mesmo gráfico em outras notas e páginas: todas ficam com a versão nova */
+  syncChart: (model, except) => setData((d) => {
+    const notes = syncInNotes(d.notes, model, except, cleanHtml, nowIso());
+    return notes.every((n, i) => n === d.notes[i]) ? d : { ...d, notes };
+  }),
+
+  adoptChart: (c, model) => setData((d) => ({ ...d, notes: adoptInNotes(d.notes, c, model) })),
 
   // Neurônio ↔ só nota
   setNeuron: (id, on) =>

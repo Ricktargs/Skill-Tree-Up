@@ -54,6 +54,10 @@ export default function useTextZoom() {
     return () => el.removeEventListener('wheel', onWheel);
   });
   useEffect(() => () => clearTimeout(timer.current), []);
+  // os gráficos da nota se redesenham no tamanho novo (ver Editor.jsx)
+  useEffect(() => {
+    window.dispatchEvent(new Event('orbe-note-zoom'));
+  }, [zoom]);
 
   // no <body>: o aviso fica no centro embaixo da tela (a janela das notas pode estar em qualquer lugar)
   const toast = shown ? createPortal(

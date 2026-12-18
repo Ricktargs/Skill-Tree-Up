@@ -866,7 +866,13 @@ export function PomodoroModal({ pomodoro, playSound }) {
         ) : modalTab === 'clock' ? (
           <ClockTab click={click} />
         ) : modalTab === 'rotina' ? (
-          <RoutineTimesTab click={click} />
+          <RoutineTimesTab
+            click={click}
+            mainSound={soundOption}
+            testSound={testSound}
+            // os timers de rotina que já existem passam a usar o som novo
+            onAlarm={(snd) => pomodoro.extraTimers.filter((t) => t.rotinaKey).forEach((t) => pomodoro.updateExtraPomodoro(t.id, { soundOption: snd }))}
+          />
         ) : (
           <>
             {/* Criar novo botão de tempo */}

@@ -8,6 +8,7 @@
 //   Shift + arrastar o vazio: anda · Shift + rodinha: zoom · duplo clique: encaixa
 //   Botão direito: trocar imagem, frente/trás, tirar
 // =========================================================
+import Ic from './QdIcon.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Item, bbox } from './QuadroDigital.jsx';
 import { KanbanBoard, KbLayerHost } from '../neuronios/Kanban.jsx';
@@ -308,7 +309,7 @@ function RefWindow({ r, nstore, dark, layerHost }) {
 
       {!items.length && (
         <button type="button" className="qd-ref-empty" onClick={() => pickFiles()}>
-          🖼<span>Solte imagens aqui, cole com Ctrl+V ou clique para escolher</span>
+          <Ic n="image" size={15} /><span>Solte imagens aqui, cole com Ctrl+V ou clique para escolher</span>
         </button>
       )}
       <input
@@ -330,11 +331,11 @@ function RefWindow({ r, nstore, dark, layerHost }) {
         <div className="qd-ref-menu" style={{ left: Math.max(4, Math.min(menu.x, r.w - 196)), top: Math.max(4, Math.min(menu.y, r.h - 190)) }} onPointerDown={(e) => e.stopPropagation()}>
           {menu.it && menu.it.type === 'image' && (
             <button type="button" onClick={() => (setMenu(null), pickFiles(menu.it.id))}>
-              🔄 Trocar esta imagem
+              <Ic n="refresh" size={15} /> Trocar esta imagem
             </button>
           )}
           <button type="button" onClick={() => (setMenu(null), pickFiles())}>
-            🖼 Pôr imagens
+            <Ic n="image" size={15} /> Pôr imagens
           </button>
           {menu.it && (
             <>
@@ -353,7 +354,7 @@ function RefWindow({ r, nstore, dark, layerHost }) {
                   setSel(null);
                 }}
               >
-                🗑 Tirar da referência
+                <Ic n="trash" size={15} /> Tirar da referência
               </button>
             </>
           )}
@@ -368,11 +369,11 @@ function RefWindow({ r, nstore, dark, layerHost }) {
       <div className="qd-ref-btns">
         {selItem && selItem.type === 'image' && (
           <button type="button" title="Trocar a imagem escolhida" onClick={() => pickFiles(selItem.id)}>
-            🔄
+            <Ic n="refresh" size={15} />
           </button>
         )}
         <button type="button" title="Pôr imagens (ou solte do PC / Ctrl+V com o mouse em cima)" onClick={() => pickFiles()}>
-          🖼
+          <Ic n="image" size={15} />
         </button>
         <button type="button" title="Encaixar tudo" onClick={() => set({ view: null })}>
           ⤢
@@ -381,7 +382,7 @@ function RefWindow({ r, nstore, dark, layerHost }) {
           –
         </button>
         <button type="button" title="Fechar a referência (apaga)" onClick={() => removeQuadroRef(r.id)}>
-          ✕
+          <Ic n="x" size={15} />
         </button>
       </div>
       {['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((d) => (

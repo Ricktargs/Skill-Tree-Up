@@ -7,7 +7,7 @@ import { ask, choose } from '../../shared/Dialog.jsx';
 import SkillLink from '../../shared/SkillLink.jsx';
 import ToolIcon from '../../shared/ToolIcon.jsx';
 import { sfx } from '../arvore/lib/sound.js';
-import { cleanHtml, escapeHtml, linksIn, noteLinks, normalizeTag, pageMirrorOf, pagelinkHtml, pagesIn, plainText, tagColor, wikilinkHtml } from './store.js';
+import { cleanHtml, escapeHtml, linksIn, peekNeuronios, noteLinks, normalizeTag, pageMirrorOf, pagelinkHtml, pagesIn, plainText, tagColor, wikilinkHtml } from './store.js';
 import LinkPicker from './LinkPicker.jsx';
 import TagPicker from './TagPicker.jsx';
 import { installHoldDrag } from './holdDrag.js';
@@ -15,17 +15,152 @@ import { NBSP, insertHtmlAt, pasteHtmlFrom } from '../../shared/pasteText.js';
 import ColorPicker from './ColorPicker.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
 import BalloonLayer from './BalloonLayer.jsx';
-import { chartFigureHtml, chartSvg, decodeChart } from '../../shared/charts/chartCore.js';
+import { chartFigureHtml, chartSvg, decodeChart, encodeChart, leftOf, NEW_PLACE, normalizeChart, orientOf, placeOf, setOrient, stretch } from '../../shared/charts/chartCore.js';
+import { sourceOf } from '../../shared/charts/chartDates.js';
+import ChartBar from '../../shared/charts/ChartBar.jsx';
+import { listCharts, newerChart, stampChart } from '../../shared/charts/chartLinks.js';
+import { chartFromParts } from '../../shared/charts/chartParse.js';
+import { chartImage, selectionParts } from '../../shared/charts/chartSelection.js';
 import { refreshRotinasBlocks, rotinasFigureHtml } from '../../rotinas/sheetHtml.js';
 import { openRotinasSheet } from '../../rotinas/rotinasStore.js';
 import RtIcon from '../../rotinas/RtIcon.jsx';
 
-// 📊 gráficos da nota: redesenha com a versão atual do desenho (ex.: total nas barras)
+// lápis arco-íris: dá para entender que ele troca de cor
+const PencilIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <defs>
+      <linearGradient id="nr-rainbow" gradientUnits="userSpaceOnUse" x1="4" y1="20" x2="20" y2="4">
+        {['#ff5c7a', '#ff9f43', '#ffd93d', '#4ade80', '#38bdf8', '#a78bfa'].map((c, i) => (
+          <stop key={c} offset={i / 5} style={{ stopColor: c }} />
+        ))}
+      </linearGradient>
+    </defs>
+    <path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5" stroke="url(#nr-rainbow)" />
+  </svg>
+);
+const MarkerIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fcd34d" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M9 11l8-8 4 4-8 8zM9 11l4 4-3 3H6l-1-1 1-3zM3 21h7" />
+  </svg>
+);
+
+// "Trocar o texto pelo gráfico": lembra a última escolha
+const SWAP_KEY = 'nr-chart-swap';
+const readSwap = () => {
+  try {
+    return JSON.parse(localStorage.getItem(SWAP_KEY)) === true;
+  } catch {
+    return false;
+  }
+};
+const saveSwap = (v) => {
+  try {
+    localStorage.setItem(SWAP_KEY, JSON.stringify(Boolean(v)));
+  } catch {
+    /* só não lembra */
+  }
+};
+
+const isSheet = (el) => el.classList.contains('nr-rotinas');
+/** lugar do bloco na nota (largura, posição para os lados, fileira), lido e escrito no próprio elemento */
+const readPlace = (f) => {
+  const size = Math.round(parseFloat(f.style.width) || 100);
+  const left = parseFloat(f.style.marginLeft);
+  return { size, z: Number(f.dataset.z) || 1, x: Number.isFinite(left) && size < 100 ? Math.max(0, Math.min(100, (left / (100 - size)) * 100)) : 50, row: f.dataset.align === 'row' };
+};
+const writePlace = (f, p) => {
+  f.style.width = p.size < 100 ? `${p.size}%` : '';
+  f.style.marginLeft = !p.row && p.size < 100 && Math.abs(p.x - 50) > 0.5 ? `${leftOf(p)}%` : '';
+  // a planilha encolhe inteira (letras junto), como o gráfico
+  if (isSheet(f)) f.style.zoom = p.size < 100 ? String(Math.max(0.35, p.size / 100)) : '';
+  if (p.z && Math.abs(p.z - 1) > 0.005) f.dataset.z = String(Math.round(p.z * 100) / 100);
+  else delete f.dataset.z;
+  if (p.row) f.dataset.align = 'row';
+  else delete f.dataset.align;
+  if (!f.getAttribute('style')) f.removeAttribute('style');
+};
+
+/** barrinha do gráfico/planilha na nota, com os cantos para mudar o tamanho (o lado oposto fica parado, como no Quadro) */
+function BlockBar({ bar, onPlace, onHold, ...rest }) {
+  const [sizing, setSizing] = useState(false);
+  const sheet = isSheet(bar.el);
+  const box = bar.el.getBoundingClientRect();
+  const foot = Math.min(box.bottom, bar.bottom - 6); // maior que a tela: os cantos ficam no fim da parte visível
+  const startSize = (e, side) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const line = bar.el.parentElement.getBoundingClientRect();
+    const full = line.width || 1;
+    const from = { left: box.left - line.left, width: box.width, height: box.height, x: e.clientX, y: e.clientY };
+    let place = readPlace(bar.el);
+    const z0 = place.z;
+    setSizing(true);
+    onHold(true);
+    document.body.classList.add('fw-dragging');
+    const move = (ev) => {
+      const width = Math.max(full * 0.2, Math.min(full, from.width + (ev.clientX - from.x) * side));
+      const left = Math.max(0, Math.min(full - width, side > 0 ? from.left : from.left + from.width - width));
+      const { z } = stretch({ w: from.width, h: from.height, z: z0 }, 0, ev.clientY - from.y);
+      place = { ...place, z: sheet ? 1 : z, size: Math.round((width / full) * 100), x: full - width > 1 ? (left / (full - width)) * 100 : 50 };
+      onPlace(place, false);
+    };
+    const up = () => {
+      document.body.classList.remove('fw-dragging');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      setSizing(false);
+      onHold(false);
+      onPlace(place, true);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+  return (
+    <ChartBar
+      {...rest}
+      onHold={onHold}
+      busy={sizing}
+      model={sheet ? null : decodeChart(bar.el.getAttribute('data-chart')) || normalizeChart()}
+      sheet={sheet ? (bar.el.getAttribute('data-rotinas') === 'month' ? 'month' : 'week') : null}
+      style={{ right: bar.right, top: bar.top }}
+      top={bar.top}
+      inside={(node) => bar.el.contains(node)}
+    >
+      {[1, -1].map((side) => (
+        <span key={side} className="nr-fig-handle" style={{ left: side > 0 ? box.right - 10 : box.left - 4, top: foot - 10, cursor: side > 0 ? 'nwse-resize' : 'nesw-resize' }} onPointerDown={(e) => startSize(e, side)} title="Arraste para mudar o tamanho" />
+      ))}
+      {sizing && (
+        <span className="nr-chart-size" style={{ left: box.left + box.width / 2, top: foot - 34 }}>
+          {readPlace(bar.el).size}%
+        </span>
+      )}
+    </ChartBar>
+  );
+}
+
+// gráficos da nota: redesenha com a versão atual do desenho (ex.: total nas barras)
+const drawChart = (f, model = decodeChart(f.getAttribute('data-chart'))) => {
+  if (!model) return;
+  // Ctrl + rodinha na nota: o gráfico acompanha o tamanho do texto.
+  // Nota larga (tela cheia): ganha espaço para os dados, em vez de letras gigantes.
+  // Gráfico estreitado (arrastando o canto): as letras ficam do mesmo tamanho e os itens se juntam.
+  const zoom = Number(getComputedStyle(f).getPropertyValue('--np-zoom')) || 1;
+  const line = Math.max(780, (f.parentElement || f).getBoundingClientRect().width);
+  const place = readPlace(f);
+  const full = (zoom * place.z * 780) / line;
+  f.innerHTML = chartSvg(model, full / (place.size / 100), full);
+};
 const refreshCharts = (el) => {
   el.querySelectorAll('.nr-chart').forEach((f) => {
     f.setAttribute('contenteditable', 'false');
     const model = decodeChart(f.getAttribute('data-chart'));
-    if (model) f.innerHTML = chartSvg(model);
+    // mudou em outra nota enquanto esta estava trancada: pega a versão mais nova
+    const fresh = model && newerChart(model, peekNeuronios().notes);
+    if (fresh) f.setAttribute('data-chart', encodeChart(fresh));
+    drawChart(f, fresh || model);
   });
   // 📋 Planilha de Rotinas: sempre com as rotinas de agora
   refreshRotinasBlocks(el);
@@ -34,6 +169,7 @@ import '../../shared/charts/charts.css';
 const ChartEditor = lazy(() => import('../../shared/charts/ChartEditor.jsx'));
 import NoteIcon, { fileToIcon } from './NoteIcon.jsx';
 import { ImageMenu, ImageViewer } from './ImageViewer.jsx';
+import { figWidth, isRow, joinRow, neighborPhoto, rowTargetAt } from './figRow.js';
 import { askOpenVideo, isVideoUrl, linkifyVideos } from '../../shared/videoLinks.js';
 import { isNewWindowClick, openNoteWindow } from '../../shared/noteWindows.js';
 import { isImageFile } from '../../shared/dropAnywhere.js';
@@ -88,7 +224,7 @@ const readImage = (file) =>
     reader.onload = () => {
       const src = reader.result;
       // GIF pequeno fica como está (para manter a animação)
-      if (file.type === 'image/gif' && file.size < 1.2 * 1024 * 1024) return resolve(src);
+      if (file.type === 'image/gif' && file.size <= 3 * 1024 * 1024) return resolve(src);
       const img = new Image();
       img.onerror = () => reject(new Error('imagem inválida'));
       img.onload = () => {
@@ -449,7 +585,9 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
   const [imgView, setImgView] = useState(null); // { src, alt } — foto aberta maior
   const [imgMenu, setImgMenu] = useState(null); // { x, y, src, alt } — botão direito na foto
   const savedRangeRef = useRef(null);
-  const [chartEdit, setChartEdit] = useState(null); // 📊 { el: figura (ou null = novo), model }
+  const [chartEdit, setChartEdit] = useState(null); // gráfico aberto: { el: figura (ou null = novo), model, range: seleção que virou gráfico }
+  const [chartBar, setChartBar] = useState(null); // barrinha em cima do gráfico: { el, right, top }
+  const chartHold = useRef(false); // janelinha de datas aberta: a barrinha não some
   const [, setTick] = useState(0);
 
   // Carrega o texto uma vez por neurônio (preserva o cursor ao digitar)
@@ -591,7 +729,11 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
   // ✋ segurar e arrastar páginas, ligações, imagens, gráficos… dentro da nota
   const saveRef = useRef(save);
   saveRef.current = save;
-  useEffect(() => installHoldDrag(editorRef.current, { onDone: () => saveRef.current() }), [doc.id]);
+  const savePlacesRef = useRef(save); // arrastou algo: guarda também o lugar dos gráficos
+  useEffect(() => {
+    savePlacesRef.current = saveMoved;
+  });
+  useEffect(() => installHoldDrag(editorRef.current, { onDone: () => savePlacesRef.current() }), [doc.id]);
 
   const refreshState = () => {
     const el = editorRef.current;
@@ -760,6 +902,278 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     refreshState();
   };
 
+  // ---------- Gráfico ----------
+  const openChart = async () => {
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    const range = sel && sel.rangeCount && !sel.isCollapsed && el && el.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.getRangeAt(0).cloneRange() : null;
+    if (!range) {
+      setChartEdit({ el: null, model: null });
+      return;
+    }
+    // texto e fotos selecionados: já abre o gráfico montado com eles
+    const parts = await Promise.all(selectionParts(range).map(async (p) => (p.img ? { img: await chartImage(p.img) } : p)));
+    const model = chartFromParts(parts.filter((p) => p.blank || p.text || p.img));
+    setChartEdit({ el: null, model, range: model ? range : null });
+  };
+  // gráfico antigo, ainda sem código: o original ganha um, para todos andarem juntos
+  const adoptChart = (c) => {
+    if (c.model.cid) return c.model;
+    const model = stampChart(c.model, peekNeuronios().notes);
+    const own = c.noteId === note.id && (c.pageId || null) === (page ? page.id : null);
+    const src = peekNeuronios().notes.find((n) => n.id === c.noteId);
+    const el = own ? editorRef.current : document.createElement('div');
+    if (!own) el.innerHTML = (c.pageId ? src?.pages?.[c.pageId]?.content : src?.content) || '';
+    const f = el.querySelectorAll('[data-chart]')[c.index];
+    if (!f) return model;
+    f.setAttribute('data-chart', encodeChart(model));
+    if (own) save();
+    else if (c.pageId) store.updatePage(c.noteId, c.pageId, { content: cleanHtml(el.innerHTML) });
+    else store.updateNote(c.noteId, { content: cleanHtml(el.innerHTML) });
+    return model;
+  };
+  // põe nesta nota um gráfico que já existe em outra: fica o mesmo nos dois lugares
+  const placeChart = (c) => {
+    insertBlockHtml(chartFigureHtml({ ...adoptChart(c), ...NEW_PLACE }));
+    editorRef.current?.querySelectorAll('.nr-chart').forEach((f) => drawChart(f));
+    sfx.play('drop');
+  };
+  // tira o trecho selecionado e devolve uma marca (parágrafo vazio) no lugar dele
+  const cutForChart = (range) => {
+    const el = editorRef.current;
+    const top = (n, off) => {
+      let x = n === el ? el.childNodes[Math.min(off, el.childNodes.length - 1)] : n;
+      while (x && x.parentNode !== el) x = x.parentNode;
+      return x;
+    };
+    const first = top(range.startContainer, range.startOffset);
+    const last = top(range.endContainer, range.endOffset);
+    range.deleteContents();
+    const mark = document.createElement('p');
+    if (first && first.parentNode === el) first.after(mark);
+    else if (last && last.parentNode === el) last.before(mark);
+    else el.appendChild(mark);
+    const empty = (x) => x && x.parentNode === el && !x.textContent.replace(/[\u00a0\u200b]/g, ' ').trim() && !(x.nodeType === 1 && (x.matches('img, hr, .nr-chart') || x.querySelector('img, svg, hr')));
+    [...new Set([first, last])].forEach((x) => empty(x) && x.remove());
+    return mark;
+  };
+  useEffect(() => {
+    if (!chartBar) return undefined;
+    const close = (e) => {
+      if (e.target instanceof Element && e.target.closest('.nr-chart-bar')) return;
+      setChartBar(null);
+    };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [chartBar]);
+  useEffect(() => {
+    const redraw = () => {
+      setChartBar(null);
+      editorRef.current?.querySelectorAll('.nr-chart').forEach((f) => drawChart(f));
+    };
+    window.addEventListener('orbe-note-zoom', redraw);
+    // a janela da nota mudou de largura
+    let width = 0;
+    let frame = 0;
+    const ro = new ResizeObserver(([entry]) => {
+      const now = Math.round(entry.contentRect.width);
+      if (Math.abs(now - width) < 4) return;
+      const first = !width;
+      width = now;
+      if (first) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(redraw);
+    });
+    if (editorRef.current) ro.observe(editorRef.current);
+    return () => {
+      window.removeEventListener('orbe-note-zoom', redraw);
+      ro.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  const showChartBar = (el) => {
+    const r = el.getBoundingClientRect();
+    const box = (el.closest('.nr-page-window, .np-editor, .nw-body, .nr-editor-pane') || el).getBoundingClientRect();
+    setChartBar({ el, right: window.innerWidth - r.right + 8, top: Math.max(r.top, box.top) + 8, bottom: box.bottom });
+  };
+  const turnChart = (o) => {
+    const f = chartBar && chartBar.el;
+    const model = f && f.isConnected && decodeChart(f.getAttribute('data-chart'));
+    if (!model || orientOf(model) === o) return;
+    redrawChart(f, setOrient(model, o));
+  };
+  // gráfico em mais de um lugar: muda aqui, nas outras notas e nas páginas, tudo de uma vez
+  const shareChart = (model) => {
+    if (!model.cid) return;
+    editorRef.current?.querySelectorAll('.nr-chart').forEach((x) => {
+      const old = decodeChart(x.getAttribute('data-chart'));
+      if (!old || old.cid !== model.cid || old.rev === model.rev) return;
+      const mine = { ...model, ...placeOf(old) };
+      x.setAttribute('data-chart', encodeChart(mine));
+      drawChart(x, mine);
+    });
+    store.syncChart(model, { noteId: note.id, pageId: page ? page.id : null });
+  };
+  const redrawChart = (f, change, share = true) => {
+    const next = share && change.cid ? { ...change, rev: Date.now() } : change;
+    f.setAttribute('data-chart', encodeChart(next));
+    drawChart(f, next);
+    if (share) shareChart(next);
+    sfx.play('tick');
+    save();
+    showChartBar(f);
+  };
+  // o lugar (tamanho, posição, fileira) é só desta nota: guarda nos dados do gráfico sem avisar as outras
+  const syncPlaces = () => {
+    editorRef.current?.querySelectorAll('.nr-chart, .nr-rotinas').forEach((f) => {
+      const place = readPlace(f);
+      writePlace(f, place);
+      const model = isSheet(f) ? null : decodeChart(f.getAttribute('data-chart'));
+      if (model && (model.size !== place.size || Math.abs(model.x - place.x) > 0.2 || model.row !== place.row || Math.abs(model.z - place.z) > 0.005)) {
+        f.setAttribute('data-chart', encodeChart({ ...model, ...place }));
+        drawChart(f);
+      }
+    });
+  };
+  const saveMoved = () => {
+    syncPlaces();
+    save();
+  };
+  const placeBlock = (place, done) => {
+    const f = chartBar && chartBar.el;
+    if (!f || !f.isConnected) return;
+    writePlace(f, place);
+    if (!isSheet(f)) drawChart(f); // os itens se juntam (ou se afastam) enquanto arrasta
+    if (done) saveMoved();
+    showChartBar(f);
+  };
+  /**
+   * Arrastar o gráfico (ou a planilha) com o mouse, como no Quadro: ele vai junto com o
+   * mouse. Para os lados muda a posição na linha; para cima/baixo, entre os parágrafos;
+   * no lado de outro gráfico ou foto, ficam lado a lado. Esc cancela.
+   */
+  const startBlockDrag = (e) => {
+    if (e.button !== 0 || e.pointerType !== 'mouse') return;
+    const f = e.target.closest && e.target.closest('.nr-chart, .nr-rotinas');
+    const root = editorRef.current;
+    if (!f || !root || f.parentNode !== root) return;
+    const line = root.getBoundingClientRect();
+    const box = f.getBoundingClientRect();
+    const from = { x: e.clientX, y: e.clientY };
+    let moving = false;
+    let side = null;
+    let target = null;
+    const css = getComputedStyle(root);
+    const pad = parseFloat(css.paddingLeft) || 0;
+    const full = line.width - pad - (parseFloat(css.paddingRight) || 0);
+    const move = (ev) => {
+      const dx = ev.clientX - from.x;
+      const dy = ev.clientY - from.y;
+      if (!moving) {
+        if (Math.abs(dx) + Math.abs(dy) < 6) return;
+        moving = true;
+        setChartBar(null);
+        chartHold.current = true;
+        f.classList.add('nr-block-moving');
+        document.body.classList.add('fw-dragging');
+      }
+      ev.preventDefault();
+      const z = Number(f.style.zoom) || 1;
+      const k = (Number(css.getPropertyValue('--np-zoom')) || 1) * z; // dentro do zoom, 1px da tela vale menos
+      f.style.transform = `translate(${dx / k}px, ${dy / k}px)`;
+      side = rowTargetAt(root, ev.clientX, ev.clientY, f);
+      target = null;
+      if (side) {
+        setFigDrop({ y: side.line.top + 2, left: side.line.left, width: 4, height: side.line.height });
+        return;
+      }
+      // ainda na altura de onde estava: só anda para os lados
+      if (ev.clientY < box.top || ev.clientY > box.bottom) target = blockAt(ev.clientY, f);
+      const same = target && (target.where === 'before' ? f.nextElementSibling === target.el : f.previousElementSibling === target.el);
+      if (same) target = null;
+      setFigDrop(target ? { y: target.y, left: line.left, width: line.width } : null);
+      const scroller = root.closest('.nr-editor');
+      const sr = scroller && scroller.getBoundingClientRect();
+      if (sr && ev.clientY < sr.top + 40) scroller.scrollTop -= 14;
+      else if (sr && ev.clientY > sr.bottom - 40) scroller.scrollTop += 14;
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('keydown', esc, true);
+      f.style.transform = '';
+      if (!f.getAttribute('style')) f.removeAttribute('style');
+      f.classList.remove('nr-block-moving');
+      document.body.classList.remove('fw-dragging');
+      chartHold.current = false;
+      setFigDrop(null);
+    };
+    const up = (ev) => {
+      end();
+      if (!moving) return;
+      // o clique que vem depois de soltar não pode abrir o editor
+      const stop = (c) => {
+        c.preventDefault();
+        c.stopPropagation();
+      };
+      window.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
+      if (side) joinRow(f, side.el, side.side);
+      else {
+        const place = readPlace(f);
+        const stays = place.row && !target; // mexeu pouco dentro da fileira: continua nela
+        if (target && target.where === 'before') target.el.before(f);
+        else if (target) target.el.after(f);
+        if (!stays) {
+          const free = full - box.width;
+          const left = Math.max(0, Math.min(free, box.left - line.left - pad + (ev.clientX - from.x)));
+          // perto do meio ou das pontas: encaixa
+          const x = free < 2 ? 50 : Math.abs(left - free / 2) < 14 ? 50 : left < 10 ? 0 : free - left < 10 ? 100 : (left / free) * 100;
+          writePlace(f, { ...place, x, row: false });
+        }
+      }
+      sfx.play('drop');
+      saveMoved();
+    };
+    const esc = (k) => {
+      if (k.key !== 'Escape' || !moving) return;
+      k.preventDefault();
+      k.stopImmediatePropagation();
+      end();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('keydown', esc, true);
+  };
+  const sheetMode = (mode) => {
+    const f = chartBar && chartBar.el;
+    if (!f || !f.isConnected) return;
+    f.setAttribute('data-rotinas', mode);
+    refreshRotinasBlocks(editorRef.current);
+    sfx.play('tick');
+    save();
+    showChartBar(f);
+  };
+  // escolheu uma data: mostra os dados dela; sem dados ainda, abre o editor para escrever
+  const dateChart = (date) => {
+    const f = chartBar && chartBar.el;
+    const model = f && f.isConnected && decodeChart(f.getAttribute('data-chart'));
+    if (!model) return;
+    if (sourceOf(model, date)) {
+      redrawChart(f, { ...model, date });
+      return;
+    }
+    sfx.play('open');
+    setChartEdit({ el: f, model: { ...model, date } });
+    setChartBar(null);
+  };
+
   // ---------- Imagens ----------
   const rememberRange = () => {
     const sel = window.getSelection();
@@ -771,6 +1185,13 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
   const moveImage = (node, x, y) => {
     const el = editorRef.current;
     if (!el || !node || !el.contains(node)) return;
+    const side = rowTargetAt(el, x, y, node); // solta no lado de outra foto: ficam lado a lado
+    if (side) {
+      joinRow(node, side.el, side.side);
+      sfx.play('drop');
+      saveMoved();
+      return;
+    }
     let block = document.elementFromPoint(x, y);
     while (block && block.parentNode && block.parentNode !== el) block = block.parentNode;
     if (!block || block === el || block.parentNode !== el || block === node || node.contains(block)) return;
@@ -786,6 +1207,32 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     save();
   };
 
+  // Foto nova segue a de cima: mesmo tamanho e mesma posição (só olha para esta nota)
+  const figStyleAbove = () => {
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    const figs = el ? [...el.querySelectorAll('figure.nr-fig')] : [];
+    const range = sel && sel.rangeCount && el && el.contains(sel.anchorNode) ? sel.getRangeAt(0) : null;
+    const above = range ? figs.filter((f) => range.comparePoint(f.parentNode, [...f.parentNode.childNodes].indexOf(f)) < 0) : figs;
+    const last = above[above.length - 1];
+    const width = parseFloat(last?.style.width);
+    // fileira: a foto nova entra colada na última (se entre ela e o cursor só há linhas vazias)
+    let after = null;
+    if (isRow(last)) {
+      let block = range ? range.startContainer : null;
+      while (block && block.parentNode && block.parentNode !== el) block = block.parentNode;
+      let n = last.nextSibling;
+      const empty = (x) => !x.textContent.trim() && !(x.nodeType === 1 && (x.matches('img, hr, table, figure') || x.querySelector('img, a, svg, table')));
+      while (n && n !== block && empty(n)) n = n.nextSibling;
+      if (!range || block === el || (n && n === block && empty(n))) after = last;
+    }
+    return {
+      after,
+      align: ['left', 'center', 'right', 'wrap-left', 'wrap-right', 'row'].includes(last?.dataset.align) ? last.dataset.align : 'center',
+      width: width >= 10 && width <= 100 ? width : 70
+    };
+  };
+
   const insertImages = async (files) => {
     const list = [...(files || [])].filter(isImageFile);
     if (!list.length) return;
@@ -799,11 +1246,22 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     for (const file of list) {
       try {
         const src = await readImage(file);
+        const { align, width, after } = figStyleAbove();
+        if (after) {
+          const f = after.cloneNode(false); // mesma moldura: tamanho e posição
+          delete f.dataset.orig;
+          const img = document.createElement('img');
+          img.src = src;
+          img.alt = file.name || 'imagem';
+          f.appendChild(img);
+          after.after(f);
+          continue;
+        }
         // Foto numa moldura: dá para pôr legenda, centralizar, mudar o tamanho e mover
         document.execCommand(
           'insertHTML',
           false,
-          `<figure class="nr-fig" data-align="center" style="width: 70%"><img src="${src}" alt="${escapeHtml(file.name || 'imagem')}"></figure><p><br></p>`
+          `<figure class="nr-fig" data-align="${align}" style="width: ${width}%"><img src="${src}" alt="${escapeHtml(file.name || 'imagem')}"></figure><p><br></p>`
         );
       } catch {
         /* arquivo que não é imagem: ignora */
@@ -874,7 +1332,14 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     if (suggest.kind === 'page') return pageItems.slice(0, 8);
     const neurons = store.notes.filter((n) => n.id !== note.id && has(n.title)).slice(0, 8);
     // [[ numa página: ela vira neurônio
-    return [...neurons, ...pageItems.slice(0, 4)];
+    // gráficos de qualquer nota, pelo nome
+    const charts = q
+      ? listCharts(store.notes)
+          .filter((c) => has(c.name))
+          .slice(0, 5)
+          .map((c) => ({ ...c, kind: 'chart', id: c.model.cid || `${c.noteId}:${c.pageId || ''}:${c.index}`, title: c.name }))
+      : [];
+    return [...neurons, ...pageItems.slice(0, 4), ...charts];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [suggest, store.notes, note.id, pagesKey, page?.id]);
 
@@ -932,6 +1397,14 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       // página nova sem nome: o título abre vazio, pronto para escrever
       setFreshPage(!target && !query ? pg.id : null);
       setOpenPage(pg.id);
+      return;
+    }
+
+    if (target && target.kind === 'chart') {
+      document.execCommand('delete');
+      rememberRange();
+      setSuggest(null);
+      placeChart(target);
       return;
     }
 
@@ -1156,6 +1629,33 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     return true;
   };
 
+  // "--" numa linha vazia vira linha divisória na hora. Um terceiro "-" logo em seguida
+  // desfaz: some a linha e ficam só os traços escritos.
+  const dashRef = useRef(null); // a linha divisória que acabou de nascer
+  const dashLine = () => {
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || !sel.isCollapsed || !sel.anchorNode || !el.contains(sel.anchorNode)) return;
+    const b = currentBlock(el) || (sel.anchorNode.nodeType === 3 && sel.anchorNode.parentNode === el ? sel.anchorNode : null); // 1ª linha de uma nota vazia: texto solto
+    if (!b || b.parentNode !== el || (b.nodeType === 1 && !/^(P|DIV)$/.test(b.tagName))) return;
+    const text = b.textContent.replace(/\u200b/g, '');
+    const hr = dashRef.current;
+    dashRef.current = null;
+    if (text === '-' && hr && hr.isConnected && b.previousSibling === hr) {
+      hr.remove();
+      b.textContent = '---';
+      placeCaret(b.firstChild || b, 3);
+      return;
+    }
+    if (text !== '--') return;
+    const line = document.createElement('hr');
+    const next = document.createElement('p');
+    next.appendChild(document.createElement('br'));
+    b.replaceWith(line, next);
+    placeCaret(next, 0);
+    dashRef.current = line;
+  };
+
   // ---------- Foto selecionada (barra de opções em cima dela) ----------
   const figOf = (img) => {
     let f = img.closest('figure');
@@ -1258,10 +1758,10 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
   };
 
   // ---------- Mover a foto arrastando (⠿) para outro ponto do texto ----------
-  const blockAt = (y) => {
+  const blockAt = (y, except = fig?.el) => {
     const root = editorRef.current;
     if (!root) return null;
-    const kids = [...root.children].filter((k) => k !== fig?.el);
+    const kids = [...root.children].filter((k) => k !== except);
     if (!kids.length) return null;
     for (const k of kids) {
       const r = k.getBoundingClientRect();
@@ -1280,7 +1780,13 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     f.classList.add('nr-fig-moving');
     document.body.classList.add('fw-dragging');
     let target = null;
+    let side = null; // lado de outra foto: ficam na mesma linha
     const move = (ev) => {
+      side = rowTargetAt(editorRef.current, ev.clientX, ev.clientY, f);
+      if (side) {
+        setFigDrop({ y: side.line.top + 2, left: side.line.left, width: 4, height: side.line.height });
+        return;
+      }
       target = blockAt(ev.clientY);
       setFigDrop(target ? { y: target.y, left: box.left, width: box.width } : null);
     };
@@ -1291,7 +1797,11 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       f.classList.remove('nr-fig-moving');
       setFigDrop(null);
       figMovingRef.current = false;
-      if (target && target.el !== f) {
+      if (side) {
+        joinRow(f, side.el, side.side);
+        sfx.play('drop');
+        saveMoved();
+      } else if (target && target.el !== f) {
         if (target.where === 'before') target.el.before(f);
         else target.el.after(f);
         sfx.play('drop');
@@ -1306,7 +1816,18 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
   const figAction = (action, value) => {
     if (!fig) return;
     const f = fig.el;
-    if (action === 'align') f.dataset.align = value;
+    if (action === 'align' && value === 'row') {
+      // junta com a foto de cima; sem foto em cima, com a de baixo
+      const prev = neighborPhoto(f, 'previousSibling');
+      const next = prev ? null : neighborPhoto(f, 'nextSibling');
+      if (prev) joinRow(f, prev, 'right');
+      else if (next) joinRow(f, next, 'left');
+      else {
+        // sozinha: já deixa espaço para a próxima foto entrar ao lado
+        f.dataset.align = 'row';
+        if (figWidth(f) > 50) f.style.width = '50%';
+      }
+    } else if (action === 'align') f.dataset.align = value;
     else if (action === 'size') {
       f.style.width = `${Math.max(15, Math.min(100, value))}%`;
     } else if (action === 'grow') {
@@ -1347,7 +1868,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       return;
     }
     sfx.play('tick');
-    save();
+    saveMoved();
     if (action === 'up' || action === 'down') {
       // rola até a foto e a barra vai junto (a rolagem fecha a barra, então reabre depois)
       figMovingRef.current = true;
@@ -1401,7 +1922,9 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       e.preventDefault();
       setFig(null);
       sfx.play('open');
-      setChartEdit({ el: chart, model: decodeChart(chart.getAttribute('data-chart')) });
+      // clicou numa imagem do gráfico: já abre ajustando ela
+      const pic = e.target.closest('[data-pic]');
+      setChartEdit({ el: chart, model: decodeChart(chart.getAttribute('data-chart')), pic: pic ? Number(pic.getAttribute('data-pic')) : -1 });
       return;
     }
     const img = e.target.closest('img');
@@ -1763,7 +2286,8 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             title="Cor do lápis (cor do texto)"
           >
             <span className="nr-hl-icon">
-              ✏️<i style={{ background: textColor }} />
+              <PencilIcon />
+              <i style={{ background: textColor }} />
             </span>
           </button>
           <button
@@ -1781,7 +2305,8 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           </button>
           <button type="button" className={`tool ${active.highlight ? 'active' : ''}`} onClick={toggleHighlight} title="Marca-texto (clique de novo ou Esc para parar)">
             <span className="nr-hl-icon">
-              🖍<i style={{ background: withAlpha(hlColor, Math.max(0.35, hlAlpha)) }} />
+              <MarkerIcon />
+              <i style={{ background: withAlpha(hlColor, Math.max(0.35, hlAlpha)) }} />
             </span>
           </button>
           <button
@@ -1812,7 +2337,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           </button>
           <span className="toolbar-sep" />
           <button type="button" className="tool" onClick={startLink} title="Link (Ctrl+K)">
-            🔗
+            <RtIcon name="link" size={15} />
           </button>
           <button
             type="button"
@@ -1834,7 +2359,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             }}
             title="Inserir imagem (também dá para colar ou arrastar)"
           >
-            🖼
+            <RtIcon name="image" size={15} />
           </button>
           <input
             ref={imageInputRef}
@@ -1853,11 +2378,12 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             onClick={() => {
               rememberRange();
               sfx.play('open');
-              setChartEdit({ el: null, model: null });
+              openChart();
             }}
-            title="Gráfico (pizza, colunas ou barras)"
+            title="Gráfico (selecione textos e imagens da nota antes para já transformar em gráfico)"
+            aria-label="Gráfico"
           >
-            📊
+            <RtIcon name="columns" size={16} />
           </button>
           <button
             type="button"
@@ -1907,10 +2433,30 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           </button>
         )}
 
+        {chartBar && !chartEdit && chartBar.el.isConnected && (
+          <BlockBar
+            bar={chartBar}
+            onTurn={turnChart}
+            onDate={dateChart}
+            onPlace={placeBlock}
+            onMode={sheetMode}
+            onHold={(v) => (chartHold.current = v)}
+            onClose={() => setChartBar(null)}
+            onEdit={() => {
+              sfx.play('open');
+              setChartEdit({ el: chartBar.el, model: decodeChart(chartBar.el.getAttribute('data-chart')) });
+              setChartBar(null);
+            }}
+          />
+        )}
         {chartEdit && (
           <Suspense fallback={null}>
             <ChartEditor
               initial={chartEdit.model}
+              isNew={!chartEdit.el}
+              sizable
+              focusPic={chartEdit.pic ?? -1}
+              replaceText={chartEdit.range ? { on: readSwap() } : null}
               playSound={(n) => sfx.play(n === 'click' ? 'tick' : n)}
               onCancel={() => setChartEdit(null)}
               onDelete={
@@ -1927,10 +2473,18 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                     }
                   : null
               }
-              onSave={(model) => {
+              charts={listCharts(store.notes)}
+              onSave={(edited, { swap, from } = {}) => {
+                const known = from && !edited.cid ? adoptChart(from) : null;
+                const draft = known ? { ...edited, cid: known.cid, name: edited.name || known.name } : edited;
+                const model = stampChart(draft, peekNeuronios().notes);
+                const was = chartEdit.model ? chartEdit.model.cid : '';
                 const html = chartFigureHtml(model);
+                if (chartEdit.range) saveSwap(swap);
                 const tpl = document.createElement('template');
-                if (chartEdit.el && chartEdit.el.isConnected) {
+                if (chartEdit.el && draft.cid && draft.cid !== was) {
+                  // abriu outro gráfico pelo "Meus gráficos": salva nele, e o desta nota fica como estava
+                } else if (chartEdit.el && chartEdit.el.isConnected) {
                   tpl.innerHTML = html;
                   chartEdit.el.replaceWith(tpl.content.firstChild);
                 } else {
@@ -1940,6 +2494,16 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                   const frag = tpl.content;
                   const last = frag.lastChild;
                   let range = savedRangeRef.current;
+                  let mark = null;
+                  if (chartEdit.range && el.contains(chartEdit.range.startContainer)) {
+                    range = chartEdit.range.cloneRange();
+                    if (swap) {
+                      mark = cutForChart(range);
+                      range = document.createRange();
+                      range.selectNodeContents(mark);
+                    }
+                    range.collapse(false); // sem trocar: entra embaixo do trecho selecionado
+                  }
                   if (!range || !el.contains(range.startContainer)) {
                     range = document.createRange();
                     range.selectNodeContents(el);
@@ -1951,6 +2515,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                   if (block && block !== el && block.parentNode === el) {
                     el.insertBefore(frag, block.nextSibling);
                   } else range.insertNode(frag);
+                  if (mark) mark.remove();
                   const sel = window.getSelection();
                   const r2 = document.createRange();
                   r2.setStart(last, 0);
@@ -1959,6 +2524,8 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                   sel.addRange(r2);
                   savedRangeRef.current = null;
                 }
+                editorRef.current?.querySelectorAll('.nr-chart').forEach((f) => drawChart(f));
+                shareChart(model);
                 setChartEdit(null);
                 sfx.play('drop');
                 save();
@@ -2035,6 +2602,11 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               <button type="button" title="Texto ao lado (foto à direita)" className={fig.el.dataset.align === 'wrap-right' ? 'on' : ''} onClick={() => figAction('align', 'wrap-right')}>
                 ≡▨
               </button>
+              <button type="button" title="Fotos lado a lado: junta com a foto vizinha na mesma linha (ou arraste a foto para o lado de outra)" aria-label="Fotos lado a lado" className={fig.el.dataset.align === 'row' ? 'on' : ''} onClick={() => figAction('align', 'row')}>
+                <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+                  <path d="M2.5 5H9v10H2.5zM11 5h6.5v10H11z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+                </svg>
+              </button>
               <span className="nr-fig-sep" />
               <button type="button" title="Diminuir" onClick={() => figAction('grow', -10)}>
                 −
@@ -2077,7 +2649,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             })()}
           </>
         )}
-        {figDrop && <div className="nr-fig-drop" style={{ top: figDrop.y - 2, left: figDrop.left, width: figDrop.width }} />}
+        {figDrop && <div className="nr-fig-drop" style={{ top: figDrop.y - 2, left: figDrop.left, width: figDrop.width, height: figDrop.height }} />}
         {studio && (
           <Suspense fallback={null}>
             <ImageStudio
@@ -2210,6 +2782,8 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           onInput={(e) => {
             const ne = e.nativeEvent;
             if (ne && ne.inputType === 'insertText' && ne.data && ne.data.endsWith(' ')) markdownShortcut();
+            if (ne && /^insert(Text|CompositionText)$/.test(ne.inputType) && ne.data && ne.data.endsWith('-')) dashLine();
+            else dashRef.current = null; // escreveu outra coisa: a linha divisória fica
             // terminou de digitar um endereço de vídeo (espaço ou Enter): vira link
             if (ne && ((ne.inputType === 'insertText' && ne.data && /\s$/.test(ne.data)) || ne.inputType === 'insertParagraph')) linkifyVideos(editorRef.current);
             save();
@@ -2233,11 +2807,26 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             e.preventDefault();
             setImgMenu({ x: e.clientX, y: e.clientY, src: img.src, alt: img.alt || '' });
           }}
+          onMouseOver={(e) => {
+            const c = e.target.closest && e.target.closest('.nr-chart, .nr-rotinas');
+            if (c && !chartHold.current && (!chartBar || chartBar.el !== c)) showChartBar(c);
+          }}
+          onMouseOut={(e) => {
+            if (!chartBar || chartHold.current) return;
+            const to = e.relatedTarget;
+            if (to && to.closest && (chartBar.el.contains(to) || to.closest('.nr-chart-bar'))) return;
+            setChartBar(null);
+          }}
+          onPointerDown={startBlockDrag}
           onClick={onEditorClick}
           onPaste={onPaste}
           onDragStart={(e) => {
             // arrastar uma imagem que já está no texto: é mover, não copiar
             const t = e.target;
+            if (t && t.closest && t.closest('.nr-chart, .nr-rotinas')) {
+              e.preventDefault(); // gráfico: o arraste é o nosso
+              return;
+            }
             const fig = t && t.closest ? t.closest('figure') : null;
             dragImgRef.current = fig && editorRef.current.contains(fig) ? fig : t && t.tagName === 'IMG' ? t : null;
           }}
@@ -2304,9 +2893,10 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                     }}
                     title={n.kind === 'page' && suggest.kind === 'link' ? 'Ligar com [[ ]] transforma esta página num neurônio' : undefined}
                   >
-                    {n.kind === 'page' ? <span className="nr-suggest-page">{n.emoji || '📄'}</span> : <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />}
+                    {n.kind === 'chart' ? <span className="nr-suggest-page"><RtIcon name="columns" size={13} /></span> : n.kind === 'page' ? <span className="nr-suggest-page">{n.emoji || '📄'}</span> : <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />}
                     {n.title}
                     {n.kind === 'page' && suggest.kind === 'link' && <small> · vira neurônio</small>}
+                    {n.kind === 'chart' && <small> · gráfico de “{n.places[0]}”</small>}
                   </button>
                 );
               });

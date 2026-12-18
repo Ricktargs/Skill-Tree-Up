@@ -6,6 +6,8 @@
 // Blocos (imagem, gráfico, tabela…) caem entre parágrafos; páginas e
 // ligações caem no meio do texto, onde o cursor estaria.
 // =========================================================
+import { joinRow, rowTargetAt } from './figRow.js';
+
 const SEL = 'a.pagelink, a.wikilink, figure, .nr-chart, table, hr, iframe, video, img, [contenteditable="false"]';
 const HOLD_MS = 380;
 const MOVE_TOL = 7;
@@ -87,7 +89,12 @@ export function installHoldDrag(root, { onDone } = {}) {
     ghost.style.left = `${x - Math.min(drag.dx, 160)}px`;
     ghost.style.top = `${y - Math.min(drag.dy, 60)}px`;
     const box = root.getBoundingClientRect();
-    if (block) {
+    const side = block ? rowTargetAt(root, x, y, el) : null;
+    if (side) {
+      // no lado de outra foto: ficam lado a lado
+      Object.assign(line.style, { left: `${side.line.left}px`, top: `${side.line.top}px`, width: '4px', height: `${side.line.height}px` });
+      drag.target = { side };
+    } else if (block) {
       const kids = [...root.children].filter((c) => c !== el);
       let before = null;
       for (const c of kids) {
@@ -117,7 +124,8 @@ export function installHoldDrag(root, { onDone } = {}) {
     const { el, block, target } = drag;
     if (!target) return false;
     const oldParent = el.parentElement;
-    if (block) {
+    if (target.side) joinRow(el, target.side.el, target.side.side);
+    else if (block) {
       if (target.before === el) return false;
       root.insertBefore(el, target.before);
     } else {
@@ -166,6 +174,8 @@ export function installHoldDrag(root, { onDone } = {}) {
 
   const down = (e) => {
     if (e.button !== 0 || drag) return;
+    // gráfico e planilha com o mouse: arrastam na hora, sem segurar (ver Editor.jsx)
+    if (e.pointerType === 'mouse' && e.target.closest && e.target.closest('.nr-chart, .nr-rotinas')) return;
     const el = pick(e.target);
     if (!el) return;
     start = { x: e.clientX, y: e.clientY, el };

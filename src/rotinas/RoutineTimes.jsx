@@ -6,6 +6,7 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { tx } from '../i18n/index.jsx';
 import RtIcon from './RtIcon.jsx';
+import { ALARM_SOUNDS, soundLabel } from '../atualizacao2_0/Update_2.js';
 import './rotinas.css';
 
 const KEY = 'orbe-rt-times-v1';
@@ -22,6 +23,27 @@ const read = () => {
     return START;
   }
 };
+// som do alarme dos Pomodoros de rotina ('' = o mesmo do Pomodoro principal)
+const ALARM_KEY = 'orbe-rt-alarm-v1';
+const readAlarm = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(ALARM_KEY) || '""');
+    return ALARM_SOUNDS.some((s) => s.value === v) ? v : '';
+  } catch {
+    return '';
+  }
+};
+let alarm = readAlarm();
+export const routineAlarm = () => alarm;
+const saveAlarm = (v) => {
+  alarm = v;
+  try {
+    localStorage.setItem(ALARM_KEY, JSON.stringify(v));
+  } catch {
+    /* só não lembra */
+  }
+  listeners.forEach((l) => l());
+};
 let times = read();
 const listeners = new Set();
 const save = (next) => {
@@ -35,7 +57,12 @@ const save = (next) => {
 };
 if (typeof window !== 'undefined') {
   // desfazer/refazer (Ctrl+Z) e outras janelas
-  const reload = (keys) => keys.includes(KEY) && ((times = read()), listeners.forEach((l) => l()));
+  const reload = (keys) => {
+    if (!keys.includes(KEY) && !keys.includes(ALARM_KEY)) return;
+    times = read();
+    alarm = readAlarm();
+    listeners.forEach((l) => l());
+  };
   window.addEventListener('rpg-undo-restore', (e) => reload((e.detail && e.detail.keys) || []));
   window.addEventListener('orbe-remote-change', (e) => reload([e.detail && e.detail.key]));
 }
@@ -47,11 +74,17 @@ export const useRoutineTimes = () =>
     },
     () => times
   );
+const useRoutineAlarm = () =>
+  useSyncExternalStore((l) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  }, routineAlarm);
 export const fmtTimeLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}min`);
 
 /** a aba "Rotina" do Pomodoro */
-export default function RoutineTimesTab({ click }) {
+export default function RoutineTimesTab({ click, mainSound = 'clock', testSound, onAlarm }) {
   const list = useRoutineTimes();
+  const sound = useRoutineAlarm();
   const [label, setLabel] = useState('');
   const [h, setH] = useState(0);
   const [m, setM] = useState(30);
@@ -68,6 +101,31 @@ export default function RoutineTimesTab({ click }) {
       <p className="rt-times-hint">
         {tx('Tempos salvos para as suas rotinas: ao ligar um Pomodoro numa atividade, escolha um deles (“você tem X para finalizar”).')}
       </p>
+      {/* som do alarme: vale para todo Pomodoro ligado a uma atividade */}
+      <div className="rt-times-alarm">
+        <RtIcon name="bell" size={16} />
+        <label htmlFor="rt-alarm-sound">{tx('Som do alarme')}</label>
+        <select
+          id="rt-alarm-sound"
+          value={sound}
+          onChange={(e) => {
+            const v = e.target.value;
+            saveAlarm(v);
+            if (testSound) testSound(v || mainSound);
+            if (onAlarm) onAlarm(v || mainSound);
+          }}
+        >
+          <option value="">{tx('O mesmo do Pomodoro')}</option>
+          {ALARM_SOUNDS.map((s) => (
+            <option key={s.value} value={s.value}>
+              {soundLabel(s.label, tx)}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="rt-icon-btn" onClick={() => testSound && testSound(sound || mainSound)} title={tx('Testar som')} aria-label={tx('Testar som')}>
+          <RtIcon name="play" />
+        </button>
+      </div>
       <div className="rt-times-list">
         {list.length === 0 && <p className="rt-muted">{tx('Nenhum tempo salvo ainda.')}</p>}
         {list.map((x) => (

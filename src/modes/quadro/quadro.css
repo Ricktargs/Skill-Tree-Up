@@ -865,3 +865,9 @@
 /* 📊 gráfico no quadro: cartão + o desenho (cores do texto do quadro) */
 .qd-chart-card { fill: var(--qd-ui); stroke: var(--qd-ui-line); stroke-width: 1; }
 .qd-chart { color: var(--qd-text); overflow: visible; pointer-events: none; }
+
+/* ícones de traço (QdIcon) */
+.qd-ic { flex: none; vertical-align: -3px; }
+.qd-root .rt-ic { vertical-align: -3px; }
+.qd-link-btn { color: var(--qd-accent); }
+.qd-link-btn path { pointer-events: none; }

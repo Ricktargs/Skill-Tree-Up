@@ -566,3 +566,8 @@ body.lp-reordering .rt-items { user-select: none; }
 .rt-item .rt-item-time { width: 84px; flex: none; }
 .rt-item .rt-item-tools { flex: none; gap: 0; }
 .rt-item .rt-link { flex: none; }
+
+/* som do alarme na aba Rotina */
+.rt-times-alarm { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 10px; font-size: 13px; }
+.rt-times-alarm label { font-weight: 700; white-space: nowrap; }
+.rt-times-alarm select { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--theme-border, #334155); background: var(--theme-modal-bg, #141024); color: inherit; font: inherit; font-size: 13px; }

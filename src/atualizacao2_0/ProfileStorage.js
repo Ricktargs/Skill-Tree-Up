@@ -63,7 +63,7 @@ export const GLOBAL_BACKUP_KEYS = [
   'eu-sou-arvore-sound', // 🔊 som (volumes e música)
   'nr-forces-v1', // forças do mapa dos Neurônios
   'est-sort', // ordem dos livros na Biblioteca
-  'orbe-rt-times-v1' // ⏱️ tempos salvos para as rotinas (aba Rotina do Pomodoro)
+  'orbe-rt-times-v1', 'orbe-rt-alarm-v1' // ⏱️ tempos salvos para as rotinas (aba Rotina do Pomodoro)
 ];
 
 export const profileKey = (base, profileId) => `${base}__${profileId}`;

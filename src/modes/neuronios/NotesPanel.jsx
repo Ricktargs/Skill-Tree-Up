@@ -26,6 +26,7 @@ import { currentOpenPage } from '../../shared/openPage.js';
 import NoteIcon from './NoteIcon.jsx';
 import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLockerAll, relockId, relockScope, useLocks } from '../../shared/locks.js';
 import ToolIcon from '../../shared/ToolIcon.jsx';
+import RtIcon from '../../rotinas/RtIcon.jsx';
 import useTextZoom from './useTextZoom.jsx';
 
 // Imagem ícone da nota (a bolinha redonda, também no cartão do Kanban)
@@ -45,7 +46,7 @@ function NoteAvatar({ id, onChange, onRemove, onCover }) {
 }
 
 // Foto de capa da nota (a mesma que aparece no cartão do Kanban)
-function NoteCover({ id, pos, onChange, onRemove, children }) {
+function NoteCover({ id, pos, onChange, onRemove, onHide, children }) {
   const url = useMediaUrl(id);
   if (!url) return null;
   return (
@@ -54,12 +55,15 @@ function NoteCover({ id, pos, onChange, onRemove, children }) {
       {children}
       <div className="np-cover-actions">
         <button type="button" onClick={onChange}>
-          🖼 Trocar capa
+          <ToolIcon id="image" size={13} /> Trocar capa
         </button>
         <button type="button" onClick={onRemove}>
-          ✕ Remover
+          <RtIcon name="x" size={12} /> Remover
         </button>
       </div>
+      <button type="button" className="np-cover-hide" onClick={onHide} title="Esconder a capa nesta nota" aria-label="Esconder a capa">
+        <RtIcon name="chevUp" size={15} />
+      </button>
     </div>
   );
 }
@@ -335,7 +339,7 @@ export default function NotesPanel() {
       if (e.key !== 'Escape') return;
       const el = document.activeElement;
       const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
-      if (typing || document.querySelector('.ui-dialog-backdrop, .modal-backdrop, .nr-color-pop, .np-preset-backdrop, .iv-backdrop, .iv-menu, .kbt-backdrop, .nr-balloon-pop')) return;
+      if (typing || document.querySelector('.ch-backdrop, .nr-chart-dates, .ui-dialog-backdrop, .modal-backdrop, .nr-color-pop, .np-preset-backdrop, .iv-backdrop, .iv-menu, .kbt-backdrop, .nr-balloon-pop')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (k.view === 'full' && !k.isMobile) k.changeView(k.lastWin.current);
@@ -1153,7 +1157,6 @@ export default function NotesPanel() {
         {!isMobile && view !== 'full' && (
           <>
             <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title="Arraste para mudar o tamanho" aria-hidden="true" />
-            <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title="Arraste para mudar o tamanho" aria-hidden="true" />
           </>
         )}
 
@@ -1193,14 +1196,21 @@ export default function NotesPanel() {
               </div>
             </div>
           ) : null}
-          {note && !noteBlocked && note.cover && (
+          {/* capa escondida: uma faixinha com a seta para mostrar (igual à barra de formatação) */}
+          {note && !noteBlocked && note.cover && note.coverHidden && (
+            <button type="button" className="np-cover-show" onClick={() => (sfx.play('tick'), store.updateNote(note.id, { coverHidden: false }))} title="Mostrar a capa" aria-label="Mostrar a capa">
+              <RtIcon name="chevDown" size={14} />
+            </button>
+          )}
+          {note && !noteBlocked && note.cover && !note.coverHidden && (
             <NoteCover
+              onHide={() => (sfx.play('tick'), store.updateNote(note.id, { coverHidden: true }))}
               id={note.cover}
               pos={note.coverPos}
               onChange={pickCover}
               onRemove={() => {
                 sfx.play('tick');
-                store.updateNote(note.id, { cover: null });
+                store.updateNote(note.id, { cover: null, coverHidden: false });
               }}
             >
               {note.avatar && (
@@ -1216,7 +1226,7 @@ export default function NotesPanel() {
               )}
             </NoteCover>
           )}
-          {note && !noteBlocked && !note.cover && note.avatar && (
+          {note && !noteBlocked && (!note.cover || note.coverHidden) && note.avatar && (
             <NoteAvatar
               id={note.avatar}
               onChange={pickAvatar}

@@ -1346,7 +1346,7 @@ html.is-touch .nr-tags-arrow { display: none; }
 /* o cabeçalho da nota acompanha o tamanho DA JANELA (não da tela):
    margens, título e coluna das propriedades crescem/diminuem com ela */
 .nr-editor { container-type: inline-size; container-name: nota; }
-:is(.np-panel, .nr-editor-pane, .nw-win .nw-body) .nr-editor > *:not(.nr-page-window) { width: min(100% - 2 * clamp(12px, 6cqi, 72px), 780px) !important; }
+:is(.np-panel, .nr-editor-pane, .nw-win .nw-body) .nr-editor > *:not(.nr-page-window) { width: calc(100% - 2 * clamp(12px, 6cqi, 56px)) !important; } /* sem limite: janela maior = mais espaço para escrever */
 .nr-note-head .nr-title,
 .nr-note-head .title-input.nr-title { font-size: clamp(20px, 5.2cqi, 36px) !important; }
 .nr-icon-line .nr-emoji-btn.has { font-size: clamp(24px, 5.5cqi, 36px); }
@@ -1363,3 +1363,7 @@ html.is-touch .nr-tags-arrow { display: none; }
 .nr-show-notes:hover { border-color: var(--accent); }
 .nr-show-notes.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
 @media (max-width: 760px) { .nr-show-notes { height: 32px; padding: 0 9px; font-size: 11.5px; } }
+
+/* fotos lado a lado: quantas couberem na linha; o que não cabe desce */
+.nr-editor [contenteditable] figure.nr-fig[data-align='row'],
+.np-rt-area figure.nr-fig[data-align='row'] { display: inline-block; vertical-align: top; box-sizing: border-box; margin: 4px 0; padding: 0 4px; }

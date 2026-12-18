@@ -59,6 +59,7 @@
   bottom: 0;
   width: 18px;
   height: 18px;
+  z-index: 400; /* acima da página aberta dentro da nota */
   cursor: nwse-resize;
   background: linear-gradient(135deg, transparent 0 55%, var(--line-strong) 55% 62%, transparent 62% 72%, var(--line-strong) 72% 79%, transparent 79%);
 }

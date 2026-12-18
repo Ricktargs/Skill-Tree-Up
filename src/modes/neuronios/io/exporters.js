@@ -210,7 +210,8 @@ export function blocksToHtml(blocks, ctx) {
       }
       return '';
     })
-    .join('\n');
+    .join('\n')
+    .replace(/<\/figure>\n(?=<figure class="img row")/g, '</figure>'); // fotos lado a lado: sem espaço entre elas, senão a última não cabe
 }
 
 const HTML_THEMES = {
@@ -251,7 +252,7 @@ pre code{background:none;padding:0}
 ul.checklist{list-style:none;padding-left:.4em}ul.checklist li.done{color:${t.muted};text-decoration:line-through}
 .box{display:inline-block;width:1.2em}
 hr{border:none;border-top:1px solid ${t.line};margin:2em 0}
-figure.img{margin:1.4em auto;max-width:100%}figure.img.left{margin-left:0}figure.img.right{margin-right:0}
+figure.img{margin:1.4em auto;max-width:100%}figure.img.left{margin-left:0}figure.img.right{margin-right:0}figure.img.row{display:inline-block;vertical-align:top;box-sizing:border-box;margin:.4em 0;padding:0 4px}
 figure.img img{width:100%;height:auto;border-radius:10px;display:block}
 figcaption{text-align:center;color:${t.muted};font-size:.88em;font-style:italic;margin-top:.5em}
 img{max-width:100%}
@@ -417,8 +418,8 @@ export async function exportDocx(plan, opts) {
     }
     drawId += 1;
     const drawing = `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${drawId}" name="Imagem ${drawId}" descr="${xmlEsc(b.caption || '')}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${drawId}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
-    const out = [para(drawing, { align: b.align || 'center', keepNext: Boolean(b.caption) })];
-    if (b.caption) out.push(para(textRun(b.caption), { style: 'Caption', align: b.align || 'center' }));
+    const out = [para(drawing, { align: !b.align || b.align === 'row' ? 'center' : b.align, keepNext: Boolean(b.caption) })];
+    if (b.caption) out.push(para(textRun(b.caption), { style: 'Caption', align: !b.align || b.align === 'row' ? 'center' : b.align }));
     return out.join('');
   };
 
@@ -775,7 +776,7 @@ blockquote{margin:1em 0;padding-left:1em;border-left:3px solid #ccc;color:#555}
 pre{white-space:pre-wrap;font-family:monospace;font-size:.85em;background:#f3f3f3;padding:.8em}
 code{font-family:monospace}
 ul.checklist{list-style:none;padding-left:.5em}ul.checklist li.done{color:#888;text-decoration:line-through}
-figure.img{margin:1em auto;text-align:center}figure.img img{max-width:100%;height:auto}
+figure.img{margin:1em auto;text-align:center}figure.img.row{display:inline-block;vertical-align:top;box-sizing:border-box;margin:.4em 0;padding:0 4px}figure.img img{max-width:100%;height:auto}
 figcaption{font-size:.85em;color:#666;font-style:italic}
 .cover{text-align:center;margin:0;padding:0}.cover img{max-width:100%;max-height:100vh}
 nav ol{list-style:none;padding-left:1em}

@@ -34,6 +34,7 @@ import { ChefeOverlay } from './rotinas/ChefeCerebro.jsx';
 import RoutineFloats from './rotinas/RoutineFloat.jsx';
 import HubZoom from './shared/HubZoom.jsx';
 import { openItem as openRotinaItem } from './rotinas/rotinasItems.js';
+import { routineAlarm } from './rotinas/RoutineTimes.jsx';
 const RotinasWindow = lazy(() => import('./rotinas/RotinasWindow.jsx'));
 import { habitFromMission, triggerHabits } from './modes/organizador/habits.js';
 import { ThemeModal } from './atualizacao2_0/Themes.jsx';
@@ -1100,7 +1101,7 @@ const handleSaveMiniEdit = (idx, oldText) => {
 
       if (e.key === 'Escape') {
         // Janelinha aberta (emoji, menu do Kanban, foto…): o Esc é só dela
-        if (document.querySelector('.nr-color-pop, .kb-pop, .iv-backdrop, .iv-menu, .kbt-backdrop, .nr-balloon-pop, .og-pop')) return;
+        if (document.querySelector('.ch-backdrop, .nr-chart-dates, .nr-color-pop, .kb-pop, .iv-backdrop, .iv-menu, .kbt-backdrop, .nr-balloon-pop, .og-pop')) return;
         // Menus do botão direito fecham primeiro
         if (document.querySelector('.app-screen .custom-context-menu')) {
           e.preventDefault();
@@ -1345,13 +1346,13 @@ const handleSaveMiniEdit = (idx, oldText) => {
       if (ex) {
         // parado, ou rodando com outro tempo (a pessoa trocou os minutos): começa com o tempo novo
         if (ex.endAt == null || ex.initialTotalSeconds !== secs) {
-          p.updateExtraPomodoro(ex.id, { title: d.title, totalSeconds: secs, initialTotalSeconds: secs, isAlarmRinging: false, endAt: null });
+          p.updateExtraPomodoro(ex.id, { title: d.title, soundOption: routineAlarm() || p.soundOption, totalSeconds: secs, initialTotalSeconds: secs, isAlarmRinging: false, endAt: null });
           p.startExtra(ex.id);
         }
         if (!ex.onScreen) p.setExtraOnScreen(ex.id, true);
         return;
       }
-      p.addExtraPomodoro({ title: d.title, emoji: d.emoji, seconds: secs, start: true, onScreen: true, meta: { rotinaKey: d.key } });
+      p.addExtraPomodoro({ title: d.title, emoji: d.emoji, seconds: secs, sound: routineAlarm() || undefined, start: true, onScreen: true, meta: { rotinaKey: d.key } });
     };
     window.addEventListener('orbe-rotina-timer', onRtTimer);
     // Pomodoro ligado a uma rotina: só abre (o P liga/desliga)

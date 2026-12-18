@@ -12,7 +12,10 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { IS_TOUCH } from '../../shared/touch.js';
 import { useActiveProfileId } from '../../shared/activeProfile.js';
 import WindowSizes from '../../shared/WindowSizes.jsx';
-import { newChart, renderChart } from '../../shared/charts/chartCore.js';
+import { normalizeChart, renderChart, setOrient, stretch } from '../../shared/charts/chartCore.js';
+import ChartBar from '../../shared/charts/ChartBar.jsx';
+import { sourceOf } from '../../shared/charts/chartDates.js';
+import { chartName, listCharts, newerChart, stampChart } from '../../shared/charts/chartLinks.js';
 const ChartEditor = lazy(() => import('../../shared/charts/ChartEditor.jsx'));
 import { useIsMobile, useWindowSizes } from '../../shared/useFloatingWindow.js';
 import { useUiTheme, toggleDark } from '../../shared/uiTheme.js';
@@ -32,7 +35,7 @@ import { sfx } from '../arvore/lib/sound.js';
 import './quadro.css';
 import { rotinasSheetInner } from '../../rotinas/sheetHtml.js';
 import { openRotinasSheet, useRotinas } from '../../rotinas/rotinasStore.js';
-import RtIcon from '../../rotinas/RtIcon.jsx';
+import Ic, { iconPath } from './QdIcon.jsx';
 import { choose } from '../../shared/Dialog.jsx';
 
 export const keyFor = (pid) => `orbe-quadro-v1__${pid || 'default'}`;
@@ -51,17 +54,17 @@ const BGS = [
   ['plain', 'Liso']
 ];
 const TOOLS = [
-  ['select', '↖', 'Selecionar (V)', 'v'],
-  ['hand', '✋', 'Mover o quadro (H)', 'h'],
-  ['pen', '✎', 'Caneta (C)', 'c'],
-  ['marker', '🖍', 'Marcador de texto (M)', 'm'],
-  ['lasso', '➰', 'Laço: contorne para escolher (L)', 'l'],
-  ['rect', '▭', 'Retângulo (R)', 'r'],
-  ['ellipse', '◯', 'Elipse (O)', 'o'],
-  ['arrow', '↗', 'Seta (A)', 'a'],
-  ['text', 'T', 'Texto (T)', 't'],
-  ['sticky', '▤', 'Notinha (B)', 'b'],
-  ['eraser', '⌫', 'Borracha (E)', 'e']
+  ['select', 'select', 'Selecionar (V)', 'v'],
+  ['hand', 'hand', 'Mover o quadro (H)', 'h'],
+  ['pen', 'pen', 'Caneta (C)', 'c'],
+  ['marker', 'marker', 'Marcador de texto (M)', 'm'],
+  ['lasso', 'lasso', 'Laço: contorne para escolher (L)', 'l'],
+  ['rect', 'rect', 'Retângulo (R)', 'r'],
+  ['ellipse', 'ellipse', 'Elipse (O)', 'o'],
+  ['arrow', 'arrow', 'Seta (A)', 'a'],
+  ['text', 'text', 'Texto (T)', 't'],
+  ['sticky', 'sticky', 'Notinha (B)', 'b'],
+  ['eraser', 'eraser', 'Borracha (E)', 'e']
 ];
 const FONT = "'Segoe UI', system-ui, sans-serif";
 // fontes dos textos e notinhas
@@ -94,30 +97,30 @@ export const loadAll = (pid) => {
 const centerView = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 2, z: 1 });
 // tipos de caneta
 const PEN_KINDS = [
-  ['pen', '✎', 'Caneta'],
-  ['brush', '🖌', 'Pincel (afina nas pontas)'],
-  ['pencil', '✏', 'Lápis'],
-  ['dash', '┅', 'Tracejada'],
-  ['dot', '⋯', 'Pontilhada'],
-  ['neon', '✦', 'Neon (brilha)']
+  ['pen', 'pen', 'Caneta'],
+  ['brush', 'brush', 'Pincel (afina nas pontas)'],
+  ['pencil', 'pencil', 'Lápis'],
+  ['dash', 'dash', 'Tracejada'],
+  ['dot', 'dot', 'Pontilhada'],
+  ['neon', 'neon', 'Neon (brilha)']
 ];
 // formas (o retângulo vira as outras; a elipse é a dela)
 const SHAPES = [
-  ['rect', '▭', 'Retângulo'],
-  ['round', '▢', 'Retângulo arredondado'],
-  ['ellipse', '◯', 'Círculo / elipse'],
-  ['triangle', '△', 'Triângulo'],
-  ['diamond', '◇', 'Losango'],
-  ['hexagon', '⬡', 'Hexágono'],
-  ['star', '☆', 'Estrela'],
-  ['heart', '♡', 'Coração'],
-  ['cloud', '☁', 'Nuvem / balão']
+  ['rect', 'rect', 'Retângulo'],
+  ['round', 'round', 'Retângulo arredondado'],
+  ['ellipse', 'ellipse', 'Círculo / elipse'],
+  ['triangle', 'triangle', 'Triângulo'],
+  ['diamond', 'diamond', 'Losango'],
+  ['hexagon', 'hexagon', 'Hexágono'],
+  ['star', 'star', 'Estrela'],
+  ['heart', 'heart', 'Coração'],
+  ['cloud', 'cloud', 'Nuvem / balão']
 ];
 // pontas da seta
 const HEADS = [
-  ['end', '→', 'Ponta no fim'],
-  ['both', '↔', 'Ponta nos dois lados'],
-  ['none', '—', 'Sem ponta (linha)']
+  ['end', 'endHead', 'Ponta no fim'],
+  ['both', 'bothHeads', 'Ponta nos dois lados'],
+  ['none', 'line', 'Sem ponta (linha)']
 ];
 // contorno de cada forma dentro da caixa
 const shapePath = (kind, b) => {
@@ -157,14 +160,19 @@ const inPoly = (x, y, poly) => {
   }
   return inside;
 };
+// cs: quanto vale 1 ponto do desenho no quadro (letras). Mais estreito com o mesmo cs = itens mais juntos
+const drawnChart = (it) => {
+  const zoom = it.cs ? (640 * it.cs) / it.w : 1;
+  return renderChart(it.chart, { zoom, full: Math.min(1, zoom) });
+};
 // nome de cada coisa na lista de camadas
-const LAYER_NAMES = { pen: '✎ Desenho', rect: '▭ Forma', ellipse: '◯ Elipse', arrow: '↗ Seta', text: 'T Texto', sticky: '▤ Notinha', image: '🖼 Imagem', kanban: 'K Kanban', link: '🔗 Ligação', chart: '📊 Gráfico', rotinas: 'Planilha de Rotinas' };
+const LAYER_NAMES = { pen: 'Desenho', rect: 'Forma', ellipse: 'Elipse', arrow: 'Seta', text: 'Texto', sticky: 'Notinha', image: 'Imagem', kanban: 'Kanban', link: 'Ligação', chart: 'Gráfico', rotinas: 'Planilha de Rotinas' };
 const layerName = (it) => {
   if (it.name) return it.name;
-  if (it.type === 'pen' && it.hl) return '🖍 Marcador';
+  if (it.type === 'pen' && it.hl) return 'Marcador';
   if (it.type === 'rect' && it.kind) {
     const sh = SHAPES.find((x) => x[0] === it.kind);
-    if (sh) return `${sh[1]} ${sh[2]}`;
+    if (sh) return sh[2];
   }
   const base = LAYER_NAMES[it.type] || it.type;
   const t = String(it.text || '').trim().split('\n')[0];
@@ -172,9 +180,9 @@ const layerName = (it) => {
 };
 
 const ARROWS = [
-  ['straight', '↗', 'Seta reta'],
-  ['curve', '⤴', 'Seta curva'],
-  ['elbow', '⬏', 'Seta em ângulo (quadrada)']
+  ['straight', 'arrow', 'Seta reta'],
+  ['curve', 'curve', 'Seta curva'],
+  ['elbow', 'elbow', 'Seta em ângulo (quadrada)']
 ];
 
 // medir texto (largura das linhas) para a caixa do texto
@@ -293,6 +301,7 @@ const scaleItem = (it, ox, oy, k) => {
   const out = { ...it, x: X(it.x), y: Y(it.y) };
   if (it.w != null) out.w = Math.max(4, it.w * k);
   if (it.h != null) out.h = Math.max(4, it.h * k);
+  if (it.cs) out.cs = it.cs * k; // gráfico: as letras crescem junto
   if (it.type === 'text') out.fs = clamp((it.fs || 24) * k, 4, 600);
   if (it.type === 'sticky') out.fs = clamp((it.fs || 18) * k, 4, 300);
   if ((it.type === 'rect' || it.type === 'ellipse') && it.size) out.size = Math.max(0.5, it.size * k);
@@ -644,7 +653,7 @@ export function Item({ it, editing }) {
   }
   if (it.type === 'rotinas') return <QdRotinas it={it} />;
   if (it.type === 'chart') {
-    const c = renderChart(it.chart);
+    const c = drawnChart(it);
     const pad = Math.min(it.w, it.h) * 0.03;
     return (
       <g data-id={it.id}>
@@ -688,8 +697,8 @@ export function Item({ it, editing }) {
 // Em cima = na frente. Olho: mostra/esconde · cadeado: trava no lugar ·
 // arrastar a linha: muda a ordem · duas vezes no nome: renomeia.
 function LayerThumb({ it }) {
-  if (it.type === 'kanban') return <span className="qd-lt-icon">K</span>;
-  if (it.type === 'link') return <span className="qd-lt-icon">🔗</span>;
+  if (it.type === 'kanban') return <span className="qd-lt-icon"><Ic n="board" /></span>;
+  if (it.type === 'link') return <span className="qd-lt-icon"><Ic n="link" /></span>;
   const b = bbox(it);
   const pad = Math.max(4, Math.max(b.w, b.h) * 0.06);
   return (
@@ -818,13 +827,13 @@ function LayersPanel({ items, selected, onClose, onPick, onPatch, onMove, onLaye
         })}
       </ol>
       <div className="qd-layers-foot">
-        <button type="button" disabled={!has} title="Trazer para a frente de tudo" onClick={() => onLayer('front')}>⤒</button>
-        <button type="button" disabled={!has} title="Avançar uma camada" onClick={() => onLayer('up')}>↑</button>
-        <button type="button" disabled={!has} title="Recuar uma camada" onClick={() => onLayer('down')}>↓</button>
-        <button type="button" disabled={!has} title="Mandar para trás de tudo" onClick={() => onLayer('back')}>⤓</button>
+        <button type="button" disabled={!has} title="Trazer para a frente de tudo" onClick={() => onLayer('front')}><Ic n="toFront" size={16} /></button>
+        <button type="button" disabled={!has} title="Avançar uma camada" onClick={() => onLayer('up')}><Ic n="up" size={16} /></button>
+        <button type="button" disabled={!has} title="Recuar uma camada" onClick={() => onLayer('down')}><Ic n="down" size={16} /></button>
+        <button type="button" disabled={!has} title="Mandar para trás de tudo" onClick={() => onLayer('back')}><Ic n="toBack" size={16} /></button>
         <span />
-        <button type="button" disabled={!has} title="Duplicar" onClick={onDuplicate}>⧉</button>
-        <button type="button" disabled={!has} title="Apagar" onClick={onDelete}>🗑</button>
+        <button type="button" disabled={!has} title="Duplicar" onClick={onDuplicate}><Ic n="copy" size={16} /></button>
+        <button type="button" disabled={!has} title="Apagar" onClick={onDelete}><Ic n="trash" size={16} /></button>
       </div>
     </div>
   );
@@ -951,6 +960,8 @@ export default function QuadroDigital() {
   const [ctx, setCtx] = useState(null); // menu do botão direito: { x, y }
   const [linking, setLinking] = useState(null); // ligando: { from, x, y } (x,y = onde está o mouse)
   const [studio, setStudio] = useState(null); // cortando a imagem: { id, src }
+  const [barId, setBarId] = useState(null); // gráfico/planilha embaixo do mouse: mostra a barrinha
+  const barHold = useRef(false); // janelinha de datas aberta
   const [chartEdit, setChartEdit] = useState(null); // 📊 { id (ou null = novo), model }
   const [layerHost, setLayerHost] = useState(null); // camada sem zoom para os menus do Kanban
   const allRefs = useQuadroRefs(); // referências abertas (para "Mandar para a referência")
@@ -1047,6 +1058,75 @@ export default function QuadroDigital() {
   };
 
   // ---------- desfazer ----------
+  // ---------- gráficos: os mesmos das notas ----------
+  const withChart = (it, chart) => {
+    const c = drawnChart({ ...it, chart });
+    return { ...it, chart, h: (it.w * c.h) / c.w }; // mantém a largura; a altura acompanha o formato novo
+  };
+  // mudou numa nota: o do quadro acompanha (também ao abrir o quadro ou trocar de quadro)
+  useEffect(() => {
+    let changed = false;
+    const next = itemsRef.current.map((i) => {
+      if (i.type !== 'chart' || !i.chart || !i.chart.cid) return i;
+      const fresh = newerChart(normalizeChart(i.chart), nstore.notes);
+      if (!fresh) return i;
+      changed = true;
+      return withChart(i, fresh);
+    });
+    if (changed) setItems(next);
+  }, [nstore.notes, activeId]);
+  /** gráficos das notas + os que só estão nos quadros */
+  const allCharts = () => {
+    const out = listCharts(nstore.notes);
+    syncCurrent().boards.forEach((b) =>
+      (b.items || []).forEach((i) => {
+        if (i.type !== 'chart' || !i.chart || !i.chart.cid) return;
+        const place = `Quadro Digital / ${b.name}`;
+        const known = out.find((c) => c.model.cid === i.chart.cid);
+        if (!known) out.push({ model: normalizeChart(i.chart), name: chartName(i.chart), places: [place], noteId: null, pageId: null, index: 0 });
+        else if (!known.places.includes(place)) known.places.push(place);
+      })
+    );
+    return out;
+  };
+  /** grava o gráfico em todo lugar: neste quadro (item id, se tiver), nos outros e nas notas */
+  const spreadChart = (model, id) => {
+    const data = syncCurrent();
+    data.boards.forEach((b) => {
+      if (b.id !== activeId) b.items = (b.items || []).map((i) => (i.type === 'chart' && i.chart && i.chart.cid === model.cid ? withChart(i, model) : i));
+    });
+    const same = (i) => i.type === 'chart' && (i.id === id || (i.chart && i.chart.cid === model.cid));
+    if (itemsRef.current.some(same)) commit(itemsRef.current.map((i) => (same(i) ? withChart(i, model) : i)));
+    nstore.syncChart(model, null);
+  };
+  const turnChart = (it, change) => {
+    sfx.play('tick');
+    spreadChart(stampChart(change(normalizeChart(it.chart)), nstore.notes), it.id);
+  };
+  const saveChart = (edited, from) => {
+    // gráfico antigo de uma nota, ainda sem código: ele ganha um e os dois andam juntos
+    const old = from && !edited.cid && from.noteId ? stampChart(from.model, nstore.notes) : null;
+    if (old) nstore.adoptChart(from, old);
+    const draft = old ? { ...edited, cid: old.cid } : edited;
+    const was = chartEdit.model ? chartEdit.model.cid || '' : '';
+    const other = Boolean(chartEdit.id && draft.cid && draft.cid !== was); // abriu outro gráfico: salva nele, e este fica como estava
+    const model = stampChart(draft, nstore.notes);
+    spreadChart(model, other ? null : chartEdit.id);
+    if (!chartEdit.id) {
+      const c = renderChart(model);
+      const r = rootRef.current.getBoundingClientRect();
+      const [wx, wy] = toWorld(r.left + r.width / 2, r.top + r.height / 2);
+      const w = 560 / viewRef.current.z;
+      const h = (w * c.h) / c.w;
+      const it = { id: uid(), type: 'chart', x: wx - w / 2, y: wy - h / 2, w, h, chart: model };
+      addItems([it], false);
+      setSelected([it.id]);
+      setTool('select');
+    }
+    setChartEdit(null);
+    sfx.play('drop');
+  };
+
   const commit = useCallback((next) => {
     past.current.push(itemsRef.current);
     if (past.current.length > 120) past.current.shift();
@@ -1598,8 +1678,16 @@ export default function QuadroDigital() {
             const b = bbox(s);
             return { ...i, fs: clamp(Math.round((s.fs || 24) * ((b.w + dx) / b.w)), 8, 400) };
           }
-          if (s.type === 'image' || s.type === 'chart') {
-            const w = Math.max(s.type === 'chart' ? 120 : 20, s.w + dx);
+          if (s.type === 'chart') {
+            // horizontal: junta os itens · vertical: letras · diagonal: tudo por igual
+            const z = viewRef.current.z;
+            const to = stretch({ w: s.w * z, h: s.h * z, z: 1 }, dx * z, dy * z);
+            const w = Math.max(120, to.w / z);
+            const cs = Math.max(w / 1600, Math.min(w / 190, (s.cs || s.w / 640) * to.z));
+            return withChart({ ...i, w, cs }, i.chart);
+          }
+          if (s.type === 'image') {
+            const w = Math.max(20, s.w + dx);
             return { ...i, w, h: (w * s.h) / s.w };
           }
           return { ...i, w: Math.max(20, s.w + dx), h: Math.max(20, s.h + dy) };
@@ -1960,6 +2048,13 @@ export default function QuadroDigital() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onDoubleClick={onDoubleClick}
+        onPointerOver={(e) => {
+          if (barHold.current || e.pointerType === 'touch') return;
+          const g = e.target.closest && e.target.closest('[data-id]');
+          const it = g && itemsRef.current.find((i) => i.id === g.getAttribute('data-id'));
+          const id = it && ['chart', 'rotinas'].includes(it.type) ? it.id : null;
+          if (id || !(e.target.closest && e.target.closest('[data-handle]'))) setBarId(id);
+        }}
         onContextMenu={onContextMenu}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -2041,9 +2136,7 @@ export default function QuadroDigital() {
               <g data-handle="link" className="qd-link-btn" transform={`translate(${selBox.x2 + 22 / view.z} ${(selBox.y1 + selBox.y2) / 2}) scale(${1 / view.z})`}>
                 <title>Ligar com uma linha a outro item (clique aqui e depois no outro)</title>
                 <circle data-handle="link" r="11" />
-                <text data-handle="link" textAnchor="middle" dominantBaseline="central" fontSize="12">
-                  🔗
-                </text>
+                <path data-handle="link" d={iconPath('link')} transform="scale(0.6) translate(-12 -12)" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               </g>
             )}
             {selBox && canResize && !editing && (
@@ -2100,7 +2193,7 @@ export default function QuadroDigital() {
         {items.length === 0 && !draft && (
           <div className="qd-empty">
             <b>Quadro Digital</b>
-            <span>{IS_TOUCH ? 'Escolha uma ferramenta na barra de baixo e comece. Toque duas vezes para escrever. Arraste com a mão ✋ para andar e use dois dedos para o zoom.' : 'Escolha uma ferramenta na barra e comece. Duplo clique escreve. Arraste o vazio para andar, rodinha para zoom.'}</span>
+            <span>{IS_TOUCH ? 'Escolha uma ferramenta na barra de baixo e comece. Toque duas vezes para escrever. Arraste com a mão para andar e use dois dedos para o zoom.' : 'Escolha uma ferramenta na barra e comece. Duplo clique escreve. Arraste o vazio para andar, rodinha para zoom.'}</span>
           </div>
         )}
       </div>
@@ -2111,16 +2204,16 @@ export default function QuadroDigital() {
         <div className="qd-ui qd-ctx" style={{ left: Math.min(ctx.x, window.innerWidth - 230), top: Math.min(ctx.y, window.innerHeight - 290) }} onContextMenu={(e) => e.preventDefault()}>
           <small>Camada</small>
           <button type="button" onClick={() => (layer('front'), setCtx(null))}>
-            ⤒ Trazer para a frente
+            <Ic n="toFront" size={15} /> Trazer para a frente
           </button>
           <button type="button" onClick={() => (layer('up'), setCtx(null))}>
-            ↑ Avançar uma camada
+            <Ic n="up" size={15} /> Avançar uma camada
           </button>
           <button type="button" onClick={() => (layer('down'), setCtx(null))}>
-            ↓ Recuar uma camada
+            <Ic n="down" size={15} /> Recuar uma camada
           </button>
           <button type="button" onClick={() => (layer('back'), setCtx(null))}>
-            ⤓ Mandar para trás de tudo
+            <Ic n="toBack" size={15} /> Mandar para trás de tudo
           </button>
           <span className="qd-ctx-sep" />
           {(() => {
@@ -2141,7 +2234,7 @@ export default function QuadroDigital() {
               return (
                 <>
                   <button type="button" onClick={() => (setChartEdit({ id: one.id, model: one.chart }), setCtx(null))}>
-                    📊 Editar gráfico
+                    <Ic n="columns" size={15} /> Editar gráfico
                   </button>
                   <span className="qd-ctx-sep" />
                 </>
@@ -2151,14 +2244,14 @@ export default function QuadroDigital() {
             return (
               <>
                 <button type="button" onClick={() => (setLinking({ from: one.id, x: b.x + b.w, y: b.y + b.h / 2 }), setCtx(null))}>
-                  🔗 Ligar a outro item
+                  <Ic n="link" size={15} /> Ligar a outro item
                 </button>
                 <button type="button" onClick={() => (commit(itemsRef.current.map((i) => (i.id === one.id ? { ...i, round: !i.round } : i))), setCtx(null))}>
-                  ◜ {one.round ? 'Tirar o corte redondo' : 'Corte redondo'}
+                  <Ic n="corner" size={15} /> {one.round ? 'Tirar o corte redondo' : 'Corte redondo'}
                 </button>
                 {one.type === 'image' && (
                   <button type="button" onClick={() => (setStudio({ id: one.id, src: one.src }), setCtx(null))}>
-                    ✂ Cortar imagem
+                    <Ic n="cut" size={15} /> Cortar imagem
                   </button>
                 )}
                 <span className="qd-ctx-sep" />
@@ -2166,11 +2259,11 @@ export default function QuadroDigital() {
             );
           })()}
           <button type="button" onClick={() => (pinReference(), setCtx(null))}>
-            📌 Nova referência com isto
+            <Ic n="pin" size={15} /> Nova referência com isto
           </button>
           {allRefs.map((rf, i) => (
             <button key={rf.id} type="button" onClick={() => (sendToRef(rf.id), setCtx(null))}>
-              ➜ Mandar para a referência {i + 1}
+              <Ic n="send" size={15} /> Mandar para a referência {i + 1}
             </button>
           ))}
           {(() => {
@@ -2187,24 +2280,58 @@ export default function QuadroDigital() {
                   setTimeout(() => window.dispatchEvent(new CustomEvent('kb-focus-board', { detail: { id: board.id, folderId: board.folderId || null } })), 300);
                 }}
               >
-                ↗ Abrir no Kanban
+                <Ic n="open" size={15} /> Abrir no Kanban
               </button>
             );
           })()}
           <button type="button" onClick={() => (duplicateSelected(), setCtx(null))}>
-            ⧉ Duplicar
+            <Ic n="copy" size={15} /> Duplicar
           </button>
           <button type="button" className="danger" onClick={() => (removeSelected(), setCtx(null))}>
-            🗑 Apagar
+            <Ic n="trash" size={15} /> Apagar
           </button>
         </div>
       )}
 
       {linking && (
         <div className="qd-ui qd-link-bar">
-          🔗 Clique na outra imagem ou notinha para ligar <small>(Esc cancela)</small>
+          <Ic n="link" size={15} /> Clique na outra imagem ou notinha para ligar <small>(Esc cancela)</small>
         </div>
       )}
+      {/* a mesma barrinha do gráfico nas notas: com o mouse em cima ou ele selecionado */}
+      {!chartEdit && !ctx && !draft && !marquee && (() => {
+        const it = items.find((i) => i.id === barId) || (sel.length === 1 ? sel[0] : null);
+        if (!it || !['chart', 'rotinas'].includes(it.type) || it.hidden || it.locked || !rootRef.current) return null;
+        const box = rootRef.current.getBoundingClientRect();
+        const right = box.left + view.x + (it.x + it.w) * view.z;
+        const top = box.top + view.y + it.y * view.z;
+        const tall = it.h * view.z > 190 && it.w * view.z > 360; // pequeno na tela: fica em cima dele
+        const y = Math.max(box.top + 8, tall ? top + 10 : top - 44);
+        if (right < box.left + 120 || top > box.bottom - 40) return null;
+        const model = it.type === 'chart' ? normalizeChart(it.chart) : null;
+        return (
+          <ChartBar
+            key={it.id}
+            model={model}
+            sheet={model ? null : it.mode === 'month' ? 'month' : 'week'}
+            style={{ right: Math.max(8, window.innerWidth - right + 10), top: y }}
+            top={y}
+            inside={() => true}
+            onHold={(v) => (barHold.current = v)}
+            onClose={() => setBarId(null)}
+            onTurn={(o) => turnChart(it, (m) => setOrient(m, o))}
+            onMode={(mode) => commit(itemsRef.current.map((i) => (i.id === it.id ? { ...i, mode } : i)))}
+            onDate={(date) => {
+              if (sourceOf(model, date)) turnChart(it, (m) => ({ ...m, date }));
+              else setChartEdit({ id: it.id, model: { ...model, date } }); // data vazia: abre para preencher
+            }}
+            onEdit={() => {
+              sfx.play('open');
+              setChartEdit({ id: it.id, model: it.chart });
+            }}
+          />
+        );
+      })()}
       {chartEdit && (
         <Suspense fallback={null}>
           <ChartEditor
@@ -2221,24 +2348,9 @@ export default function QuadroDigital() {
                   }
                 : null
             }
-            onSave={(model) => {
-              const c = renderChart(model);
-              if (chartEdit.id) {
-                // mantém a largura; a altura acompanha o formato novo
-                commit(itemsRef.current.map((i) => (i.id === chartEdit.id ? { ...i, chart: model, h: (i.w * c.h) / c.w } : i)));
-              } else {
-                const r = rootRef.current.getBoundingClientRect();
-                const [wx, wy] = toWorld(r.left + r.width / 2, r.top + r.height / 2);
-                const w = 560 / viewRef.current.z;
-                const h = (w * c.h) / c.w;
-                const it = { id: uid(), type: 'chart', x: wx - w / 2, y: wy - h / 2, w, h, chart: model };
-                addItems([it], false);
-                setSelected([it.id]);
-                setTool('select');
-              }
-              setChartEdit(null);
-              sfx.play('drop');
-            }}
+            charts={allCharts()}
+            isNew={!chartEdit.id}
+            onSave={(model, { from } = {}) => saveChart(model, from)}
           />
         </Suspense>
       )}
@@ -2303,7 +2415,7 @@ export default function QuadroDigital() {
       {/* ---------- camadas: botão no meio da lateral direita + painel igual aos editores de desenho ---------- */}
       {!layersOpen && (
         <button type="button" className="qd-ui qd-layers-btn" title="Camadas: o que fica na frente de quê" aria-label="Camadas" onClick={() => setLayersOpen(true)}>
-          <span aria-hidden="true">☰</span>
+          <span aria-hidden="true"><Ic n="layers" /></span>
           <small>Camadas</small>
         </button>
       )}
@@ -2342,12 +2454,12 @@ export default function QuadroDigital() {
       <div className="qd-ui qd-toolbar" role="toolbar" aria-label="Ferramentas">
         {TOOLS.map(([id, icon, label]) => (
           <button key={id} type="button" className={`qd-tool ${tool === id ? 'on' : ''}`} title={label} aria-label={label} onClick={() => setTool(id)}>
-            {icon}
+            <Ic n={icon} />
           </button>
         ))}
         <span className="qd-sep" />
         <button type="button" className="qd-tool" title="Imagem do PC (ou Ctrl+V / arrastar para o quadro)" aria-label="Imagem" onClick={() => fileRef.current && fileRef.current.click()}>
-          🖼
+          <Ic n="image" />
         </button>
         <button
           type="button"
@@ -2359,7 +2471,7 @@ export default function QuadroDigital() {
             setChartEdit({ id: null, model: null });
           }}
         >
-          📊
+          <Ic n="columns" />
         </button>
         <button
           type="button"
@@ -2387,7 +2499,7 @@ export default function QuadroDigital() {
             sfx.play('drop');
           }}
         >
-          <RtIcon name="table" size={17} />
+          <Ic n="table" />
         </button>
         <button
           type="button"
@@ -2396,7 +2508,7 @@ export default function QuadroDigital() {
           aria-label="Referência"
           onClick={pinReference}
         >
-          R
+          <Ic n="pin" />
         </button>
         <button
           type="button"
@@ -2409,11 +2521,11 @@ export default function QuadroDigital() {
             sfx.play('tick');
           }}
         >
-          ✒
+          <Ic n="note" />
         </button>
         <div className="qd-k-wrap">
           <button type="button" className={`qd-tool qd-k ${kanbanMenu ? 'on' : ''}`} title="Kanban dentro do quadro (o mesmo do Kanban, muda nos dois)" aria-label="Kanban" onClick={() => setKanbanMenu((v) => !v)}>
-            K
+            <Ic n="board" />
           </button>
           {kanbanMenu && (
             <div className="qd-pop qd-k-menu">
@@ -2424,7 +2536,7 @@ export default function QuadroDigital() {
                 </button>
               ))}
               <button type="button" className="qd-pop-new" onClick={newKanbanHere}>
-                ＋ Novo quadro do Kanban
+                <Ic n="plus" size={15} /> Novo quadro do Kanban
               </button>
             </div>
           )}
@@ -2480,16 +2592,16 @@ export default function QuadroDigital() {
           {showMark && (
             <div className="qd-opt">
               <button type="button" className={`qd-chip ${!mark.line ? 'on' : ''}`} title="Livre: segue a mão" onClick={() => setMark((m) => ({ ...m, line: false }))}>
-                ✍ Livre
+                <Ic n="hand2" size={15} /> Livre
               </button>
               <button type="button" className={`qd-chip ${mark.line ? 'on' : ''}`} title="Linha reta (segure Shift para deixar deitada)" onClick={() => setMark((m) => ({ ...m, line: true }))}>
-                ━ Reta
+                <Ic n="line" size={15} /> Reta
               </button>
               <button type="button" className={`qd-chip ${markTip !== 'square' ? 'on' : ''}`} title="Ponta redonda" onClick={() => setMarkOpt({ tip: 'round' })}>
-                ● Redonda
+                <Ic n="tipRound" size={15} /> Redonda
               </button>
               <button type="button" className={`qd-chip ${markTip === 'square' ? 'on' : ''}`} title="Ponta quadrada (como marca-texto de verdade)" onClick={() => setMarkOpt({ tip: 'square' })}>
-                ■ Quadrada
+                <Ic n="tipSquare" size={15} /> Quadrada
               </button>
             </div>
           )}
@@ -2506,17 +2618,17 @@ export default function QuadroDigital() {
                   if (arrowSel) commit(items.map((i) => (selected.includes(i.id) ? { ...i, shape: id } : i)));
                 }}
               >
-                {icon}
+                <Ic n={icon} />
               </button>
             ))}
           {arrowSel && sel.some((i) => i.shape === 'curve' || i.shape === 'elbow') && <span className="qd-sep" />}
           {arrowSel &&
             sel.some((i) => i.shape === 'curve' || i.shape === 'elbow') &&
             [
-              ['up', '↑', 'Para cima'],
-              ['down', '↓', 'Para baixo'],
-              ['left', '←', 'Para a esquerda'],
-              ['right', '→', 'Para a direita']
+              ['up', 'up', 'Para cima'],
+              ['down', 'down', 'Para baixo'],
+              ['left', 'goLeft', 'Para a esquerda'],
+              ['right', 'endHead', 'Para a direita']
             ].map(([dir, icon, label]) => (
               <button
                 key={dir}
@@ -2525,7 +2637,7 @@ export default function QuadroDigital() {
                 title={`${label} (curva: para onde ela entorta · ângulo: para onde ela sai)`}
                 onClick={() => commit(items.map((i) => (selected.includes(i.id) && i.type === 'arrow' && i.shape !== 'straight' && i.shape ? arrowDir(i, dir) : i)))}
               >
-                {icon}
+                <Ic n={icon} />
               </button>
             ))}
           {arrowSel && (
@@ -2544,7 +2656,7 @@ export default function QuadroDigital() {
                 )
               }
             >
-              ⇄
+              <Ic n="swap" />
             </button>
           )}
           {showArrow && <span className="qd-sep" />}
@@ -2560,7 +2672,7 @@ export default function QuadroDigital() {
                   if (arrowSel) commit(items.map((i) => (selected.includes(i.id) ? { ...i, head: id === 'end' ? undefined : id } : i)));
                 }}
               >
-                {icon}
+                <Ic n={icon} />
               </button>
             ))}
           {showPen && <span className="qd-sep" />}
@@ -2576,7 +2688,7 @@ export default function QuadroDigital() {
                   if (penSel) commit(items.map((i) => (selected.includes(i.id) ? { ...i, kind: id === 'pen' ? undefined : id } : i)));
                 }}
               >
-                {icon}
+                <Ic n={icon} />
               </button>
             ))}
           {showPen && <span className="qd-sep" />}
@@ -2608,7 +2720,7 @@ export default function QuadroDigital() {
                 title="Com caneta digital, o traço engrossa e afina conforme a força"
                 onClick={() => setPen((p) => ({ ...p, pressure: !p.pressure }))}
               >
-                ✒ Pressão {pen.pressure ? 'ligada' : 'desligada'}
+                <Ic n="pressure" size={15} /> Pressão {pen.pressure ? 'ligada' : 'desligada'}
               </button>
             </div>
           )}
@@ -2660,7 +2772,7 @@ export default function QuadroDigital() {
                       );
                   }}
                 >
-                  {icon}
+                  <Ic n={icon} />
                 </button>
               );
             })}
@@ -2745,10 +2857,10 @@ export default function QuadroDigital() {
             <>
               <span className="qd-sep" />
               <button type="button" className="qd-tool small" title="Duplicar (Ctrl+D)" onClick={duplicateSelected}>
-                ⧉
+                <Ic n="copy" />
               </button>
               <button type="button" className="qd-tool small danger" title="Apagar (Delete)" onClick={removeSelected}>
-                🗑
+                <Ic n="trash" />
               </button>
             </>
           )}
@@ -2759,7 +2871,7 @@ export default function QuadroDigital() {
       <div className="qd-ui qd-title" onPointerDown={(e) => startWinDrag(e, 'move')}>
         <button type="button" className="qd-title-btn" onClick={() => setBoardsMenu((v) => !v)} title="Seus quadros">
           <span className="qd-title-name">{(boardList.find((b) => b.id === activeId) || {}).name || 'Quadro'}</span>
-          <span className="qd-caret">▾</span>
+          <span className="qd-caret"><Ic n="chevDown" size={13} /></span>
         </button>
         {boardsMenu && (
           <div className="qd-pop qd-boards">
@@ -2770,15 +2882,15 @@ export default function QuadroDigital() {
                   {b.name}
                 </button>
                 <button type="button" className="qd-board-act" title="Renomear" onClick={() => renameQuadro(b.id)}>
-                  ✎
+                  <Ic n="pen" />
                 </button>
                 <button type="button" className="qd-board-act danger" title="Apagar este quadro" onClick={() => deleteQuadro(b.id)}>
-                  🗑
+                  <Ic n="trash" />
                 </button>
               </div>
             ))}
             <button type="button" className="qd-pop-new" onClick={newQuadro}>
-              ＋ Novo quadro
+              <Ic n="plus" size={15} /> Novo quadro
             </button>
           </div>
         )}
@@ -2797,7 +2909,7 @@ export default function QuadroDigital() {
         )}
         <div className="qd-bg-wrap">
           <button type="button" className="qd-tool" title="Fundo do quadro" aria-label="Fundo do quadro" onClick={() => setBgMenu((v) => !v)}>
-            ⠿
+            <Ic n="dots" />
           </button>
           {bgMenu && (
             <div className="qd-bg-menu">
@@ -2828,13 +2940,13 @@ export default function QuadroDigital() {
                   }
                 }}
               >
-                🧹 Limpar o quadro
+                <Ic n="broom" size={15} /> Limpar o quadro
               </button>
             </div>
           )}
         </div>
         <button type="button" className="qd-tool" title={dark ? 'Modo diurno' : 'Modo noturno'} onClick={toggleDark}>
-          {dark ? '☀' : '☾'}
+          <Ic n={dark ? 'sun' : 'moon'} />
         </button>
         <button
           type="button"
@@ -2846,7 +2958,7 @@ export default function QuadroDigital() {
             setQuadroOpen(false);
           }}
         >
-          ✕
+          <Ic n="x" />
         </button>
       </div>
       {!isMobile && winView !== 'full' && (
@@ -2859,14 +2971,14 @@ export default function QuadroDigital() {
       {/* canto de baixo: desfazer e zoom */}
       <div className="qd-ui qd-bottom">
         <button type="button" className="qd-tool small" title="Desfazer (Ctrl+Z)" onClick={undo}>
-          ↶
+          <Ic n="undo" />
         </button>
         <button type="button" className="qd-tool small" title="Refazer (Ctrl+Y)" onClick={redo}>
-          ↷
+          <Ic n="redo" />
         </button>
         <span className="qd-sep" />
         <button type="button" className="qd-tool small" title="Diminuir (-)" onClick={() => zoomCenter(1 / 1.2)}>
-          −
+          <Ic n="minus" />
         </button>
         <button type="button" className="qd-zoom" title="Ver tudo (0)" onClick={fitAll}>
           {Math.round(view.z * 100)}%

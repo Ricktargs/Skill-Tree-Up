@@ -2,13 +2,13 @@
 // 🧠 CHEFE CÉREBRO
 // • ChefeSprite: o Orbe com mãos (desenhado aqui, na cor do tema)
 // • ChefeOverlay: aparece no canto da tela para supervisionar a rotina
-//   e perguntar se as atividades foram feitas (Sim / Não)
+//   e perguntar se você concluiu alguma atividade (Sim → quais)
 // • ChefeStats: as estatísticas de tudo o que foi respondido
 // =========================================================
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { tx } from '../i18n/index.jsx';
-import { answerChefe, chefeDismiss, useChefeQueue } from './rotinasEngine.js';
+import { answerChefe, chefeDismiss, pendingItems, useChefeQueue } from './rotinasEngine.js';
 import { dayOn, delayLoggedToday, delayNow, runOf, waitingCheckIn, getRotinas, localDay, resumeRun, startNow, statusOf, uniqueDelays, useRotinas } from './rotinasStore.js';
 import { addDaysKey, dayWork } from './rotinasStats.js';
 import { readSources } from './rotinasItems.js';
@@ -141,9 +141,13 @@ export function ChefeOverlay({ pid, playSound }) {
   const msg = queue[0] || null;
   const asks = queue.filter((q) => q.kind === 'ask').length;
   const [leaving, setLeaving] = useState(false);
+  const [list, setList] = useState(null); // respondeu Sim: as atividades de hoje que faltam
+  const [picked, setPicked] = useState(() => new Set());
   useEffect(() => {
     if (!msg) return undefined;
     setLeaving(false);
+    setList(null);
+    setPicked(new Set());
     if (playSound) playSound('tick');
     // ele só sai quando você responde (nada de sumir sozinho)
     return undefined;
@@ -156,6 +160,7 @@ export function ChefeOverlay({ pid, playSound }) {
     setTimeout(() => chefeDismiss(msg.id), 200);
   };
   const click = () => playSound && playSound('click');
+  const picking = msg.kind === 'ask' && list;
   return createPortal(
     <div className={`chefe-pop ${leaving ? 'is-leaving' : ''} is-${msg.kind}`} role="dialog" aria-label={tx('Chefe Cérebro')} data-no-wm="">
       <ChefeSprite size={92} mood={moodOf(msg)} className="chefe-pop-sprite" />
@@ -168,7 +173,7 @@ export function ChefeOverlay({ pid, playSound }) {
             </small>
           )}
         </div>
-        <p>{msg.closing ? closingText(r, pid) : msg.text}</p>
+        <p>{msg.closing ? closingText(r, pid) : picking ? tx('Quais você concluiu?') : msg.text}</p>
         {msg.kind === 'say' && (
           <div className="chefe-actions">
             <button type="button" className="chefe-yes" onClick={() => (click(), close())}>
@@ -176,14 +181,63 @@ export function ChefeOverlay({ pid, playSound }) {
             </button>
           </div>
         )}
-        {msg.kind === 'ask' && (
+        {picking && (
+          <>
+            <div className="chefe-picks">
+              {list.map(({ item, label, icon }) => {
+                const on = picked.has(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    className={on ? 'on' : ''}
+                    onClick={() => {
+                      click();
+                      setPicked((old) => {
+                        const next = new Set(old);
+                        if (on) next.delete(item.id);
+                        else next.add(item.id);
+                        return next;
+                      });
+                    }}
+                  >
+                    <i>{on && <RtIcon name="check" size={12} />}</i>
+                    <span>{icon ? <Emo value={icon} /> : <RtIcon name={item.type} size={14} />}</span>
+                    <em>{label}</em>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="chefe-actions">
+              <button
+                type="button"
+                className="chefe-yes"
+                disabled={!picked.size}
+                onClick={() => {
+                  if (playSound) playSound('success');
+                  answerChefe(msg, list.filter((x) => picked.has(x.item.id)), pid);
+                }}
+              >
+                <RtIcon name="check" /> {picked.size > 1 ? tx('Concluí {n}', { n: picked.size }) : tx('Concluí')}
+              </button>
+              <button type="button" className="chefe-later" onClick={() => (click(), setList(null), setPicked(new Set()))}>
+                {tx('Voltar')}
+              </button>
+            </div>
+          </>
+        )}
+        {msg.kind === 'ask' && !picking && (
           <div className="chefe-actions">
             <button
               type="button"
               className="chefe-yes"
               onClick={() => {
-                if (playSound) playSound('success');
-                answerChefe(msg, true, pid);
+                click();
+                const todo = r ? pendingItems(r, pid, { all: true }) : [];
+                if (todo.length) setList(todo);
+                else close(); // já estava tudo marcado
               }}
             >
               <RtIcon name="check" /> {tx('Sim')}
@@ -193,7 +247,7 @@ export function ChefeOverlay({ pid, playSound }) {
               className="chefe-no"
               onClick={() => {
                 click();
-                answerChefe(msg, false, pid);
+                close();
               }}
             >
               <RtIcon name="x" /> {tx('Não')}

@@ -393,7 +393,7 @@ html .notes-dock .top-icon-button.is-on {
   right: 0;
   width: 18px;
   height: 18px;
-  z-index: 20;
+  z-index: 400; /* acima da página aberta dentro da nota (70+), que cobria os cantos */
   opacity: 0.55;
   --fw-line: color-mix(in srgb, currentColor 40%, transparent);
 }
