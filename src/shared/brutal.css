@@ -101,7 +101,7 @@ html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool
 html[data-ui-brutal='true'] :is(#root, body):not(#__b) .mode-switcher .mode-tool svg { width: 16px; height: 16px; }
 
 /* ---------- janelas: contorno grosso e sombra dura ---------- */
-html[data-ui-brutal='true'] :is(#root, body):not(#__b) :is(.modal-content, .modal-window, .nt-window, .np-panel, .kb-root, .pl-root, .og-root, .vg-win, .pg-win, .nw-win, .floating-window, .ui-dialog, .tb-pop, .dic-window, .emoji-table-pop, .pw-shop-box, .es-window, .pw-modal, .xpp-window, .search-window, .pf-window, .note-window, .lv-window, .lg-window, .kbt-win, .iv-win, .is-window, .dp-window, .ch-window, .cert-window) {
+html[data-ui-brutal='true'] :is(#root, body):not(#__b) :is(.modal-content, .modal-window, .nt-window, .np-panel, .kb-root, .pl-root, .og-root, .vg-win, .pg-win, .nw-win, .floating-window, .ui-dialog, .tb-pop, .dic-window, .emoji-table-pop, .es-window, .pw-modal, .xpp-window, .search-window, .pf-window, .note-window, .lv-window, .lg-window, .kbt-win, .iv-win, .is-window, .dp-window, .ch-window, .cert-window) {
   border: 2px solid var(--br-ink) !important;
   box-shadow: var(--br-shadow-lg) !important;
   border-radius: 12px !important;

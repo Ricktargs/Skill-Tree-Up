@@ -81,7 +81,8 @@ export async function blobToCanvas(blob, w, h) {
   if (!blob) return c;
   try {
     const bmp = await createImageBitmap(blob);
-    c.getContext("2d").drawImage(bmp, 0, 0);
+    // edição guardada antes de o desenho crescer para cima: alinha pelo pé
+    c.getContext("2d").drawImage(bmp, 0, Math.max(0, h - bmp.height));
   } catch {
     /* imagem estragada: fica vazia */
   }

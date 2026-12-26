@@ -1587,3 +1587,61 @@ html[data-ui-dark='false'] .og-btn.og-folga-btn.on { color: #1864ab !important; 
 .og-block.og-routine { cursor: pointer; border-style: dashed; background: color-mix(in srgb, var(--c) 14%, transparent); }
 .og-block.og-routine:hover { background: color-mix(in srgb, var(--c) 24%, transparent); }
 .og-chip.og-chip-routine { border-left-style: dashed; }
+
+/* Pastas de hábitos */
+.og-hfolders { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
+.og-hfolders button { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; height: 28px; padding: 0 11px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+.og-hfolders button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-hfolders button:hover { background: var(--og-soft); }
+.og-hfolders button small { opacity: 0.7; font-size: 11px; }
+.og-hfolders button.on { border-color: var(--og-a); background: color-mix(in srgb, var(--og-a) 18%, transparent); color: var(--text); }
+.og-hfolders button.is-tool { border-style: dashed; }
+.og-hf-form { display: flex; flex-direction: column; gap: 9px; margin: 0 0 10px; padding: 11px 12px; border: 1px solid var(--line-strong); border-radius: 11px; }
+.og-hf-empty { margin: 4px 0 10px; }
+.og-hf-pick { flex-wrap: wrap; }
+
+/* Férias (FE) e Justificativa (J) dos hábitos: a cor muda, o resto é da folga */
+.og-folga-badge.is-fe { width: auto; padding: 0 4px; border-radius: 99px; border-color: #fbbf24; background: color-mix(in srgb, #fbbf24 18%, transparent); color: #fbbf24; }
+.og-folga-badge.is-j { border-color: #a78bfa; background: color-mix(in srgb, #a78bfa 18%, transparent); color: #a78bfa; }
+.og-btn.og-folga-btn.is-fe.on { border-color: #fbbf24 !important; color: #fbbf24 !important; background: color-mix(in srgb, #fbbf24 16%, transparent) !important; }
+.og-btn.og-folga-btn.is-j.on { border-color: #a78bfa !important; color: #a78bfa !important; background: color-mix(in srgb, #a78bfa 18%, transparent) !important; }
+.og-hdot.folga.is-fe { border-color: #fbbf24; }
+.og-hdot.folga.is-fe:not(.on):not(.part) { background: color-mix(in srgb, #fbbf24 16%, transparent); }
+.og-hdot.folga.is-fe .og-folga-f { font-size: 11px; }
+.og-hdot.folga.is-fe:not(.on) .og-folga-f { color: #fbbf24; }
+.og-hdot.folga.is-j { border-color: #a78bfa; }
+.og-hdot.folga.is-j:not(.on):not(.part) { background: color-mix(in srgb, #a78bfa 18%, transparent); }
+.og-hdot.folga.is-j:not(.on) .og-folga-f { color: #a78bfa; }
+.og-habits.month .og-hdot.is-fe .og-folga-f, .og-hlegend .og-hdot.is-fe .og-folga-f { font-size: 8px; }
+html[data-ui-dark='false'] .og-folga-badge.is-fe, html[data-ui-dark='false'] .og-hdot.folga.is-fe:not(.on) .og-folga-f { color: #92600a; }
+html[data-ui-dark='false'] .og-folga-badge.is-j, html[data-ui-dark='false'] .og-hdot.folga.is-j:not(.on) .og-folga-f { color: #6d3fd1; }
+html[data-ui-dark='false'] .og-btn.og-folga-btn.is-fe.on { color: #92600a !important; }
+html[data-ui-dark='false'] .og-btn.og-folga-btn.is-j.on { color: #6d3fd1 !important; }
+.og-off-pick.is-fe { --aw: #fbbf24; border-color: #fbbf24; background: color-mix(in srgb, #fbbf24 6%, transparent); }
+.og-off-pick.is-j { --aw: #a78bfa; border-color: #a78bfa; background: color-mix(in srgb, #a78bfa 7%, transparent); }
+.og-off-pick.is-j .og-off-days button.on { border-color: #a78bfa; background: color-mix(in srgb, #a78bfa 26%, transparent); }
+.og-away-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.og-away-row label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
+.og-away-row input, .og-away-other input { height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 12.5px; }
+.dark-mode .og-away-row input, .dark-mode .og-away-other input { color-scheme: dark; }
+.og-away-row input[type='number'] { width: 84px; }
+.og-away-other { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.og-off-pick.is-fe { flex-flow: row wrap; gap: 12px 18px; }
+.og-away-cal { flex: 0 1 300px; min-width: 240px; }
+.og-away-side { flex: 1 1 260px; display: flex; flex-direction: column; gap: 10px; }
+.og-away-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+.og-away-head button { display: grid; place-items: center; width: 28px; height: 26px; border: none; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.og-away-head button:hover { background: var(--og-soft); }
+.og-away-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.og-away-grid small { text-align: center; font-size: 10.5px; font-weight: 700; }
+.og-away-grid button { height: 28px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: var(--og-soft); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer; }
+.og-away-grid button:hover { border-color: var(--aw); }
+.og-away-grid button.on { border-color: var(--aw); background: color-mix(in srgb, var(--aw) 30%, transparent); }
+.og-away-grid button.today { outline: 2px solid currentColor; outline-offset: -1px; }
+.og-away-why, .og-away-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.og-away-why button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--aw) 55%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--aw) 13%, transparent); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer; }
+.og-away-why button:hover:not(:disabled) { background: color-mix(in srgb, var(--aw) 30%, transparent); }
+.og-away-why button:disabled { opacity: 0.45; cursor: default; }
+.og-away-list > span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 5px 3px 7px; border: 1px solid color-mix(in srgb, var(--aw) 45%, transparent); border-radius: 99px; font-size: 12px; font-weight: 700; }
+.og-away-list button { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%; background: none; color: inherit; opacity: 0.7; cursor: pointer; }
+.og-away-list button:hover { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { payPairs, rateOf, streakOf, triggerMatches } from './habits.js';
+import { awayDays, habitsMissedDays, offKind, dropFolder, folderOf, inFolder, payPairs, rateOf, saveFolder, streakOf, triggerMatches } from './habits.js';
 
 const all = [0, 1, 2, 3, 4, 5, 6];
 
@@ -63,5 +63,35 @@ describe('hábitos: 💎 de 2 em 2', () => {
   });
   it('o que já estava esperando forma par primeiro', () => {
     expect(payPairs([mk('novo1', 1), mk('novo2', 1), mk('velho', 9)], T, [], ['velho']).paid).toEqual(['velho', 'novo1']);
+  });
+});
+
+describe('hábitos: pastas', () => {
+  const data = { habitFolders: [], habits: [{ id: 'a' }, { id: 'a1', parentId: 'a' }, { id: 'b' }, { id: 'c' }] };
+  const ids = (l) => l.map((h) => h.id);
+  it('a pasta filtra os hábitos e leva os sub-hábitos junto', () => {
+    const d = saveFolder(data, { id: 'f', name: ' Manhã ', emoji: '', picks: ['a', 'c'] });
+    expect(folderOf(d.habitFolders, 'f').name).toBe('Manhã');
+    expect(ids(inFolder(d.habits, folderOf(d.habitFolders, 'f')))).toEqual(['a', 'a1', 'c']);
+    const e = saveFolder(d, { id: 'f', name: 'Noite', emoji: '', picks: ['b'] });
+    expect([e.habitFolders.length, ids(inFolder(e.habits, e.habitFolders[0]))]).toEqual([1, ['b']]);
+  });
+  it('apagar a pasta não apaga hábitos, e sem pasta mostra todos', () => {
+    const d = dropFolder(saveFolder(data, { id: 'f', name: 'X', emoji: '', picks: ['a'] }), 'f');
+    expect([d.habitFolders, d.habits.length, folderOf(d.habitFolders, 'f')]).toEqual([[], 4, null]);
+    expect(inFolder(d.habits, null)).toBe(d.habits);
+  });
+});
+
+describe('hábitos: férias e justificativa', () => {
+  const h = { id: 'a', mode: 'days', days: all, created: '2026-12-01', log: { '2026-12-05': true }, off: { '2026-12-06': 'fe', '2026-12-07': 'fisica', '2026-12-08': true } };
+  it('seguram a sequência e saem da porcentagem', () => {
+    expect(streakOf(h, '2026-12-09').n).toBe(1);
+    expect(rateOf({ ...h, created: '2026-12-05' }, '2026-12-09')).toBe(100);
+    expect(['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'].map((dk) => offKind(h, dk))).toEqual([null, 'fe', 'j', 'f']);
+    expect(awayDays([h], 'j')).toEqual([['2026-12-07', 'fisica']]);
+  });
+  it('lista só os dias sem fazer e sem proteção', () => {
+    expect(habitsMissedDays([h], '2026-12-09').map((x) => x.dk)).toEqual(['2026-12-09', '2026-12-04', '2026-12-03', '2026-12-02', '2026-12-01']);
   });
 });

@@ -45,6 +45,9 @@ const TABS = [
   ['cash', '🏪', 'Loja e caixa'],
   ['sheets', '📊', 'Planilhas']
 ];
+// no PC só Semana e Mês andam juntas; as outras abrem separadas, cada
+// uma com o seu botão na tela inicial. No celular e no tablet ficam todas juntas.
+const CAL_TABS = TABS.filter(([k]) => k === 'week' || k === 'month');
 const readTab = () => {
   try {
     const v = localStorage.getItem('og-tab');
@@ -70,12 +73,23 @@ export default function Organizador() {
   const [data, update] = useOrganizer(pid);
   const tasks = useTaskLists(pid);
   const [tab, setTabRaw] = useState(readTab);
+  const isCal = tab === 'week' || tab === 'month';
+  const tabs = isMobile ? TABS : isCal ? CAL_TABS : [];
+  const winName = isMobile || isCal ? 'Organizador' : TABS.find((t) => t[0] === tab)[2];
   // botão H (Hábitos) com o Organizador já aberto: troca de aba
   useEffect(() => {
     const on = (e) => e.detail && e.detail.tab && setTabRaw(e.detail.tab);
     window.addEventListener('og-set-tab', on);
     return () => window.removeEventListener('og-set-tab', on);
   }, []);
+  useEffect(() => {
+    if (!isCal) return;
+    try {
+      localStorage.setItem('og-cal-tab', tab); // a tecla O volta para a última das duas
+    } catch {
+      /* só não lembra */
+    }
+  }, [isCal, tab]);
   const setTab = (t) => {
     sfx.play('tick');
     setTabRaw(t);
@@ -232,7 +246,7 @@ export default function Organizador() {
     if (e.key === 'ArrowLeft') step(-1);
     else if (e.key === 'ArrowRight') step(1);
     else if (k === 'h') goToday();
-    else if (/^[1-6]$/.test(k)) setTab(TABS[Number(k) - 1][0]);
+    else if (/^[1-6]$/.test(k) && tabs[Number(k) - 1]) setTab(tabs[Number(k) - 1][0]);
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -269,7 +283,7 @@ export default function Organizador() {
       ref={panelRef}
       className={`arvore-root og-root og-mode-${isMobile ? 'phone' : view} ${winStyle ? 'og-floating' : ''} ${dark ? 'dark-mode' : ''}`}
       style={winStyle}
-      aria-label="Organizador"
+      aria-label={winName}
       onContextMenu={(e) => e.target.closest('input, textarea') || e.preventDefault()}
     >
       <header
@@ -281,14 +295,14 @@ export default function Organizador() {
         }}
       >
         <span className="og-logo"><ToolIcon id="O" size={16} /></span>
-        <h1>Organizador</h1>
-        <nav className="og-tabs" role="tablist">
-          {TABS.map(([k, ico, name]) => (
+        <h1>{winName}</h1>
+        {tabs.length > 0 && <nav className="og-tabs" role="tablist">
+          {tabs.map(([k, ico, name]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={`${tab === k ? 'on' : ''} ${k === 'money' ? 'og-tab-split' : ''}`} onClick={() => setTab(k)} title={name}>
               <span aria-hidden="true">{ico}</span> <span className="og-tab-name">{name}</span>
             </button>
           ))}
-        </nav>
+        </nav>}
         <span className="og-gap" />
         {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" dockKind="organizador" />}
         <button type="button" className="nr-window-close" onClick={close} title="Fechar (Esc)" aria-label="Fechar">

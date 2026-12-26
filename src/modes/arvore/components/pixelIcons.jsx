@@ -1,89 +1,75 @@
 // =========================================================
-// Ícones em pixel art para os itens que eram só emoji
-// (colheitas, peixes, minérios, madeira, maçã, orbe e ferramentas).
+// Ícones em pixel art dos itens (desenhos em itemArt.js; peixes = os do lago).
 // Uma imagem em public/skins/itens continua tendo prioridade.
-// Cada letra é uma cor (12 × 12 quadradinhos).
 // =========================================================
 import React from 'react';
+import { doubled } from './bigPixels.js';
+import { paintItem } from './itemArt.js';
+import { fishSprite } from './lake.js';
+import { FISH_KIND } from './fishKinds.js';
 
-const S = (rows, pal) => ({ rows, pal });
-const FISH_ROWS = ['............', '............', '....FFFF....', '..FFFFFFF.T.', '.FeFFsFFFTT.', 'FFFFFsFFFTT.', '.FFFFsFFFTT.', '..FFdFFFF.T.', '....FFFF....', '............'];
-const ORE_ROWS = ['............', '............', '....GGGG....', '..GGgGGGG...', '.GGgGCGGGG..', '.GGGCcCGGGd.', '.GGGGCGGGGd.', '.GgGGGGGCGd.', '..GGGGGGGd..', '...ddddd....'];
-const ore = (C, c) => S(ORE_ROWS, { G: '#6b7280', g: '#9ca3af', d: '#4b5563', C, c });
-const fish = (F, s, d, T) => S(FISH_ROWS, { F, s, d, T, e: '#111827' });
+const EDGE = '#24160d';
+// o mesmo peixe que nada no lago, centralizado no quadrado
+function fishCells(kind) {
+  const c = fishSprite(kind, false, 0);
+  const { data, width: w, height: h } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+  let cells = [];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3] > 40) cells.push([x, y, `rgb(${data[i]}, ${data[i + 1]}, ${data[i + 2]})`]);
+    }
+  const xs = cells.map((q) => q[0]);
+  const ys = cells.map((q) => q[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const size = Math.max(24, x1 - x0 + 1, y1 - y0 + 1);
+  const ox = Math.floor((size - (x1 - x0 + 1)) / 2) - x0;
+  const oy = Math.floor((size - (y1 - y0 + 1)) / 2) - y0;
+  return { size, cells: cells.map(([x, y, col]) => [x + ox, y + oy, col]) };
+}
 
-export const PIXEL_ICONS = {
-  'crop:cenoura': S(
-    ['........GG..', '.......GgG..', '......GGg...', '.....OOO....', '....OoOO....', '...OOoO.....', '...OOOO.....', '..OoOO......', '..OOO.......', '.OOO........', '.OO.........', 'O...........'],
-    { O: '#ea580c', o: '#fb923c', G: '#16a34a', g: '#4ade80' }
-  ),
-  'crop:batata': S(
-    ['............', '............', '....PPPP....', '..PPpPPPPP..', '.PPpPPPPPdP.', '.PPPPPdPPPP.', '.PPPPPPPPdP.', '..PPdPPPPP..', '...PPPPPP...', '............'],
-    { P: '#b45309', p: '#f59e0b', d: '#7c2d12' }
-  ),
-  'crop:trigo': S(
-    ['......Y.....', '.....YyY....', '......Y.....', '.....YyY....', '......Y.....', '.....YyY....', '......Y.....', '.....YyY....', '......G.....', '......G.....', '......G.....', '......G.....'],
-    { Y: '#ca8a04', y: '#facc15', G: '#a16207' }
-  ),
-  'crop:arroz': S(
-    ['............', '............', '...WWWWWW...', '..WWwWWwWW..', '.WWWWWWWWWW.', '.BBBBBBBBBB.', '.BbBBBBBBBB.', '..BBBBBBBB..', '...BBBBBB...', '....DDDD....'],
-    { W: '#ffffff', w: '#d1d5db', B: '#2563eb', b: '#60a5fa', D: '#1e3a8a' }
-  ),
-  'crop:tomate': S(
-    ['.....GG.....', '....GgGG....', '..RRRGRRR...', '.RRwRRRRRR..', '.RwRRRRRRR..', '.RRRRRRRRR..', '.RRRRRRRRd..', '..RRRRRRd...', '...RRRRR....'],
-    { R: '#dc2626', w: '#fca5a5', d: '#991b1b', G: '#15803d', g: '#4ade80' }
-  ),
-  'food:maca': S(
-    ['.....B......', '.....BGG....', '..RRR.RRR...', '.RRwRRRRRR..', '.RwRRRRRRR..', '.RRRRRRRRR..', '.RRRRRRRRd..', '..RRRRRRd...', '...RR.RR....'],
-    { R: '#e11d48', w: '#fda4af', d: '#9f1239', B: '#713f12', G: '#16a34a' }
-  ),
-  'fish:lambari': fish('#9ca3af', '#cbd5e1', '#6b7280', '#6b7280'),
-  'fish:tilapia': fish('#64748b', '#94a3b8', '#475569', '#475569'),
-  'fish:carpa': fish('#f59e0b', '#fde68a', '#b45309', '#ea580c'),
-  'fish:truta': fish('#60a5fa', '#f472b6', '#2563eb', '#3b82f6'),
-  'fish:lua': fish('#fbbf24', '#fff7ae', '#d97706', '#f97316'),
-  'ore:pedra': ore('#9ca3af', '#d1d5db'),
-  'ore:carvao': ore('#111827', '#374151'),
-  'ore:ferro': ore('#e2e8f0', '#ffffff'),
-  'ore:cobre': ore('#ea580c', '#fdba74'),
-  'ore:ouro': ore('#facc15', '#fef08a'),
-  'ore:ametista': ore('#a855f7', '#e9d5ff'),
-  'wood:madeira': S(
-    ['............', '............', '............', '.BBBBBBBBRR.', 'BbBBBBBBRrrR', 'BBBBbBBBRrRR', 'BBBBBBBBRrrR', '.BBBBBBBBRR.'],
-    { B: '#78350f', b: '#92400e', R: '#d6a35c', r: '#a16207' }
-  ),
-  'orb:casa': S(
-    ['....pppp....', '..pPPPPPPp..', '.pPWPPPPPPp.', '.PWPPPPPPPP.', '.PPPPPPPPPP.', '.pPPPPPPPPp.', '..pPPPPPPp..', '...pppppp...', '....GGGG....', '...GGGGGG...'],
-    { P: '#a855f7', p: '#7e22ce', W: '#f5d0fe', G: '#a16207' }
-  ),
-  pick: S(
-    ['..DDDDDDDD..', '.DSssssssSD.', 'DSsDDKKDDsSD', 'DSD.DWWD.DSD', 'DD..DWWD..DD', 'D...DWWD...D', '....DWWD....', '....DwWD....', '....DWWD....', '....DWwD....', '....DWWD....', '....DDDD....'],
-    { D: '#1f130a', S: '#9ca3af', s: '#e5e7eb', K: '#475569', W: '#a0703d', w: '#6b4423' }
-  ),
-  axe: S(
-    ['......SSS...', '.....SssSS..', '....WSsssS..', '...WWSSssS..', '...W..SSS...', '..WW........', '..W.........', '.WW.........', '.W..........', 'WW..........'],
-    { S: '#9ca3af', s: '#e5e7eb', W: '#92400e' }
-  ),
-  rod: S(
-    ['..........L.', '.........L.L', '........L..L', '.......W...L', '......W....L', '.....W.....L', '....W......H', '...W........', '..WW........', '.WW.........'],
-    { W: '#92400e', L: '#e5e7eb', H: '#9ca3af' }
-  ),
-  ring: S(
-    ['....BBB.....', '...BbBB.....', '....BB......', '..GGGGGG....', '.GG....GG...', '.G......G...', '.G......G...', '.GG....GG...', '..GGGGGG....'],
-    { B: '#a855f7', b: '#f5d0fe', G: '#facc15' }
-  )
-};
+// desenho pronto para usar: { size, cells: [x, y, cor] }. A gigante é a colheita dobrada, com contorno
+const grids = new Map();
+export function iconGrid(id) {
+  if (grids.has(id)) return grids.get(id);
+  const [kind, name] = String(id).split(':');
+  let out = null;
+  if (kind === 'fish' && FISH_KIND[name]) out = fishCells(FISH_KIND[name]);
+  else {
+    const it = paintItem(kind === 'big' ? `crop:${name}` : id);
+    if (it) {
+      const { n, get } = it;
+      const rows = kind === 'big' ? doubled(n, n, get, EDGE) : Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => get(x, y)));
+      out = { size: rows.length, cells: rows.flatMap((row, y) => row.map((col, x) => col && [x, y, col]).filter(Boolean)) };
+    }
+  }
+  grids.set(id, out);
+  return out;
+}
+/** Pinta o item num canvas, com cada quadradinho valendo `k` pixels. */
+export function drawItem(g, id, k = 1) {
+  iconGrid(id).cells.forEach(([x, y, col]) => {
+    g.fillStyle = col;
+    g.fillRect(x * k, y * k, k, k);
+  });
+}
+const urls = new Map();
+export function iconUrl(id) {
+  if (!urls.has(id)) {
+    const ic = iconGrid(id);
+    const c = document.createElement('canvas');
+    // ampliado sem borrar, para ficar nítido em qualquer tamanho de quadradinho
+    const k = ic.size > 40 ? 2 : 4;
+    c.width = c.height = ic.size * k;
+    drawItem(c.getContext('2d'), id, k);
+    urls.set(id, c.toDataURL('image/png'));
+  }
+  return urls.get(id);
+}
 
 /** Ícone em pixel do item (ou null se não tiver desenho). */
 export function PixelIcon({ id, className = '' }) {
-  const ic = PIXEL_ICONS[id];
-  if (!ic) return null;
-  const h = ic.rows.length;
-  const pad = Math.floor((12 - h) / 2);
-  return (
-    <svg className={`pw-px-icon ${className}`} viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
-      {ic.rows.flatMap((row, y) => [...row].map((ch, x) => (ic.pal[ch] ? <rect key={`${x}-${y}`} x={x} y={y + pad} width="1.02" height="1.02" fill={ic.pal[ch]} /> : null)))}
-    </svg>
-  );
+  if (!iconGrid(id)) return null;
+  return <img className={`pw-px-icon ${String(id).startsWith('big:') ? 'big' : ''} ${className}`} src={iconUrl(id)} alt="" aria-hidden="true" draggable={false} />;
 }
-export const hasPixelIcon = (id) => Boolean(PIXEL_ICONS[id]);
+export const hasPixelIcon = (id) => Boolean(iconGrid(id));

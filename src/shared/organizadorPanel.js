@@ -2,6 +2,7 @@
 // ORGANIZADOR (P) — aberto ou fechado, em qualquer modo
 // =========================================================
 import { useSyncExternalStore } from 'react';
+import { MOBILE_MQ } from './useFloatingWindow.js';
 import { DOCK_KIND, focusDock, isDocked, sendToDock, setDockHandler } from './dockWindows.js';
 // 🪟 Organizador solto no desktop (só na janela principal)
 const docked = () => !DOCK_KIND && isDocked('organizador');
@@ -21,7 +22,21 @@ export const setOrganizadorOpen = (value) => {
   open = next;
   emit();
 };
-export const toggleOrganizador = () => setOrganizadorOpen((v) => !v);
+// tecla O: o Organizador é a Semana e o Mês (Hábitos, Dinheiro… abrem pelos botões deles).
+// No celular e no tablet as abas ficam juntas: abre onde parou.
+export const toggleOrganizador = () => {
+  if (docked() || window.matchMedia(MOBILE_MQ).matches) return setOrganizadorOpen((v) => !v);
+  let cur = 'week';
+  let cal = 'week';
+  try {
+    cur = localStorage.getItem('og-tab') || 'week';
+    cal = localStorage.getItem('og-cal-tab') === 'month' ? 'month' : 'week';
+  } catch {
+    /* sem armazenamento */
+  }
+  if (cur === 'week' || cur === 'month') return setOrganizadorOpen((v) => !v);
+  return openOrganizadorAt(cal);
+};
 export const isOrganizadorOpen = () => open;
 const subscribe = (l) => {
   listeners.add(l);

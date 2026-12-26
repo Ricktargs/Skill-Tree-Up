@@ -35,6 +35,10 @@ const IGNORED = [
   /^orbe-rotinas-dia/,
   /^orbe-chefe-rt/,
   /^orbe-rt-floats/,
+  // Drops Idiomas: cada resposta grava a memória da palavra (não é uma edição)
+  /^orbe-jogo-drops/,
+  // Sudoku tem o próprio desfazer
+  /^orbe-jogo-sudoku/,
   // nuvem: horários e controle internos da sincronização (gravados ~1 s depois de
   // cada mudança; antes viravam uma "ação" própria e o Ctrl+Z parecia não fazer nada)
   /^orbe-sync/,

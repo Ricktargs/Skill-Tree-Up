@@ -74,6 +74,7 @@ export function normalize(raw) {
     blocks: arr(r.blocks),
     events: arr(r.events),
     habits: withFixedHabits(r.habits),
+    habitFolders: arr(r.habitFolders), // pastas (filtro): { id, name, emoji }; o hábito guarda em h.folders
     missionHabits: r.missionHabits && typeof r.missionHabits === 'object' ? r.missionHabits : {},
     goals: r.goals && typeof r.goals === 'object' ? r.goals : {},
     templates: arr(r.templates),

@@ -41,7 +41,8 @@ cenario/                (PNG do mesmo tamanho do original)
   ilha-mundo   ilha-fundo-perto   ilha-fundo-longe
   praia-mundo  praia-fundo-longe
   casa          dentro da árvore
-  vila          a vila medieval
+  vila          a vila na árvore gigante, com casas e plataformas (1520 × 1312)
+  torre-do-mago dentro da torre do Mestre Nilson
   loja          dentro da lojinha
   loja-balcao   o balcão (fica na frente do vendedor)
   ferraria      dentro da ferraria do José
@@ -52,12 +53,24 @@ cenario/                (PNG do mesmo tamanho do original)
   horta         a horta vista de cima (canteiros, poço, cerca)
   mina          dentro da mina (vista de cima)
   madeireira    dentro da madeireira (vista de cima)
+  - Esses três crescem com o nível: a imagem com o nome simples é
+    o nível 1; os outros são  horta-nivel-2  horta-nivel-3
+    (o mesmo para mina e madeireira), também com a estação no fim.
+  mata          a floresta em volta da horta e da madeireira
+                (repete para os lados: as bordas têm de emendar)
+  placa-nivel   a placa do nível (32 x 32; os três quadradinhos
+                do nível são desenhados por cima)
   - "mundo" = chão, árvore-casa, lago, canteiro, cerca...
   - "fundo-perto" / "fundo-longe" = floresta, ilhas e mar
     lá atrás (andam mais devagar que o mundo).
   - O topo da imagem fica acima da tela (é onde está a copa).
-  - Com a skin, a estação (neve, folhas...) não muda mais
-    aquela imagem.
+  relogio-pendulo   o pêndulo (gira pelo meio da borda de cima)
+  janela-dia  janela-noite   a janela redonda do quarto
+  - ESTAÇÕES: a imagem sem estação no nome vale o ano todo.
+    Para mudar só uma estação, ponha o nome dela no fim:
+    -primavera  -verao  -outono  -inverno
+    ex.: cenario/campo-mundo-inverno.png
+    (em "_originais", a imagem sem estação é a do verão)
   - Onde o personagem pisa NÃO vem da imagem: isso se edita
     no app, em Cenário (L) > Modo desenvolvedor > Blocos.
 
@@ -65,22 +78,36 @@ plantas/                (PNG 32 x 32 = um quadradinho da horta)
   cenoura  batata  trigo  arroz  tomate
   cada uma em 4 fases:  -0-semente  -1-broto  -2-crescendo  -3-pronta
   ex.: plantas/tomate-3-pronta.png
+  (valem dentro da horta e na horta vista de fora)
+  plantas GIGANTES (64 x 64 = 4 quadradinhos), nas 4 fases:
+  ex.: plantas/gigante-tomate-3-pronta.png
+  terra-molhada    o escurinho por cima da terra regada
   árvores da madeireira (80 x 104), 6 tipos:
     carvalho  pinheiro  betula  cerejeira  macieira  ipe
   ex.: plantas/arvore-ipe-3.png  (toco, 0 muda, 1 broto,
-       2 jovem, 3 adulta)
+       2 jovem, 3 adulta); também aceitam a estação no fim
   - A planta "nasce" de baixo do quadradinho.
 
 animais/
   peixe-1 ... peixe-6   (olhando para a DIREITA; vira sozinho)
-  sapo  sapo-pulando
+  sapo  sapo-pulando  sapo-coaxando
   vitoria-regia  vitoria-regia-flor
   minerio-pedra  minerio-carvao  minerio-cobre  minerio-ferro
   minerio-ouro   minerio-ametista   (32 x 32, as pedras da mina)
+  cada uma tem 4 formatos: sem número, -2, -3 e -4 (minerio-ouro-2.png)
+
+ceu/
+  sol  lua  nuvem  nuvem-noite
+  planeta-anel  planeta-crateras   (ao olhar as estrelas)
+
+efeitos/
+  flecha (apontando para a DIREITA)  feitico  folha  chama
+  (os tiros das armas e o fogo das tochas da mina)
 
 itens/                  (inventário, lojinha e barra da horta)
   cenoura  batata  trigo  arroz  tomate     (a colheita)
   semente-cenoura ... semente-tomate        (os saquinhos)
+  gigante-cenoura ... gigante-tomate        (a colheita gigante)
   arma-mago  arma-arqueiro  arma-guerreiro  arma-elfa
   regador  vara-de-pesca  anel  picareta  machado
   (as sementes e a muda já vêm com skin nesta pasta: edite à vontade)
@@ -88,9 +115,23 @@ itens/                  (inventário, lojinha e barra da horta)
   peixe-lambari  peixe-tilapia  peixe-carpa  peixe-truta  peixe-lua
   orbe-casa (Casateleportador)  orbe-vento  orbe-brasa (ainda bloqueados)
   maca            a maçã (inventário e as da copa, 7 x 7)
+  mao-picareta  mao-machado  mao-vara-de-pesca
+                  a ferramenta grande que aparece na mão
+  boia            a boia da pesca (3 x 3)
+  moeda  ticket  diamante  saco-de-moedas   (as lojinhas)
+  vara-de-macas-cabo   o cabo da vara (em pé, 2 x 132)
   vara-de-macas   a cestinha na ponta da vara de colher (9 x 12)
-  - Os originais das verduras/armas são os emojis do sistema
-    num quadrado de 32 x 32: desenhe por cima à vontade.
+  - Os itens são desenhados em 24 x 24, com cada quadradinho
+    valendo 2 pixels (imagem de 48 x 48; as gigantes são maiores).
+  - A arma na mão do personagem usa a imagem da classe em
+    personagens/ (a do inventário fica em itens/arma-...).
+
+janelas/                (inventário, baú, lojinhas e placas)
+  moldura  tabuas  fundo  papel  espaco
+  botao-madeira  botao-verde  botao-ouro
+  - São peças pequenas, esticadas pelas bordas: mantenha o
+    tamanho e a grossura da borda do original.
+  - Com "-noite" no nome: a versão da noite (sem ela, vale a do dia).
 
 icones/                 (SVG ou PNG, quadrado)
   perfil  pomodoro  missoes  missoes-feitas  organizar  lua  sol
@@ -100,8 +141,8 @@ icones/                 (SVG ou PNG, quadrado)
     esquema: icones/<nome>.svg ou .png.
 
 O que continua sendo do código (anima a cada quadro): água e
-ondas, chuva/neve/folhas, luzes da noite, pêndulo do relógio,
-nuvens, estrelas e planetas do céu.
+ondas, chuva/neve/folhas caindo, luzes da noite, estrelinhas,
+brilhos e as cores do céu.
 
 -----------------------------------------------------------
  NOMES (nomes.json)

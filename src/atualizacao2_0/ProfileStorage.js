@@ -32,6 +32,7 @@ export const PER_PROFILE_KEYS = [
   'orbe-stickers-v2', // 🏷️ layouts de figurinhas
   'orbe-rotinas-v1', // ⏱️ rotinas (horários, itens ligados)
   'orbe-rotinas-dia-v1', // ⏱️ rotinas: estado de hoje (rodando, pausada…)
+  'orbe-drops-banco-v1', // Drops Idiomas: pastas e palavras criadas ou editadas
   'orbe-chefe-log-v1', // 🧠 Chefe Cérebro: respostas (estatísticas)
   // Árvore
   'eu-sou-arvore-tree',

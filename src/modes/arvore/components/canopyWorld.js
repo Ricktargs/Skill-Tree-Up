@@ -7,7 +7,9 @@
    cadentes e 2 planetas passando (um verde com anel e um azul
    cheio de buraquinhos).
 ========================================================= */
+import { softCanvas } from "./artCache.js";
 import { BOT, GROUND, PAD, PAL, TILE, VH, disc, px, rect, rng, shade } from "./pixelWorld.js";
+import { SPRITES, drawSprite } from "../../../shared/skins.js";
 
 export const CANOPY_W = 900;
 const VB = VH + BOT;
@@ -31,7 +33,7 @@ const mk = (w, h) => {
 
 export function buildCanopy(season) {
   const P = PAL[season];
-  const { c, g } = mk(CANOPY_W, PAD + VB);
+  const { c, g } = softCanvas(CANOPY_W, PAD + VB);
   g.translate(0, PAD);
   const r = rng(515);
   const lights = [];
@@ -187,7 +189,9 @@ function glow(g, x, y, r0, rgb, a) {
   }
   g.restore();
 }
-function ringPlanet(g, x, y, R) {
+// o tamanho do planeta muda com a tela: as imagens são do planeta com raio 24
+export const PLANET_R = 24;
+export function ringPlanet(g, x, y, R, halo = true) {
   const ringPts = (front) => {
     for (let a = 0; a < Math.PI * 2; a += 0.02) {
       const isFront = Math.sin(a) > 0;
@@ -200,7 +204,8 @@ function ringPlanet(g, x, y, R) {
       px(g, tx, ty + 1, "#a3e635");
     }
   };
-  glow(g, x, y, R, "120, 220, 120", 0.12);
+  if (halo) glow(g, x, y, R, "120, 220, 120", 0.12);
+  if (drawSprite(g, SPRITES.ringPlanet, x, y, { k: R / PLANET_R })) return;
   ringPts(false);
   disc(g, x, y, R, "#15803d");
   for (let k = -R; k <= R; k += 4) {
@@ -211,8 +216,9 @@ function ringPlanet(g, x, y, R) {
   px(g, x - R * 0.5, y - R * 0.55, "#bbf7d0");
   ringPts(true);
 }
-function craterPlanet(g, x, y, R) {
-  glow(g, x, y, R, "90, 150, 255", 0.14);
+export function craterPlanet(g, x, y, R, halo = true) {
+  if (halo) glow(g, x, y, R, "90, 150, 255", 0.14);
+  if (drawSprite(g, SPRITES.craterPlanet, x, y, { k: R / PLANET_R })) return;
   disc(g, x, y, R, "#2563eb");
   disc(g, x - R * 0.2, y - R * 0.2, R * 0.82, "#3b82f6");
   [[-0.4, -0.1, 0.22], [0.3, -0.4, 0.16], [0.25, 0.35, 0.24], [-0.2, 0.45, 0.12], [0.5, 0.05, 0.1]].forEach(([dx, dy, s]) => {

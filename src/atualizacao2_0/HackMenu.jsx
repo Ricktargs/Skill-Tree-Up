@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { tx } from '../i18n/index.jsx';
-import { loadGarden, saveGarden, setCoins } from '../modes/arvore/lib/garden.js';
+import { MAX_PLACE_LEVEL, loadGarden, placeLevel, saveGarden, setCoins, setPlaceLevel } from '../modes/arvore/lib/garden.js';
 
 // =========================================================
 // MENU HACK REDISENHADO — Painel avançado de desenvolvedor
 // =========================================================
+const PLACES = [['farm', 'Horta'], ['mine', 'Mina'], ['woods', 'Madeireira']];
+
 export function HackMenu({
   isOpen,
   onClose,
@@ -34,11 +36,18 @@ export function HackMenu({
   const [activeTab, setActiveTab] = useState('xp');
   const [coins, setCoinsState] = useState(() => loadGarden().coins);
   const [coinInput, setCoinInput] = useState('');
+  const levelsNow = () => Object.fromEntries(PLACES.map(([id]) => [id, placeLevel(loadGarden(), id)]));
+  const [levels, setLevels] = useState(levelsNow);
 
   // Sincroniza moedas do Santuário (só com a janela aberta)
   useEffect(() => {
     if (!isOpen) return undefined;
-    const id = setInterval(() => setCoinsState(loadGarden().coins), 1000);
+    const read = () => {
+      setCoinsState(loadGarden().coins);
+      setLevels(levelsNow());
+    };
+    read();
+    const id = setInterval(read, 1000);
     return () => clearInterval(id);
   }, [isOpen]);
 
@@ -52,10 +61,18 @@ export function HackMenu({
     window.dispatchEvent(new Event('orbe-garden-changed'));
   };
 
+  // tamanho da horta, da mina e da madeireira (vale na hora, sem gastar moedas)
+  const applyLevel = (place, level) => {
+    saveGarden(setPlaceLevel(loadGarden(), place, level));
+    setLevels(levelsNow());
+    window.dispatchEvent(new Event('orbe-garden-changed'));
+  };
+
   const tabs = [
     { id: 'xp', label: '⚡ XP', color: 'var(--theme-accent, #38bdf8)' },
     { id: 'diamonds', label: '💎 Diamantes', color: '#facc15' },
     { id: 'coins', label: '🪙 Moedas', color: '#f59e0b' },
+    { id: 'sanctuary', label: tx('Santuário'), color: '#22c55e' },
     { id: 'missions', label: '📜 Missões', color: '#f97316' },
     { id: 'danger', label: '⚠️ Perigoso', color: '#ef4444' }
   ];
@@ -330,6 +347,38 @@ export function HackMenu({
                     </button>
                   </div>
                 </div>
+              </div>
+            </section>
+          )}
+
+          {/* ABA SANTUÁRIO */}
+          {activeTab === 'sanctuary' && (
+            <section className="hack-section">
+              <div className="hack-stat-card">
+                <div className="hack-stat-header">
+                  <span className="hack-stat-label">{tx('Níveis do Santuário')}</span>
+                </div>
+                {PLACES.map(([id, name]) => (
+                  <div key={id} className="hack-quick-actions">
+                    <span className="hack-quick-label">{tx(name)}</span>
+                    <div className="hack-btn-group" role="group" aria-label={tx(name)}>
+                      {Array.from({ length: MAX_PLACE_LEVEL }, (_, i) => i + 1).map((lv) => (
+                        <button
+                          key={lv}
+                          type="button"
+                          aria-pressed={levels[id] === lv}
+                          className={`hack-btn ${levels[id] === lv ? 'hack-btn-primary' : 'hack-btn-secondary'}`}
+                          onClick={() => { click('train'); applyLevel(id, lv); }}
+                        >
+                          {tx('Nível')} {lv}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <p className="hack-desc">
+                  {tx('Ao diminuir a horta, o que está plantado fora fica guardado e volta quando ela crescer.')}
+                </p>
               </div>
             </section>
           )}

@@ -57,7 +57,14 @@ export const habitValue = val;
 export const habitDone = (h, dk) => (h.goal ? val(h, dk) >= h.goal : Boolean((h.log || {})[dk]));
 export const isFrozen = (h, dk) => Boolean((h.freeze || {})[dk]);
 // folga (F na bolinha): segura a sequência como o ❄️, mas sem limite e o dia ainda pode ser marcado
+// h.off[dia]: true = folga (F) · 'fe' = férias (FE) · id do motivo = justificativa (J)
 export const isDayOff = (h, dk) => Boolean((h.off || {})[dk]);
+export const offKind = (h, dk) => {
+  const v = (h.off || {})[dk];
+  return !v ? null : v === true ? 'f' : v === 'fe' ? 'fe' : 'j';
+};
+export const OFF_MARK = { f: 'F', fe: 'FE', j: 'J' };
+export const OFF_NAME = { f: 'folga', fe: 'férias', j: 'justificado' };
 /** O dia está protegido (❄️ ou folga): não fazer não quebra a sequência.
  *  Só isso: NÃO conta como feito (nem nas porcentagens, nem no bônus do dia). */
 export const isHeld = (h, dk) => isFrozen(h, dk) || isDayOff(h, dk);
@@ -346,6 +353,35 @@ export function groupedHabits(habits) {
   return top.flatMap((t) => [{ h: t, depth: 0 }, ...habits.filter((c) => c.parentId === t.id).map((c) => ({ h: c, depth: 1 }))]);
 }
 
+/** 📁 Só os hábitos da pasta (com os sub-hábitos deles). Sem pasta, ou pasta apagada: todos. */
+export const folderOf = (folders, id) => (id && (folders || []).find((f) => f.id === id)) || null;
+export function inFolder(habits, folder) {
+  if (!folder) return habits;
+  const top = new Set(habits.filter((h) => (h.folders || []).includes(folder.id)).map((h) => h.id));
+  return habits.filter((h) => top.has(h.parentId && habits.some((p) => p.id === h.parentId) ? h.parentId : h.id));
+}
+/** Grava a pasta (nova ou já existente) e quais hábitos principais ficam nela */
+export function saveFolder(data, { id, name, emoji, picks }) {
+  const folders = data.habitFolders || [];
+  const item = { id, name: name.trim().slice(0, 30), emoji: emoji || '' };
+  return {
+    ...data,
+    habitFolders: folders.some((f) => f.id === id) ? folders.map((f) => (f.id === id ? { ...f, ...item } : f)) : [...folders, item],
+    habits: data.habits.map((h) => {
+      const has = (h.folders || []).includes(id);
+      const want = !h.parentId && picks.includes(h.id);
+      if (has === want) return h;
+      return { ...h, folders: want ? [...(h.folders || []), id] : h.folders.filter((x) => x !== id) };
+    })
+  };
+}
+/** Apaga só a pasta: os hábitos continuam */
+export const dropFolder = (data, id) => ({
+  ...data,
+  habitFolders: (data.habitFolders || []).filter((f) => f.id !== id),
+  habits: data.habits.map((h) => ((h.folders || []).includes(id) ? { ...h, folders: h.folders.filter((x) => x !== id) } : h))
+});
+
 /** ❄️ Congela (ou descongela) um dia que não deu: não quebra a sequência. 2 por mês. */
 export function toggleFreeze(pid, id, dk) {
   let ok = true;
@@ -386,6 +422,43 @@ export function toggleDayOff(pid, dk) {
     };
   });
   return on;
+}
+
+/** Marca (ou tira, com null) os dias em todos os hábitos: true folga · 'fe' férias · motivo da justificativa */
+export function setAway(pid, dks, value) {
+  setOrganizerRaw(pid, (raw) => {
+    const data = normalize(raw);
+    return {
+      ...data,
+      habits: data.habits.map((h) => {
+        const off = { ...(h.off || {}) };
+        const freeze = { ...(h.freeze || {}) };
+        dks.forEach((dk) => {
+          if (value) {
+            off[dk] = value;
+            delete freeze[dk]; // o dia já está protegido: devolve o ❄️ do mês
+          } else delete off[dk];
+        });
+        return { ...h, off, freeze };
+      })
+    };
+  });
+}
+/** Dias marcados de um tipo ('f' | 'fe' | 'j'), em ordem: [[dia, valor]] */
+export function awayDays(habits, kind) {
+  const m = new Map();
+  habits.forEach((h) => Object.keys(h.off || {}).forEach((dk) => offKind(h, dk) === kind && m.set(dk, h.off[dk])));
+  return [...m].sort((a, b) => a[0].localeCompare(b[0]));
+}
+/** Dias recentes com hábito de dia fixo sem fazer (e sem proteção): [{ dk, n }], do mais novo */
+export function habitsMissedDays(habits, today = todayKey(), back = 21) {
+  const out = [];
+  for (let i = 0; i <= back; i += 1) {
+    const dk = addDays(today, -i);
+    const n = habits.filter((h) => !h.parentId && h.mode !== 'times' && (!h.created || dk >= h.created) && plannedOn(h, dk) && !habitDone(h, dk) && !isHeld(h, dk)).length;
+    if (n) out.push({ dk, n });
+  }
+  return out;
 }
 
 export const describeFreq = (h) => {

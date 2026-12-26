@@ -3,21 +3,24 @@
 // A cada poucos segundos:
 //  • começa sozinha a rotina que chegou no horário (se ela deixar)
 //  • termina a rotina no horário do fim
-//  • o Chefe Cérebro aparece de vez em quando: confere se o timer está
-//    rodando, cobra quando está parado e, a cada X horas, pergunta se você
-//    concluiu alguma atividade (Sim → você marca quais, em qualquer ordem).
+//  • o Chefe Cérebro fala quando tem algo útil (chefeMente.js): cobra a que não
+//    começou, avisa o horário de uma atividade, sugere o que priorizar e, a
+//    cada X horas, pergunta o que ficou pronto (Sim → você marca quais).
 //    Tudo vai para as estatísticas dele.
 // =========================================================
 import { useEffect, useSyncExternalStore } from 'react';
 import { markHabit } from '../modes/organizador/habits.js';
-import { closeSeg, delayLoggedToday, localDay, waitingCheckIn, itemsOn, answeredToday, fmtHours, getRotinas, hmToMin, logAnswer, logRun, onRoutineFinished, routineFinished, runOf, setRun, startNow, statusOf, workedMs } from './rotinasStore.js';
+import { closeSeg, delayLoggedToday, localDay, waitingCheckIn, dayOn, windowOf, itemsOn, answeredToday, getRotinas, hmToMin, logAnswer, logRun, onRoutineFinished, routineFinished, runOf, setRun, startNow, statusOf } from './rotinasStore.js';
 import { triggerHabits } from '../modes/organizador/habits.js';
 import { itemInfo, readSources } from './rotinasItems.js';
 import { emoText } from '../shared/Emo.jsx';
+import { absentDays, addDays, isExcused } from './faltas.js';
+import { factsOf } from './chefeFatos.js';
+import { absentText, askText, endAskText, hintFor, idleText, missedText, nagText, pausedText, startText, statusText } from './chefeMente.js';
 import { bridgeActions } from '../shared/appBridge.js';
 
 // ---------- fila de falas do Chefe ----------
-// { id, kind: 'say' | 'ask' | 'nag', text, rid, item?, ttl? }
+// { id, day, kind: 'say' | 'ask' | 'nag', text, rid, tag?, acts?: ['finish'], just?: [dias] }
 let queue = [];
 const listeners = new Set();
 const emit = () => listeners.forEach((l) => l());
@@ -34,7 +37,9 @@ export const chefeSay = (msg) => {
   // a mesma pergunta não entra duas vezes na fila
   if (msg.kind === 'ask' && queue.some((q) => q.kind === 'ask' && q.rid === msg.rid)) return;
   if (msg.kind === 'nag' && queue.some((q) => q.kind === 'nag' && q.rid === msg.rid)) return;
-  queue = [...queue, { id: ++seq, ...msg }];
+  // a fala nova sobre o mesmo assunto troca a velha (nada de recado vencido acumulado)
+  if (msg.tag) queue = queue.filter((q) => !(q.rid === msg.rid && q.tag === msg.tag));
+  queue = [...queue, { id: ++seq, day: localDay(), ...msg }];
   emit();
 };
 export const chefeDismiss = (id) => {
@@ -69,7 +74,8 @@ const setRt = (rid, patch) => {
   writeRt(all);
 };
 
-const PEEK_MS = 50 * 60000; // espiadinha enquanto roda
+const QUIET_MS = 10 * 60000; // depois de falar de uma rotina, espera antes de dar outra dica
+const NAG_MAX = 3; // cobranças por dia
 const NAG_AFTER_MS = 5 * 60000; // no horário e ainda não começou
 const PAUSE_NAG_MS = 20 * 60000; // pausada há muito tempo
 const SNOOZE_MS = 30 * 60000;
@@ -81,13 +87,6 @@ const notify = (title, body) => {
     /* sem notificação do sistema */
   }
 };
-
-const PEEKS = [
-  'Tô de olho! Faltam {left} de {name}.',
-  'Só passando… {name} segue firme. Faltam {left}.',
-  'Bom ritmo! Mais {left} de {name}.',
-  'Supervisão do Chefe: o timer de {name} está rodando.'
-];
 
 /** Itens que o Chefe pergunta agora (os que você ainda não confirmou hoje) */
 export function pendingItems(r, pid, { all = false } = {}) {
@@ -126,56 +125,77 @@ export function answerChefe(msg, done, pid) {
  * Uma pergunta só, sem apontar nenhuma atividade: "Você concluiu alguma atividade?".
  * Quem responde Sim escolhe quais, na ordem que quiser. true = tem algo para perguntar.
  */
-const askAbout = (r, pid, opts) => {
+const askAbout = (r, pid, { end = false, ...opts } = {}) => {
   if (!pendingItems(r, pid, opts).length) return false;
-  chefeSay({ kind: 'ask', rid: r.id, text: 'Você concluiu alguma atividade?', rname: r.name, emoji: r.emoji });
+  const f = factsOf(r, pid);
+  const text = end ? endAskText(f) : askText(f);
+  if (!text) return false;
+  chefeSay({ kind: 'ask', rid: r.id, text, rname: r.name, emoji: r.emoji });
   return true;
 };
 
-/** 🧠 Chamar o Chefe na hora: ele aparece com o que fizer sentido agora */
+/** 🧠 Chamar o Chefe na hora: ele aparece com a leitura do momento */
 export function summonChefe(pid) {
   const { data } = getRotinas();
   const now = Date.now();
   const list = data.routines.filter((r) => !r.disabled).map((r) => ({ r, st: statusOf(r, now) }));
   let spoke = false;
-  // rodando: pergunta das atividades que faltam (ou diz que está tudo em dia)
-  list
-    .filter((x) => x.st.status === 'running')
-    .forEach(({ r, st }) => {
-      if (!askAbout(r, pid, { all: true })) chefeSay({ kind: 'say', rid: r.id, text: `Tudo em dia em ${r.name}! Faltam ${fmtHours(st.end - now)} para acabar.`, emoji: r.emoji });
-      setRt(r.id, { lastAsk: now, lastPeek: now });
-      spoke = true;
-    });
-  // parada no horário ou pausada: cobra
-  list
-    .filter((x) => x.st.status === 'ready' || x.st.status === 'paused')
-    .forEach(({ r, st }) => {
-      const resume = st.status === 'paused';
-      chefeSay({ kind: 'nag', rid: r.id, text: resume ? `${r.name} está pausada. Voltamos?` : `${r.name} já devia estar rodando (começou às ${r.start}). Vamos?`, resume, start: !resume, emoji: r.emoji });
-      spoke = true;
-    });
+  list.forEach(({ r, st }) => {
+    const f = factsOf(r, pid, now);
+    if (st.status === 'running' && waitingCheckIn(runOf(r.id))) chefeSay({ kind: 'nag', rid: r.id, text: f.lateMin >= 1 ? nagText(f, 1) : startText(f), start: true, emoji: r.emoji });
+    else if (st.status === 'running') {
+      if (!askAbout(r, pid, { all: true })) chefeSay({ kind: 'say', tag: 'status', rid: r.id, text: statusText(f, 'running'), acts: f.total && !f.pending.length ? ['finish'] : [], emoji: r.emoji });
+      setRt(r.id, { lastAsk: now, lastTalk: now });
+    } else if (st.status === 'ready') chefeSay({ kind: 'nag', rid: r.id, text: nagText(f, 1), start: true, emoji: r.emoji });
+    else if (st.status === 'paused') chefeSay({ kind: 'nag', rid: r.id, text: pausedText(f), resume: true, emoji: r.emoji });
+    else return;
+    spoke = true;
+  });
   if (spoke) return;
-  // nada agora: a próxima de hoje (ou um recado)
+  // nada agora: a próxima de hoje; sem ela, o que mais pesa
   const next = list.filter((x) => x.st.status === 'waiting').sort((a, b) => a.st.start - b.st.start)[0];
-  if (next) chefeSay({ kind: 'say', rid: next.r.id, text: `Nada rodando agora. A próxima é ${next.r.name}, às ${next.r.start} (daqui a ${fmtHours(next.st.start - now)}).`, emoji: next.r.emoji });
-  else if (list.length) chefeSay({ kind: 'say', rid: null, text: 'Nenhuma rotina para agora. Aproveite para descansar ou adiantar algo!' });
-  else chefeSay({ kind: 'say', rid: null, text: 'Você ainda não tem rotinas. Crie uma no Início e eu cuido da supervisão.' });
+  if (next) chefeSay({ kind: 'say', tag: 'status', rid: next.r.id, text: statusText(factsOf(next.r, pid, now), 'waiting'), emoji: next.r.emoji });
+  else if (list.length) chefeSay({ kind: 'say', tag: 'status', rid: null, text: idleText(list.map((x) => factsOf(x.r, pid, now))) });
+  else chefeSay({ kind: 'say', tag: 'status', rid: null, text: 'Você ainda não tem rotinas. Crie uma no Início, com horário e atividades, e eu acompanho.' });
 }
 
-/** 💎 não fez a rotina no dia: tira os diamantes escolhidos (uma vez por dia; pular/folga não conta) */
-function routineMissed(r, st) {
+/** não fez a rotina no dia: tira os diamantes escolhidos (uma vez por dia) e o Chefe conta o que custou */
+function routineMissed(r, st, pid, supervise) {
   const n = Math.round(Number(r.gemsMiss) || 0);
   const day = localDay(st.start);
-  if (n <= 0 || rtOf(r.id).penaltyOn === day || !bridgeActions.takeDiamonds) return;
-  setRt(r.id, { penaltyOn: day });
-  const lost = bridgeActions.takeDiamonds(n, `Rotina não feita: ${r.name}`);
-  const got = typeof lost === 'number' ? lost : n;
-  chefeSay({
-    kind: 'say',
-    rid: r.id,
-    text: got > 0 ? `${r.name} passou sem ser feita hoje. Perdeu ${got} diamante(s) — amanhã a gente recupera!` : `${r.name} passou sem ser feita hoje (não tinha diamantes para perder). Amanhã a gente recupera!`,
-    emoji: r.emoji
+  if (isExcused(r, day)) return; // folga, férias ou justificado
+  let gems = 0;
+  if (n > 0 && rtOf(r.id).penaltyOn !== day && bridgeActions.takeDiamonds) {
+    setRt(r.id, { penaltyOn: day });
+    const lost = bridgeActions.takeDiamonds(n, `Rotina não feita: ${r.name}`);
+    gems = typeof lost === 'number' ? lost : n;
+    if (gems > 0) logAnswer({ type: 'gemsLost', rid: r.id, rname: r.name, label: r.name, gems, date: day }); // para devolver se o dia for justificado
+  }
+  const owes = r.countDelay !== false ? Math.round((st.end - st.start) / 60000) : 0;
+  if (!gems && (!supervise || !owes)) return;
+  chefeClearRoutine(r.id); // as cobranças para começar não valem mais
+  chefeSay({ kind: 'say', tag: 'missed', mood: 'calm', rid: r.id, text: missedText(factsOf(r, pid), { owes, gems }), just: [day], emoji: r.emoji });
+}
+
+/**
+ * Dias que passaram com o programa fechado: a rotina que não foi nem começada vira falta.
+ * Só conta daqui para a frente (faltaTo = até que dia já foi conferido neste aparelho).
+ */
+function countAbsences(r, supervise, pid) {
+  const yesterday = addDays(localDay(), -1);
+  const { faltaTo } = rtOf(r.id);
+  if (faltaTo && faltaTo >= yesterday) return;
+  setRt(r.id, { faltaTo: yesterday });
+  if (!faltaTo || r.disabled || r.countDelay === false) return;
+  const noon = (dk) => new Date(`${dk}T12:00:00`).getTime();
+  const created = r.createdOn && r.createdOn > faltaTo ? addDays(r.createdOn, 1) : addDays(faltaTo, 1);
+  const days = absentDays(r, getRotinas().log, created, yesterday, (dk) => dayOn(r, dk), (dk) => {
+    const w = windowOf(r, noon(dk));
+    return w ? (w.end - w.start) / 60000 : 0;
   });
+  days.forEach((d) => logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: d.min, missed: true, closed: true, date: d.date, at: noon(d.date) }));
+  const total = days.reduce((n, d) => n + d.min, 0);
+  if (days.length && supervise) chefeSay({ kind: 'say', tag: 'absent', mood: 'calm', rid: r.id, text: absentText(factsOf(r, pid), days.map((d) => d.date), total), just: days.map((d) => d.date), emoji: r.emoji });
 }
 
 /** Liga o motor (uma vez, na janela principal) */
@@ -192,22 +212,23 @@ export function useRotinasEngine(pid, playSound) {
         const st = statusOf(r, now, run);
         const rt = rtOf(r.id);
         const supervise = chefeOn && r.chefe !== false;
+        countAbsences(r, supervise, pid);
         // começou sozinha no horário
         if (st.autoPending) {
           startNow(r, { auto: true });
-          setRt(r.id, { lastAsk: now, lastPeek: now, snoozeUntil: 0 });
+          setRt(r.id, { lastAsk: now, lastTalk: now, snoozeUntil: now + SNOOZE_MS });
           if (r.notify !== false) {
             notify(`${emoText(r.emoji) ? `${emoText(r.emoji)} ` : ''}${r.name}`, 'A rotina começou agora. O timer já está rodando.');
             if (playSound) playSound('train');
           }
-          if (supervise) chefeSay({ kind: 'say', rid: r.id, text: `Hora de ${r.name}! O timer já ligou. Clique em Começar quando começar de verdade (o atraso conta até lá).`, ttl: 9000, emoji: r.emoji });
+          if (supervise) chefeSay({ kind: 'nag', rid: r.id, text: startText(factsOf(r, pid, now)), start: true, emoji: r.emoji });
           return;
         }
         // chegou no fim
         if (run && waitingCheckIn(run) && now >= st.end) {
           setRun(r.id, { status: 'stopped', endedAt: st.end, pausedAt: null, segFrom: null, notDone: true });
           if (r.countDelay !== false && !delayLoggedToday(r.id)) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: Math.round((st.end - st.start) / 60000), missed: true });
-          routineMissed(r, st);
+          routineMissed(r, st, pid, supervise);
           return;
         }
         if (run && (run.status === 'running' || run.status === 'paused') && now >= st.end) {
@@ -220,54 +241,47 @@ export function useRotinasEngine(pid, playSound) {
             notify(`${emoText(r.emoji) ? `${emoText(r.emoji)} ` : ''}${r.name}`, 'A rotina terminou.');
             if (playSound) playSound('success');
           }
-          if (supervise) {
-            const worked = workedMs({ ...run, status: 'running', pausedAt: null }, st.end, st.end);
-            chefeSay({ kind: 'say', rid: r.id, text: `Fim de ${r.name}! Você rodou ${fmtHours(worked)}. Bora conferir o que foi feito.`, ttl: 9000, emoji: r.emoji });
-            // as perguntas e a despedida vêm do "rotina concluída" (abaixo)
-          }
+          // a conferida e o resumo do dia vêm do "rotina concluída" (abaixo)
           return;
         }
         // passou o horário inteiro sem começar (e ela não começa sozinha): conta como falta
         if (st.status === 'missed' && rt.missedOn !== st.start) {
           setRt(r.id, { missedOn: st.start });
           if (r.countDelay !== false) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: Math.round((st.end - st.start) / 60000), missed: true });
-          routineMissed(r, st);
+          routineMissed(r, st, pid, supervise);
           return;
         }
         if (!supervise) return;
-        // ligou sozinha e você ainda não clicou em Começar: cobra (com soneca), sem perguntar das atividades
-        if (st.status === 'running' && waitingCheckIn(run)) {
+        // no horário e sem começar: até 3 cobranças por dia, cada uma com outra informação
+        if (st.status === 'ready' || (st.status === 'running' && waitingCheckIn(run))) {
           if ((rt.snoozeUntil || 0) > now || now - st.start < NAG_AFTER_MS) return;
-          setRt(r.id, { snoozeUntil: now + SNOOZE_MS });
-          chefeSay({ kind: 'nag', rid: r.id, text: `${r.name} ligou às ${r.start}. Já começou? Clique em Começar quando começar de verdade.`, start: true, emoji: r.emoji });
+          const n = rt.nagOn === localDay() ? (rt.nagN || 0) + 1 : 1;
+          if (n > NAG_MAX) return;
+          setRt(r.id, { snoozeUntil: now + SNOOZE_MS * n, nagOn: localDay(), nagN: n });
+          chefeSay({ kind: 'nag', rid: r.id, text: nagText(factsOf(r, pid, now), n), start: true, skip: n > 1 && st.status === 'ready', emoji: r.emoji });
           return;
         }
         if (st.status === 'running') {
           const startedAt = (run && run.startedAt) || now;
           // a cada X horas: pergunta das atividades
-          if (now - (rt.lastAsk || startedAt) >= every) {
-            setRt(r.id, { lastAsk: now, lastPeek: now });
+          if (now - Math.max(rt.lastAsk || 0, startedAt) >= every) {
+            setRt(r.id, { lastAsk: now, lastTalk: now });
             askAbout(r, pid);
             return;
           }
-          // de vez em quando: só confere se está rodando
-          if (now - (rt.lastPeek || startedAt) >= PEEK_MS) {
-            setRt(r.id, { lastPeek: now });
-            const text = PEEKS[Math.floor(Math.random() * PEEKS.length)].replace('{name}', r.name).replace('{left}', fmtHours(st.end - now));
-            chefeSay({ kind: 'say', rid: r.id, text, ttl: 7000, emoji: r.emoji });
-          }
+          // uma dica, só quando tem o que dizer (cada uma, uma vez por dia)
+          if (now - Math.max(rt.lastHint || 0, startedAt) < 60000) return;
+          setRt(r.id, { lastHint: now }); // confere uma vez por minuto
+          const used = rt.hintOn === localDay() ? rt.hints || [] : [];
+          const hint = hintFor(factsOf(r, pid, now), used);
+          if (!hint || (!hint.key.startsWith('item:') && now - Math.max(rt.lastTalk || 0, startedAt) < QUIET_MS)) return;
+          setRt(r.id, { lastTalk: now, hintOn: localDay(), hints: [...used, hint.key] });
+          chefeSay({ kind: 'say', tag: 'hint', rid: r.id, text: hint.text, acts: hint.acts, emoji: r.emoji });
           return;
         }
-        // no horário e parada: cobra (com soneca)
-        if ((rt.snoozeUntil || 0) > now) return;
-        if (st.status === 'ready' && now - st.start >= NAG_AFTER_MS) {
+        if (st.status === 'paused' && run && run.pausedAt && now - run.pausedAt >= PAUSE_NAG_MS && (rt.snoozeUntil || 0) <= now) {
           setRt(r.id, { snoozeUntil: now + SNOOZE_MS });
-          chefeSay({ kind: 'nag', rid: r.id, text: `Ei! ${r.name} começou às ${r.start} e o timer ainda está parado. Vamos?`, start: true, emoji: r.emoji });
-          return;
-        }
-        if (st.status === 'paused' && run && run.pausedAt && now - run.pausedAt >= PAUSE_NAG_MS) {
-          setRt(r.id, { snoozeUntil: now + SNOOZE_MS });
-          chefeSay({ kind: 'nag', rid: r.id, text: `${r.name} está pausada há ${fmtHours(now - run.pausedAt)}. Voltamos?`, resume: true, emoji: r.emoji });
+          chefeSay({ kind: 'nag', rid: r.id, text: pausedText(factsOf(r, pid, now)), resume: true, emoji: r.emoji });
         }
       });
     };
@@ -284,8 +298,9 @@ export function useRotinasEngine(pid, playSound) {
       const { data } = getRotinas();
       if (data.prefs.chefe === false || r.chefe === false) return;
       // primeiro o que faltou conferir; por último a despedida (a conta é feita quando ela aparece)
-      askAbout(r, pid, { all: true });
-      chefeSay({ kind: 'say', rid: r.id, closing: true, text: '', emoji: r.emoji });
+      chefeClearRoutine(r.id);
+      askAbout(r, pid, { all: true, end: true });
+      chefeSay({ kind: 'say', tag: 'closing', rid: r.id, closing: true, text: '', emoji: r.emoji });
     });
     const first = setTimeout(tick, 1500);
     const t = setInterval(tick, 5000);

@@ -11,7 +11,7 @@
 import React, { useMemo, useState } from 'react';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { MONTHS, WD_SHORT, addDays, startOfWeek, todayKey } from './store.js';
-import { MILESTONES, groupedHabits, habitDone, habitValue, isDayOff, isFrozen, isHeld, plannedOn, skippedOn } from './habits.js';
+import { MILESTONES, groupedHabits, habitDone, habitValue, isDayOff, offKind, OFF_MARK, isFrozen, isHeld, plannedOn, skippedOn } from './habits.js';
 import Emo from '../../shared/Emo.jsx';
 
 const PERIODS = [
@@ -168,7 +168,7 @@ export default function HabitReport({ data, cursor, onClose }) {
 
   const exportCsv = () => {
     const head = ['Dia', ...rep.rows.map((r) => `${r.depth ? '↳ ' : ''}${r.h.name}`)];
-    const lines = past.map((dk) => [parseDateKey(dk).toLocaleDateString('pt-BR'), ...rep.rows.map((r) => (habitDone(r.h, dk) ? (r.h.goal ? habitValue(r.h, dk) : 1) : isFrozen(r.h, dk) ? '❄' : isDayOff(r.h, dk) ? 'F' : 0))]);
+    const lines = past.map((dk) => [parseDateKey(dk).toLocaleDateString('pt-BR'), ...rep.rows.map((r) => (habitDone(r.h, dk) ? (r.h.goal ? habitValue(r.h, dk) : 1) : isFrozen(r.h, dk) ? '❄' : isDayOff(r.h, dk) ? OFF_MARK[offKind(r.h, dk)] : 0))]);
     const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
     const csv = `﻿${[head, ...lines].map((l) => l.map(q).join(';')).join('\r\n')}`;
     const a = document.createElement('a');
@@ -258,7 +258,7 @@ export default function HabitReport({ data, cursor, onClose }) {
             <span title="Maior sequência no período">🔥</span>
             <span title="Feitos automaticamente (missão, habilidade…)">⚡</span>
             <span title="Dias congelados">❄️</span>
-            <span title="Dias de folga">F</span>
+            <span title="Dias de folga, férias e justificados">F</span>
           </div>
           {rep.rows.map((r) => (
             <div key={r.h.id} className={`og-hrep-row ${r.depth ? 'sub' : ''}`} style={{ '--c': r.h.color || '#12b886' }}>

@@ -6,7 +6,7 @@
 // Clicar abre a janela de verdade. Nada bloqueado (🔐) ou oculto (🙈)
 // aparece aqui. No celular nada disso é montado.
 // =========================================================
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { tx } from '../i18n/index.jsx';
 import { useNeuronios, plainText, noteLockOf } from '../modes/neuronios/store.js';
@@ -17,7 +17,7 @@ import { openOrganizadorAt, toggleHabits } from './organizadorPanel.js';
 import { useActiveProfileId } from './activeProfile.js';
 import { addDays, eventsOn, isHidden, startOfWeek, todayKey, useOrganizer } from '../modes/organizador/store.js';
 import { isRecurringDueOn, isTaskDone } from '../atualizacao2_0/TaskUpdate.js';
-import { dueToday, habitDone, plannedOn } from '../modes/organizador/habits.js';
+import { dueToday, folderOf, habitDone, inFolder, isDayOff, plannedOn } from '../modes/organizador/habits.js';
 import { sfx } from '../modes/arvore/lib/sound.js';
 import { TOOL_PATHS } from './ToolIcon.jsx';
 import { delayDebt, waitingCheckIn, isToday, openRoutine, setRotinasOpen, statusOf, useRotinas, fmtClock, fmtHours, runOf } from '../rotinas/rotinasStore.js';
@@ -288,14 +288,16 @@ function HabitsCard({ floating = false }) {
     window.addEventListener('pointerup', up, true);
   };
 
-  const [data] = useOrganizer(pid);
+  const [data, update] = useOrganizer(pid);
   const weekStart = data.prefs.weekStart === 0 ? 0 : 1;
   const today = todayKey();
   const days =
     view === 'month'
       ? Array.from({ length: new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate() }, (_, i) => `${today.slice(0, 8)}${String(i + 1).padStart(2, '0')}`)
       : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(today, weekStart), i));
-  const habits = data.habits.filter((h) => !h.parentId);
+  // pasta em exibição aqui (botão direito); não muda a que está aberta na janela de Hábitos
+  const folder = folderOf(data.habitFolders, data.prefs.habitMiniFolder);
+  const habits = inFolder(data.habits, folder).filter((h) => !h.parentId);
   const shown = showAll ? habits : habits.slice(0, 7);
   const placed = Boolean(pos) || floating;
   const style = pos
@@ -314,7 +316,7 @@ function HabitsCard({ floating = false }) {
         e.preventDefault();
         e.stopPropagation();
         sfx.play('tick');
-        setMenu({ x: Math.min(e.clientX, window.innerWidth - 200), y: Math.min(e.clientY, window.innerHeight - 60) });
+        setMenu({ x: Math.min(e.clientX, window.innerWidth - 200), y: e.clientY });
       }}
       onClick={() => {
         if (drag.current && drag.current.justDragged) return;
@@ -329,7 +331,9 @@ function HabitsCard({ floating = false }) {
     >
       <span className="dp-head">
         <Icon d="M10 6h10M10 12h10M10 18h10M4 6l1.2 1.2L7.5 5M4 12l1.2 1.2L7.5 11M4 18l1.2 1.2L7.5 17" />
-        <b>{tx('Hábitos')}</b>
+        <b className="dp-hb-title" title={folder ? folder.name : undefined}>
+          {folder && folder.emoji ? <Emo value={folder.emoji} /> : null} {folder ? folder.name : tx('Hábitos')}
+        </b>
         <button
           type="button"
           className="dp-hb-view"
@@ -362,13 +366,25 @@ function HabitsCard({ floating = false }) {
           {habits.length > shown.length && <span className="dp-kb-more">+{habits.length - shown.length}</span>}
         </span>
       ) : (
-        <span className="dp-empty">{tx('Nenhum hábito ainda. Clique para criar.')}</span>
+        <span className="dp-empty">{folder ? tx('Pasta vazia.') : tx('Nenhum hábito ainda. Clique para criar.')}</span>
       )}
       {menu && (
         <HabitsMenu
           x={menu.x}
           y={menu.y}
           onClose={() => setMenu(null)}
+          folders={data.habitFolders}
+          folder={folder}
+          onFolder={(id) => {
+            sfx.play('tick');
+            update((x) => ({ ...x, prefs: { ...x.prefs, habitMiniFolder: id } }));
+            setMenu(null);
+          }}
+          onNew={() => {
+            sfx.play('tick');
+            setMenu(null);
+            toggleHabits();
+          }}
           label={showAll ? tx('Esconder +hábitos') : tx('Expandir +hábitos')}
           disabled={!showAll && habits.length <= 7}
           onPick={() => {
@@ -559,7 +575,14 @@ function RotinasCard({ place }) {
 }
 
 // menuzinho do botão direito do Hábitos (fica no <body>: o quadradinho tem zoom)
-function HabitsMenu({ x, y, label, disabled, onPick, onClose }) {
+function HabitsMenu({ x, y, label, disabled, onPick, onClose, folders, folder, onFolder, onNew }) {
+  const box = useRef(null);
+  // perto do fim da tela: sobe para caber inteiro
+  useLayoutEffect(() => {
+    const el = box.current;
+    el.style.top = `${Math.max(8, Math.min(y, window.innerHeight - el.offsetHeight - 8))}px`;
+    el.style.left = `${Math.max(8, Math.min(x, window.innerWidth - el.offsetWidth - 8))}px`;
+  }, [x, y]);
   useEffect(() => {
     const down = (e) => !e.target.closest('.dp-hb-menu') && onClose();
     const key = (e) => e.key === 'Escape' && onClose();
@@ -573,10 +596,30 @@ function HabitsMenu({ x, y, label, disabled, onPick, onClose }) {
     };
   }, [onClose]);
   return createPortal(
-    <div className="dp-hb-menu" role="menu" style={{ left: x, top: y }} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={box} className="dp-hb-menu" role="menu" style={{ left: x, top: y }} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
       <button type="button" role="menuitem" disabled={disabled} onClick={onPick} title={disabled ? tx('Todos os hábitos já aparecem') : undefined}>
         {label}
       </button>
+      <small>{tx('Pasta em exibição')}</small>
+      <div className="dp-hb-folders">
+        {folders.length > 0 &&
+          [{ id: null, name: tx('Todos os hábitos') }, ...folders].map((f) => {
+            const on = (folder ? folder.id : null) === f.id;
+            return (
+              <button key={f.id || 'all'} type="button" role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} onClick={() => onFolder(f.id)}>
+                {f.emoji ? <Emo value={f.emoji} /> : <RtIcon name={f.id ? 'folder' : 'list'} size={13} />}
+                <span>{f.name}</span>
+                {on && <RtIcon name="check" size={13} />}
+              </button>
+            );
+          })}
+        {!folders.length && (
+          <button type="button" role="menuitem" onClick={onNew}>
+            <RtIcon name="plus" size={13} />
+            <span>{tx('Criar pasta em Hábitos')}</span>
+          </button>
+        )}
+      </div>
     </div>,
     document.body
   );
@@ -668,7 +711,7 @@ function useNotifGroups({ missionsLeft = 0, taskState, flashDue = 0, espelhoPend
     })
   );
   tasks.sort((a, b) => Number(b.late) - Number(a.late));
-  const habits = data.habits.filter((h) => !h.parentId && dueToday(h, today, weekStart) && !habitDone(h, today));
+  const habits = data.habits.filter((h) => !h.parentId && dueToday(h, today, weekStart) && !habitDone(h, today) && !isDayOff(h, today));
   const events = eventsOn(data, today)
     .filter((e) => !isHidden(data, e))
     .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
@@ -695,7 +738,7 @@ function useNotifGroups({ missionsLeft = 0, taskState, flashDue = 0, espelhoPend
       else if (st.status === 'ready') rtRows.push({ key: `rr${r.id}`, icon, text: tx('{n} já começou', { n: r.name }), sub: tx('esperando você'), late: true, onClick: open });
       else if (st.status === 'waiting') rtRows.push({ key: `rr${r.id}`, icon, text: r.name, sub: tx('hoje às {t}', { t: r.start }), onClick: open });
       const debt = delayDebt(r.id, rot.log);
-      if (r.countDelay !== false && debt.left > 0 && !run.payAt) rtRows.push({ key: `rd${r.id}`, icon, text: tx('{n}: devendo {t} de atraso', { n: r.name, t: fmtHours(debt.left * 60000) }), late: true, onClick: open });
+      if (r.countDelay !== false && debt.left > 0 && !run.payAt) rtRows.push({ key: `rd${r.id}`, icon, text: tx('{n}: devendo {t}', { n: r.name, t: fmtHours(debt.left * 60000) }), late: true, onClick: open });
     });
 
   const groups = [];

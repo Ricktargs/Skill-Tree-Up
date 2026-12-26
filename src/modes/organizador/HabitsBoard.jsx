@@ -18,8 +18,11 @@ import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { ColorRow, DaysPick } from './Editors.jsx';
 import { WD_SHORT, addDays, dowOf, startOfWeek, todayKey, uid } from './store.js';
 import { readEstudos } from '../../estudos/estudos.js';
-import { DEFAULT_HABIT_GEMS, MAX_HABIT_GEMS, MILESTONES, TRIGGERS, bestStreak, changeHabit, skillIdsOf, describeFreq, dueToday, freezesLeft, groupedHabits, habitDone, habitGems, habitValue, isDayOff, isFrozen, isHeld, plannedOn, rateOf, skippedOn, streakOf, toggleDayOff, toggleFreeze, weekCount } from './habits.js';
+import { DEFAULT_HABIT_GEMS, MAX_HABIT_GEMS, MILESTONES, TRIGGERS, bestStreak, changeHabit, skillIdsOf, describeFreq, dueToday, freezesLeft, groupedHabits, habitDone, habitGems, habitValue, isDayOff, offKind, OFF_MARK, OFF_NAME, isFrozen, isHeld, plannedOn, rateOf, skippedOn, streakOf, toggleDayOff, toggleFreeze, weekCount, dropFolder, folderOf, inFolder, saveFolder } from './habits.js';
 import { getRotinas } from '../../rotinas/rotinasStore.js';
+import RtIcon from '../../rotinas/RtIcon.jsx';
+import { reasonOf } from '../../rotinas/faltas.js';
+import { HabitsFerias, HabitsJust } from './HabitsAway.jsx';
 import Emo, { IconPickButton } from '../../shared/Emo.jsx';
 
 export function rewardText(r, name) {
@@ -46,11 +49,18 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
   })();
   const cols = view === 'month' ? monthDays : week;
   const setView = (v) => update((x) => ({ ...x, prefs: { ...x.prefs, habitView: v } }));
-  const rows = groupedHabits(data.habits);
+  // 📁 pasta aberta: a lista mostra só os hábitos dela (o resumo do topo continua com todos)
+  const folder = folderOf(data.habitFolders, p.habitFolder);
+  const rows = groupedHabits(inFolder(data.habits, folder));
+  const [folderEdit, setFolderEdit] = useState(null); // { id, name, emoji, picks, isNew }
+  const openFolder = (id) => {
+    setFolderEdit(null);
+    update((x) => ({ ...x, prefs: { ...x.prefs, habitFolder: id } }));
+  };
   const [edit, setEdit] = useState(null);
   const [open, setOpen] = useState(null); // hábito com o mapa aberto
   const [freezeMode, setFreezeMode] = useState(false); // ❄️ clique congela em vez de marcar
-  const [offPick, setOffPick] = useState(false); // escolhendo o dia de folga
+  const [offPick, setOffPick] = useState(null); // 'f' folga · 'fe' férias · 'j' justificativa
   const setHabits = (fn) => update((x) => ({ ...x, habits: fn(x.habits) }));
 
   // o anel e o bônus contam as categorias (a subcategoria cumprida já marca a categoria)
@@ -66,7 +76,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
   };
   const freezeDay = (h, dk) => {
     if (habitDone(h, dk)) return flash('Esse dia já foi feito: não precisa congelar.');
-    if (isDayOff(h, dk)) return flash('Esse dia já é de folga (F): a sequência está protegida.');
+    if (isDayOff(h, dk)) return flash(`Esse dia já é de ${OFF_NAME[offKind(h, dk)]} (${OFF_MARK[offKind(h, dk)]}): a sequência está protegida.`);
     const was = isFrozen(h, dk);
     if (!toggleFreeze(pid, h.id, dk)) flash(`Você já usou os 2 ❄️ deste mês em “${h.name}”.`);
     else flash(was ? `Dia descongelado em “${h.name}”.` : `❄️ Dia congelado: a sequência de “${h.name}” não quebra.`);
@@ -91,12 +101,15 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
   const paidToday = (data.habitPaid || {})[today] || [];
   const waiting = data.habits.filter((h) => habitDone(h, today) && !paidToday.includes(h.id));
   const pairWait = waiting.length === 1 ? waiting[0] : null;
-  const offDay = (dk) => data.habits.some((h) => isDayOff(h, dk));
+  const offDay = (dk) => {
+    const h = data.habits.find((x) => isDayOff(x, dk));
+    return h ? offKind(h, dk) : null;
+  };
   const pickOff = (dk) => {
     const d = parseDateKey(dk).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
-    flash(toggleDayOff(pid, dk) ? `Folga em ${d}: as sequências estão seguras.` : `Folga tirada de ${d}.`);
+    flash(toggleDayOff(pid, dk) ? `Folga em ${d}: as sequências estão seguras.` : `${d}: o dia voltou ao normal.`);
   };
-  const cheer = !todayList.length ? 'Nada marcado para hoje.' : todayDone === todayList.length ? 'Dia completo! 🎉' : offDay(today) ? 'Dia de folga: marque só se quiser.' : todayDone === 0 ? 'Bora começar o dia?' : `Faltam ${todayList.length - todayDone} para fechar o dia.`;
+  const cheer = !todayList.length ? 'Nada marcado para hoje.' : todayDone === todayList.length ? 'Dia completo! 🎉' : offDay(today) ? `Dia de ${{ f: 'folga', fe: 'férias', j: 'justificativa' }[offDay(today)]}: marque só se quiser.` : todayDone === 0 ? 'Bora começar o dia?' : `Faltam ${todayList.length - todayDone} para fechar o dia.`;
   const saveHabit = () => {
     const name = edit.name.trim();
     if (!name) return;
@@ -107,6 +120,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
     delete clean.locked;
     clean.skillId = null; // agora é a lista skillIds
     if (clean.parentId === clean.id) clean.parentId = null;
+    if (clean.parentId) clean.folders = []; // o sub-hábito acompanha a pasta do principal
     setHabits((l) => {
       const old = l.find((v) => v.id === edit.id);
       if (old) {
@@ -137,7 +151,8 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
     setHabits((l) => {
       const i = l.findIndex((v) => v.id === id);
       const me = l[i];
-      const sib = (v) => (v.parentId || null) === (me.parentId || null);
+      const seen = new Set(rows.map((x) => x.h.id)); // com uma pasta aberta, troca com o vizinho que aparece
+      const sib = (v) => (v.parentId || null) === (me.parentId || null) && seen.has(v.id);
       let j = i + dir;
       while (j >= 0 && j < l.length && !sib(l[j])) j += dir;
       if (j < 0 || j >= l.length) return l;
@@ -147,7 +162,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
     });
   const newHabit = (parentId = null) => {
     const parent = parentId ? data.habits.find((v) => v.id === parentId) : null;
-    setEdit({ id: uid('h'), name: '', emoji: parent ? parent.emoji : '✨', color: parent ? parent.color : '#12b886', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], times: 3, useGoal: false, goal: 8, unit: '', gems: null, skillId: null, skillIds: parent ? skillIdsOf(parent) : [], time: '', parentId, triggers: [] });
+    setEdit({ id: uid('h'), name: '', emoji: parent ? parent.emoji : '✨', color: parent ? parent.color : '#12b886', mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], times: 3, useGoal: false, goal: 8, unit: '', gems: null, skillId: null, skillIds: parent ? skillIdsOf(parent) : [], time: '', parentId, triggers: [], folders: folder && !parentId ? [folder.id] : [] });
   };
 
   return (
@@ -202,8 +217,14 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
           ❄️ {freezeMode ? 'Congelando…' : 'Congelar'}
         </button>
         <span className="og-gap" />
-        <button type="button" className={`og-btn og-folga-btn ${offPick ? 'on' : ''}`} onClick={() => setOffPick((v) => !v)} aria-expanded={offPick} title="Folga: segura a sequência de todos os hábitos num dia, e ainda dá para marcar">
+        <button type="button" className={`og-btn og-folga-btn ${offPick === 'f' ? 'on' : ''}`} onClick={() => setOffPick((v) => (v === 'f' ? null : 'f'))} aria-expanded={offPick === 'f'} title="Folga: segura a sequência de todos os hábitos num dia, e ainda dá para marcar">
           <b className="og-folga-badge" aria-hidden="true">F</b> Folga
+        </button>
+        <button type="button" className={`og-btn og-folga-btn is-fe ${offPick === 'fe' ? 'on' : ''}`} onClick={() => setOffPick((v) => (v === 'fe' ? null : 'fe'))} aria-expanded={offPick === 'fe'} title="Férias: vários dias de uma vez, sem quebrar a sequência">
+          <b className="og-folga-badge is-fe" aria-hidden="true">FE</b> Férias
+        </button>
+        <button type="button" className={`og-btn og-folga-btn is-j ${offPick === 'j' ? 'on' : ''}`} onClick={() => setOffPick((v) => (v === 'j' ? null : 'j'))} aria-expanded={offPick === 'j'} title="Justificativa: um dia que não deu, com o motivo, sem quebrar a sequência">
+          <b className="og-folga-badge is-j" aria-hidden="true">J</b> Justificativa
         </button>
         {onReport && (
           <button type="button" className={`og-btn ${reportOpen ? 'on' : ''}`} onClick={onReport} title="Histórico e relatório (semana, mês, ano)">
@@ -214,7 +235,54 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
           ＋ Hábito
         </button>
       </div>
-      {offPick && (
+      <div className="og-hfolders" role="group" aria-label="Pastas de hábitos">
+        <button type="button" className={!folder ? 'on' : ''} aria-pressed={!folder} onClick={() => openFolder(null)}>
+          Todos <small>{mains.length}</small>
+        </button>
+        {data.habitFolders.map((f) => (
+          <button key={f.id} type="button" className={folder === f ? 'on' : ''} aria-pressed={folder === f} onClick={() => openFolder(f.id)}>
+            {f.emoji ? <Emo value={f.emoji} /> : <RtIcon name="folder" size={13} />} <span>{f.name}</span> <small>{mains.filter((h) => (h.folders || []).includes(f.id)).length}</small>
+          </button>
+        ))}
+        {folder && (
+          <button
+            type="button"
+            className="is-tool"
+            aria-expanded={Boolean(folderEdit && !folderEdit.isNew)}
+            onClick={() => setFolderEdit((v) => (v && !v.isNew ? null : { ...folder, picks: mains.filter((h) => (h.folders || []).includes(folder.id)).map((h) => h.id) }))}
+            title={`Nome, ícone e hábitos da pasta “${folder.name}”`}
+          >
+            <RtIcon name="activity" size={13} /> Editar pasta
+          </button>
+        )}
+        <button type="button" className="is-tool" aria-expanded={Boolean(folderEdit && folderEdit.isNew)} onClick={() => setFolderEdit((v) => (v && v.isNew ? null : { id: uid('hf'), name: '', emoji: '', picks: [], isNew: true }))}>
+          <RtIcon name="plus" size={13} /> Pasta
+        </button>
+      </div>
+      {folderEdit && (
+        <FolderForm
+          key={folderEdit.id}
+          value={folderEdit}
+          onChange={setFolderEdit}
+          habits={mains}
+          onClose={() => setFolderEdit(null)}
+          onSave={() => {
+            update((x) => {
+              const next = saveFolder(x, folderEdit);
+              return { ...next, prefs: { ...next.prefs, habitFolder: folderEdit.id } };
+            });
+            setFolderEdit(null);
+          }}
+          onDelete={() => {
+            update((x) => dropFolder(x, folderEdit.id));
+            setFolderEdit(null);
+            flash('Pasta excluída. Os hábitos continuam em Todos.');
+          }}
+        />
+      )}
+      {offPick === 'fe' && <HabitsFerias habits={data.habits} pid={pid} weekStart={p.weekStart} />}
+      {offPick === 'j' && <HabitsJust habits={data.habits} pid={pid} />}
+      {offPick === 'f' && (
         <div className="og-off-pick">
           <b>Adicionar folga no dia…</b>
           <div className="og-off-days">
@@ -222,9 +290,9 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
               const d = parseDateKey(dk);
               const on = offDay(dk);
               return (
-                <button key={dk} type="button" className={on ? 'on' : ''} aria-pressed={on} disabled={!data.habits.length} onClick={() => pickOff(dk)} title={on ? 'Tirar a folga' : 'Pôr folga neste dia'}>
+                <button key={dk} type="button" className={on ? 'on' : ''} aria-pressed={Boolean(on)} disabled={!data.habits.length} onClick={() => pickOff(dk)} title={on ? `Tirar (${OFF_NAME[on]})` : 'Pôr folga neste dia'}>
                   {view === 'week' ? `${WD_SHORT[d.getDay()]} ${d.getDate()}` : d.getDate()}
-                  {on && <i>F</i>}
+                  {on && <i>{OFF_MARK[on]}</i>}
                 </button>
               );
             })}
@@ -245,6 +313,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
           onSave={saveHabit}
           weekStart={p.weekStart}
           habits={data.habits}
+          folders={data.habitFolders}
           exists={data.habits.some((v) => v.id === edit.id)}
           onDelete={async () => {
             const kids = data.habits.filter((v) => v.parentId === edit.id).length;
@@ -260,6 +329,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
       ) : (
         data.habits.length > 0 && (
           <>
+            {!rows.length && <p className="og-muted og-hf-empty">Nenhum hábito nesta pasta ainda. Clique em “Editar pasta” para escolher.</p>}
             <div className={`og-habits ${view}`} style={{ '--n': cols.length }}>
               <div className="og-hrow head">
                 <span />
@@ -329,7 +399,7 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                         const done = habitDone(h, dk);
                         const v = habitValue(h, dk);
                         const frozen = isFrozen(h, dk);
-                        const off = isDayOff(h, dk);
+                        const off = offKind(h, dk);
                         const mark = frozen ? '❄️' : done ? (((h.src || {})[dk] || []).length ? '⚡' : '✓') : h.goal && v > 0 ? v : '';
                         const future = dk > today;
                         const before = h.created && dk < h.created && !done;
@@ -339,16 +409,16 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
                           <span key={dk} className={`og-hcell ${dk === today ? 'today-col' : ''}`}>
                             <button
                               type="button"
-                              className={`og-hdot ${freezeMode && !done ? 'can-freeze' : ''} ${done ? 'on' : ''} ${dk === today ? 'today' : ''} ${frozen ? 'frozen' : ''} ${off ? 'folga' : ''} ${before ? 'before' : ''} ${h.goal && v > 0 && !done ? 'part' : ''}`}
+                              className={`og-hdot ${freezeMode && !done ? 'can-freeze' : ''} ${done ? 'on' : ''} ${dk === today ? 'today' : ''} ${frozen ? 'frozen' : ''} ${off ? `folga is-${off}` : ''} ${before ? 'before' : ''} ${h.goal && v > 0 && !done ? 'part' : ''}`}
                               style={h.goal && !done && v > 0 ? { '--fill': `${pct}%` } : undefined}
                               disabled={future}
                               onClick={(e) => hit(h, dk, e)}
                               onContextMenu={(e) => rightClick(h, dk, e)}
-                              title={`${parseDateKey(dk).toLocaleDateString('pt-BR')}${h.goal ? ` · ${v}/${h.goal}${h.unit ? ` ${h.unit}` : ''}` : ''}${frozen ? ' · congelado ❄️' : ''}${off ? ' · folga (F)' : ''}${((h.src || {})[dk] || []).length ? `\nFeito por: ${(h.src || {})[dk].join(' · ')}` : ''}\nClique: ${h.goal ? '+1' : 'marcar'} · botão direito: ${h.goal ? '−1 / ' : ''}❄️ congelar`}
+                              title={`${parseDateKey(dk).toLocaleDateString('pt-BR')}${h.goal ? ` · ${v}/${h.goal}${h.unit ? ` ${h.unit}` : ''}` : ''}${frozen ? ' · congelado ❄️' : ''}${off ? ` · ${OFF_NAME[off]}${off === 'j' ? `: ${reasonOf(h.off[dk]).name}` : ''} (${OFF_MARK[off]})` : ''}${((h.src || {})[dk] || []).length ? `\nFeito por: ${(h.src || {})[dk].join(' · ')}` : ''}\nClique: ${h.goal ? '+1' : 'marcar'} · botão direito: ${h.goal ? '−1 / ' : ''}❄️ congelar`}
                             >
                               {off ? (
                                 <>
-                                  <b className="og-folga-f">F</b>
+                                  <b className="og-folga-f">{OFF_MARK[off]}</b>
                                   {mark !== '' && <i className="og-folga-mark">{mark}</i>}
                                 </>
                               ) : (
@@ -378,12 +448,62 @@ export default function HabitsBoard({ data, update, pid, cursor, flash, onReport
               <span><i className="og-hdot part" style={{ '--c': '#12b886', '--fill': '50%' }} /> meta pela metade</span>
               <span><i className="og-hdot frozen" style={{ '--c': '#74c0fc' }}>❄️</i> congelado</span>
               <span><i className="og-hdot folga" style={{ '--c': '#12b886' }}><b className="og-folga-f">F</b></i> folga</span>
+              <span><i className="og-hdot folga is-fe" style={{ '--c': '#12b886' }}><b className="og-folga-f">FE</b></i> férias</span>
+              <span><i className="og-hdot folga is-j" style={{ '--c': '#12b886' }}><b className="og-folga-f">J</b></i> justificado</span>
               <span className="og-hlegend-tip">clique marca · botão direito ❄️ · % abre o mapa do ano · ＋ cria sub-hábito</span>
             </div>
           </>
         )
       )}
     </section>
+  );
+}
+
+// 📁 nome, ícone e hábitos de uma pasta
+function FolderForm({ value, onChange, habits, onSave, onDelete, onClose }) {
+  const set = (patch) => onChange({ ...value, ...patch });
+  const ok = value.name.trim();
+  return (
+    <div
+      className="og-hf-form"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onClose();
+        } else if (e.key === 'Enter' && e.target.dataset.name && ok) onSave();
+      }}
+    >
+      <div className="og-row">
+        <IconPickButton className="og-emoji-btn og-emoji-now" value={value.emoji || '📁'} title="Ícone da pasta" onChange={(v) => set({ emoji: v })} />
+        <input data-name="1" autoFocus={value.isNew} className="og-title-in" value={value.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nome da pasta. Ex.: Manhã, Saúde, Estudos…" aria-label="Nome da pasta" maxLength={30} />
+      </div>
+      <small className="og-muted">Quais hábitos ficam nela? O mesmo hábito pode estar em mais de uma pasta.</small>
+      <div className="og-skill-chips">
+        {habits.map((h) => {
+          const on = value.picks.includes(h.id);
+          return (
+            <button key={h.id} type="button" className={on ? 'on' : ''} aria-pressed={on} style={{ '--sc': h.color || 'var(--og-a)' }} onClick={() => set({ picks: flip(value.picks, h.id) })}>
+              <Emo value={h.emoji} /> {h.name}
+            </button>
+          );
+        })}
+        {!habits.length && <small className="og-muted">Nenhum hábito criado ainda.</small>}
+      </div>
+      <div className="og-actions">
+        {!value.isNew && (
+          <button type="button" className="danger" onClick={onDelete} title="Os hábitos não são apagados">
+            Excluir pasta
+          </button>
+        )}
+        <span className="og-gap" />
+        <button type="button" onClick={onClose}>
+          Cancelar
+        </button>
+        <button type="button" className="primary" disabled={!ok} onClick={onSave}>
+          Salvar
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -517,7 +637,7 @@ function GemPick({ value, onChange }) {
   );
 }
 
-function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits }) {
+function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits, folders = [] }) {
   const { skills, taskLists, decks } = useAppData();
   const set = (patch) => setEdit((h) => ({ ...h, ...patch }));
   const ok = edit.name.trim() && (edit.mode === 'times' || edit.days.length);
@@ -559,6 +679,21 @@ function HabitForm({ edit, setEdit, onSave, onDelete, weekStart, exists, habits 
         )}
       </div>
       {edit.parentId && habits.some((v) => v.parentId === edit.id) && <p className="og-muted og-habit-warn">Os sub-hábitos de “{edit.name || 'este hábito'}” vão virar hábitos principais.</p>}
+      {folders.length > 0 && !edit.parentId && (
+        <div className="og-row og-hf-pick">
+          <span className="og-lbl" style={{ margin: 0 }}>Pastas</span>
+          <div className="og-skill-chips">
+            {folders.map((f) => {
+              const on = (edit.folders || []).includes(f.id);
+              return (
+                <button key={f.id} type="button" className={on ? 'on' : ''} aria-pressed={on} style={{ '--sc': 'var(--og-a)' }} onClick={() => set({ folders: flip(edit.folders, f.id) })}>
+                  {f.emoji ? <Emo value={f.emoji} /> : null} {f.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="og-hform-grid">
         <div>
           <span className="og-lbl">Quando</span>
@@ -744,7 +879,7 @@ function HabitMap({ h, today, weekStart }) {
               const done = habitDone(h, dk);
               const part = h.goal && !done && habitValue(h, dk) > 0;
               const fr = isHeld(h, dk);
-              return <i key={dk} className={`${done ? 'on' : ''} ${part ? 'part' : ''} ${fr ? 'fr' : ''} ${dk > today ? 'fut' : ''} ${plannedOn(h, dk) ? '' : 'off'}`} title={`${parseDateKey(dk).toLocaleDateString('pt-BR')}${done ? ' ✓' : isDayOff(h, dk) ? ' folga' : fr ? ' ❄️' : ''}`} />;
+              return <i key={dk} className={`${done ? 'on' : ''} ${part ? 'part' : ''} ${fr ? 'fr' : ''} ${dk > today ? 'fut' : ''} ${plannedOn(h, dk) ? '' : 'off'}`} title={`${parseDateKey(dk).toLocaleDateString('pt-BR')}${done ? ' ✓' : isDayOff(h, dk) ? ` ${OFF_NAME[offKind(h, dk)]}` : fr ? ' ❄️' : ''}`} />;
             })}
           </div>
         ))}

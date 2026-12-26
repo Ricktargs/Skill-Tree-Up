@@ -4,8 +4,9 @@
 // mês. Hoje conta também o que o programa já sabe (hábito marcado, tarefa
 // concluída, missão feita) e o tempo que está rodando agora.
 // =========================================================
-import { dayOn, delayNow, waitingCheckIn, itemOn, localDay, runOf, statusOf, uniqueDelays, windowOf, workedMs } from './rotinasStore.js';
+import { dayOn, delayNow, missedOf, waitingCheckIn, itemOn, localDay, runOf, statusOf, uniqueDelays, windowOf, workedMs } from './rotinasStore.js';
 import { itemInfo } from './rotinasItems.js';
+import { dayStatus, indexLog } from './faltas.js';
 
 const ymd = (d) => localDay(d.getTime());
 export const addDaysKey = (dk, n) => {
@@ -16,8 +17,16 @@ export const addDaysKey = (dk, n) => {
 /** O trabalho de um dia: por rotina e no total */
 export function dayWork(routines, log, dk, { rid = 'all', src = null } = {}) {
   const today = localDay();
-  const list = routines.filter((r) => (rid === 'all' || r.id === rid) && (r.items || []).length && dayOn(r, dk) && dk <= today && dk >= String(r.createdOn || '0000') && !(r.disabled && dk >= String(r.disabledOn || '0000')));
+  const list = routines.filter((r) => (rid === 'all' || r.id === rid) && (r.items || []).length && (dayOn(r, dk) || r.items.some((it) => itemOn(r, it, dk))) && dk <= today && dk >= String(r.createdOn || '0000') && !(r.disabled && dk >= String(r.disabledOn || '0000')));
   const dayLog = log.filter((a) => a.date === dk);
+  // faltas do dia (também das rotinas sem checklist)
+  const absent = missedOf(dayLog).filter((a) => rid === 'all' || a.rid === rid);
+  // rotinas livres neste dia: folga, férias ou justificadas
+  const idx = indexLog(dayLog);
+  const away = routines
+    .filter((r) => rid === 'all' || r.id === rid)
+    .map((r) => ({ r, ...dayStatus(r, dk, idx, today) }))
+    .filter((x) => ['folga', 'off', 'ferias', 'just'].includes(x.kind));
   const per = list.map((r) => {
     const items = r.items.filter((it) => itemOn(r, it, dk)).map((it) => {
       const ans = dayLog.filter((a) => a.rid === r.id && a.itemId === it.id && (a.ans === 'sim' || a.ans === 'nao'));
@@ -36,7 +45,8 @@ export function dayWork(routines, log, dk, { rid = 'all', src = null } = {}) {
     let delay = uniqueDelays(dayLog).filter((a) => a.rid === r.id).reduce((n, a) => n + (a.missed ? 0 : a.delayMin || 0), 0);
     // hoje, no horário e sem começar: o atraso de agora (ao vivo)
     if (dk === today && !delay && r.countDelay !== false && (statusOf(r).status === 'ready' || waitingCheckIn(runOf(r.id)))) delay = delayNow(r);
-    const missed = dayLog.some((a) => a.rid === r.id && a.type === 'delay' && a.missed);
+    const falta = absent.find((a) => a.rid === r.id);
+    const missed = falta ? falta.delayMin || 0 : 0;
     let runMin = dayLog.filter((a) => a.rid === r.id && a.type === 'run').reduce((n, a) => n + (a.workedMin || 0), 0);
     // rodando agora: o tempo de hoje entra na hora
     if (dk === today) {
@@ -50,7 +60,7 @@ export function dayWork(routines, log, dk, { rid = 'all', src = null } = {}) {
   });
   const total = per.reduce((n, p) => n + p.total, 0);
   const done = per.reduce((n, p) => n + p.done, 0);
-  return { dk, per, total, done, pct: total ? done / total : null, runMin: per.reduce((n, p) => n + p.runMin, 0), delay: per.reduce((n, p) => n + p.delay, 0) };
+  return { dk, per, away, total, done, pct: total ? done / total : null, runMin: per.reduce((n, p) => n + p.runMin, 0), delay: per.reduce((n, p) => n + p.delay, 0), missedN: absent.length, missedMin: absent.reduce((n, a) => n + (a.delayMin || 0), 0) };
 }
 
 /** Vários dias juntos (semana, mês) */
@@ -58,7 +68,7 @@ export function rangeWork(routines, log, dks, opts) {
   const days = dks.map((dk) => dayWork(routines, log, dk, opts));
   const total = days.reduce((n, d) => n + d.total, 0);
   const done = days.reduce((n, d) => n + d.done, 0);
-  return { days, total, done, pct: total ? done / total : null, runMin: days.reduce((n, d) => n + d.runMin, 0), delay: days.reduce((n, d) => n + d.delay, 0) };
+  return { days, total, done, pct: total ? done / total : null, runMin: days.reduce((n, d) => n + d.runMin, 0), delay: days.reduce((n, d) => n + d.delay, 0), missedN: days.reduce((n, d) => n + d.missedN, 0), missedMin: days.reduce((n, d) => n + d.missedMin, 0) };
 }
 
 export const weekKeys = (dk = localDay()) => {

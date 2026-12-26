@@ -9,9 +9,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { tx } from '../i18n/index.jsx';
 import { answerChefe, chefeDismiss, pendingItems, useChefeQueue } from './rotinasEngine.js';
-import { dayOn, delayLoggedToday, delayNow, runOf, waitingCheckIn, getRotinas, localDay, resumeRun, startNow, statusOf, uniqueDelays, useRotinas } from './rotinasStore.js';
-import { addDaysKey, dayWork } from './rotinasStats.js';
-import { readSources } from './rotinasItems.js';
+import { JUST_REASONS, countDays, indexLog, reasonOf } from './faltas.js';
+import { factsOf } from './chefeFatos.js';
+import { closingText } from './chefeMente.js';
+import FreqCal from './FreqCal.jsx';
+import { delayDebt, finishRun, setJust, skipToday, delayLoggedToday, delayNow, missedOf, runOf, waitingCheckIn, getRotinas, localDay, resumeRun, startNow, statusOf, uniqueDelays, useRotinas } from './rotinasStore.js';
 import WorkPanel from './WorkPanel.jsx';
 import RtIcon from './RtIcon.jsx';
 import Emo from '../shared/Emo.jsx';
@@ -99,30 +101,7 @@ export function ChefeSprite({ size = 96, mood = 'calm', className = '' }) {
   );
 }
 
-/** a despedida ao terminar a rotina: depende de quanto do checklist foi feito hoje */
-function closingText(r, pid) {
-  if (!r) return 'Bom trabalho!';
-  const { log } = getRotinas();
-  const today = localDay();
-  const d = dayWork([r], log, today, { rid: r.id, src: readSources(pid) });
-  const pct = d.total ? d.done / d.total : 1;
-  if (pct > 0.5) return `Bom trabalho! Você fez ${Math.round(pct * 100)}% de ${r.name} hoje.`;
-  // o próximo dia desta rotina no cronograma
-  let when = '';
-  for (let i = 1; i <= 21; i += 1) {
-    const dk = addDaysKey(today, i);
-    if (dayOn(r, dk)) {
-      const [y, m, dd] = dk.split('-').map(Number);
-      const wd = new Date(y, m - 1, dd).getDay();
-      const name = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][wd];
-      when = i === 1 ? 'amanhã' : i < 7 ? `${wd === 0 || wd === 6 ? 'no' : 'na'} ${name}` : `dia ${dd}/${String(m).padStart(2, '0')}`;
-      break;
-    }
-  }
-  return `Espero que esteja tudo bem com você, se cuida, viu? ${when ? `${when.charAt(0).toUpperCase()}${when.slice(1)}` : 'Na próxima'} a gente se vê de novo!`;
-}
-
-const moodOf = (m) => (!m ? 'calm' : m.kind === 'ask' ? 'ask' : m.kind === 'nag' ? 'angry' : 'happy');
+const moodOf = (m) => (!m ? 'calm' : m.kind === 'ask' ? 'ask' : m.kind === 'nag' ? 'angry' : m.mood || 'happy');
 
 /** O Chefe aparecendo no canto da tela (uma fala por vez) */
 export function ChefeOverlay({ pid, playSound }) {
@@ -131,11 +110,15 @@ export function ChefeOverlay({ pid, playSound }) {
   // cobrança que não vale mais (a rotina já começou, voltou, foi pulada…): sai da fila
   useEffect(() => {
     queue.forEach((q) => {
-      if (q.kind !== 'nag') return;
+      // recado de outro dia ou dica de uma rotina que já parou: não vale mais
+      const own = rot.data.routines.find((x) => x.id === q.rid);
+      if ((q.rid && !own) || (q.day && q.day !== localDay() && !q.just) || (q.tag === 'hint' && own && statusOf(own).status !== 'running')) return chefeDismiss(q.id);
+      if (q.kind !== 'nag') return undefined;
       const rr = rot.data.routines.find((x) => x.id === q.rid);
       const st = rr ? statusOf(rr).status : 'off';
       const waiting = rr && st === 'running' && waitingCheckIn(runOf(rr.id));
       if (q.resume ? st !== 'paused' : st !== 'ready' && !waiting) chefeDismiss(q.id);
+      return undefined;
     });
   }, [queue, rot]);
   const msg = queue[0] || null;
@@ -173,11 +156,42 @@ export function ChefeOverlay({ pid, playSound }) {
             </small>
           )}
         </div>
-        <p>{msg.closing ? closingText(r, pid) : picking ? tx('Quais você concluiu?') : msg.text}</p>
+        <p>{msg.closing && r ? closingText(factsOf(r, pid)) : picking ? tx('Quais você concluiu?') : msg.text}</p>
+        {/* falta: dá para justificar aqui mesmo */}
+        {msg.just && r && (
+          <div className="chefe-just">
+            {JUST_REASONS.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                onClick={() => {
+                  click();
+                  setJust(r, msg.just, w.id);
+                  close();
+                }}
+              >
+                <RtIcon name={w.icon} size={13} /> {tx(w.name)}
+              </button>
+            ))}
+          </div>
+        )}
         {msg.kind === 'say' && (
           <div className="chefe-actions">
-            <button type="button" className="chefe-yes" onClick={() => (click(), close())}>
-              <RtIcon name="check" /> {tx('Ok')}
+            {msg.acts && msg.acts.includes('finish') && r && (
+              <button
+                type="button"
+                className="chefe-yes"
+                onClick={() => {
+                  if (playSound) playSound('success');
+                  chefeDismiss(msg.id);
+                  finishRun(r);
+                }}
+              >
+                <RtIcon name="check" /> {tx('Concluir agora')}
+              </button>
+            )}
+            <button type="button" className={(msg.acts && msg.acts.length) || msg.just ? 'chefe-later' : 'chefe-yes'} onClick={() => (click(), close())}>
+              {msg.just ? tx('Não teve motivo') : msg.acts && msg.acts.length ? tx('Continuar') : tx('Entendi')}
             </button>
           </div>
         )}
@@ -236,7 +250,11 @@ export function ChefeOverlay({ pid, playSound }) {
               onClick={() => {
                 click();
                 const todo = r ? pendingItems(r, pid, { all: true }) : [];
-                if (todo.length) setList(todo);
+                if (todo.length === 1) {
+                  // só faltava uma: o Sim já marca
+                  if (playSound) playSound('success');
+                  answerChefe(msg, todo, pid);
+                } else if (todo.length) setList(todo);
                 else close(); // já estava tudo marcado
               }}
             >
@@ -270,8 +288,13 @@ export function ChefeOverlay({ pid, playSound }) {
               <RtIcon name="play" /> {msg.resume ? tx('Retomar') : tx('Começar')}
             </button>
             <button type="button" className="chefe-later" onClick={() => (click(), close())}>
-              {tx('Agora não')}
+              {msg.resume ? tx('Agora não') : tx('Lembrar depois')}
             </button>
+            {msg.skip && (
+              <button type="button" className="chefe-later" onClick={() => (click(), skipToday(r), chefeDismiss(msg.id))}>
+                {tx('Pular hoje')}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -370,28 +393,51 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
   // ⏰ atrasos (rotinas com "Contar atraso")
   const delays = useMemo(() => {
     const since = days ? localDay(Date.now() - (days - 1) * 86400000) : '';
-    const list = uniqueDelays(log).filter((x) => (rid === 'all' || x.rid === rid) && (!since || x.date >= since));
-    const late = list.filter((x) => !x.missed);
+    const list = uniqueDelays(log).filter((x) => !x.missed && (rid === 'all' || x.rid === rid) && (!since || x.date >= since));
+    const late = list;
     const avg = late.length ? late.reduce((n, x) => n + (x.delayMin || 0), 0) / late.length : 0;
     const max = late.reduce((m, x) => Math.max(m, x.delayMin || 0), 0);
     const by = new Map();
     list.forEach((x) => {
-      const o = by.get(x.rid) || { rid: x.rid, name: x.rname || x.label, n: 0, sum: 0, missed: 0 };
-      if (x.missed) o.missed += 1;
-      else {
-        o.n += 1;
-        o.sum += x.delayMin || 0;
-      }
+      const o = by.get(x.rid) || { rid: x.rid, name: x.rname || x.label, n: 0, sum: 0 };
+      o.n += 1;
+      o.sum += x.delayMin || 0;
       by.set(x.rid, o);
     });
     const rows = [...by.values()].map((o) => ({ ...o, avg: o.n ? o.sum / o.n : 0 })).sort((a, b) => b.avg - a.avg);
     const rowMax = Math.max(1, ...rows.map((o) => o.avg));
     const paid = log.filter((x) => x.type === 'pay' && (rid === 'all' || x.rid === rid)).reduce((n, x) => n + (x.payMin || 0), 0);
-    const owedAll = uniqueDelays(log).filter((x) => !x.missed && (rid === 'all' || x.rid === rid)).reduce((n, x) => n + (x.delayMin || 0), 0);
     const extraEarned = log.filter((x) => x.type === 'extra' && (rid === 'all' || x.rid === rid)).reduce((n, x) => n + (x.extraMin || 0), 0);
     const extraUsed = log.filter((x) => x.type === 'pay' && x.fromExtra && (rid === 'all' || x.rid === rid)).reduce((n, x) => n + (x.payMin || 0), 0);
-    return { list, late, avg, max, missed: list.length - late.length, rows, rowMax, paid, left: Math.max(0, owedAll - paid), extraLeft: Math.max(0, extraEarned - extraUsed) };
-  }, [log, rid, days]);
+    return { list, late, avg, max, rows, rowMax, paid, left: data.routines.filter((r) => rid === 'all' || r.id === rid).reduce((n, r) => n + delayDebt(r.id, log).leftLate, 0), extraLeft: Math.max(0, extraEarned - extraUsed) };
+  }, [log, rid, days, data.routines]);
+  // faltas: dias em que a rotina nem começou (cada uma deve o tempo inteiro dela)
+  const absences = useMemo(() => {
+    const since = days ? localDay(Date.now() - (days - 1) * 86400000) : '';
+    const mine = missedOf(log).filter((x) => rid === 'all' || x.rid === rid);
+    const list = mine.filter((x) => !since || x.date >= since).sort((a, b) => b.date.localeCompare(a.date));
+    const rows = data.routines
+      .filter((r) => rid === 'all' || r.id === rid)
+      .map((r) => {
+        const own = list.filter((x) => x.rid === r.id);
+        return { r, n: own.length, min: own.reduce((n, x) => n + (x.delayMin || 0), 0), dates: own.map((x) => x.date), left: delayDebt(r.id, log).leftMissed };
+      })
+      .filter((o) => o.n || o.left)
+      .sort((a, b) => b.left - a.left || b.min - a.min);
+    // J: dias justificados no período, por motivo
+    const why = new Map();
+    data.routines
+      .filter((r) => rid === 'all' || r.id === rid)
+      .forEach((r) => Object.entries(r.justDates || {}).forEach(([dk, j]) => (!since || dk >= since) && dk <= localDay() && why.set(j.why, (why.get(j.why) || 0) + 1)));
+    return { why: [...why].sort((a, b) => b[1] - a[1]), n: list.length, min: list.reduce((n, x) => n + (x.delayMin || 0), 0), rows, left: rows.reduce((n, o) => n + o.left, 0), rowMax: Math.max(1, ...rows.map((o) => o.left)) };
+  }, [log, rid, days, data.routines]);
+  // frequência do período: dias feitos, faltas, folgas, férias e justificados
+  const shown = useMemo(() => data.routines.filter((r) => rid === 'all' || r.id === rid), [data.routines, rid]);
+  const freq = useMemo(() => {
+    const today = localDay();
+    const first = log.reduce((m, a) => (a.date && a.date < m ? a.date : m), today);
+    return countDays(shown, indexLog(log), days ? localDay(Date.now() - (days - 1) * 86400000) : first, today, today);
+  }, [shown, log, days]);
   const mins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)}min`);
   const recent = answers.slice(-30).reverse();
   const time = (t) => new Date(t).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -442,7 +488,28 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
 
         <div className="cs-body">
         {data.routines.length > 0 && <WorkPanel routines={data.routines} log={log} rid={rid} />}
-        {!stats.total && !delays.list.length ? (
+        {shown.length > 0 && (
+          <section className="cs-card">
+            <h4><RtIcon name="calendar" /> {tx('Frequência')}</h4>
+            <div className="cs-kpis cs-kpis-sm">
+              {[
+                [freq.rate === null ? '—' : pct(freq.rate), 'presença no período'],
+                [freq.came, 'dias feitos'],
+                [freq.missed, 'faltas'],
+                [freq.folga + freq.off, 'folgas'],
+                [freq.ferias, 'dias de férias'],
+                [freq.just, 'dias justificados']
+              ].map(([v, l]) => (
+                <div key={l} className="cs-kpi">
+                  <b>{v}</b>
+                  <small>{tx(l)}</small>
+                </div>
+              ))}
+            </div>
+            <FreqCal routines={shown} log={log} click={click} />
+          </section>
+        )}
+        {!stats.total && !delays.list.length && !absences.rows.length ? (
           <div className="cs-empty">
             <ChefeSprite size={110} mood="ask" />
             <p>{tx('Ainda não tenho nada anotado aqui. Quando uma rotina estiver rodando, eu apareço de vez em quando para perguntar se as atividades foram feitas.')}</p>
@@ -497,10 +564,6 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
                     <small>{tx('maior atraso')}</small>
                   </div>
                   <div className="cs-kpi">
-                    <b>{delays.missed}</b>
-                    <small>{tx('não começou')}</small>
-                  </div>
-                  <div className="cs-kpi">
                     <b style={{ color: delays.left ? '#f87171' : '#4ade80' }}>{delays.left ? mins(delays.left) : <RtIcon name="check" size={18} />}</b>
                     <small>{tx('devendo (já pagou {p})', { p: mins(delays.paid) })}</small>
                   </div>
@@ -516,7 +579,6 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
                         <b>{o.name}</b>
                         <small>
                           {o.n} {tx('atraso(s)')}
-                          {o.missed ? ` · ${o.missed} ${tx('falta(s)')}` : ''}
                         </small>
                       </span>
                       <span className="cs-bar">
@@ -524,6 +586,56 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
                       </span>
                       <span className="cs-tag" style={{ color: '#fb923c', borderColor: '#fb923c' }}>
                         {o.n ? `${tx('média')} ${mins(o.avg)}` : tx('só faltas')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {data.routines.length > 0 && (
+              <section className="cs-card">
+                <h4><RtIcon name="hourglass" /> {tx('Rotinas devendo')}</h4>
+                <p className="cs-hint">{tx('Cada falta (dia em que a rotina nem começou) deve o tempo inteiro dela. Folga, férias, dia pulado e dia justificado não contam. Para pagar, use o “Pagar” na rotina.')}</p>
+                <div className="cs-kpis cs-kpis-sm">
+                  <div className="cs-kpi">
+                    <b>{absences.n}</b>
+                    <small>{tx('faltas no período')}</small>
+                  </div>
+                  <div className="cs-kpi">
+                    <b>{absences.min ? mins(absences.min) : '—'}</b>
+                    <small>{tx('horas faltadas no período')}</small>
+                  </div>
+                  <div className="cs-kpi">
+                    <b style={{ color: absences.left ? '#f87171' : '#4ade80' }}>{absences.left ? mins(absences.left) : <RtIcon name="check" size={18} />}</b>
+                    <small>{tx('devendo por faltas (total)')}</small>
+                  </div>
+                </div>
+                {absences.why.length > 0 && (
+                  <p className="cs-just">
+                    <b className="rt-folga-badge is-j">J</b> {tx('Dias justificados')}:
+                    {absences.why.map(([id, n]) => (
+                      <span key={id}>
+                        <RtIcon name={reasonOf(id).icon} size={13} /> {tx(reasonOf(id).name)} <b>{n}</b>
+                      </span>
+                    ))}
+                  </p>
+                )}
+                <div className="cs-acts">
+                  {absences.rows.map((o) => (
+                    <div key={o.r.id} className="cs-act">
+                      <span className="cs-act-name">
+                        <b><Emo value={o.r.emoji} /> {o.r.name}</b>
+                        <small>
+                          {o.n} {tx('falta(s)')}
+                          {o.dates.length > 0 && ` · ${o.dates.slice(0, 5).map((dk) => `${dk.slice(8)}/${dk.slice(5, 7)}`).join(', ')}${o.dates.length > 5 ? '…' : ''}`}
+                        </small>
+                      </span>
+                      <span className="cs-bar">
+                        <i style={{ width: `${o.left ? Math.max(4, (o.left / absences.rowMax) * 100) : 0}%`, background: '#f87171' }} />
+                      </span>
+                      <span className="cs-tag" style={o.left ? { color: '#f87171', borderColor: '#f87171' } : { color: '#4ade80', borderColor: '#4ade80' }}>
+                        {o.left ? tx('deve {t}', { t: mins(o.left) }) : tx('pago')}
                       </span>
                     </div>
                   ))}

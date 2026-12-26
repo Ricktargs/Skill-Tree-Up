@@ -27,6 +27,7 @@ import { segmentsOf, useRotinas } from '../../rotinas/rotinasStore.js';
 import RtIcon from '../../rotinas/RtIcon.jsx';
 import Emo from '../../shared/Emo.jsx';
 import WorkPanel from '../../rotinas/WorkPanel.jsx';
+import FreqCal from '../../rotinas/FreqCal.jsx';
 import { ChefeSprite, ChefeStats } from '../../rotinas/ChefeCerebro.jsx';
 
 // Números das partes novas, por dia: hábitos feitos, reflexões do Espelho e ideias (💭)
@@ -638,6 +639,10 @@ function RotinasStats({ rid = 'all' }) {
           </button>
         }
       />
+      <section className="cs-card">
+        <h4>Frequência</h4>
+        <FreqCal routines={rid === 'all' ? data.routines : data.routines.filter((r) => r.id === rid)} log={log} click={() => click()} />
+      </section>
       {chefe && <ChefeStats onClose={() => setChefe(false)} playSound={() => click()} />}
     </div>
   );

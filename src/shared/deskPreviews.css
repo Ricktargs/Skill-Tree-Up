@@ -388,3 +388,11 @@ html:not(.mh-mobile) #root .app-screen .diamonds-box .diamonds-count { color: va
 }
 .dp-hb-menu button:hover:not(:disabled) { background: color-mix(in srgb, var(--theme-accent, #38bdf8) 25%, transparent); }
 .dp-hb-menu button:disabled { opacity: 0.45; cursor: default; }
+
+.dp-hb-menu { max-width: 240px; }
+.dp-hb-menu small { display: block; margin: 5px 4px 3px; padding: 6px 6px 0; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); color: var(--opt-fg, #e2e8f0); font-size: 0.68rem; font-weight: 700; opacity: 0.65; }
+.dp-hb-folders { max-height: 240px; overflow-y: auto; }
+.dp-hb-folders button { display: flex; align-items: center; gap: 7px; }
+.dp-hb-folders button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-hb-folders button.on { background: color-mix(in srgb, var(--theme-accent, #38bdf8) 16%, transparent); }
+.dp-hb-title { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

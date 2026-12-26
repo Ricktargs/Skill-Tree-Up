@@ -9,7 +9,9 @@ import { tx } from '../i18n/index.jsx';
 import { getActiveProfileId } from '../shared/activeProfile.js';
 import { localDay } from './rotinasStore.js';
 import { readSources } from './rotinasItems.js';
+import { reasonOf } from './faltas.js';
 import { dayWork, monthKeys, rangeWork, weekKeys } from './rotinasStats.js';
+import './rotinas.css';
 import './chefe.css';
 import RtIcon from './RtIcon.jsx';
 import Emo from '../shared/Emo.jsx';
@@ -42,7 +44,7 @@ export default function WorkPanel({ routines, log, rid = 'all', compact = false,
   const week = useMemo(() => rangeWork(routines, log, weekKeys(today), opts), [routines, log, rid, src, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const monthDays = monthKeys(base.y, base.m);
   const month = useMemo(() => rangeWork(routines, log, monthDays.filter((k) => k <= today), opts), [routines, log, rid, src, base, today]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cur = scope === 'day' ? { pct: day.pct, done: day.done, total: day.total, runMin: day.runMin, delay: day.delay } : scope === 'week' ? week : month;
+  const cur = scope === 'day' ? { pct: day.pct, done: day.done, total: day.total, runMin: day.runMin, delay: day.delay, missedN: day.missedN, missedMin: day.missedMin } : scope === 'week' ? week : month;
   const byDay = new Map(month.days.map((d) => [d.dk, d]));
   const lead = (new Date(base.y, base.m, 1).getDay() + 6) % 7;
   const move = (n) =>
@@ -82,6 +84,7 @@ export default function WorkPanel({ routines, log, rid = 'all', compact = false,
           <span>
             <RtIcon name="clock" size={12} /> {mins(cur.runMin)} {tx('de rotina')}
             {cur.delay > 0 && <em className="wp-late"> · <RtIcon name="alarm" size={12} /> {mins(cur.delay)} {tx('de atraso')}</em>}
+            {cur.missedN > 0 && <em className="wp-late"> · {tx('{n} falta(s): devendo {t}', { n: cur.missedN, t: mins(cur.missedMin) })}</em>}
           </span>
         </div>
       </div>
@@ -143,7 +146,14 @@ export default function WorkPanel({ routines, log, rid = 'all', compact = false,
 
       {scope === 'day' && (
         <div className="wp-day">
-          {!day.per.length && <p className="cs-hint">{tx('Nenhuma rotina com checklist neste dia.')}</p>}
+          {!day.per.length && !day.away.length && <p className="cs-hint">{tx('Nenhuma rotina com checklist neste dia.')}</p>}
+          {day.away.map((x) => (
+            <p key={x.r.id} className="wp-away">
+              <b className={`rt-folga-badge ${x.kind === 'ferias' ? 'is-fe' : x.kind === 'just' ? 'is-j' : ''}`}>{x.kind === 'ferias' ? 'FE' : x.kind === 'just' ? 'J' : 'F'}</b>
+              <Emo value={x.r.emoji} /> <b>{x.r.name}</b>
+              <span>{x.kind === 'ferias' ? tx('de férias') : x.kind === 'just' ? tx(reasonOf(x.why).name) : tx('de folga')}</span>
+            </p>
+          ))}
           {day.per.map((p) => (
             <div key={p.r.id} className="wp-rt" style={{ '--rt': p.r.color }}>
               <div className="wp-rt-head">
@@ -152,7 +162,7 @@ export default function WorkPanel({ routines, log, rid = 'all', compact = false,
                 <small>
                   {p.runMin > 0 && <><RtIcon name="clock" size={11} /> {mins(p.runMin)}</>}
                   {p.delay > 0 && <em className="wp-late"> · <RtIcon name="alarm" size={11} /> {mins(p.delay)}</em>}
-                  {p.missed && <em className="wp-late"> · {tx('não começou')}</em>}
+                  {p.missed > 0 && <em className="wp-late"> · {tx('faltou: devendo {t}', { t: mins(p.missed) })}</em>}
                 </small>
                 <strong style={{ color: colorOf(p.pct) }}>{pct(p.pct)}</strong>
               </div>

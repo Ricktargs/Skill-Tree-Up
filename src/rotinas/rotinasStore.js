@@ -12,6 +12,8 @@
 //  • orbe-rotinas-dia-v1  → o estado de hoje (rodando, pausada, pulada…)
 //  • orbe-chefe-log-v1    → as respostas dadas ao Chefe Cérebro
 // =========================================================
+import { bridgeActions } from '../shared/appBridge.js';
+import { isAway, isExcused, missedList, splitDebt, workedOn } from './faltas.js';
 import { useSyncExternalStore } from 'react';
 import { getActiveProfileId, onActiveProfileChange } from '../shared/activeProfile.js';
 import { DOCK_KIND, focusDock, isDocked } from '../shared/dockWindows.js';
@@ -181,19 +183,20 @@ export const windowOf = (r, base = Date.now()) => {
 };
 /** a rotina acontece neste dia? (dias da semana + folgas e dias extras marcados no mês) */
 export const dayOn = (r, dk) => {
-  if ((r.offDates || []).includes(dk)) return false;
+  if (isAway(r, dk)) return false; // folga, férias ou justificado
   if ((r.extraDates || []).includes(dk)) return true;
   const [y, m, d] = dk.split('-').map(Number);
   return (r.days || []).includes(new Date(y, m - 1, d).getDay());
 };
 export const isToday = (r, t = Date.now()) => dayOn(r, localDay(t));
 /**
- * O item da rotina acontece neste dia? Nunca em folga. Regra da semana (wdays:
+ * O item da rotina acontece neste dia? Em folga, só se você trouxe no Kanban
+ * (freeDates: trabalhar num dia que não é da rotina). Regra da semana (wdays:
  * só nesses dias da semana; sem ela, todo dia da rotina) + ajustes do mês
  * (skipDates: tirou aquele dia · addDates: colocou aquele dia).
  */
 export const itemOn = (r, it, dk) => {
-  if (!dayOn(r, dk)) return false;
+  if (!dayOn(r, dk)) return (it.freeDates || []).includes(dk); // fora do dia da rotina: só as que você trouxe
   if ((it.addDates || []).includes(dk)) return true;
   if ((it.skipDates || []).includes(dk)) return false;
   if (!Array.isArray(it.wdays)) return true;
@@ -273,6 +276,7 @@ export const startNow = (r, { auto = false } = {}) => {
     setRun(r.id, { status: 'running', autoStarted: true, checkedIn: false, startedAt: Date.now(), segFrom: null, pausedAt: null, endedAt: null, pausedMs: 0, delayMin: 0 });
     return;
   }
+  markStarted(r);
   // clicou em Começar numa rotina que já tinha ligado sozinha: agora começou de verdade
   if (waitingCheckIn(run)) {
     const late = r.countDelay !== false ? delayNow(r) : 0;
@@ -391,6 +395,12 @@ export const stopOvertime = (r) => {
   if (min > 0) logAnswer({ type: 'extra', rid: r.id, rname: r.name, label: r.name, extraMin: min, overtime: true });
   return min;
 };
+/** hora extra digitada (já fez, sem ligar o cronômetro) */
+export const addOvertime = (r, minutes) => {
+  const min = Math.max(0, Math.min(1440, Math.round(Number(minutes) || 0)));
+  if (min > 0) logAnswer({ type: 'extra', rid: r.id, rname: r.name, label: r.name, extraMin: min, overtime: true });
+  return min;
+};
 /** usa minutos do banco de horas num dia: a rotina termina mais cedo naquele dia */
 export const spendOvertimeOnDay = (r, dk, minutes) => {
   const m = Math.min(Math.round(Number(minutes) || 0), Math.floor(extraBank(r.id).left));
@@ -429,6 +439,8 @@ export const uniqueDelays = (log) => {
   return log
     .filter((a) => {
       if (a.type !== 'delay') return false;
+      const own = routines.find((x) => x.id === a.rid);
+      if (own && isExcused(own, a.date)) return false; // folga, férias ou justificado: não cobra
       const k = `${a.rid}|${a.date}|${a.missed ? 'm' : 'd'}`;
       if (seen.has(k)) return false;
       seen.add(k);
@@ -444,16 +456,26 @@ export const uniqueDelays = (log) => {
 };
 /** o atraso de hoje de uma rotina (já ajustado), ou null */
 export const delayTodayOf = (rid, log = ensure().log) => uniqueDelays(log).find((a) => a.rid === rid && !a.missed && a.date === localDay()) || null;
+/** as faltas que valem (dia inteiro sem começar), das rotinas que existem */
+export const missedOf = (log = ensure().log) => missedList(log, ensure().data.routines);
+/** o que a rotina deve: atrasos + faltas, menos o que já pagou (left; leftLate e leftMissed separam) */
 export const delayDebt = (rid, log = ensure().log) => {
   let owed = 0;
   let paid = 0;
+  let missed = 0;
+  let missedDays = 0;
   uniqueDelays(log).forEach((a) => {
     if (a.rid === rid && !a.missed) owed += a.delayMin || 0;
+  });
+  missedOf(log).forEach((a) => {
+    if (a.rid !== rid) return;
+    missed += a.delayMin || 0;
+    missedDays += 1;
   });
   log.forEach((a) => {
     if (a.rid === rid && a.type === 'pay') paid += a.payMin || 0;
   });
-  return { owed, paid, left: Math.max(0, owed - paid) };
+  return { ...splitDebt(owed, missed, paid), missedDays };
 };
 export const startPay = (r) => setRun(r.id, { payAt: Date.now() });
 export const stopPay = (r) => {
@@ -475,8 +497,50 @@ export const setRoutineDisabled = (r, on) => {
   }
   updateRoutine(r.id, on ? { disabled: true, disabledOn: localDay() } : { disabled: false, disabledOn: null });
 };
-export const skipToday = (r) => setRun(r.id, { status: 'skipped' });
-export const reactivateToday = (r) => setRun(r.id, null);
+export const skipToday = (r) => {
+  setRun(r.id, { status: 'skipped' });
+  logAnswer({ type: 'skip', rid: r.id, rname: r.name, label: r.name }); // pulou de propósito: não é falta
+};
+export const reactivateToday = (r) => {
+  setRun(r.id, null);
+  const today = localDay();
+  removeLog(ensure().log.filter((a) => a.type === 'skip' && a.rid === r.id && a.date === today).map((a) => a.id));
+};
+/** anota que a rotina começou hoje (fechou o programa antes do fim? mesmo assim não é falta) */
+const markStarted = (r) => {
+  const today = localDay();
+  if (!ensure().log.some((a) => a.type === 'start' && a.rid === r.id && a.date === today)) logAnswer({ type: 'start', rid: r.id, rname: r.name, label: r.name });
+};
+// ---------- férias: dias escolhidos em que a rotina não acontece nem conta falta ----------
+export const setFerias = (r, dks, on = true) => {
+  updateRoutine(r.id, (x) => {
+    const list = new Set(x.feriasDates || []);
+    dks.forEach((dk) => (on ? list.add(dk) : list.delete(dk)));
+    return { feriasDates: [...list].sort() };
+  });
+  if (on) giveBackGems(r, dks);
+};
+// ---------- J: justificar dias (saúde, família…). O dia não deve nada ----------
+/** why = id do motivo; null tira a justificativa */
+export const setJust = (r, dks, why) => {
+  const { log } = ensure();
+  updateRoutine(r.id, (x) => {
+    const map = { ...(x.justDates || {}) };
+    dks.forEach((dk) => {
+      if (why) map[dk] = { why, ...(workedOn(log, r.id, dk) ? { worked: true } : {}) };
+      else delete map[dk];
+    });
+    return { justDates: map };
+  });
+  if (why) giveBackGems(r, dks);
+};
+/** o dia perdido virou folga, férias ou justificado: devolve os diamantes que ele tirou */
+export const giveBackGems = (r, dks) => {
+  const hits = ensure().log.filter((a) => a.type === 'gemsLost' && a.rid === r.id && dks.includes(a.date));
+  if (!hits.length || !bridgeActions.grantDiamonds) return;
+  bridgeActions.grantDiamonds(hits.reduce((n, a) => n + (a.gems || 0), 0), `Devolvido: ${r.name}`);
+  removeLog(hits.map((a) => a.id));
+};
 
 // ---------- Chefe Cérebro: respostas ----------
 export const logAnswer = (entry) => {
@@ -605,19 +669,21 @@ export const addFolgaCredits = (n) => {
   if (!add) return;
   updateRotinas((d) => ({ ...d, prefs: { ...d.prefs, folgaCredits: Math.max(0, Math.round(Number(d.prefs.folgaCredits) || 0)) + add } }));
 };
-/** usa uma folga num dia da rotina (hoje ou depois). true = usou */
+/** usa uma folga num dia da rotina (hoje, depois ou um dia perdido). true = usou */
 export const spendFolgaDay = (r, dk) => {
-  if (folgaCredits() <= 0 || dk < localDay() || !dayOn(r, dk)) return false;
+  if (folgaCredits() <= 0 || !dayOn(r, dk)) return false;
+  if (dk < localDay() && !missedOf().some((a) => a.rid === r.id && a.date === dk)) return false;
   updateRotinas((d) => ({
     ...d,
     prefs: { ...d.prefs, folgaCredits: Math.max(0, folgaCredits() - 1) },
     routines: d.routines.map((x) => (x.id === r.id ? { ...x, offDates: [...(x.offDates || []), dk].sort(), folgaDates: [...(x.folgaDates || []), dk].sort() } : x))
   }));
+  giveBackGems(r, [dk]);
   return true;
 };
 /** desfaz a folga extra de um dia (a folga volta a ficar pendente) */
 export const unuseFolgaDay = (r, dk) => {
-  if (!(r.folgaDates || []).includes(dk) || dk < localDay()) return false;
+  if (!(r.folgaDates || []).includes(dk)) return false;
   updateRotinas((d) => ({
     ...d,
     prefs: { ...d.prefs, folgaCredits: folgaCredits() + 1 },

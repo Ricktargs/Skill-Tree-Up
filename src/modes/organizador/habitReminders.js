@@ -7,7 +7,7 @@
 import { useEffect } from 'react';
 import { getOrganizerRaw } from '../../shared/organizerData.js';
 import { normalize, todayKey } from './store.js';
-import { dueToday, habitDone } from './habits.js';
+import { dueToday, habitDone, isDayOff } from './habits.js';
 import { emoText } from '../../shared/Emo.jsx';
 
 const sent = new Set();
@@ -21,7 +21,7 @@ export function useHabitReminders(pid, playSound) {
       data.habits.forEach((h) => {
         if (!h.time || h.time !== hm) return;
         const k = `${pid}|${h.id}|${today}`;
-        if (sent.has(k) || !dueToday(h, today, data.prefs.weekStart) || habitDone(h, today)) return;
+        if (sent.has(k) || !dueToday(h, today, data.prefs.weekStart) || habitDone(h, today) || isDayOff(h, today)) return; // folga, férias ou justificado: não cobra
         sent.add(k);
         try {
           if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {

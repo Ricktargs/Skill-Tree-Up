@@ -90,14 +90,17 @@ export function stopSpeaking() {
   }
 }
 
-export async function speak(text, { gender = 'f', lang } = {}) {
+/** o aparelho tem voz neste idioma? (no Android não dá para saber antes: supõe que sim) */
+export const hasVoice = (lang) => isNativeApp() || (voicesCache.length ? voicesCache : loadVoices()).some((v) => (v.lang || '').toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
+
+export async function speak(text, { gender = 'f', lang, rate = 1 } = {}) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return;
   const l = lang || defaultVoiceLang();
   stopSpeaking();
   if (isNativeApp()) {
     try {
-      await TextToSpeech.speak({ text: clean, lang: l, rate: 1, pitch: gender === 'm' ? 0.75 : 1.1, volume: 1, category: 'playback' });
+      await TextToSpeech.speak({ text: clean, lang: l, rate, pitch: gender === 'm' ? 0.75 : 1.1, volume: 1, category: 'playback' });
     } catch {
       /* celular sem voz para esse idioma */
     }
@@ -109,7 +112,7 @@ export async function speak(text, { gender = 'f', lang } = {}) {
   if (voice) u.voice = voice;
   u.lang = voice ? voice.lang : l;
   u.pitch = pitch;
-  u.rate = 1;
+  u.rate = rate;
   u.volume = 1;
   speechSynthesis.speak(u);
 }

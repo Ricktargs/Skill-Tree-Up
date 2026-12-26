@@ -94,7 +94,6 @@ export const HERO_CLASSES = [
     icon: '🏹',
     base: { atk: 8, def: 3, agi: 7, mag: 2, hp: 5 },
     statOverrides: { mag: { icon: '🎯', name: 'Mira', desc: 'Precisão das flechas' } },
-    hatName: 'Chapéu de arqueiro',
     itemName: 'Arco',
     // o personagem desenhado pelo Ricardo
     look: {
@@ -111,7 +110,7 @@ export const HERO_CLASSES = [
       pants: '#141a1c',
       shoes: '#3b2c22',
       trim: '#dc2626',
-      hat: 'chapeu-arqueiro',
+      hat: null,
       headgear: false,
       item: true
     }

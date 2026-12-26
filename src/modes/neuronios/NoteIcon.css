@@ -7,3 +7,16 @@
   vertical-align: -0.2em;
 }
 .kb-cover-empty .note-icon-img { width: 1em; height: 1em; }
+
+/* seletor de emoji aberto fora das Notas (Hábitos, Drops…): lá não existem as cores delas */
+body > .np-emoji-pop {
+  --surface: var(--theme-modal-bg, #121927);
+  --line: var(--theme-border, #334155);
+  --line-strong: var(--theme-border, #334155);
+  --text-strong: var(--tx1, #f1f5f9);
+  --muted: var(--tx3, #94a3b8);
+  --accent: var(--theme-accent, #38bdf8);
+  --wash: color-mix(in srgb, var(--tx1, #f1f5f9) 9%, transparent);
+  --wash-strong: color-mix(in srgb, var(--tx1, #f1f5f9) 16%, transparent);
+}
+body > .np-emoji-pop .np-emoji-upload .btn { min-height: 34px; border: 1px solid var(--line); border-radius: 9px; background: var(--wash); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }

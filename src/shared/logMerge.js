@@ -58,6 +58,15 @@ export function mergeRecord(key, field, a, b) {
   if (!field) return null;
   const x = read(a);
   const y = read(b);
+  // Drops Idiomas: palavra por palavra (vale a revisada por último) e dia por dia (o que treinou mais)
+  if (key.includes('orbe-jogo-drops') && isObj(x) && isObj(y)) {
+    const rank = field === 'days' ? (c) => (c.ok || 0) + (c.no || 0) : (c) => c.at || 0;
+    const out = { ...y };
+    Object.keys(x).forEach((k) => {
+      if (!isObj(out[k]) || (isObj(x[k]) && rank(x[k]) >= rank(out[k]))) out[k] = x[k];
+    });
+    return { merged: JSON.stringify(out) };
+  }
   if (typeof x === 'number' && typeof y === 'number') {
     if (key.startsWith('orbe-jogo-caca') && field === 'best') return !y || (x && x <= y) ? 'a' : 'b'; // é tempo: menor é melhor (0 = nenhum)
     if (key.startsWith('orbe-videogame-best') || field === 'best' || field === 'rounds') return x >= y ? 'a' : 'b';

@@ -3,7 +3,7 @@
 // Esquerda: as rotinas. Direita: a rotina escolhida — o timer (como o
 // Pomodoro, preso ao horário), quando ela acontece e o que faz parte dela.
 // =========================================================
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { tx } from '../i18n/index.jsx';
 import { ask } from '../shared/Dialog.jsx';
@@ -29,6 +29,10 @@ import {
   spendOvertimeOnDay,
   spendFolgaDay,
   unuseFolgaDay,
+  setFerias,
+  setJust,
+  giveBackGems,
+  missedOf,
   waitingCheckIn,
   delayTodayOf,
   delayBaseOf,
@@ -36,6 +40,7 @@ import {
   finishRun,
   continueRun,
   extraBank,
+  addOvertime,
   payWithExtra,
   startPay,
   stopPay,
@@ -62,6 +67,14 @@ import {
 import { itemInfo, itemLinks, openItem, optionsFor, readSources } from './rotinasItems.js';
 import { chefeClearRoutine, summonChefe } from './rotinasEngine.js';
 import { markHabit } from '../modes/organizador/habits.js';
+import { daysFrom, justOf, periods, reasonOf } from './faltas.js';
+import AnchoredPop from './AnchoredPop.jsx';
+import TimePick from './TimePick.jsx';
+import { moveStart } from './timeText.js';
+import FreqCal from './FreqCal.jsx';
+import ItemsList from './ItemsList.jsx';
+import JustPick from './JustPick.jsx';
+import ItemsBoard from './ItemsBoard.jsx';
 import DiamondIcon from '../shared/DiamondIcon.jsx';
 import { useRoutineTimes } from './RoutineTimes.jsx';
 import { startLongPressReorder } from '../shared/longPressReorder.js';
@@ -352,8 +365,16 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
   const run = runOf(r.id);
   const st = statusOf(r, now, run);
   const [calView, setCalView] = useState('week'); // 'week' | 'month'
-  const [itemsView, setItemsView] = useState('day');
-  const [folgaOpen, setFolgaOpen] = useState(false);
+  // 'board' (Kanban) | 'day' | 'week' | 'month' — lembra a última escolha
+  const [itemsView, setItemsViewRaw] = useState(() => {
+    const v = localStorage.getItem('orbe-rt-items-view');
+    return ['board', 'list', 'day', 'week', 'month'].includes(v) ? v : 'board';
+  });
+  const setItemsView = (v) => {
+    setItemsViewRaw(v);
+    localStorage.setItem('orbe-rt-items-view', v);
+  };
+  const [folgaOpen, setFolgaOpen] = useState(null); // null | 'f' | 'fe' | 'j' | 'cal' | 'gems'
   const [bankUse, setBankUse] = useState(false); // escolher o dia para usar o banco de horas
   const credits = Math.max(0, Math.round(Number(prefs.folgaCredits) || 0)); // folgas resgatadas e ainda não usadas
   const onScreen = Boolean(useRoutineFloats()[r.id]); // Parte da rotina: 'day' | 'week' | 'month'
@@ -375,7 +396,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
   const progress = live && total ? Math.min(1, Math.max(0, (now - st.start) / total)) : st.status === 'done' ? 1 : 0;
   const worked = workedMs(run, now, st.end || Infinity);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- log muda quando anota/paga
-  const debt = useMemo(() => delayDebt(r.id, log), [r.id, log]);
+  const debt = useMemo(() => delayDebt(r.id, log), [r, log]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- log muda quando anota/paga
   const bank = useMemo(() => extraBank(r.id, log), [r.id, log]);
   // no horário e ainda não começou: o atraso está acontecendo agora
@@ -393,6 +414,54 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
   const removeItem = (id) => {
     click();
     upd((x) => ({ items: x.items.filter((i) => i.id !== id) }));
+  };
+  // ---------- Kanban da Parte da rotina (hoje) ----------
+  const itemState = (it) => {
+    const ans = (todayAnswers.get(it.id) || []).filter((a) => a.ans || a.type === 'doing');
+    return { done: itemInfo(it, src).done === true, last: ans[ans.length - 1] };
+  };
+  const columnOf = (it) => {
+    if (!itemOn(r, it, localDay())) return 'off';
+    const { done, last } = itemState(it);
+    if (done || (last && last.ans === 'sim')) return 'done';
+    if (last && last.ans === 'nao') return 'no';
+    return last && last.type === 'doing' ? 'doing' : 'todo';
+  };
+  const moveCard = (it, col, before) => {
+    const today = localDay();
+    const was = columnOf(it);
+    upd((x) => {
+      const items = [...x.items];
+      const i = items.findIndex((y) => y.id === it.id);
+      if (i < 0) return {};
+      let [me] = items.splice(i, 1);
+      const without = (list) => (list || []).filter((d) => d !== today);
+      if (!dayOn(x, today)) {
+        // hoje não é dia da rotina: a atividade vem (ou volta) só por hoje
+        me = { ...me, freeDates: col === 'off' ? without(me.freeDates) : [...without(me.freeDates), today].sort() };
+      } else if (col === 'off' && was !== 'off') {
+        me = { ...me, addDates: without(me.addDates) };
+        if (itemOn(x, me, today)) me = { ...me, skipDates: [...without(me.skipDates), today].sort() };
+      } else if (col !== 'off' && was === 'off') {
+        me = { ...me, skipDates: without(me.skipDates) };
+        if (!itemOn(x, me, today)) me = { ...me, addDates: [...without(me.addDates), today].sort() };
+      }
+      const j = before ? items.findIndex((y) => y.id === before) : -1;
+      if (j >= 0) items.splice(j, 0, me);
+      else if (col === was) items.push(me);
+      else items.splice(i, 0, me);
+      return { items };
+    });
+    if (col === was) return;
+    if (was !== 'off' || (todayAnswers.get(it.id) || []).length) clearToday(r.id, it.id);
+    const note = { rid: r.id, rname: r.name, itemId: it.id, label: itemInfo(it, src).label, type: it.type };
+    if (col === 'doing') logAnswer({ ...note, type: 'doing' });
+    if (col === 'no') logAnswer({ ...note, ans: 'nao', checked: true });
+    if (col === 'done') {
+      logAnswer({ ...note, ans: 'sim', checked: true });
+      if (it.type === 'habit' && it.ref) markHabit(pid, it.ref, `Rotina: ${r.name}`);
+    }
+    if (playSound) playSound(col === 'done' ? 'success' : 'drop');
   };
   const setItem = (id, patch) => upd((x) => ({ items: x.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }));
   const moveItem = (id, dir) => {
@@ -458,7 +527,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
           <div className="rt-clock">{live ? fmtClock(left) : st.status === 'waiting' ? fmtClock(left) : st.status === 'done' || st.status === 'stopped' ? fmtHours(worked) : '—'}</div>
           <div className="rt-timer-info">
             <b>
-              {st.status === 'off' && (r.folgaDates || []).includes(localDay()) ? tx('Folga extra hoje (não cobra nada)') : tx(STATUS_TEXT[st.status] || '')}
+              {st.status === 'off' && justOf(r, localDay()) ? tx('Justificado hoje: {m}', { m: tx(reasonOf(justOf(r, localDay()).why).name) }) : st.status === 'off' && (r.feriasDates || []).includes(localDay()) ? tx('De férias hoje (não conta falta)') : st.status === 'off' && (r.folgaDates || []).includes(localDay()) ? tx('Folga extra hoje (não cobra nada)') : tx(STATUS_TEXT[st.status] || '')}
               {(live || st.status === 'done' || st.status === 'stopped') && r.countDelay !== false && todayDelay && todayDelay.delayMin > 0 && (
                 <span
                   className="rt-delay-tag"
@@ -607,11 +676,13 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
           <span className="rt-debt-icon"><RtIcon name="hourglass" size={20} /></span>
           <span className="rt-debt-text">
             <b>
-              {debt.left > 0 ? `${tx('Devendo')} ${fmtHours(Math.max(0, debt.left - payingMin) * 60000)}` : debt.owed > 0 ? tx('Atrasos pagos!') : tx('Sem atrasos')}
+              {debt.left > 0 ? `${tx('Devendo')} ${fmtHours(Math.max(0, debt.left - payingMin) * 60000)}` : debt.owed > 0 ? tx('Tudo pago!') : tx('Sem atrasos')}
               {run && run.payAt && <em> · {tx('pagando')} {fmtClock(now - run.payAt)}</em>}
             </b>
             <small>
-              {debt.owed > 0 ? tx('atrasou {a} no total · já pagou {p}', { a: fmtHours(debt.owed * 60000), p: fmtHours(debt.paid * 60000) }) : tx('nenhum atraso para pagar')}
+              {debt.owed > 0
+                ? [debt.late > 0 && tx('atrasou {a}', { a: fmtHours(debt.late * 60000) }), debt.missed > 0 && tx('{n} falta(s): {t}', { n: debt.missedDays, t: fmtHours(debt.missed * 60000) }), tx('já pagou {p}', { p: fmtHours(debt.paid * 60000) })].filter(Boolean).join(' · ')
+                : tx('nenhum atraso para pagar')}
               {liveLate > 0 && (
                 <span className="rt-live-late">
                   {' '}
@@ -626,10 +697,24 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
             </button>
           ) : (
             debt.left > 0 && (
-              <button type="button" className="rt-btn primary" onClick={() => (click(), startPay(r))} title={tx('Um cronômetro: o tempo que rodar abate do que você deve')}>
-                <RtIcon name="play" /> {tx('Pagar')}
+              <button
+                type="button"
+                className="rt-btn"
+                onClick={() => {
+                  click();
+                  setFolgaOpen('j');
+                  setTimeout(() => document.querySelector('.rt-folga-pick')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+                }}
+                title={tx('Teve motivo? Justifique o dia e ele não fica devendo nada')}
+              >
+                <b className="rt-folga-badge is-j">J</b> {tx('Justificar')}
               </button>
             )
+          )}
+          {!(run && run.payAt) && debt.left > 0 && (
+            <button type="button" className="rt-btn primary" onClick={() => (click(), startPay(r))} title={tx('Um cronômetro: o tempo que rodar abate do que você deve')}>
+              <RtIcon name="play" /> {tx('Pagar')}
+            </button>
           )}
         </section>
       )}
@@ -638,15 +723,26 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
       <section className="rt-section">
         <h4>
           {tx('Quando')}
-          <button
-            type="button"
-            className={`rt-folga-btn ${folgaOpen ? 'on' : ''}`}
-            onClick={() => (click(), setFolgaOpen((v) => !v))}
-            title={tx('Folga extra: use as folgas resgatadas nas recompensas dos Diamantes (o dia não é cobrado)')}
-          >
-            <b className="rt-folga-badge" aria-hidden="true">F</b> {tx('Folga extra')}
-            {credits > 0 && <small className="rt-folga-n">{credits}</small>}
-          </button>
+          <span className="rt-folga-btns">
+            {[
+              ['f', 'F', 'Folga', 'Folga extra, das recompensas dos Diamantes: o dia não é cobrado'],
+              ['fe', 'FE', 'Férias', 'Férias desta rotina: quantos dias quiser, sem cobrar nada'],
+              ['j', 'J', 'Justificativa', 'Teve motivo? Justifique o dia e ele não fica devendo nada']
+            ].map(([k, badge, name, hint]) => (
+              <button key={k} type="button" className={`rt-folga-btn is-${k} ${folgaOpen === k ? 'on' : ''}`} aria-expanded={folgaOpen === k} onClick={() => (click(), setFolgaOpen((v) => (v === k ? null : k)))} title={tx(hint)}>
+                <b className={`rt-folga-badge is-${k}`} aria-hidden="true">{badge}</b> {tx(name)}
+                {k === 'f' && credits > 0 && <small className="rt-folga-n">{credits}</small>}
+              </button>
+            ))}
+            <button type="button" className={`rt-folga-btn is-cal ${folgaOpen === 'cal' ? 'on' : ''}`} aria-expanded={folgaOpen === 'cal'} onClick={() => (click(), setFolgaOpen((v) => (v === 'cal' ? null : 'cal')))} title={tx('Calendário com os dias feitos, faltas, folgas, férias e justificativas')}>
+              <RtIcon name="chart" size={14} /> {tx('Frequência')}
+            </button>
+            <button type="button" className={`rt-folga-btn is-gems ${folgaOpen === 'gems' ? 'on' : ''}`} aria-expanded={folgaOpen === 'gems'} onClick={() => (click(), setFolgaOpen((v) => (v === 'gems' ? null : 'gems')))} title={tx('Diamantes que esta rotina dá ao concluir ou tira quando não é feita')}>
+              <DiamondIcon size={14} animated={false} /> {tx('Diamantes')}
+              {r.gemsDone > 0 && <small className="rt-gem-tag">+{r.gemsDone}</small>}
+              {r.gemsMiss > 0 && <small className="rt-gem-tag is-minus">−{r.gemsMiss}</small>}
+            </button>
+          </span>
           <span className="rt-seg">
             <button type="button" className={calView === 'week' ? 'on' : ''} onClick={() => (click(), setCalView('week'))}>
               {tx('Semana')}
@@ -663,19 +759,26 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
             </button>
           ))}
         </div>
-        {folgaOpen && <FolgaPick r={r} credits={credits} click={click} />}
+        {folgaOpen === 'cal' && <FreqCal routines={[r]} log={log} click={click} />}
+        {folgaOpen === 'gems' && (
+          <div className="rt-folga-pick rt-gems">
+            <GemPick label={tx('Ao concluir, ganha')} hint={tx('no horário do fim ou no “Concluir rotina” (uma vez por dia)')} value={r.gemsDone || 0} onChange={(v) => (click(), upd({ gemsDone: v }))} />
+            <GemPick label={tx('Se não fizer, perde')} hint={tx('passou o horário sem clicar em Começar (pular o dia e folga não contam)')} value={r.gemsMiss || 0} onChange={(v) => (click(), upd({ gemsMiss: v }))} danger />
+          </div>
+        )}
+        {['f', 'fe', 'j'].includes(folgaOpen) && <FolgaPick r={r} credits={credits} click={click} tab={folgaOpen} />}
         {calView === 'month' && <MonthCal r={r} upd={upd} click={click} />}
         <div className="rt-times">
-          <label>
-            <span>{tx('Começa')}</span>
-            <input type="time" value={r.start} onChange={(ev) => upd({ start: ev.target.value })} />
-          </label>
+          <span className="rt-times-f">
+            <small>{tx('Começa')}</small>
+            <TimePick label={tx('Começa')} value={r.start} onChange={(v) => upd((x) => moveStart(x.start, x.end, v))} title={tx('Hora de começar (o fim anda junto, com a mesma duração)')} />
+          </span>
           <span className="rt-arrow">→</span>
-          <label>
-            <span>{tx('Termina')}</span>
-            <input type="time" value={r.end} onChange={(ev) => upd({ end: ev.target.value })} />
-          </label>
-          <span className={`rt-dur ${badTime ? 'bad' : ''}`}>{badTime ? tx('o fim precisa ser depois do começo') : fmtHours(total)}</span>
+          <span className="rt-times-f">
+            <small>{tx('Termina')}</small>
+            <TimePick label={tx('Termina')} value={r.end} from={r.start} onChange={(v) => upd({ end: v })} title={tx('Hora de terminar')} />
+          </span>
+          <span className={`rt-dur ${badTime ? 'bad' : ''}`}>{badTime ? tx('o fim precisa ser depois do começo') : tx('{t} por dia', { t: fmtHours(total) })}</span>
         </div>
         <div className="rt-toggles">
           <label className="rt-switch">
@@ -703,15 +806,6 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
             </span>
           </label>
         </div>
-      </section>
-
-      {/* 💎 diamantes: ganhar ao concluir · perder se não fizer */}
-      <section className="rt-section rt-gems">
-        <h4>
-          <DiamondIcon size={16} animated={false} /> {tx('Diamantes')}
-        </h4>
-        <GemPick label={tx('Ao concluir, ganha')} hint={tx('no horário do fim ou no “Concluir rotina” (uma vez por dia)')} value={r.gemsDone || 0} onChange={(v) => (click(), upd({ gemsDone: v }))} />
-        <GemPick label={tx('Se não fizer, perde')} hint={tx('passou o horário sem clicar em Começar (pular o dia e folga não contam)')} value={r.gemsMiss || 0} onChange={(v) => (click(), upd({ gemsMiss: v }))} danger />
       </section>
 
       {/* 📊 resumo do trabalho hoje (o checklist da rotina) */}
@@ -748,6 +842,8 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
           {tx('Parte da rotina')} <small>{r.items.length}</small>
           <span className="rt-seg">
             {[
+              ['board', 'Kanban'],
+              ['list', 'Lista'],
               ['day', 'Diário'],
               ['week', 'Semana'],
               ['month', 'Mês']
@@ -758,9 +854,45 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
             ))}
           </span>
         </h4>
+        {itemsView === 'board' && r.items.length > 0 && (
+          <ItemsBoard
+            r={r}
+            src={src}
+            dayOff={!dayOn(r, localDay())}
+            columnOf={columnOf}
+            isAuto={(it) => itemInfo(it, src).done === true}
+            onMove={moveCard}
+            overtime={(!dayOn(r, localDay()) || r.items.some((i) => (i.addDates || []).includes(localDay()))) && <OvertimeBar r={r} run={run} now={now} click={click} />}
+            onPatch={setItem}
+            onRemove={removeItem}
+            renderLinks={(it) => <ItemLinks rid={r.id} it={it} src={src} click={click} onChange={(patch) => setItem(it.id, patch)} />}
+          />
+        )}
+        {itemsView === 'list' && (
+          <ItemsList
+            r={r}
+            src={src}
+            click={click}
+            playSound={playSound}
+            onPatch={setItem}
+            onRemove={removeItem}
+            onMove={(from, to) => {
+              if (playSound) playSound('drop');
+              upd((x) => {
+                const items = [...x.items];
+                const i = items.findIndex((y) => y.id === from);
+                const j = items.findIndex((y) => y.id === to);
+                if (i < 0 || j < 0) return {};
+                const [moved] = items.splice(i, 1);
+                items.splice(j, 0, moved);
+                return { items };
+              });
+            }}
+          />
+        )}
         {itemsView === 'week' && <ItemsWeek r={r} upd={upd} click={click} src={src} />}
         {itemsView === 'month' && <ItemsMonth r={r} upd={upd} click={click} src={src} />}
-        {itemsView === 'day' && (
+        {(itemsView === 'day' || (itemsView === 'board' && !r.items.length)) && (
         <div className="rt-items">
           {r.items.length === 0 && <p className="rt-muted">{tx('Escreva uma atividade ou ligue hábitos, tarefas, flashcards, notas, Kanban e Pomodoro.')}</p>}
           {r.items.map((it, idx) => {
@@ -778,7 +910,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
                 onPointerDown={(e) =>
                   startLongPressReorder(e, {
                     itemSelector: '.rt-items .rt-item',
-                    ignore: 'button, select, a, input[type="time"], .rt-links, .rt-pomo-slot, .np-emoji-pop',
+                    ignore: 'button, select, a, .rt-links, .rt-pomo-slot, .np-emoji-pop',
                     getKey: (el) => el.getAttribute('data-item-id'),
                     onLift: () => click(),
                     onMove: (from, to) => {
@@ -851,7 +983,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
                 </span>
                 {state === 'yes' && <span className="rt-chip yes"><RtIcon name="check" size={11} /> {tx('feito hoje')}</span>}
                 {state === 'no' && <span className="rt-chip no"><RtIcon name="x" size={11} /> {tx('não hoje')}</span>}
-                <input className="rt-item-time" type="time" value={it.time || ''} onChange={(ev) => setItem(it.id, { time: ev.target.value })} title={tx('Horário (opcional): o Chefe só pergunta depois dele')} />
+                <TimePick className="rt-item-time" optional iconOnly label={tx('Horário da atividade')} value={it.time || ''} onChange={(v) => setItem(it.id, { time: v })} title={tx('Horário (opcional): o Chefe avisa quando chegar')} />
                 {/* ligações: um quadradinho por ligação (abre · × tira) e o + para ligar mais */}
                 <ItemLinks rid={r.id} it={it} src={src} click={click} onChange={(patch) => setItem(it.id, patch)} />
                 <span className="rt-item-tools">
@@ -878,7 +1010,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
           }}
         >
           <input ref={inputRef} value={newText} onChange={(ev) => setNewText(ev.target.value)} placeholder={tx('Nova atividade… ex.: Responder os e-mails')} />
-          <input type="time" value={newTime} onChange={(ev) => setNewTime(ev.target.value)} title={tx('Horário (opcional)')} />
+          <TimePick optional iconOnly label={tx('Horário da atividade')} value={newTime} onChange={setNewTime} title={tx('Horário (opcional)')} />
           <button type="submit" className="rt-btn primary" disabled={!newText.trim()}>
             <RtIcon name="plus" />
           </button>
@@ -967,6 +1099,15 @@ function MonthCal({ r, upd, click }) {
   };
   const toggle = (dk) => {
     click();
+    if ((r.feriasDates || []).includes(dk)) {
+      setFerias(r, [dk], false); // tira o dia das férias
+      return;
+    }
+    if (justOf(r, dk)) {
+      setJust(r, [dk], null);
+      return;
+    }
+    if (!(r.offDates || []).includes(dk)) giveBackGems(r, [dk]);
     const [y, m, d] = dk.split('-').map(Number);
     const weekly = (r.days || []).includes(new Date(y, m - 1, d).getDay());
     if (weekly) {
@@ -1002,13 +1143,15 @@ function MonthCal({ r, upd, click }) {
           const on = dayOn(r, dk);
           const off = (r.offDates || []).includes(dk);
           const extra = (r.extraDates || []).includes(dk);
+          const fe = (r.feriasDates || []).includes(dk);
+          const just = justOf(r, dk);
           return (
             <button
               key={dk}
               type="button"
-              className={`${on ? 'on' : ''} ${off ? 'off' : ''} ${extra ? 'extra' : ''} ${dk === today ? 'today' : ''} ${dk < today ? 'past' : ''}`}
+              className={`${on ? 'on' : ''} ${fe ? 'fe' : just ? 'just' : off ? 'off' : ''} ${extra ? 'extra' : ''} ${dk === today ? 'today' : ''} ${dk < today ? 'past' : ''}`}
               onClick={() => toggle(dk)}
-              title={off ? tx('Folga (clique para voltar)') : extra ? tx('Dia extra (clique para tirar)') : on ? tx('Clique para dar folga neste dia') : tx('Clique para incluir este dia')}
+              title={fe ? tx('Férias (clique para tirar este dia)') : just ? `J · ${tx(reasonOf(just.why).name)} (${tx('clique para tirar')})` : off ? tx('Folga (clique para voltar)') : extra ? tx('Dia extra (clique para tirar)') : on ? tx('Clique para dar folga neste dia') : tx('Clique para incluir este dia')}
             >
               {d}
             </button>
@@ -1370,58 +1513,6 @@ const LINKABLE = ['skill', 'mission', 'habit', 'list', 'task', 'deck', 'note', '
 /** Quadradinhos das ligações de uma atividade (combinar várias; abrir; tirar) */
 const fmtMinLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m}min`);
 
-/** Janelinha solta na tela, presa a um botão. Fica fora da linha (que pode estar cinza ou
-    cortada pela rolagem) e mede o próprio tamanho para nunca sair da tela. */
-function AnchoredPop({ anchor, className = '', width = 250, onClose, children }) {
-  const ref = useRef(null);
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const place = () => {
-      if (!anchor.isConnected) return;
-      const b = anchor.getBoundingClientRect();
-      const h = el.offsetHeight;
-      const w = el.offsetWidth;
-      const below = b.bottom + 6;
-      const above = b.top - 6 - h;
-      const top = below + h <= window.innerHeight - 8 ? below : above >= 8 ? above : window.innerHeight - 8 - h;
-      el.style.left = `${Math.max(8, Math.min(window.innerWidth - w - 8, b.left))}px`;
-      el.style.top = `${Math.max(8, top)}px`;
-    };
-    place();
-    const ro = new ResizeObserver(place); // a lista muda de tamanho ao trocar o tipo ou buscar
-    ro.observe(el);
-    window.addEventListener('resize', place);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', place);
-    };
-  }, [anchor]);
-  useEffect(() => {
-    const esc = (e) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      closeRef.current();
-    };
-    window.addEventListener('keydown', esc, true);
-    return () => window.removeEventListener('keydown', esc, true);
-  }, []);
-  const stop = (e) => e.stopPropagation(); // senão o clique "sobe" para a linha (segurar e arrastar)
-  return createPortal(
-    <div className="rt-pop-layer" style={{ '--rt': getComputedStyle(anchor).getPropertyValue('--rt') }} onPointerDown={stop} onMouseDown={stop} onClick={stop} onWheel={stop}>
-      <div className="rt-ctx-shield" onPointerDown={onClose} />
-      <div ref={ref} className={`rt-link-pop is-anchored ${className}`} style={{ width }}>
-        {children}
-      </div>
-    </div>,
-    document.body
-  );
-}
-
 /** minutos (1 a 600): dá para apagar tudo e digitar outro número */
 function MinutesInput({ value, onChange }) {
   const [draft, setDraft] = useState(null);
@@ -1679,7 +1770,142 @@ function GemPick({ label, hint, value, onChange, danger = false }) {
 }
 
 /** 🏖️ Folga extra: escolher em quais dias da rotina usar as folgas resgatadas */
-function FolgaPick({ r, credits, click }) {
+/** hora extra dentro do Kanban: cronômetro ou os minutos que você já fez */
+function OvertimeBar({ r, run, now, click }) {
+  const [min, setMin] = useState('');
+  const on = run && run.extraAt;
+  return (
+    <span className="rt-kb-extra">
+      <button type="button" className={`rt-btn rt-overtime ${on ? 'on' : ''}`} onClick={() => (click(), on ? stopOvertime(r) : startOvertime(r))} title={on ? tx('Parar e guardar no banco de horas') : tx('Liga um cronômetro; o tempo vai para o banco de horas')}>
+        <RtIcon name={on ? 'stop' : 'extra'} /> {on ? tx('Parar hora extra') : tx('Contar como hora extra')} {on && <b>{fmtClock(now - run.extraAt)}</b>}
+      </button>
+      {!on && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            click();
+            if (addOvertime(r, min)) setMin('');
+          }}
+        >
+          <label>
+            {tx('ou já fiz')} <input type="number" min="1" max="1440" value={min} onChange={(e) => setMin(e.target.value)} aria-label={tx('Minutos de hora extra')} /> {tx('min')}
+          </label>
+          <button type="submit" className="rt-btn" disabled={!(Number(min) >= 1)}>
+            {tx('Guardar')}
+          </button>
+        </form>
+      )}
+    </span>
+  );
+}
+
+function FolgaPick({ r, credits, click, tab }) {
+  return (
+    <div className="rt-folga-pick">
+      {tab === 'f' && <FolgaDays r={r} credits={credits} click={click} />}
+      {tab === 'fe' && <FeriasPick r={r} click={click} />}
+      {tab === 'j' && <JustPick r={r} click={click} />}
+    </div>
+  );
+}
+
+const shortDay = (dk) => `${dk.slice(8)}/${dk.slice(5, 7)}${dk.slice(0, 4) === localDay().slice(0, 4) ? '' : `/${dk.slice(0, 4)}`}`;
+
+/** FE: férias desta rotina. Quantos dias quiser, em qualquer mês; não acontece e não conta falta */
+function FeriasPick({ r, click }) {
+  const today = localDay();
+  const dates = r.feriasDates || [];
+  const marked = new Set(dates);
+  const [from, setFrom] = useState(today);
+  const [n, setN] = useState('7');
+  const [base, setBase] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) - 1 }));
+  const count = Math.max(0, Math.min(366, Math.round(Number(n)) || 0));
+  const plan = /^\d{4}-\d{2}-\d{2}$/.test(from) ? daysFrom(from, count) : [];
+  const move = (k) => {
+    click();
+    setBase((b) => {
+      const d = new Date(b.y, b.m + k, 1);
+      return { y: d.getFullYear(), m: d.getMonth() };
+    });
+  };
+  const month = `${base.y}-${String(base.m + 1).padStart(2, '0')}`;
+  const lead = (new Date(base.y, base.m, 1).getDay() + 6) % 7;
+  const total = new Date(base.y, base.m + 1, 0).getDate();
+  const inMonth = dates.filter((dk) => dk.startsWith(month)).length;
+  return (
+    <div className="rt-ferias">
+      <p>{tx('Nos dias de férias esta rotina não acontece, não cobra e não conta falta. Vale também para dias que já passaram.')}</p>
+      <div className="rt-ferias-plan">
+        <label>
+          <span>{tx('A partir de')}</span>
+          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label>
+          <span>{tx('Quantos dias')}</span>
+          <input type="number" min="1" max="366" value={n} onChange={(e) => setN(e.target.value)} />
+        </label>
+        <button
+          type="button"
+          className="rt-btn primary"
+          disabled={!plan.length}
+          onClick={() => {
+            click();
+            setFerias(r, plan, true);
+            setBase({ y: Number(from.slice(0, 4)), m: Number(from.slice(5, 7)) - 1 });
+          }}
+        >
+          <RtIcon name="plus" size={13} /> {plan.length ? tx('Marcar até {d}', { d: shortDay(plan[plan.length - 1]) }) : tx('Marcar')}
+        </button>
+      </div>
+      <div className="rt-month">
+        <div className="rt-month-head">
+          <button type="button" className="rt-icon-btn" onClick={() => move(-1)} aria-label={tx('Mês anterior')}>
+            ‹
+          </button>
+          <b>
+            {tx(MONTHS[base.m])} {base.y}
+            {inMonth > 0 && <em className="rt-ferias-n"> · {tx('{n} dia(s) de férias', { n: inMonth })}</em>}
+          </b>
+          <button type="button" className="rt-icon-btn" onClick={() => move(1)} aria-label={tx('Próximo mês')}>
+            ›
+          </button>
+        </div>
+        <div className="rt-month-grid">
+          {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((w) => (
+            <small key={w}>{tx(w)}</small>
+          ))}
+          {Array.from({ length: lead }, (_, i) => (
+            <span key={`e${i}`} />
+          ))}
+          {Array.from({ length: total }, (_, i) => {
+            const dk = `${month}-${String(i + 1).padStart(2, '0')}`;
+            const fe = marked.has(dk);
+            return (
+              <button key={dk} type="button" aria-pressed={fe} className={`${fe ? 'fe' : dayOn(r, dk) ? 'on' : ''} ${dk === today ? 'today' : ''}`} title={fe ? tx('Férias (clique para tirar este dia)') : tx('Clique para marcar férias neste dia')} onClick={() => (click(), setFerias(r, [dk], !fe))}>
+                {i + 1}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {dates.length > 0 && (
+        <div className="rt-ferias-list">
+          {periods(dates).map((x) => (
+            <span key={x.from}>
+              <b className="rt-folga-badge is-fe">FE</b>
+              {x.n > 1 ? `${shortDay(x.from)} ${tx('a')} ${shortDay(x.to)}` : shortDay(x.from)} · {tx('{n} dia(s)', { n: x.n })}
+              <button type="button" onClick={() => (click(), setFerias(r, daysFrom(x.from, x.n), false))} title={tx('Tirar estas férias')} aria-label={tx('Tirar estas férias')}>
+                <RtIcon name="x" size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FolgaDays({ r, credits, click }) {
   const today = localDay();
   // os próximos 21 dias em que a rotina acontece (ou que já viraram folga extra)
   const days = [];
@@ -1690,8 +1916,15 @@ function FolgaPick({ r, credits, click }) {
     const extra = (r.folgaDates || []).includes(dk);
     if (extra || dayOn(r, dk)) days.push({ dk, d, extra });
   }
+  // dias perdidos (e os que já viraram folga): a folga também apaga a falta
+  const limit = localDay(Date.now() - 60 * 86400000);
+  const lost = [...new Set([...missedOf().filter((a) => a.rid === r.id).map((a) => a.date), ...(r.folgaDates || [])])]
+    .filter((dk) => dk < today && dk >= limit)
+    .sort()
+    .reverse()
+    .slice(0, 14);
   return (
-    <div className="rt-folga-pick">
+    <div>
       <p>
         {credits > 0
           ? tx('Você tem {n} folga(s) para usar. Escolha o(s) dia(s): a rotina não acontece e não cobra nada.', { n: credits })
@@ -1717,6 +1950,23 @@ function FolgaPick({ r, credits, click }) {
           </button>
         ))}
       </div>
+      {lost.length > 0 && (
+        <>
+          <p className="rt-folga-lost">{tx('Dias perdidos: use uma folga e a falta some.')}</p>
+          <div className="rt-folga-days">
+            {lost.map((dk) => {
+              const used = (r.folgaDates || []).includes(dk);
+              return (
+                <button key={dk} type="button" className={used ? 'on' : 'is-lost'} disabled={!used && credits <= 0} onClick={() => (click(), used ? unuseFolgaDay(r, dk) : spendFolgaDay(r, dk))} title={used ? tx('Folga extra (clique para desfazer e a folga volta)') : tx('Usar uma folga neste dia')}>
+                  <small>{used ? tx('folga') : tx('falta')}</small>
+                  <b>{shortDay(dk)}</b>
+                  {used && <em className="rt-folga-badge">F</em>}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -23,7 +23,9 @@ const Digitacao = React.lazy(() => import('./palavras/Digitacao.jsx'));
 const Palavreando = React.lazy(() => import('./palavras/Palavreando.jsx'));
 const CacaPalavras = React.lazy(() => import('./palavras/CacaPalavras.jsx'));
 const Adedonha = React.lazy(() => import('./palavras/Adedonha.jsx'));
-const GAME_VIEWS = { digitacao: Digitacao, palavreando: Palavreando, caca: CacaPalavras, adedonha: Adedonha };
+const Drops = React.lazy(() => import('./drops/Drops.jsx'));
+const Sudoku = React.lazy(() => import('./sudoku/Sudoku.jsx'));
+const GAME_VIEWS = { drops: Drops, sudoku: Sudoku, digitacao: Digitacao, palavreando: Palavreando, caca: CacaPalavras, adedonha: Adedonha };
 
 const play = (s) => {
   try {
@@ -47,6 +49,14 @@ const useTickets = () => {
 };
 
 const GAMES = [
+  {
+    id: 'drops',
+    icon: '💧',
+    color: '#22b8cf',
+    name: 'Drops Idiomas',
+    desc: 'Vocabulário em rodadas curtas, com desenho e voz. Cada palavra volta quando você ia esquecer.',
+    pay: 'Até 12 tickets por rodada (3 por dia)'
+  },
   {
     id: 'digitacao',
     icon: '⌨️',
@@ -82,6 +92,15 @@ const GAMES = [
     tag: 'Contra o relógio',
     desc: 'Sorteie a letra e preencha Nome, Cidade, Cor, Animal, Comida e mais. 3 modos de tempo com ranking.',
     pay: '1 ticket a cada 30 pontos'
+  },
+  {
+    id: 'sudoku',
+    icon: '🧩',
+    color: '#b197fc',
+    name: 'Sudoku',
+    tag: 'Lógica',
+    desc: 'Um por dia e quantos quiser no livre, em 4 níveis. Com rascunho e dica que explica o porquê.',
+    pay: '5 a 23 tickets, pelo nível'
   }
 ];
 
@@ -134,7 +153,7 @@ export default function Videogame() {
             {/* boas-vindas com o seu personagem */}
             <section className="jg-hero">
               <div className="jg-hero-model" aria-hidden="true">
-                <HeroModel hero={hero} size={0.62} />
+                <HeroModel hero={hero} size={0.54} />
               </div>
               <div className="jg-hero-txt">
                 <b>Bora treinar a mente?</b>
@@ -161,7 +180,7 @@ export default function Videogame() {
                   <span className="jg-card-body">
                     <span className="jg-card-head">
                       <b>{g.name}</b>
-                      <em>{g.tag}</em>
+                      {g.tag && <em>{g.tag}</em>}
                     </span>
                     <span className="jg-card-desc">{g.desc}</span>
                     <span className="jg-card-foot">

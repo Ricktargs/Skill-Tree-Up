@@ -488,8 +488,22 @@ export default function App() {
         }
       }
     };
+    // Drops Idiomas → Flashcards (o deck é criado na primeira vez; carta repetida não entra)
+    const onCards = (ev) => {
+      const { deck: name, cards = [] } = ev.detail || {};
+      const { flashcards: fc } = thoughtTargetsRef.current || {};
+      if (!fc || !name || !cards.length) return;
+      const deck = (fc.decks || []).find((d) => d.name === name);
+      if (!deck) return void fc.addDeck({ name, emoji: '💧', cards });
+      const have = new Set((fc.cards || []).filter((c) => c.deckId === deck.id).map((c) => c.front));
+      fc.addCards(deck.id, cards.filter((c) => !have.has(c.front)));
+    };
     window.addEventListener('orbe-thought-to', on);
-    return () => window.removeEventListener('orbe-thought-to', on);
+    window.addEventListener('orbe-cards-to', onCards);
+    return () => {
+      window.removeEventListener('orbe-thought-to', on);
+      window.removeEventListener('orbe-cards-to', onCards);
+    };
   }, []);
   useEffect(() => {
     const onHero = () => setIsHeroMenuOpen(true);

@@ -34,7 +34,7 @@ import { heroSkinPath, loadSkinPixels, useSkinPixels } from '../shared/skins.js'
 // Desenho do personagem: os 3 padrão (montados por camadas) ou um desenhado no criador
 // Ordem: desenhado no criador > redesenho em pixel art > skin da pasta (public/skins) > código
 // `skinPath`: imagem própria (moradores da vila); sem ela, não usa a skin do personagem principal
-function Hero2DSvg({ hero, cls, skinPath, noItem = false, held = null }) {
+function Hero2DSvg({ hero, cls, skinPath, noItem = false, held = null, raised = false }) {
   const custom = isCustomClass(cls) ? findCustom(hero, cls) : null;
   const override = !custom && hero.pixelOverrides ? hero.pixelOverrides[cls] : null;
   const skin = useSkinPixels(custom || override ? null : skinPath !== undefined ? skinPath : heroSkinPath(cls), GRID.c0, GRID.r0);
@@ -48,7 +48,7 @@ function Hero2DSvg({ hero, cls, skinPath, noItem = false, held = null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [custom, override, skin, cls, lookKey]
   );
-  return <CellsSvg cells={cells} extra={held} />;
+  return <CellsSvg cells={cells} extra={held} raised={raised} />;
 }
 
 // Personagem completo. `rotation` (herança do 3D) decide para que lado ele olha;
@@ -63,7 +63,7 @@ export function HeroModel({ hero, cls, rotation = 0, hop = 0, size = 1, still = 
       <div className="h2d-shadow" />
       <div className={`h2d-hop ${hop ? 'hopping' : ''}`} key={hop}>
         <div className={`h2d-flip ${left ? 'left' : ''}`}>
-          <Hero2DSvg hero={h} cls={id} skinPath={skinPath} noItem={noItem} held={held} />
+          <Hero2DSvg hero={h} cls={id} skinPath={skinPath} noItem={noItem} held={held} raised={pose === 'zip'} />
         </div>
       </div>
     </div>
@@ -492,9 +492,11 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound })
                 <section>
                   <h4>{tx('Acessórios')}</h4>
                   <div className="hm-chips">
-                    <button type="button" className={`hm-chip ${look.headgear ? 'active' : ''}`} onClick={() => { click(); updateLook({ headgear: !look.headgear }); }}>
-                      {look.headgear ? '✓ ' : ''}{tx(heroClass.hatName)}
-                    </button>
+                    {heroClass.hatName && (
+                      <button type="button" className={`hm-chip ${look.headgear ? 'active' : ''}`} onClick={() => { click(); updateLook({ headgear: !look.headgear }); }}>
+                        {look.headgear ? '✓ ' : ''}{tx(heroClass.hatName)}
+                      </button>
+                    )}
                     <button type="button" className={`hm-chip ${look.item ? 'active' : ''}`} onClick={() => { click(); updateLook({ item: !look.item }); }}>
                       {look.item ? '✓ ' : ''}{tx(heroClass.itemName)}
                     </button>

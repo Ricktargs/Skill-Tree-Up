@@ -8,6 +8,8 @@
 // assim o Santuário consegue mexer braços e pernas ao andar e pular.
 // =========================================================
 
+import { paintItem } from '../modes/arvore/components/itemArt.js';
+
 // Área total da grade (sobra espaço para chapéu, arco e cajado)
 export const GRID = { c0: -7, c1: 42, r0: -17, r1: 39 };
 const K = '#0b0b0d'; // contorno
@@ -406,21 +408,6 @@ function drawHeadgear(cv, kind, look) {
       [22, -6]
     ].forEach(([c, r]) => put(c, r, look.trim));
   }
-  if (kind === 'chapeu-arqueiro') {
-    const hat = look.outfit;
-    const hatD = shade(hat, -0.3);
-    for (let c = 1; c <= 34; c++) put(c, 3, hatD);
-    for (let r = 2; r >= -4; r--) {
-      const left = 4 + (2 - r) * 2;
-      const right = 30 + (2 - r);
-      for (let c = left; c <= right; c++) put(c, r, r === 2 ? hatD : hat);
-    }
-    // pena
-    for (let i = 0; i <= 7; i++) {
-      put(30 + i, -3 - i, look.trim);
-      put(31 + i, -3 - i, shade(look.trim, -0.2));
-    }
-  }
   if (kind === 'tiara') {
     // aro dourado na testa com uma pedra no meio
     for (let c = 2; c <= 33; c++) put(c, 5, look.trim);
@@ -537,76 +524,51 @@ function drawLegs(cv, look) {
 }
 
 // ---------- itens ----------
+// A arma da classe é o mesmo desenho do inventário (itemArt.js), compacto e na mão direita.
+// `grip` = ponto do desenho (24 × 24) que fica dentro da mão; tudo cabe na grade, sem cortar.
+const WEAPON_K = 0.7;
+const WEAPON_GRIP = { wizard: [7, 18], elf: [7, 18], warrior: [6, 17], archer: [10, 15] };
 function drawItem(cv, cls, look) {
+  const grip = WEAPON_GRIP[cls];
+  if (!grip) return;
+  const art = paintItem(`weapon:${cls}`, WEAPON_K);
+  const c0 = Math.round(30 - grip[0] * WEAPON_K);
+  const r0 = Math.round(32 - grip[1] * WEAPON_K);
+  // a mão fica por cima do cabo
+  const hand = [];
+  for (let r = 31; r <= 32; r++) for (let c = 28; c <= 32; c++) {
+    const v = cv.get(c, r);
+    if (v && v.part === 'armR' && v.color !== K) hand.push([c, r, v.color]);
+  }
+  for (let y = 0; y < art.n; y++) for (let x = 0; x < art.n; x++) {
+    const col = art.get(x, y);
+    if (!col) continue;
+    // guarda o que fica por baixo: ao girar a arma não sobra buraco no corpo
+    const under = cv.get(c0 + x, r0 + y);
+    cv.set(c0 + x, r0 + y, col, 'item');
+    const cell = cv.get(c0 + x, r0 + y);
+    if (cell && under) cell.under = under;
+  }
+  // mão por cima do cabo (o cabo continua inteiro na camada do item)
+  hand.forEach(([c, r, col]) => {
+    const it = cv.get(c, r);
+    cv.set(c, r, col, 'armR');
+    if (it && it.part === 'item') cv.get(c, r).under = { color: it.color, part: 'item' };
+  });
+  if (cls !== 'warrior') return;
+  // escudo no braço esquerdo
   const list = [];
-  const put = (c, r, color, part) => {
-    cv.set(c, r, color, part);
-    list.push([c, r, part]);
+  const put = (c, r, color) => {
+    cv.set(c, r, color, 'armL');
+    list.push([c, r]);
   };
-  if (cls === 'wizard') {
-    // cajado na mão direita, com uma gema no topo
-    for (let r = 8; r <= 38; r++) {
-      put(35, r, '#8b5a2b', 'armR');
-      put(36, r, '#6b4220', 'armR');
-    }
-    for (let r = 3; r <= 7; r++) for (let c = 34; c <= 37; c++) put(c, r, r === 3 || c === 37 ? shade(look.trim, -0.2) : look.trim, 'armR');
-    put(34, 4, '#ffffff', 'armR');
+  for (let r = 24; r <= 35; r++) {
+    const w = r > 32 ? 35 - r : 3;
+    for (let c = 2 - w; c <= 2 + w + 1; c++) put(c, r, r === 24 || c === 2 - w ? '#cdd7e3' : c <= 1 ? '#98a5b8' : '#667287');
   }
-  if (cls === 'elf') {
-    const wood = '#6b4a22';
-    for (let r = 10; r <= 38; r++) {
-      const c = 35 + (r < 16 ? Math.round((16 - r) / 3) : 0);
-      put(c, r, wood, 'armR');
-      put(c + 1, r, shade(wood, -0.2), 'armR');
-    }
-    // folhas no topo
-    [
-      [36, 5], [37, 5], [38, 6], [37, 6], [36, 6],
-      [39, 8], [40, 8], [40, 9], [39, 9],
-      [34, 8], [33, 8], [33, 9], [34, 9],
-      [37, 3], [38, 3], [38, 4], [37, 4]
-    ].forEach(([c, r], i) => put(c, r, i % 3 === 0 ? '#16a34a' : i % 3 === 1 ? '#22c55e' : '#4ade80', 'armR'));
-    put(38, 7, look.trim, 'armR');
-  }
-  if (cls === 'archer') {
-    // arco na mão esquerda
-    const bow = '#7a4a22';
-    for (let r = 20; r <= 40; r++) {
-      const d = Math.abs(r - 30);
-      const c = -3 + Math.round((d * d) / 30);
-      put(c, r, bow, 'armL');
-      put(c + 1, r, shade(bow, 0.15), 'armL');
-    }
-    for (let r = 21; r <= 39; r++) put(3, r, '#e5e5e5', 'armL');
-  }
-  if (cls === 'warrior') {
-    // espada erguida na mão direita (do lado da cabeça, sem cobrir o elmo)
-    for (let r = 12; r <= 29; r++) {
-      put(37, r, '#e6ebf2', 'armR');
-      put(38, r, '#9aa3b2', 'armR');
-    }
-    put(37, 11, '#e6ebf2', 'armR');
-    for (let c = 34; c <= 41; c++) put(c, 30, look.trim, 'armR');
-    for (let r = 31; r <= 33; r++) {
-      put(37, r, '#5b3a1e', 'armR');
-      put(38, r, '#3f2814', 'armR');
-    }
-    // mão segurando o cabo
-    put(34, 31, look.skin, 'armR');
-    put(35, 31, look.skin, 'armR');
-    put(36, 31, look.skin, 'armR');
-    // escudo no braço esquerdo
-    for (let r = 24; r <= 35; r++) {
-      const w = r > 32 ? 35 - r : 3;
-      for (let c = 2 - w; c <= 2 + w + 1; c++) put(c, r, c <= 0 ? '#7c8594' : '#b8c0cc', 'armL');
-    }
-    for (let r = 26; r <= 32; r++) put(1, r, look.trim, 'armL');
-    for (let c = -1; c <= 3; c++) put(c, 28, look.trim, 'armL');
-  }
-  // contorno de cada peça, na parte certa
-  const byPart = {};
-  list.forEach(([c, r, part]) => (byPart[part] = byPart[part] || []).push([c, r]));
-  Object.entries(byPart).forEach(([part, l]) => cv.outline(l, part));
+  for (let r = 26; r <= 32; r++) put(1, r, look.trim);
+  for (let c = -1; c <= 3; c++) put(c, 28, look.trim);
+  cv.outline(list, 'armL');
 }
 
 // ---------- montagem ----------
@@ -617,7 +579,6 @@ export function buildHero2D(cls, look) {
   const skinL = shade(skin, 0.22);
   const hair = look.hair;
   const hairD = shade(hair, -0.28);
-  const hairL = shade(hair, 0.18);
   const style = look.hairStyle || 'topete';
   const isHair = HAIR[style] || HAIR.curto;
   const hasHat = look.headgear !== false && !!look.hat;
@@ -637,8 +598,7 @@ export function buildHero2D(cls, look) {
       if (c >= 33 && r >= 16) col = skinL;
       if (isHair(c, r)) {
         const edge = !isHair(c, r + 1) || !isHair(c + 1, r) || !isHair(c - 1, r);
-        col = edge ? hairD : c > 24 && r < 6 ? hairL : hair;
-        if (r <= 2 && c > 28) col = hairL;
+        col = edge ? hairD : hair;
       }
       cv.set(c, r, col, 'head');
     }
@@ -662,11 +622,13 @@ export function buildHero2D(cls, look) {
 // Junta células vizinhas da mesma cor (menos retângulos para desenhar)
 export function toRects(cells) {
   const rows = new Map();
-  cells.forEach((v, k) => {
+  cells.forEach((cell, k) => {
     const [c, r] = k.split(',').map(Number);
-    const g = `${v.part}|${r}`;
-    if (!rows.has(g)) rows.set(g, []);
-    rows.get(g).push({ c, r, color: v.color, part: v.part });
+    for (let v = cell; v; v = v.under) {
+      const g = `${v.part}|${r}`;
+      if (!rows.has(g)) rows.set(g, []);
+      rows.get(g).push({ c, r, color: v.color, part: v.part });
+    }
   });
   const out = [];
   rows.forEach((list) => {

@@ -1,34 +1,58 @@
 /* =========================================================
    HORTA (vista de cima)
    Um mapa de quadradinhos de 32 px: cerca de madeira em volta,
-   2 canteiros de 4 × 6, caminho, poço (enche o regador),
-   espantalho e árvores do lado de fora.
+   canteiros de 4 × 6 (mais a cada nível), caminhos, poço (enche
+   o regador), a placa do nível e mata fechada do lado de fora.
 ========================================================= */
-import { BED_COLS, BED_ROWS, CROPS, stageOf, isWet } from "../lib/garden.js";
-import { PAL, rng, shade, rect, px, disc } from "./pixelWorld.js";
-import { cropSkinPath, skinImg } from "../../../shared/skins.js";
+import { softCanvas } from "./artCache.js";
+import { BED_COLS, BED_ROWS, CROPS, bedsAt, isBig, outsideTiles, stageOf, isWet } from "../lib/garden.js";
+import { doubled } from "./bigPixels.js";
+import { canopyEdge, canopyFront, drawCrown, fenceColumn, fenceRow, noise, paintLand, pebble, scatter, shrub, tuft } from "./clearing.js";
+import { beam, moss, post, roof, wall } from "./entrances.js";
+import { paintItem } from "./itemArt.js";
+import { STONE } from "./stoneTones.js";
+import { FT } from "./trees.js";
+import { hash } from "./villageTree.js";
+import { GARDEN_X, GROUND, PAL, rng, rect, px, disc } from "./pixelWorld.js";
+import { SPRITES, bigSkinPath, cropSkinPath, drawSprite, skinImg } from "../../../shared/skins.js";
 
-export const FT = 32;
-export const FCOLS = 18;
-export const FROWS = 16;
-export const FW = FCOLS * FT;
-export const FH = FROWS * FT;
-// cerca: colunas 2 e 15, linhas 2 e 13 · porteira embaixo (colunas 8 e 9)
-const FENCE = { c0: 2, c1: 15, r0: 2, r1: 13 };
-export const GATE = [8, 9];
-export const BEDS = [
-  { c: 4, r: 5 },
-  { c: 10, r: 5 }
-];
-export const WELL = { c: 13, r: 3, w: 2, h: 2 };
-const SCARECROW = { c: 3, r: 4 };
-const CRATE = { c: 11, r: 3 };
-export const FARM_START = { x: 9 * FT, y: 13 * FT - 2 };
+// todos os canteiros, na ordem em que abrem (2 no nível 1, 6 no 2, 12 no 3)
+const BEDS = [
+  [4, 5], [10, 5],
+  [16, 5], [4, 12], [10, 12], [16, 12],
+  [22, 5], [22, 12], [4, 19], [10, 19], [16, 19], [22, 19]
+].map(([c, r]) => ({ c, r }));
+export { FT } from "./trees.js";
+// Níveis da horta: o mapa cresce para a direita e para baixo, então os
+// canteiros de antes (e o que está plantado neles) ficam no mesmo lugar.
+const LAYOUTS = [
+  { cols: 18, rows: 16, gate: [8, 9], well: 13 },
+  { cols: 24, rows: 22, gate: [8, 9], well: 19 },
+  { cols: 30, rows: 29, gate: [14, 15], well: 25 }
+].map((L, i) => {
+  const fence = { c0: 2, c1: L.cols - 3, r0: 2, r1: L.rows - 3 };
+  return {
+    ...L,
+    w: L.cols * FT,
+    h: L.rows * FT,
+    fence,
+    beds: BEDS.slice(0, bedsAt(i + 1)),
+    // caminhos entre os canteiros
+    paths: [8, 9, 14, 15, 20, 21].filter((c) => c < fence.c1 - 1),
+    well: { c: L.well, r: 3, w: 2, h: 2 },
+    crate: { c: 11, r: 3 },
+    sign: { c: L.gate[1] + 1, r: fence.r1 - 1 }, // placa do nível
+    start: { x: (L.gate[0] + 1) * FT, y: fence.r1 * FT - 2 },
+    exitY: (fence.r1 + 1) * FT - 6
+  };
+});
+export const farmLayout = (level) => LAYOUTS[level - 1] || LAYOUTS[0];
 
-/** Índice do quadradinho de terra (0..47) ou -1. */
-export function bedIndex(c, r) {
-  for (let b = 0; b < BEDS.length; b++) {
-    const B = BEDS[b];
+/** Índice do quadradinho de terra ou -1. */
+export function bedIndex(c, r, level) {
+  const { beds } = farmLayout(level);
+  for (let b = 0; b < beds.length; b++) {
+    const B = beds[b];
     if (c >= B.c && c < B.c + BED_COLS && r >= B.r && r < B.r + BED_ROWS) return b * BED_COLS * BED_ROWS + (r - B.r) * BED_COLS + (c - B.c);
   }
   return -1;
@@ -38,16 +62,26 @@ export const tileOfIndex = (i) => {
   const k = i % (BED_COLS * BED_ROWS);
   return { c: BEDS[b].c + (k % BED_COLS), r: BEDS[b].r + Math.floor(k / BED_COLS) };
 };
-export const isWell = (c, r) => c >= WELL.c && c < WELL.c + WELL.w && r >= WELL.r && r < WELL.r + WELL.h;
-export const isGate = (c, r) => r === FENCE.r1 && GATE.includes(c);
+export const isWell = (c, r, level) => {
+  const W = farmLayout(level).well;
+  return c >= W.c && c < W.c + W.w && r >= W.r && r < W.r + W.h;
+};
+export const isGate = (c, r, level) => {
+  const L = farmLayout(level);
+  return r === L.fence.r1 && L.gate.includes(c);
+};
+export const isFarmSign = (c, r, level) => {
+  const { sign } = farmLayout(level);
+  return c === sign.c && r === sign.r;
+};
 
 /** Dá para andar neste quadradinho? */
-export function farmSolid(c, r) {
+export function farmSolid(c, r, level) {
+  const { fence: FENCE, gate: GATE, crate: CRATE } = farmLayout(level);
   if (c < FENCE.c0 || c > FENCE.c1 || r < FENCE.r0 || r > FENCE.r1 + 1) return true;
-  if (isGate(c, r) || r === FENCE.r1 + 1) return !GATE.includes(c);
+  if (isGate(c, r, level) || r === FENCE.r1 + 1) return !GATE.includes(c);
   if (c === FENCE.c0 || c === FENCE.c1 || r === FENCE.r0 || r === FENCE.r1) return true;
-  if (isWell(c, r)) return true;
-  if (c === SCARECROW.c && r === SCARECROW.r) return true;
+  if (isWell(c, r, level) || isFarmSign(c, r, level)) return true;
   if (c === CRATE.c && r === CRATE.r) return true;
   return false;
 }
@@ -61,201 +95,201 @@ function mk(w, h) {
   g.imageSmoothingEnabled = false;
   return { c, g };
 }
-const inside = (c, r) => c > FENCE.c0 && c < FENCE.c1 && r > FENCE.r0 && r < FENCE.r1;
-
-export function buildFarm(season) {
-  const P = PAL[season];
-  const winter = Boolean(P.snow);
+export function buildFarm(season, level = 1) {
+  const { w: FW, h: FH, fence: FENCE, gate: GATE, beds, well: WELL, crate: CRATE, paths } = farmLayout(level);
+  const P = PAL[season] || PAL.verao;
   const r = rng(404);
-  const { c, g } = mk(FW, FH);
-  const grassA = winter ? "#e6eef3" : season === "outono" ? "#9fa84a" : "#6db84e";
-  const grassB = winter ? "#ffffff" : season === "outono" ? "#b7b85a" : "#83c95c";
-  const grassD = winter ? "#c7d4dd" : season === "outono" ? "#7f8a38" : "#4f9a3c";
-  const dirt = ["#d9a35c", "#c99050", "#e6b878", "#b97f42"];
+  const { c, g } = softCanvas(FW, FH);
+  // quintal de terra dentro da cerca e o calçamento entre os canteiros
+  const X0 = (FENCE.c0 + 1) * FT;
+  const X1 = FENCE.c1 * FT;
+  const Y0 = (FENCE.r0 + 1) * FT;
+  const Y1 = FENCE.r1 * FT;
+  const gx0 = GATE[0] * FT + 5;
+  const gx1 = (GATE[1] + 1) * FT - 5;
+  const strips = paths.filter((_, i) => i % 2 === 0).map((col) => [col * FT + 7, (col + 2) * FT - 7]);
+  const inside = (x, y, a, b, t, d) => Math.min(x - a, b - x, y - t, d - y);
+  const yard = (x, y) => Math.max(inside(x, y, X0 + 4, X1 - 4, Y0 + 2, Y1 - 6), inside(x, y, gx0 - 4, gx1 + 4, Y1 - 20, FH + 40));
+  const paved = (x, y) => {
+    let best = inside(x, y, gx0, gx1, Y1 - 30, FH + 40);
+    strips.forEach(([a, b]) => (best = Math.max(best, inside(x, y, a, b, Y0 + 8, Y1 - (a === gx0 + 2 ? -40 : 14)))));
+    return best;
+  };
+  paintLand(g, { x: 0, y: 0, w: FW, h: FH }, P, { dirtAt: yard, stoneAt: paved, wallAt: (x, y) => Math.min(x - 48, FW - 48 - x, y - 58), few: 0.12, seed: 71 });
 
-  // grama em tudo
-  rect(g, 0, 0, FW, FH, grassA);
-  for (let i = 0; i < 2600; i++) {
-    const x = r() * FW;
-    const y = r() * FH;
-    px(g, x, y, r() < 0.5 ? grassB : grassD);
-    if (r() < 0.2) px(g, x, y - 1, grassB);
+  const onBed = (x, y, m = 8) => beds.some((B) => x > B.c * FT - m && x < (B.c + BED_COLS) * FT + m && y > B.r * FT - m && y < (B.r + BED_ROWS) * FT + m);
+  const colors = P.flower.length ? P.flower : ["#ffffff"];
+  // gramado em volta: capim e flores; na terra, só capim e pedrinhas perto da cerca
+  scatter(g, r, P, Math.round((FW + FH) / 6), () => [44 + r() * (FW - 88), 62 + r() * (FH - 90)], (x, y) => yard(x, y) < -8 && (x < gx0 - 14 || x > gx1 + 14), colors);
+  for (let i = 0; i < FW / 3; i++) {
+    const x = Math.round(X0 + r() * (X1 - X0));
+    const y = Math.round(Y0 + r() * (Y1 - Y0));
+    const d = yard(x, y);
+    if (d < 0 || d > 26 || onBed(x, y) || paved(x, y) > -5) continue;
+    if (r() < 0.8) tuft(g, x, y, P, r() < 0.3);
+    else pebble(g, x, y, 5 + Math.floor(r() * 4), i);
   }
-  // terra dentro da cerca
-  for (let row = FENCE.r0 + 1; row < FENCE.r1; row++) {
-    for (let col = FENCE.c0 + 1; col < FENCE.c1; col++) {
-      const x = col * FT;
-      const y = row * FT;
-      rect(g, x, y, FT, FT, dirt[0]);
-      for (let k = 0; k < 26; k++) px(g, x + r() * FT, y + r() * FT, dirt[1 + Math.floor(r() * 3)]);
-      if (r() < 0.25) {
-        disc(g, x + 6 + r() * 20, y + 6 + r() * 20, 1, "#a8a29e");
-      }
-    }
-  }
-  // tufinhos de grama na terra perto da cerca
-  for (let i = 0; i < 70; i++) {
-    const side = Math.floor(r() * 4);
-    let x;
-    let y;
-    if (side === 0) [x, y] = [(FENCE.c0 + 1) * FT + r() * 10, (FENCE.r0 + 1) * FT + r() * (FENCE.r1 - FENCE.r0 - 1) * FT];
-    else if (side === 1) [x, y] = [FENCE.c1 * FT - r() * 10, (FENCE.r0 + 1) * FT + r() * (FENCE.r1 - FENCE.r0 - 1) * FT];
-    else if (side === 2) [x, y] = [(FENCE.c0 + 1) * FT + r() * (FENCE.c1 - FENCE.c0 - 1) * FT, (FENCE.r0 + 1) * FT + r() * 8];
-    else [x, y] = [(FENCE.c0 + 1) * FT + r() * (FENCE.c1 - FENCE.c0 - 1) * FT, FENCE.r1 * FT - r() * 8];
-    px(g, x, y, grassD);
-    px(g, x + 1, y - 1, grassA);
-    px(g, x - 1, y - 1, grassA);
-  }
-  // caminho
-  for (let row = FENCE.r0 + 1; row <= FENCE.r1; row++) {
-    for (const col of GATE) {
-      const x = col * FT;
-      const y = row * FT;
-      rect(g, x + 2, y, FT - 4, FT, "#e4b97c");
-      for (let k = 0; k < 18; k++) px(g, x + 2 + r() * (FT - 4), y + r() * FT, r() < 0.5 ? "#d2a564" : "#efc98f");
-    }
-  }
-  // canteiros: terra arada com sulcos
-  BEDS.forEach((B) => {
+
+  /* ---------- canteiros: moldura de troncos e terra fofa em leiras ---------- */
+  const LOAM = ["#2c1a0e", "#422815", "#57361d", "#6d4627", "#875b36"];
+  beds.forEach((B, b) => {
     const x0 = B.c * FT;
     const y0 = B.r * FT;
-    rect(g, x0 - 2, y0 - 2, BED_COLS * FT + 4, BED_ROWS * FT + 4, "#8a5a2e");
-    for (let rr = 0; rr < BED_ROWS; rr++) {
-      for (let cc = 0; cc < BED_COLS; cc++) {
-        const x = x0 + cc * FT;
-        const y = y0 + rr * FT;
-        rect(g, x + 1, y + 1, FT - 2, FT - 2, "#7a4a24");
-        rect(g, x + 1, y + 1, FT - 2, 2, "#8f5c30");
-        rect(g, x + 3, y + 10, FT - 6, 2, "#5e381a");
-        rect(g, x + 3, y + 21, FT - 6, 2, "#5e381a");
-        for (let k = 0; k < 10; k++) px(g, x + 2 + r() * (FT - 4), y + 2 + r() * (FT - 4), r() < 0.5 ? "#6a3f1d" : "#956034");
+    const w = BED_COLS * FT;
+    const h = BED_ROWS * FT;
+    g.fillStyle = "rgba(20, 12, 4, 0.35)";
+    g.fillRect(x0 - 5, y0 + h + 4, w + 11, 3);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        // três leiras por quadradinho, com a crista clara e o sulco escuro
+        const wob = Math.round((noise(x + b * 300, y, 9, 81) - 0.5) * 2.4);
+        const f = (((y + wob) % 11) + 11) % 11;
+        let k = f < 2 ? 3.2 : f < 5 ? 2.4 : f < 8 ? 1.6 : 0.5;
+        k += (hash(x >> 1, y >> 1, 82 + b) - 0.5) * 1.5;
+        if (x % FT === 0 || y % FT === 0) k -= 1.3; // divisão de leve entre os quadradinhos
+        if (y < 3 || x < 2) k -= 1;
+        px(g, x0 + x, y0 + y, LOAM[Math.max(0, Math.min(4, Math.round(k)))]);
       }
-    }
-  });
-  // cerca de madeira (vista de cima, um pouquinho de lado)
-  const post = (x, y) => {
-    rect(g, x - 3, y - 14, 7, 16, "#7a4a22");
-    rect(g, x - 3, y - 14, 7, 3, "#a8743e");
-    rect(g, x - 3, y + 1, 7, 1, "#4b2e14");
-  };
-  for (let col = FENCE.c0; col <= FENCE.c1; col++) {
-    const x = col * FT + FT / 2;
-    // de cima
-    rect(g, col * FT, FENCE.r0 * FT + 10, FT, 3, "#a8743e");
-    rect(g, col * FT, FENCE.r0 * FT + 17, FT, 3, "#8a5a2e");
-    post(x, FENCE.r0 * FT + 22);
-    // de baixo (com a porteira aberta)
-    if (!GATE.includes(col)) {
-      rect(g, col * FT, FENCE.r1 * FT + 10, FT, 3, "#a8743e");
-      rect(g, col * FT, FENCE.r1 * FT + 17, FT, 3, "#8a5a2e");
-      post(x, FENCE.r1 * FT + 22);
-    }
-  }
-  // postes grandes da porteira
-  [GATE[0] * FT, (GATE[1] + 1) * FT].forEach((x) => {
-    rect(g, x - 4, FENCE.r1 * FT - 4, 8, 28, "#6b3f1f");
-    rect(g, x - 4, FENCE.r1 * FT - 4, 8, 3, "#8a5a2e");
-  });
-  for (let row = FENCE.r0; row <= FENCE.r1; row++) {
-    [FENCE.c0, FENCE.c1].forEach((col) => {
-      const x = col * FT + FT / 2;
-      rect(g, x - 1, row * FT, 3, FT, "#8a5a2e");
-      post(x, row * FT + 22);
+    beam(g, x0 - 4, y0 - 5, w + 8, 5);
+    [x0 - 5, x0 + w].forEach((x) => ["#c99257", "#a8743e", "#8a5a2e", "#6b4423", "#4b2e14"].forEach((col, i) => rect(g, x + i, y0 - 3, 1, h + 6, col)));
+    beam(g, x0 - 4, y0 + h, w + 8, 5);
+    [[x0 - 6, y0 + 2], [x0 + w - 1, y0 + 2], [x0 - 6, y0 + h + 6], [x0 + w - 1, y0 + h + 6]].forEach(([x, y]) => {
+      post(g, x, y, 7, 11);
+      rect(g, x, y - 11, 7, 2, P.snow ? "#ffffff" : "#e2bb80");
     });
-  }
-  // poço de pedra com telhadinho
-  const wx = WELL.c * FT;
+    // capim nascendo no pé da madeira
+    for (let k = 0; k < 7; k++) tuft(g, Math.round(x0 + r() * w), y0 + h + 8, P);
+  });
+
+  /* ---------- cerca e porteira ---------- */
+  fenceRow(g, FENCE.c0 * FT + 16, (FENCE.c1 + 1) * FT - 16, FENCE.r0 * FT - 2, P);
+  [FENCE.c0, FENCE.c1].forEach((col) => fenceColumn(g, col * FT + FT / 2, FENCE.r0 * FT + 18, FENCE.r1 * FT + 22, P));
+  fenceRow(g, FENCE.c0 * FT + 16, GATE[0] * FT - 8, FENCE.r1 * FT - 2, P);
+  fenceRow(g, (GATE[1] + 1) * FT + 8, (FENCE.c1 + 1) * FT - 16, FENCE.r1 * FT - 2, P);
+  [GATE[0] * FT - 13, (GATE[1] + 1) * FT + 3].forEach((x) => {
+    const top = () => 27;
+    wall(g, x - 1, x + 11, Y1 + 25, top, r);
+    rect(g, x - 2, Y1 - 5, 15, 4, "#22252d");
+    rect(g, x - 1, Y1 - 5, 13, 2, "#bdc2c9");
+    moss(g, x - 1, x + 5, Y1 + 25, () => 29, P, r);
+    [-3, 13].forEach((d) => tuft(g, x + d, Y1 + 25, P));
+  });
+
+  /* ---------- poço ---------- */
+  const wx = WELL.c * FT + FT;
   const wy = WELL.r * FT;
-  const ww = WELL.w * FT;
-  rect(g, wx + 6, wy + 26, ww - 12, 30, "#9ca3af");
-  for (let y = 0; y < 30; y += 6) {
-    for (let x = (y / 6) % 2 ? 0 : 6; x < ww - 12; x += 12) {
-      rect(g, wx + 6 + x, wy + 26 + y, 11, 5, "#a8b0b9");
-      rect(g, wx + 6 + x, wy + 30 + y, 11, 1, "#6b7280");
+  g.fillStyle = "rgba(20, 24, 10, 0.35)";
+  g.fillRect(wx - 25, wy + 58, 52, 5);
+  const ring = (y) => Math.round(24 * Math.sqrt(1 - ((y - 47) / 15) ** 2));
+  for (let y = 34; y <= 60; y++) {
+    // parede redonda de pedras, com fiadas desencontradas
+    const w = y > 47 ? ring(y) : 24;
+    for (let x = -w; x <= w; x++) {
+      const row = Math.floor((y - Math.round(Math.sqrt(Math.max(0, 1 - (x / 25) ** 2)) * 7)) / 6);
+      const a = Math.asin(Math.max(-1, Math.min(1, x / 25))) * 16 + (row % 2) * 4 + 80;
+      const joint = ((y - Math.round(Math.sqrt(Math.max(0, 1 - (x / 25) ** 2)) * 7)) % 6 + 6) % 6 === 0 || Math.floor(a) % 9 === 0;
+      const C = STONE[[0, 2, 0, 1][Math.floor(hash(Math.floor(a / 9), row, 83) * 4)]];
+      px(g, wx + x, wy + y, Math.abs(x) === w || y === 60 ? "#22252d" : joint ? "#3f3a35" : C[x < -10 ? 3 : x < 9 ? 2 : 1]);
     }
   }
-  disc(g, wx + ww / 2, wy + 26, (ww - 12) / 2, "#6b7280");
-  disc(g, wx + ww / 2, wy + 26, (ww - 18) / 2, "#1e3a5f");
-  disc(g, wx + ww / 2 - 4, wy + 24, 4, "#2b5a8a");
-  rect(g, wx + 8, wy - 2, 4, 30, "#6b3f1f");
-  rect(g, wx + ww - 12, wy - 2, 4, 30, "#6b3f1f");
-  rect(g, wx + 4, wy - 8, ww - 8, 8, "#7c2d12");
-  rect(g, wx + 4, wy - 8, ww - 8, 2, "#9a3412");
-  for (let x = wx + 6; x < wx + ww - 6; x += 5) rect(g, x, wy - 6, 1, 6, "#5c1e0b");
-  rect(g, wx + ww / 2, wy, 1, 14, "#374151");
-  rect(g, wx + ww / 2 - 3, wy + 14, 7, 6, "#8a5a2e");
-  // espantalho
-  const sx = SCARECROW.c * FT + FT / 2;
-  const sy = SCARECROW.r * FT + FT - 4;
-  rect(g, sx - 1, sy - 30, 3, 30, "#6b3f1f");
-  rect(g, sx - 12, sy - 22, 25, 3, "#6b3f1f");
-  rect(g, sx - 6, sy - 24, 13, 12, "#2563eb");
-  rect(g, sx - 6, sy - 18, 13, 1, "#1e40af");
-  disc(g, sx, sy - 29, 5, "#f5deb3");
-  px(g, sx - 2, sy - 30, "#111827");
-  px(g, sx + 2, sy - 30, "#111827");
-  rect(g, sx - 9, sy - 35, 19, 3, "#d4a017");
-  rect(g, sx - 5, sy - 39, 11, 5, "#d4a017");
-  for (let k = 0; k < 6; k++) px(g, sx - 14 + k * 5, sy - 21 + (k % 2), "#facc15");
-  // caixote de madeira
-  const cx = CRATE.c * FT + 4;
-  const cy = CRATE.r * FT + 6;
-  rect(g, cx, cy, 24, 22, "#a8743e");
-  rect(g, cx, cy, 24, 3, "#c48a52");
-  rect(g, cx, cy + 10, 24, 2, "#7a4a22");
-  rect(g, cx, cy, 2, 22, "#7a4a22");
-  rect(g, cx + 22, cy, 2, 22, "#7a4a22");
-  for (let k = 0; k < 3; k++) disc(g, cx + 6 + k * 6, cy + 2, 3, k % 2 ? "#f97316" : "#be185d");
-  // árvores e moitas do lado de fora
-  const tree = (x, y, s = 1) => {
-    disc(g, x + 2, y + 6 * s, 15 * s, "rgba(0,0,0,0.18)");
-    rect(g, x - 3 * s, y, 7 * s, 16 * s, "#6b3f1f");
-    disc(g, x, y - 8 * s, 17 * s, shade(P.leaf[1], 0));
-    disc(g, x - 6 * s, y - 4 * s, 11 * s, P.leaf[1]);
-    disc(g, x + 7 * s, y - 5 * s, 11 * s, P.leaf[1]);
-    disc(g, x - 4 * s, y - 13 * s, 9 * s, P.leaf[2]);
-    for (let k = 0; k < 14; k++) px(g, x - 14 * s + r() * 28 * s, y - 22 * s + r() * 24 * s, P.leaf[3]);
-    if (winter) rect(g, x - 10 * s, y - 25 * s, 20 * s, 3, "#ffffff");
-    if (P.bloom) for (let k = 0; k < 6; k++) px(g, x - 12 + r() * 24, y - 20 + r() * 18, P.bloom);
-  };
-  const bushTop = (x, y) => {
-    disc(g, x, y, 9, P.leaf[1]);
-    disc(g, x - 3, y - 3, 5, P.leaf[2]);
-    px(g, x + 2, y - 4, P.leaf[3]);
-  };
-  for (let col = 0; col < FCOLS; col += 1) {
-    tree(col * FT + 10 + r() * 12, 30 + r() * 10, 0.9 + r() * 0.3);
-    tree(col * FT + 10 + r() * 12, FH - 12 - r() * 8, 0.9 + r() * 0.3);
-  }
-  for (let row = 2; row < FROWS - 1; row += 1) {
-    tree(18 + r() * 12, row * FT + 10, 0.9 + r() * 0.2);
-    tree(FW - 18 - r() * 12, row * FT + 10, 0.9 + r() * 0.2);
-  }
-  for (let i = 0; i < 10; i++) bushTop((FENCE.c0 + 1) * FT + 8, (FENCE.r0 + 2 + i) * FT + 16);
-  // flores
-  if (P.flower.length) {
-    for (let i = 0; i < 40; i++) {
-      const x = r() * FW;
-      const y = r() * FH;
-      const col = Math.floor(x / FT);
-      const row = Math.floor(y / FT);
-      if (inside(col, row)) continue;
-      px(g, x, y, P.flower[Math.floor(r() * P.flower.length)]);
+  for (let y = -13; y <= 13; y++)
+    for (let x = -25; x <= 25; x++) {
+      const d = Math.hypot(x / 25, y / 13);
+      const q = Math.hypot(x / 18, y / 8.5);
+      if (d > 1) continue;
+      const block = Math.floor((Math.atan2(y * 1.9, x) + Math.PI) * 2.4);
+      const edge = Math.abs(((Math.atan2(y * 1.9, x) + Math.PI) * 2.4) % 1) < 0.09;
+      let col;
+      if (q > 1) col = d > 0.95 ? "#22252d" : edge ? "#3f3a35" : STONE[[0, 2, 0, 1][block % 4]][y < -2 ? 3 : 4];
+      else if (q > 0.88) col = "#22252d";
+      else if (y < -3) col = "#1a2c3f"; // sombra do beiral
+      else col = (x * 2 + y * 5 + 200) % 23 < 3 && q < 0.7 ? "#a9dcf0" : y < 1 ? "#23557a" : "#2f7ba6";
+      px(g, wx + x, wy + 34 + y, col);
     }
-  }
+  [wx - 25, wx + 19].forEach((x) => post(g, x, wy + 38, 6, 38));
+  beam(g, wx - 22, wy + 7, 45, 4);
+  rect(g, wx, wy + 11, 1, 13, "#d9c08a");
+  rect(g, wx - 5, wy + 23, 11, 9, "#24160d");
+  rect(g, wx - 4, wy + 24, 9, 7, "#8a5a2e");
+  rect(g, wx - 4, wy + 24, 3, 7, "#c08a4c");
+  rect(g, wx - 5, wy + 27, 11, 1, "#8b95a5");
+  roof(g, wx, wy + 5, 34, 20, P, r, ["#a04a30", "#84371f", "#642614"]);
+  if (P.snow) moss(g, wx - 30, wx + 30, wy + 5, (x) => 20 - Math.floor((Math.abs(x - wx) / 34) * 20), P, r);
+  else moss(g, wx - 30, wx - 14, wy + 5, (x) => 20 - Math.floor((Math.abs(x - wx) / 34) * 20), P, r);
+  [-27, 25].forEach((d) => tuft(g, wx + d, wy + 61, P, true));
+
+  /* ---------- caixote com a colheita ---------- */
+  const cx = CRATE.c * FT + 2;
+  const cy = CRATE.r * FT + 8;
+  g.fillStyle = "rgba(20, 24, 10, 0.35)";
+  g.fillRect(cx - 1, cy + 22, 31, 3);
+  ["cenoura", "tomate", "batata"].forEach((id, i) => {
+    const it = paintItem(`crop:${id}`, 0.62);
+    for (let y = 0; y < it.n; y++) for (let x = 0; x < it.n; x++) if (it.get(x, y)) px(g, cx - 1 + i * 8 + x, cy - 9 + (i % 2) * 2 + y, it.get(x, y));
+  });
+  rect(g, cx, cy + 3, 28, 20, "#24160d");
+  [0, 1, 2].forEach((k) => beam(g, cx + 1, cy + 4 + k * 6, 26, 5));
+  [cx, cx + 24].forEach((x) => post(g, x, cy + 23, 5, 21));
+
+  /* ---------- mata em volta ---------- */
+  const edge = [];
+  for (let x = 20; x <= FW - 20; x += 29) edge.push([x + 14, 42 + r() * 4], [x, 58 + r() * 5]);
+  for (let y = 80; y < FH - 6; y += 18) edge.push([8, y - 6], [FW - 8, y - 6], [35 + r() * 6, y + r() * 4], [FW - 35 - r() * 6, y + r() * 4]);
+  edge.sort((a, b) => a[1] - b[1]).forEach(([x, y]) => drawCrown(g, x, y, Math.floor(r() * 32), season));
+  canopyFront(g, 10, FW - 10, FH + 8, season, (GATE[0] + 1) * FT);
+  canopyEdge(g, { x: 0, y: 0, w: FW, h: FH }, season, 13);
+  // arbustos encostados na cerca, do lado de dentro
+  for (let i = 0; i < FENCE.r1 - FENCE.r0 - 2; i += 2) shrub(g, X0 + 9 + r() * 4, (FENCE.r0 + 3 + i) * FT + r() * 10, Math.floor(r() * 32), season);
   return c;
+}
+
+/* ---------------- placa do nível (horta, mina e madeireira) ---------------- */
+export function drawSignBoard(g, x, y) {
+  g.fillStyle = "rgba(20, 10, 0, 0.28)";
+  g.fillRect(x + 7, y + 28, 19, 3);
+  rect(g, x + 14, y + 17, 5, 13, "#4b2e14");
+  rect(g, x + 15, y + 17, 2, 13, "#8a5a2e");
+  rect(g, x + 2, y + 1, 28, 19, "#3b2412");
+  rect(g, x + 3, y + 2, 26, 17, "#a8743e");
+  rect(g, x + 3, y + 2, 26, 2, "#c99257");
+  rect(g, x + 3, y + 10, 26, 1, "#8a5a2e");
+  rect(g, x + 3, y + 17, 26, 2, "#8a5a2e");
+  [[4, 4], [27, 4], [4, 15], [27, 15]].forEach(([dx, dy]) => px(g, x + dx, y + dy, "#3b2412"));
+  // seta para cima
+  for (let k = 0; k < 4; k++) rect(g, x + 15 - k, y + 4 + k, 2 + k * 2, 1, "#fff1c7");
+  rect(g, x + 14, y + 8, 4, 3, "#fff1c7");
+}
+/** Placa com um quadradinho dourado por nível; `ready` = já dá para pagar o próximo. */
+export function drawLevelSign(g, x, y, level, t, ready) {
+  if (!drawSprite(g, SPRITES.levelSign, x + FT / 2 - 0.5, y + FT / 2 - 0.5)) drawSignBoard(g, x, y);
+  for (let k = 0; k < 3; k++) {
+    rect(g, x + 8 + k * 6, y + 12, 5, 4, "#3b2412");
+    rect(g, x + 9 + k * 6, y + 13, 3, 2, k < level ? "#facc15" : "#7a4a22");
+  }
+  if (!ready) return;
+  const by = y - 9 + Math.round(Math.sin(t * 4));
+  for (let k = 0; k < 4; k++) rect(g, x + 15 - k, by + k, 2 + k * 2, 1, "#facc15");
+  rect(g, x + 14, by + 4, 4, 3, "#facc15");
 }
 
 /* ---------------- plantas (mudam com o tempo) ---------------- */
 // x, y = canto do quadradinho já na tela
 export function drawSoilState(g, x, y, tile, now, t, raining = false) {
   if (!isWet(tile, now, raining)) return;
-  g.fillStyle = "rgba(40, 20, 5, 0.42)";
-  g.fillRect(x + 1, y + 1, FT - 2, FT - 2);
+  if (!drawSprite(g, SPRITES.wetSoil, x + FT / 2 - 0.5, y + FT / 2 - 0.5)) drawWet(g, x, y);
   if (Math.sin(t * 2 + x * 0.1 + y * 0.07) > 0.5) {
     px(g, x + 8, y + 15, "#93c5fd");
     px(g, x + 22, y + 6, "#93c5fd");
   }
+}
+export function drawWet(g, x, y) {
+  // terra encharcada: mais escura e fria, com brilhos de água nos sulcos
+  g.fillStyle = "rgba(10, 10, 26, 0.55)";
+  g.fillRect(x + 1, y + 1, FT - 2, FT - 2);
+  [[4, 8, 5], [19, 9, 4], [11, 19, 6], [24, 20, 3], [5, 30, 4], [18, 29, 6]].forEach(([a, b, w]) => {
+    rect(g, x + a, y + b, w, 1, "#4f7396");
+    px(g, x + a + 1, y + b, "#9cc4e2");
+  });
 }
 // folhinha oval (com brilho em cima)
 function leaf(g, x, y, w, h, col, hi) {
@@ -278,6 +312,47 @@ function stem(g, x, y, h, bend, col, t, k = 0) {
   return [x + Math.round(bend + Math.sin(t * 1.4 + k) * 0.8), y - h];
 }
 
+// trigo: hastes separadas, cada uma com a sua espiga (grãos em zigue-zague)
+// [posição na base, altura, para onde a ponta inclina], de trás para a frente
+const WHEAT = {
+  1: [[-5, 6, -1], [5, 6, 1], [0, 8, 0]],
+  2: [[-4, 17, -1], [4, 17, 1], [-8, 13, -2], [8, 13, 2], [0, 15, 0]],
+  3: [[-4, 23, -1], [4, 23, 1], [-8, 18, -2], [8, 18, 2], [0, 20, 0]]
+};
+function drawWheat(g, cx, by, stage, t, seed) {
+  const ripe = stage === 3;
+  const C = ripe
+    ? { stem: "#b7791f", leaf: "#d69e2e", edge: "#8a4b12", grain: "#eab040", light: "#fbe08a", awn: "#f3cf74" }
+    : { stem: "#4d9a2a", leaf: "#6fbf3a", edge: "#3b7a22", grain: "#8fcf4a", light: "#c5ec7e", awn: "#a8dc62" };
+  WHEAT[stage].forEach(([dx, h, lean], i) => {
+    const wind = Math.round(Math.sin(t * 1.4 + seed * 0.05 + i * 0.8) * 0.7);
+    const at = (k) => cx + dx + Math.round((lean + (stage > 1 ? wind : 0)) * (k / h) ** 2);
+    for (let k = 0; k < h; k++) px(g, at(k), by - k, C.stem);
+    // folha comprida, saindo da haste para um lado
+    const side = dx === 0 ? (i % 2 ? 1 : -1) : Math.sign(dx);
+    const ly = by - Math.round(h * 0.3);
+    px(g, at(3) + side, ly, C.leaf);
+    px(g, at(3) + side * 2, ly - 1, C.leaf);
+    if (stage > 1) px(g, at(3) + side * 3, ly - 1, C.leaf);
+    if (stage === 1) return px(g, at(h), by - h, C.light);
+    // espiga: contorno escuro, grãos e a luz vindo da esquerda
+    const len = ripe ? 9 : 6;
+    const ex = at(h);
+    const top = by - h - 1;
+    rect(g, ex - 1, top, 3, len, C.edge);
+    for (let k = 0; k < len; k++) {
+      px(g, ex, top + k, C.grain);
+      px(g, ex + (k % 2 ? 1 : -1), top + k, k % 2 ? C.grain : C.light);
+    }
+    px(g, ex, top - 1, C.light);
+    // fiapos da ponta
+    if (ripe) {
+      px(g, ex - 1, top - 2, C.awn);
+      px(g, ex + 1, top - 2, C.awn);
+    }
+  });
+}
+
 export function drawCrop(g, x, y, tile, t) {
   const stage = stageOf(tile);
   const crop = tile.crop;
@@ -289,6 +364,14 @@ export function drawCrop(g, x, y, tile, t) {
     g.drawImage(img, Math.round(x + (FT - w) / 2), Math.round(y + FT - h));
     return;
   }
+  drawCropArt(g, x, y, crop, stage, t);
+  if (stage === 3 && Math.sin(t * 4 + x + y) > 0.8) {
+    px(g, x + 24, y + 5, "#fef08a");
+    px(g, x + 24, y + 4, "#ffffff");
+    px(g, x + 23, y + 5, "#ffffff");
+  }
+}
+function drawCropArt(g, x, y, crop, stage, t) {
   const cx = x + 16;
   const by = y + 27;
   // sombrinha no chão
@@ -351,27 +434,7 @@ export function drawCrop(g, x, y, tile, t) {
       });
     }
   } else if (crop === "trigo") {
-    const h = stage === 1 ? 6 : stage === 2 ? 16 : 24;
-    const n = stage === 1 ? 3 : 7;
-    const gold = stage === 3;
-    for (let i = 0; i < n; i++) {
-      const bend = (i - (n - 1) / 2) * 1.6;
-      const hh = h - (i % 3) * 2;
-      const [tx0, ty0] = stem(g, cx + (i - (n - 1) / 2), by - 1, hh, bend, gold ? "#ca8a04" : "#65a30d", t, i * 0.7);
-      if (stage >= 2) {
-        // espiga
-        for (let k = 0; k < (gold ? 7 : 4); k++) {
-          px(g, tx0 - 1, ty0 + k, gold ? (k % 2 ? "#eab308" : "#fde68a") : "#84cc16");
-          px(g, tx0 + 1, ty0 + k, gold ? (k % 2 ? "#fde68a" : "#eab308") : "#a3e635");
-        }
-        if (gold) {
-          px(g, tx0 - 2, ty0 - 2, "#fef3c7");
-          px(g, tx0 + 2, ty0 - 2, "#fef3c7");
-          px(g, tx0, ty0 - 3, "#fef3c7");
-        }
-      }
-      if (i % 2 === 0) px(g, cx + bend * 0.4 - 2, by - 5 - (i % 3), gold ? "#a16207" : "#4d7c0f");
-    }
+    drawWheat(g, cx, by, stage, t, x);
   } else if (crop === "arroz") {
     const h = stage === 1 ? 6 : stage === 2 ? 14 : 19;
     const n = stage === 1 ? 4 : 9;
@@ -416,12 +479,57 @@ export function drawCrop(g, x, y, tile, t) {
       });
     }
   }
+}
 
-  if (stage === 3 && Math.sin(t * 4 + x + y) > 0.8) {
-    px(g, cx + 8, by - 22, "#fef08a");
-    px(g, cx + 8, by - 23, "#ffffff");
-    px(g, cx + 7, by - 22, "#ffffff");
+// planta gigante (64 × 64), guardada pronta por planta e fase
+const bigCache = new Map();
+export function bigCropSprite(crop, stage) {
+  const key = `${crop}|${stage}`;
+  if (bigCache.has(key)) return bigCache.get(key);
+  const small = mk(FT, FT);
+  drawCropArt(small.g, 0, 0, crop, stage, 0);
+  const d = small.g.getImageData(0, 0, FT, FT).data;
+  const at = (x, y) => {
+    const i = (y * FT + x) * 4;
+    return x < 0 || y < 0 || x >= FT || y >= FT || d[i + 3] < 255 ? null : `rgb(${d[i]}, ${d[i + 1]}, ${d[i + 2]})`;
+  };
+  const big = mk(FT * 2, FT * 2);
+  doubled(FT, FT, at, "#2b1a0c").forEach((row, y) => row.forEach((col, x) => col && px(big.g, x, y, col)));
+  bigCache.set(key, big.c);
+  return big.c;
+}
+/** A gigante no bloco de 4 quadradinhos (x, y = canto de cima à esquerda). */
+export function drawBigCrop(g, x, y, tile, t) {
+  const stage = stageOf(tile);
+  const img = skinImg(bigSkinPath(tile.crop, stage)) || bigCropSprite(tile.crop, stage);
+  if (stage > 0) {
+    g.fillStyle = "rgba(40, 20, 5, 0.3)";
+    g.fillRect(x + 12, y + 52, 40, 5);
   }
+  g.drawImage(img, Math.round(x + FT - (img.naturalWidth || img.width) / 2), Math.round(y + FT * 2 - (img.naturalHeight || img.height)));
+  if (stage < 3) return;
+  // pronta: brilhos dourados em volta
+  [[8, 14], [54, 22], [14, 38], [48, 8]].forEach(([a, b], i) => {
+    if (Math.sin(t * 3 + i * 1.7) < 0.55) return;
+    px(g, x + a, y + b, "#ffffff");
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([c, d]) => px(g, x + a + c, y + b + d, "#fef08a"));
+  });
+}
+/** As plantas nos dois canteiros da horta vista de fora, no mesmo tamanho de dentro. */
+export function drawOutsidePlants(g, ox, tiles, level, now, t, raining) {
+  outsideTiles(tiles, level).forEach((list, b) => {
+    const x0 = GARDEN_X + (b ? 10 : -58) + ox;
+    const units = list.reduce((a, tile) => a + (isBig(tile) ? 2 : 1), 0);
+    let at = (3 - units) / 2;
+    list.forEach((tile) => {
+      const w = isBig(tile) ? 2 : 1;
+      const cx = Math.round(x0 + (at + w / 2) * 16);
+      at += w;
+      if (isWet(tile, now, raining)) rect(g, cx - 6 * w, GROUND - 5, 12 * w, 3, "#3a2412");
+      if (w === 2) drawBigCrop(g, cx - FT, GROUND - 4 - 59, tile, t);
+      else drawCrop(g, cx - FT / 2, GROUND - 4 - 30, tile, t);
+    });
+  });
 }
 
 export const cropName = (tile) => (tile ? CROPS[tile.crop].name : "");

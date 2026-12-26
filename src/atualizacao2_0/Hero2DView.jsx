@@ -6,6 +6,7 @@ import React, { useMemo } from 'react';
 import { GRID, toRects } from './Hero2D.js';
 
 const PARTS = ['legL', 'legR', 'armL', 'body', 'armR', 'head'];
+const RAISED = ['legL', 'legR', 'body', 'head', 'armL', 'armR'];
 
 // 👁️ piscar: acha os olhos (pupila em c16/c24 e o branco ao lado, linhas 9–16)
 // e monta uma "pálpebra" da cor da pele com um risco embaixo (olho fechado).
@@ -44,14 +45,17 @@ function blinkRects(cells) {
 }
 
 // `extra`: desenho a mais na mão direita (item segurado no Santuário), em coordenadas da grade
-export function CellsSvg({ cells, extra = null }) {
+// `raised`: braços por cima da cabeça no desenho (pendurado nos ganchos do cabo)
+export function CellsSvg({ cells, extra = null, raised = false }) {
   const rects = useMemo(() => toRects(cells), [cells]);
+  const weapon = useMemo(() => rects.filter((rc) => rc.part === 'item'), [rects]);
+  const holding = extra || weapon.length > 0;
   const lids = useMemo(() => blinkRects(cells), [cells]);
   const w = GRID.c1 - GRID.c0 + 1;
   const h = GRID.r1 - GRID.r0 + 1;
   return (
     <svg className="h2d-svg" viewBox={`${GRID.c0} ${GRID.r0} ${w} ${h}`} shapeRendering="crispEdges" aria-hidden="true">
-      {PARTS.map((part) => (
+      {(raised ? RAISED : PARTS).map((part) => (
         <g key={part} className={`h2d-${part}`}>
           {rects
             .filter((rc) => rc.part === part)
@@ -67,9 +71,16 @@ export function CellsSvg({ cells, extra = null }) {
           )}
         </g>
       ))}
-      {extra && <g className="h2d-armR h2d-held">{extra}</g>}
+      {holding && (
+        <g className="h2d-armR h2d-held">
+          {weapon.map((rc, i) => (
+            <rect key={i} x={rc.c} y={rc.r} width={rc.w} height={1.02} fill={rc.color} />
+          ))}
+          {extra}
+        </g>
+      )}
       {/* a mão por cima do cabo: parece que está segurando de verdade */}
-      {extra && (
+      {holding && !raised && (
         <g className="h2d-armR h2d-grip">
           {rects
             .filter((rc) => rc.part === 'armR' && rc.r >= 31 && rc.r <= 32)

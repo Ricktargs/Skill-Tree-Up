@@ -1,9 +1,9 @@
 /* =========================================================
    HORTA, INVENTÁRIO E MOEDAS DO SANTUÁRIO
-   - 2 canteiros de 4 × 6 (48 quadradinhos).
+   - Canteiros de 4 × 6: 2 no nível 1, 6 no nível 2 e 12 no nível 3.
    - 5 plantas: cenoura, batata-doce, trigo, arroz e tomate.
-   - A planta só cresce com a terra molhada (rega ou chuva),
-     contando mesmo com o app fechado.
+   - A planta cresce sempre, mesmo com o app fechado: na terra
+     molhada (rega ou chuva) no tempo normal, na seca na metade.
    - Inventário de 20 espaços: a arma do personagem fica no 1º;
      colheitas e sementes empilham nos outros.
    - Moedas: vende a colheita e compra sementes na loja da vila.
@@ -15,7 +15,25 @@ import { gameNow } from '../../../shared/gameDay.js';
 const KEY = "eu-sou-arvore-canteiro";
 export const BED_COLS = 4;
 export const BED_ROWS = 6;
-export const BED_COUNT = 2;
+// quantos canteiros cada nível abre (os novos entram no fim: os de antes não mudam de lugar)
+const BEDS_AT = [2, 6, 12];
+export const BED_COUNT = BEDS_AT[BEDS_AT.length - 1];
+// níveis da horta, da mina e da madeireira: preço de cada um em moedas
+export const PLACE_IDS = ["farm", "mine", "woods"];
+export const PLACE_COST = [0, 500, 3000];
+export const MAX_PLACE_LEVEL = PLACE_COST.length;
+const cleanLevel = (n) => Math.max(1, Math.min(MAX_PLACE_LEVEL, Math.floor(+n) || 1));
+export const bedsAt = (level) => BEDS_AT[cleanLevel(level) - 1];
+export const placeLevel = (g, place) => cleanLevel(g.levels && g.levels[place]);
+export const setPlaceLevel = (g, place, level) => (PLACE_IDS.includes(place) ? { ...g, levels: { ...g.levels, [place]: cleanLevel(level) } } : g);
+export const nextPlaceCost = (g, place) => PLACE_COST[placeLevel(g, place)] ?? null; // null = já está no máximo
+export function upgradePlace(g, place) {
+  const cost = nextPlaceCost(g, place);
+  if (!PLACE_IDS.includes(place) || cost === null) return { g, ok: false, msg: "Já está no nível máximo" };
+  if (g.coins < cost) return { g, ok: false, msg: "Moedas insuficientes" };
+  const level = placeLevel(g, place) + 1;
+  return { g: { ...setPlaceLevel(g, place, level), coins: g.coins - cost }, ok: true, level };
+}
 export const TILES = BED_COLS * BED_ROWS * BED_COUNT;
 export const CAN_MAX = 30;
 // bolsa: os 10 primeiros espaços são a barra de itens (1 a 0) e os outros 20 a mochila.
@@ -32,17 +50,24 @@ const TOOL_INFO = {
   seed: { name: "Saco de sementes", icon: "🌱" }
 };
 const MIN = 60 * 1000;
-export const WET_MS = 15 * MIN; // quanto tempo a terra fica molhada depois de regar
+export const WET_MS = 30 * MIN; // uma rega dura até a planta mais demorada ficar pronta
+export const DRY_RATE = 0.5; // na terra seca cresce na metade da velocidade
 
 // seed = preço da semente · sell = quanto a loja paga pela colheita
+// drop = [mínimo, máximo] de itens por colheita (sem isso, 1)
 export const CROPS = {
   cenoura: { id: "cenoura", name: "Cenoura", icon: "🥕", grow: 10 * MIN, seed: 8, sell: 10 },
   batata: { id: "batata", name: "Batata-doce", icon: "🍠", grow: 20 * MIN, seed: 12, sell: 16 },
-  trigo: { id: "trigo", name: "Trigo", icon: "🌾", grow: 15 * MIN, seed: 10, sell: 13 },
+  trigo: { id: "trigo", name: "Trigo", icon: "🌾", grow: 15 * MIN, seed: 10, sell: 13, drop: [2, 4] },
   arroz: { id: "arroz", name: "Arroz", icon: "🍚", grow: 25 * MIN, seed: 15, sell: 20 },
   tomate: { id: "tomate", name: "Tomate", icon: "🍅", grow: 30 * MIN, seed: 18, sell: 24 }
 };
 export const CROP_IDS = Object.keys(CROPS);
+// planta gigante: 4 quadradinhos (2 × 2) com a mesma planta têm esta chance de virar uma só
+export const BIG_CHANCE = 0.3;
+export const BIG_VALUE = 10; // vale 10 × a planta normal
+export const bigSell = (cropId) => CROPS[cropId].sell * BIG_VALUE;
+export const isBig = (b) => Boolean(b && Number.isInteger(b.big));
 
 // peixes do lago: quanto mais raro, mais difícil (difficulty 0..1) e mais vale
 // weight = chance relativa de morder a isca
@@ -154,6 +179,7 @@ export function itemInfo(id) {
   if (kind === "ore" && ORES[cid]) return { name: ORES[cid].name, icon: ORES[cid].icon, ore: ORES[cid], kind: "ore" };
   if (kind === "wood" && WOODS[cid]) return { name: WOODS[cid].name, icon: WOODS[cid].icon, kind: cid === "muda" ? "sapling" : "wood" };
   const c = CROPS[cid];
+  if (kind === "big" && c) return { name: `${c.name} gigante`, icon: c.icon, crop: c, kind: "big" };
   if (!c) return { name: id, icon: "❔", kind: "other" };
   if (kind === "seed") return { name: `Semente de ${c.name.toLowerCase()}`, icon: "🌱", crop: c, kind: "seed" };
   return { name: c.name, icon: c.icon, crop: c, kind: "crop" };
@@ -162,7 +188,7 @@ export const countItem = (g, id) => g.inv.reduce((a, s) => a + (s && s.id === id
 
 const validItem = (id) => {
   const [kind, cid] = String(id).split(":");
-  return (kind === "tool" && TOOL_INFO[cid]) || id === "food:maca" || (kind === "ore" && ORES[cid]) || (kind === "wood" && WOODS[cid]) || (kind === "fish" && FISH[cid]) || ((kind === "crop" || kind === "seed") && CROPS[cid]);
+  return (kind === "tool" && TOOL_INFO[cid]) || id === "food:maca" || (kind === "ore" && ORES[cid]) || (kind === "wood" && WOODS[cid]) || (kind === "fish" && FISH[cid]) || ((kind === "crop" || kind === "seed" || kind === "big") && CROPS[cid]);
 };
 export function addItem(g, id, n = 1) {
   const inv = g.inv.slice();
@@ -213,7 +239,7 @@ export function moveSlot(g, from, to) {
 }
 
 /* ---------------- carregar / salvar ---------------- */
-const cleanTile = (b) => (b && CROPS[b.crop] ? { crop: b.crop, grown: +b.grown || 0, wetUntil: +b.wetUntil || 0, last: +b.last || Date.now() } : null);
+const cleanTile = (b) => (b && CROPS[b.crop] ? { crop: b.crop, grown: +b.grown || 0, wetUntil: +b.wetUntil || 0, last: +b.last || Date.now(), ...(b.tried ? { tried: true } : {}), ...(isBig(b) ? { big: b.big } : {}) } : null);
 const starterInv = () => {
   const inv = Array.from({ length: INV_SIZE }, () => null);
   TOOL_IDS.forEach((t, i) => (inv[i] = { id: `tool:${t}`, n: 1 }));
@@ -221,7 +247,7 @@ const starterInv = () => {
   inv[HOT_SIZE + 1] = { id: "seed:trigo", n: 4 };
   return inv;
 };
-const empty = () => ({ tiles: Array.from({ length: TILES }, () => null), inv: starterInv(), coins: 30, can: CAN_MAX, seed: "cenoura", orbs: {}, ring: null, apples: seedApples(), applesSeeded: true, appleAt: Date.now(), chest: {}, mine: { day: "", mined: [] }, woods: { trees: null }, tools: { pick: 0, axe: 0 }, tickets: 0, inv2: true });
+const empty = () => ({ tiles: Array.from({ length: TILES }, () => null), inv: starterInv(), coins: 30, can: CAN_MAX, seed: "cenoura", orbs: {}, ring: null, apples: seedApples(), applesSeeded: true, appleAt: Date.now(), chest: {}, mine: { day: "", mined: [] }, woods: { trees: null }, tools: { pick: 0, axe: 0 }, levels: { farm: 1, mine: 1, woods: 1 }, tickets: 0, inv2: true });
 
 export function loadGarden() {
   const v = loadJSON(KEY, null);
@@ -229,6 +255,13 @@ export function loadGarden() {
   let out = empty();
   const list = Array.isArray(v.tiles) ? v.tiles : Array.isArray(v.beds) ? v.beds : [];
   list.slice(0, TILES).forEach((b, i) => (out.tiles[i] = cleanTile(b)));
+  // gigante sem os 4 quadradinhos (dados estragados): volta a ser planta normal
+  out.tiles = out.tiles.map((b) => {
+    if (!isBig(b)) return b;
+    if (blockAt(b.big)?.every((k) => out.tiles[k] && out.tiles[k].big === b.big && out.tiles[k].crop === b.crop)) return b;
+    const { big: _, ...rest } = b;
+    return rest;
+  });
   out.can = Number.isFinite(+v.can) ? Math.max(0, Math.min(CAN_MAX, +v.can)) : CAN_MAX;
   out.seed = CROPS[v.seed] ? v.seed : "cenoura";
   out.coins = Number.isFinite(+v.coins) ? Math.max(0, Math.floor(+v.coins)) : 30;
@@ -260,6 +293,7 @@ export function loadGarden() {
   out.mine = v.mine && typeof v.mine === "object" ? { day: String(v.mine.day || ""), mined: Array.isArray(v.mine.mined) ? v.mine.mined.filter(Number.isInteger) : [] } : { day: "", mined: [] };
   out.tools = { pick: Math.max(0, Math.min(3, Math.floor(+(v.tools && v.tools.pick) || 0))), axe: Math.max(0, Math.min(3, Math.floor(+(v.tools && v.tools.axe) || 0))) };
   out.woods = { trees: v.woods && Array.isArray(v.woods.trees) ? v.woods.trees.map((t) => (t && Number.isFinite(+t.at) ? { at: +t.at } : null)) : null };
+  out.levels = Object.fromEntries(PLACE_IDS.map((id) => [id, placeLevel(v, id)]));
   out.chest = {};
   if (v.chest && typeof v.chest === "object") {
     Object.entries(v.chest).forEach(([id, n]) => {
@@ -310,13 +344,18 @@ function wetTime(b, now, rains) {
   });
   return total;
 }
+// quanto a planta cresceu entre "last" e agora
+function growth(b, now, rains) {
+  const wet = wetTime(b, now, rains);
+  return wet + Math.max(0, now - b.last - wet) * DRY_RATE;
+}
 export function tickGarden(g, now = Date.now(), season = "verao") {
   let changed = false;
   const oldest = g.tiles.reduce((m, b) => (b ? Math.min(m, b.last) : m), now);
   const rains = rainIntervals(oldest, now, season);
   const tiles = g.tiles.map((b) => {
     if (!b) return b;
-    const grown = Math.min(CROPS[b.crop].grow, b.grown + wetTime(b, now, rains));
+    const grown = Math.min(CROPS[b.crop].grow, b.grown + growth(b, now, rains));
     if (grown === b.grown && b.last === now) return b;
     changed = true;
     return { ...b, grown, last: now };
@@ -493,6 +532,21 @@ export const stageOf = (b) => {
   const p = progressOf(b);
   return p >= 1 ? 3 : p >= 0.6 ? 2 : p >= 0.2 ? 1 : 0;
 };
+// a horta vista de fora tem 3 lugares por canteiro (a gigante ocupa 2): mostra as plantas
+// que existem, em ordem; se não couberem, as gigantes primeiro e uma amostra das outras
+export const OUT_SLOTS = 3;
+export function outsideTiles(tiles, level = 1) {
+  const per = BED_COLS * BED_ROWS;
+  // do lado de fora são sempre 2 canteiros: eles dividem as plantas de todos os de dentro
+  return [0, 1].map((side) => {
+    const list = tiles.filter((t, k) => t && k < bedsAt(level) * per && Math.floor(k / per) % 2 === side && (!isBig(t) || t.big === k));
+    const big = list.filter(isBig).slice(0, 1);
+    const free = OUT_SLOTS - big.length * 2;
+    const small = list.filter((t) => !isBig(t));
+    const some = small.length <= free ? small : Array.from({ length: free }, (_, i) => small[Math.floor((i * small.length) / free)]);
+    return list.filter((t) => big.includes(t) || some.includes(t));
+  });
+}
 export const isWet = (b, now = Date.now(), raining = false) => Boolean(b && (raining || b.wetUntil > now));
 
 const setTile = (g, i, v) => {
@@ -501,14 +555,40 @@ const setTile = (g, i, v) => {
   return { ...g, tiles };
 };
 
+/* ---------------- plantas gigantes ---------------- */
+// os 4 quadradinhos do bloco 2 × 2 cujo canto de cima à esquerda é `i` (null se não cabe no canteiro)
+export function blockAt(i) {
+  const k = i % (BED_COLS * BED_ROWS);
+  if (!Number.isInteger(i) || i < 0 || i >= TILES || k % BED_COLS === BED_COLS - 1 || k >= BED_COLS * (BED_ROWS - 1)) return null;
+  return [i, i + 1, i + BED_COLS, i + BED_COLS + 1];
+}
+/** Os quadradinhos da planta em `i`: os 4 da gigante ou só ele. */
+export const tilesOf = (g, i) => (isBig(g.tiles[i]) ? blockAt(g.tiles[i].big) : [i]);
+// plantou em `i`: fechou um bloco com a mesma planta? Cada quadradinho só entra em um sorteio
+function rollBig(g, i, rand) {
+  const crop = g.tiles[i].crop;
+  const open = (k) => g.tiles[k] && g.tiles[k].crop === crop && !g.tiles[k].tried && !isBig(g.tiles[k]) && stageOf(g.tiles[k]) < 3;
+  const at = [i, i - 1, i - BED_COLS, i - BED_COLS - 1].find((a) => blockAt(a)?.includes(i) && blockAt(a).every(open));
+  if (at === undefined) return { g, big: false };
+  const block = blockAt(at);
+  const big = rand() < BIG_CHANCE;
+  // a gigante cresce junto: começa na média do que as 4 já tinham crescido
+  const grown = block.reduce((a, k) => a + g.tiles[k].grown, 0) / 4;
+  const wetUntil = Math.max(...block.map((k) => g.tiles[k].wetUntil));
+  const tiles = g.tiles.slice();
+  block.forEach((k) => (tiles[k] = big ? { ...tiles[k], tried: true, big: at, grown, wetUntil } : { ...tiles[k], tried: true }));
+  return { g: { ...g, tiles }, big };
+}
+
 /* ---------------- ações (cada uma devolve { g, ok, msg }) ---------------- */
-export function plantAt(g, i) {
+export function plantAt(g, i, rand = Math.random) {
   if (i < 0 || i >= TILES) return { g, ok: false };
   if (g.tiles[i]) return { g, ok: false, msg: "Já tem planta aqui" };
   const seedId = `seed:${g.seed}`;
   if (countItem(g, seedId) <= 0) return { g, ok: false, msg: `Sem sementes de ${CROPS[g.seed].name.toLowerCase()}: compre na loja da vila` };
   const used = removeItem(g, seedId, 1).g;
-  return { g: setTile(used, i, { crop: g.seed, grown: 0, wetUntil: 0, last: Date.now() }), ok: true };
+  const r = rollBig(setTile(used, i, { crop: g.seed, grown: 0, wetUntil: 0, last: Date.now() }), i, rand);
+  return { g: r.g, ok: true, big: r.big, crop: g.seed };
 }
 export function waterAt(g, i, season) {
   if (i < 0 || i >= TILES) return { g, ok: false };
@@ -518,26 +598,34 @@ export function waterAt(g, i, season) {
   if (g.can <= 0) return { g, ok: false, msg: "Regador vazio: encha no poço (Num3 com o regador)" };
   const now = Date.now();
   const t = tickGarden(g, now, season);
-  const next = setTile(t, i, { ...t.tiles[i], wetUntil: now + WET_MS, last: now });
+  // uma regada molha a gigante inteira
+  const next = tilesOf(t, i).reduce((a, k) => setTile(a, k, { ...a.tiles[k], wetUntil: now + WET_MS, last: now }), t);
   return { g: { ...next, can: g.can - 1 }, ok: true };
 }
-export function harvestAt(g, i) {
+export function harvestAt(g, i, rand = Math.random) {
   const b = g.tiles[i];
   if (!b) return { g, ok: false };
   if (stageOf(b) < 3) return { g, ok: false, msg: `${CROPS[b.crop].name}: ainda crescendo` };
-  const added = addItem(g, `crop:${b.crop}`, 1);
+  if (isBig(b)) {
+    const got = addItem(g, `big:${b.crop}`, 1);
+    if (!got.ok) return { g, ok: false, msg: got.msg };
+    return { g: tilesOf(g, i).reduce((a, k) => setTile(a, k, null), got.g), ok: true, crop: b.crop, n: 1, big: true };
+  }
+  const [min, max] = CROPS[b.crop].drop || [1, 1];
+  const n = min + Math.floor(rand() * (max - min + 1));
+  const added = addItem(g, `crop:${b.crop}`, n);
   if (!added.ok) return { g, ok: false, msg: added.msg };
   let next = setTile(added.g, i, null);
   // às vezes a planta dá uma semente de volta
   let bonus = false;
-  if (Math.random() < 0.15) {
+  if (rand() < 0.15) {
     const s = addItem(next, `seed:${b.crop}`, 1);
     if (s.ok) {
       next = s.g;
       bonus = true;
     }
   }
-  return { g: next, ok: true, crop: b.crop, bonus };
+  return { g: next, ok: true, crop: b.crop, n, bonus };
 }
 export const refillCan = (g) => ({ ...g, can: CAN_MAX });
 /** Próxima semente que a pessoa tem (ou a próxima da lista, se não tiver nenhuma). */
@@ -557,6 +645,7 @@ export const priceOf = (itemId) => {
   if (itemId === "food:maca") return APPLE.sell;
   if (kind === "ore") return ORES[cid] ? ORES[cid].sell : 0;
   if (kind === "wood") return WOODS[cid] ? WOODS[cid].sell : 0;
+  if (kind === "big") return CROPS[cid] ? bigSell(cid) : 0;
   return kind === "fish" ? (FISH[cid] ? FISH[cid].sell : 0) : CROPS[cid] ? CROPS[cid].sell : 0;
 };
 export function sellItem(g, itemId, n = 1) {

@@ -6,7 +6,8 @@
      incline com ← e → : a cestinha (formato de garrafa) na
      ponta pega as maçãs que encostar.
 ========================================================= */
-import { skinImg } from "../../../shared/skins.js";
+import { SPRITES, skinImg } from "../../../shared/skins.js";
+import { FRINGE } from "./houseTree.js";
 import { GROUND, TREE_BLOBS, TX, px, rect } from "./pixelWorld.js";
 
 export const POLE_X = TX - 150; // onde a vara fica guardada (encostada no tronco)
@@ -35,9 +36,9 @@ export function appleSpots() {
   for (let i = 0; i < 13; i++) xs.push(TX - 440 + i * 25);
   for (let i = 0; i < 7; i++) xs.push(TX + 136 + i * 24);
   spots = xs.map((x, i) => {
-    const b = canopyBottom(x);
-    const y = Math.round(Math.max(44, Math.min(106, b - 10 - ((i * 7) % 3) * 7)));
-    return { x, y };
+    // no meio das folhas da ponta da copa, na altura que a cestinha alcança
+    const b = FRINGE.length ? FRINGE[x - TX + (FRINGE.length >> 1)] : canopyBottom(x) - 10;
+    return { x, y: Math.round(Math.max(40, Math.min(102, b - ((i * 7) % 3) * 4))) };
   });
   return spots;
 }
@@ -75,7 +76,10 @@ function drawApple(g, x, y) {
 /** As maçãs penduradas na copa. */
 export function drawApples(g, ox, apples) {
   const list = appleSpots();
-  list.forEach((s, i) => apples && apples[i] && drawApple(g, s.x + ox, s.y));
+  list.forEach((s, i) => {
+    if (!apples || !apples[i]) return;
+    drawApple(g, s.x + ox, s.y);
+  });
 }
 
 // cestinha em formato de garrafa (boca para cima)
@@ -97,7 +101,16 @@ const BASKET_COL = { d: "#8a5a2e", l: "#d6a85c", D: "#5a3820" };
 export function drawPole(g, ox, bx, by, ang, apple = false) {
   const { tx, ty } = poleMouth(bx, by, ang);
   const img = skinImg(POLE_SKIN);
-  const steps = Math.ceil(POLE_LEN);
+  const stick = skinImg(SPRITES.poleStick);
+  if (stick) {
+    // cabo em pé na imagem; gira pela ponta de baixo
+    g.save();
+    g.translate(bx + ox + 1, by);
+    g.rotate(ang);
+    g.drawImage(stick, -(stick.naturalWidth || stick.width) / 2, -POLE_LEN, stick.naturalWidth || stick.width, POLE_LEN);
+    g.restore();
+  }
+  const steps = stick ? -1 : Math.ceil(POLE_LEN);
   for (let k = 0; k <= steps; k++) {
     const f = k / steps;
     const x = Math.round(bx + (tx - bx) * f + ox);
@@ -109,9 +122,7 @@ export function drawPole(g, ox, bx, by, ang, apple = false) {
   const y0 = Math.round(ty) - BASKET_H;
   if (img) {
     g.drawImage(img, x0 - 2, y0 - 1, 9, 12);
-    return;
-  }
-  BASKET.forEach((row, j) => [...row].forEach((ch, i) => BASKET_COL[ch] && px(g, x0 + i, y0 + j, BASKET_COL[ch])));
+  } else BASKET.forEach((row, j) => [...row].forEach((ch, i) => BASKET_COL[ch] && px(g, x0 + i, y0 + j, BASKET_COL[ch])));
   if (apple) {
     rect(g, x0 + 1, y0 - 1, 3, 2, "#dc2626");
     px(g, x0 + 2, y0 - 2, "#3f6212");
@@ -123,6 +134,13 @@ export function drawPoleRest(g, ox) {
   drawPole(g, ox, POLE_X, GROUND, POLE_REST_ANG);
 }
 
+/** Desenho para a pasta _originais: o cabo da vara, em pé. */
+export function drawStickIcon(g) {
+  for (let y = 0; y < POLE_LEN; y++) {
+    px(g, 0, y, y % 9 === 0 ? "#5a3820" : "#a8743e");
+    px(g, 1, y, "#6b4423");
+  }
+}
 /** Desenho para a pasta _originais (itens/vara-de-macas.png): só a cestinha. */
 export function drawBasketIcon(g) {
   BASKET.forEach((row, j) => [...row].forEach((ch, i) => BASKET_COL[ch] && px(g, 2 + i, 1 + j, BASKET_COL[ch])));
