@@ -11,6 +11,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import './mobileHub.css';
 import { setMode, useMode } from '../modes/modeState.js';
+import { tx } from '../i18n/index.jsx';
 
 export const MOBILE_MQ = '(max-width: 760px), (max-height: 520px) and (orientation: landscape)';
 const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(MOBILE_MQ) : null;
@@ -56,10 +57,10 @@ const LISTS = [
   {
     title: 'Dia a dia',
     items: [
-      ['Missões', '[title^="Missões Diárias"]'],
+      ['Missões', '[data-tk^="Missões Diárias"]'],
       ['Hábitos', '.habits-btn'],
       ['Tarefas', '.dock-tasks'],
-      ['Pomodoro', '[title^="Pomodoro (R)"]'],
+      ['Pomodoro', '[data-tk^="Pomodoro (R)"]'],
       ['Organizador', '.mode-planilha'],
       ['Espelho', '.espelho-btn']
     ]
@@ -72,21 +73,21 @@ const LISTS = [
       ['Biblioteca', '.estudos-btn'],
       ['Kanban', '.mode-kanban'],
       ['Quadro', '.mode-quadro'],
-      ['Organizar', '[title^="Organizar habilidades"] | [title^="Layout do Santuário"] | [title^="Mapa dos neurônios"]']
+      ['Organizar', '[data-tk="Organizar"]']
     ]
   },
   {
     title: 'Você e o app',
     items: [
-      ['Perfil', '[title^="Alternar / Gerenciar Perfis"]'],
+      ['Perfil', '[data-tk="Alternar"]'],
       ['Conquistas', '.mode-conquistas'],
       ['Estatísticas', '.mode-estatisticas'],
       ['Jogos', '.mode-videogame'],
       ['Loja', '.shop-mini-btn'],
-      ['Tema', '[title^="Customizar Tema"]'],
+      ['Tema', '[data-tk^="Customizar Tema"]'],
       ['Som', '.sq-wrap > .top-icon-button'],
-      ['Dia / noite', '[title="Modo diurno"] | [title="Modo noturno"]'],
-      ['Configurações', '[title^="Configurações"]']
+      ['Dia / noite', '[data-tk="Dia e noite"]'],
+      ['Configurações', '[data-tk^="Configurações"]']
     ]
   }
 ];
@@ -103,12 +104,12 @@ function Hub() {
   const screen = typeof document !== 'undefined' && document.querySelector('.app-screen');
   const bg = screen ? getComputedStyle(screen).backgroundColor : '';
   return createPortal(
-    <div className="mh-hub" role="navigation" aria-label="Início" style={bg && bg !== 'rgba(0, 0, 0, 0)' ? { background: bg } : undefined}>
+    <div className="mh-hub" role="navigation" aria-label={tx('Início')} style={bg && bg !== 'rgba(0, 0, 0, 0)' ? { background: bg } : undefined}>
       <header className="mh-head">
         <img src="./icon.svg" alt="" className="mh-logo" />
         <div>
           <b>ORBE-G</b>
-          <small>Para onde vamos?</small>
+          <small>{tx('Para onde vamos?')}</small>
         </div>
       </header>
       <div className="mh-modes">
@@ -125,21 +126,21 @@ function Hub() {
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={m.d} />
             </svg>
-            <span>{m.label}</span>
+            <span>{tx(m.label)}</span>
           </button>
         ))}
       </div>
       <div className="mh-lists">
         {LISTS.map((list) => (
           <section key={list.title} className="mh-list">
-            <h4>{list.title}</h4>
+            <h4>{tx(list.title)}</h4>
             <div className="mh-grid">
               {list.items.map(([label, sel]) => {
                 const icon = iconOf(sel);
                 return (
                   <button key={label} type="button" className="mh-item" onClick={() => press(sel)}>
                     <span className="mh-ic" dangerouslySetInnerHTML={{ __html: icon }} />
-                    <span className="mh-label">{label}</span>
+                    <span className="mh-label">{tx(label)}</span>
                   </button>
                 );
               })}
@@ -163,11 +164,11 @@ export default function MobileHub() {
   if (open) return <Hub />;
   // num modo: botão para voltar à tela inicial
   return createPortal(
-    <button type="button" className="mh-home" onClick={() => setHubOpen(true)} aria-label="Voltar para o início">
+    <button type="button" className="mh-home" onClick={() => setHubOpen(true)} aria-label={tx('Voltar para o início')}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 5h6v6H4z M14 5h6v6h-6z M4 15h6v6H4z M14 15h6v6h-6z" />
       </svg>
-      Início
+      {tx('Início')}
     </button>,
     document.body
   );

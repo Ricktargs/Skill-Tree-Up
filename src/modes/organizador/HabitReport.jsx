@@ -13,6 +13,7 @@ import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { MONTHS, WD_SHORT, addDays, startOfWeek, todayKey } from './store.js';
 import { MILESTONES, groupedHabits, habitDone, habitValue, isDayOff, offKind, OFF_MARK, isFrozen, isHeld, plannedOn, skippedOn } from './habits.js';
 import Emo from '../../shared/Emo.jsx';
+import { tx, getLocale } from '../../i18n/index.jsx';
 
 const PERIODS = [
   ['week', 'Semana'],
@@ -75,9 +76,9 @@ export default function HabitReport({ data, cursor, onClose }) {
     const a = parseDateKey(from);
     const b = parseDateKey(to);
     if (period === 'week') return `${a.getDate()}/${a.getMonth() + 1} – ${b.getDate()}/${b.getMonth() + 1}/${b.getFullYear()}`;
-    if (period === 'month') return `${MONTHS[a.getMonth()]} ${a.getFullYear()}`;
+    if (period === 'month') return `${tx(MONTHS[a.getMonth()])} ${a.getFullYear()}`;
     if (period === 'year') return String(a.getFullYear());
-    return `Desde ${a.toLocaleDateString('pt-BR')}`;
+    return tx('Desde {v1}', { v1: a.toLocaleDateString(getLocale()) });
   })();
 
   const rep = useMemo(() => {
@@ -154,12 +155,12 @@ export default function HabitReport({ data, cursor, onClose }) {
     );
     // barras: por dia (semana/mês) ou por mês (ano/tudo)
     let bars;
-    if (period === 'week' || period === 'month') bars = days.map((dk) => ({ k: dk, label: period === 'week' ? WD_SHORT[parseDateKey(dk).getDay()] : String(Number(dk.slice(8))), v: dk <= today ? dayPct(dk) : null }));
+    if (period === 'week' || period === 'month') bars = days.map((dk) => ({ k: dk, label: period === 'week' ? tx(WD_SHORT[parseDateKey(dk).getDay()]) : String(Number(dk.slice(8))), v: dk <= today ? dayPct(dk) : null }));
     else {
       const months = [...new Set(days.map((dk) => dk.slice(0, 7)))];
       bars = months.map((ym) => {
         const ds = past.filter((dk) => dk.startsWith(ym)).map(dayPct).filter((v) => v != null);
-        return { k: ym, label: `${MONTHS[Number(ym.slice(5)) - 1].slice(0, 3)}${period === 'all' ? `/${ym.slice(2, 4)}` : ''}`, v: ds.length ? ds.reduce((s, v) => s + v, 0) / ds.length : null };
+        return { k: ym, label: `${tx(MONTHS[Number(ym.slice(5)) - 1]).slice(0, 3)}${period === 'all' ? `/${ym.slice(2, 4)}` : ''}`, v: ds.length ? ds.reduce((s, v) => s + v, 0) / ds.length : null };
       });
     }
     return { rows, perfect, checkins, xp, gems, rate: plannedAll ? Math.round((doneAll / plannedAll) * 100) : 0, bestWd, manual, src, bars, dayPct };
@@ -182,34 +183,34 @@ export default function HabitReport({ data, cursor, onClose }) {
   return (
     <section className="og-card og-hreport">
       <div className="og-card-head">
-        <h3>📊 Relatório dos hábitos</h3>
+        <h3>{tx('📊 Relatório dos hábitos')}</h3>
         <div className="og-seg og-hrep-periods">
           {PERIODS.map(([k, n]) => (
             <button key={k} type="button" className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}>
-              {n}
+              {tx(n)}
             </button>
           ))}
         </div>
         {period !== 'all' && (
           <div className="og-nav">
-            <button type="button" onClick={() => step(-1)} aria-label="Anterior">
+            <button type="button" onClick={() => step(-1)} aria-label={tx('Anterior')}>
               ‹
             </button>
             <button type="button" className="og-today" onClick={() => setAnchor(today)}>
-              Hoje
+              {tx('Hoje')}
             </button>
-            <button type="button" onClick={() => step(1)} aria-label="Próximo">
+            <button type="button" onClick={() => step(1)} aria-label={tx('Próximo')}>
               ›
             </button>
           </div>
         )}
         <b className="og-hrep-label">{label}</b>
         <span className="og-gap" />
-        <button type="button" className="og-btn" onClick={exportCsv} title="Baixar o período em CSV">
+        <button type="button" className="og-btn" onClick={exportCsv} title={tx('Baixar o período em CSV')}>
           ⭳ CSV
         </button>
         {onClose && (
-          <button type="button" className="og-x" onClick={onClose} aria-label="Fechar relatório">
+          <button type="button" className="og-x" onClick={onClose} aria-label={tx('Fechar relatório')}>
             ✕
           </button>
         )}
@@ -217,26 +218,26 @@ export default function HabitReport({ data, cursor, onClose }) {
 
       <div className="og-mcards og-hrep-cards">
         <div className="og-mcard pos">
-          <small>Cumprido</small>
+          <small>{tx('Cumprido')}</small>
           <b>{rep.rate}%</b>
-          <em className="good">das categorias planejadas</em>
+          <em className="good">{tx('das categorias planejadas')}</em>
         </div>
         <div className="og-mcard">
-          <small>Dias perfeitos</small>
+          <small>{tx('Dias perfeitos')}</small>
           <b>{rep.perfect}</b>
-          <em>todas as categorias feitas</em>
+          <em>{tx('todas as categorias feitas')}</em>
         </div>
         <div className="og-mcard">
-          <small>Check-ins</small>
+          <small>{tx('Check-ins')}</small>
           <b>{rep.checkins}</b>
-          <em>{rep.bestWd != null ? `melhor dia: ${WD_SHORT[rep.bestWd]}` : 'sem marcações'}</em>
+          <em>{rep.bestWd != null ? tx('melhor dia: {v1}', { v1: tx(WD_SHORT[rep.bestWd]) }) : tx('sem marcações')}</em>
         </div>
         <div className="og-mcard">
-          <small>Ganhos</small>
+          <small>{tx('Ganhos')}</small>
           <b>
             +{rep.xp} XP · +{rep.gems} 💎
           </b>
-          <em>dos hábitos no período</em>
+          <em>{tx('dos hábitos no período')}</em>
         </div>
       </div>
 
@@ -252,13 +253,13 @@ export default function HabitReport({ data, cursor, onClose }) {
       <div className="og-hrep-grid">
         <div className="og-hrep-table">
           <div className="og-hrep-row head">
-            <span>Hábito</span>
-            <span title="Feitos / dias do hábito no período inteiro">Feito</span>
-            <span title="Do que já passou (folga e ❄️ ficam fora da conta)">% até hoje</span>
-            <span title="Maior sequência no período">🔥</span>
-            <span title="Feitos automaticamente (missão, habilidade…)">⚡</span>
-            <span title="Dias congelados">❄️</span>
-            <span title="Dias de folga, férias e justificados">F</span>
+            <span>{tx('Hábito')}</span>
+            <span title={tx('Feitos / dias do hábito no período inteiro')}>{tx('Feito')}</span>
+            <span title={tx('Do que já passou (folga e ❄️ ficam fora da conta)')}>{tx('% até hoje')}</span>
+            <span title={tx('Maior sequência no período')}>🔥</span>
+            <span title={tx('Feitos automaticamente (missão, habilidade…)')}>⚡</span>
+            <span title={tx('Dias congelados')}>❄️</span>
+            <span title={tx('Dias de folga, férias e justificados')}>F</span>
           </div>
           {rep.rows.map((r) => (
             <div key={r.h.id} className={`og-hrep-row ${r.depth ? 'sub' : ''}`} style={{ '--c': r.h.color || '#12b886' }}>
@@ -283,24 +284,24 @@ export default function HabitReport({ data, cursor, onClose }) {
           ))}
         </div>
         <div className="og-hrep-side">
-          <h4>De onde vieram</h4>
-          {[['✋ À mão', rep.manual], ...SOURCES.map(([e, n]) => [`${e} ${n}`, rep.src[n] || 0])].map(([n, v]) =>
+          <h4>{tx('De onde vieram')}</h4>
+          {[[tx('✋ À mão'), rep.manual], ...SOURCES.map(([e, n]) => [`${e} ${n}`, rep.src[n] || 0])].map(([n, v]) =>
             v ? (
               <div key={n} className="og-hrep-src">
-                <span>{n}</span>
+                <span>{tx(n)}</span>
                 <i style={{ width: `${(v / maxSrc) * 100}%` }} />
-                <b>{v}</b>
+                <b>{tx(v)}</b>
               </div>
             ) : null
           )}
-          {!rep.checkins && <p className="og-muted">Nenhuma marcação no período.</p>}
+          {!rep.checkins && <p className="og-muted">{tx('Nenhuma marcação no período.')}</p>}
           {(period === 'year' || period === 'all') && (
             <>
-              <h4>Mapa do período</h4>
+              <h4>{tx('Mapa do período')}</h4>
               <div className="og-hrep-heat">
                 {past.slice(-371).map((dk) => {
                   const v = rep.dayPct(dk);
-                  return <i key={dk} title={`${parseDateKey(dk).toLocaleDateString('pt-BR')}${v == null ? '' : ` · ${Math.round(v * 100)}%`}`} style={{ opacity: v == null ? 0.12 : 0.2 + v * 0.8 }} className={v ? 'on' : ''} />;
+                  return <i key={dk} title={`${parseDateKey(dk).toLocaleDateString(getLocale())}${v == null ? '' : ` · ${Math.round(v * 100)}%`}`} style={{ opacity: v == null ? 0.12 : 0.2 + v * 0.8 }} className={v ? 'on' : ''} />;
                 })}
               </div>
             </>

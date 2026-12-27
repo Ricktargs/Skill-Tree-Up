@@ -439,7 +439,7 @@ export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: ra
           <div className="hm-tabs">
             {[
               ['chars', 'Meus personagens'],
-              ['info', 'Raças e habilidades']
+              ['info', tx('Raças e habilidades')]
             ].map(([id, label]) => (
               <button key={id} type="button" className={(tab === 'info') === (id === 'info') ? 'active' : ''} onClick={() => go(id)}>
                 {tx(label)}

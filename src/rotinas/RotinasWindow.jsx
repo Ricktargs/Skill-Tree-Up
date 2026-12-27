@@ -112,10 +112,10 @@ const STATUS_TEXT = {
 
 const daysText = (days) => {
   const d = [...(days || [])].sort();
-  if (d.length === 7) return 'todo dia';
-  if (d.join() === '1,2,3,4,5') return 'seg a sex';
-  if (d.join() === '0,6') return 'fim de semana';
-  return d.map((x) => WD[x].toLowerCase()).join(', ') || 'nenhum dia';
+  if (d.length === 7) return tx('todo dia');
+  if (d.join() === '1,2,3,4,5') return tx('seg a sex');
+  if (d.join() === '0,6') return tx('fim de semana');
+  return d.map((x) => tx(WD[x]).toLowerCase()).join(', ') || tx('nenhum dia');
 };
 
 function useNow(ms = 1000) {
@@ -215,7 +215,7 @@ export default function RotinasWindow({ pid, onClose, playSound }) {
           }}
         >
           <h3>{tx('Rotinas')}</h3>
-          {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" dockKind="rotinas" />}
+          {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel={tx('Tela cheia')} dockKind="rotinas" />}
           <button type="button" className="nr-window-close" onClick={close} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
             ✕
           </button>
@@ -312,7 +312,7 @@ export default function RotinasWindow({ pid, onClose, playSound }) {
                       <span><Emo value={t.emoji} /></span>
                       <b>{tx(t.name)}</b>
                       <small>
-                        {t.start}–{t.end} · {tx(daysText(t.days))}
+                        {tx(t.start)}–{tx(t.end)} · {tx(daysText(t.days))}
                       </small>
                     </button>
                   ))}
@@ -732,7 +732,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
               ['j', 'J', 'Justificativa', 'Teve motivo? Justifique o dia e ele não fica devendo nada']
             ].map(([k, badge, name, hint]) => (
               <button key={k} type="button" className={`rt-folga-btn is-${k} ${folgaOpen === k ? 'on' : ''}`} aria-expanded={folgaOpen === k} onClick={() => (click(), setFolgaOpen((v) => (v === k ? null : k)))} title={tx(hint)}>
-                <b className={`rt-folga-badge is-${k}`} aria-hidden="true">{badge}</b> {tx(name)}
+                <b className={`rt-folga-badge is-${k}`} aria-hidden="true">{tx(badge)}</b> {tx(name)}
                 {k === 'f' && credits > 0 && <small className="rt-folga-n">{credits}</small>}
               </button>
             ))}
@@ -1027,7 +1027,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
               className={picker === t ? 'on' : ''}
               onClick={() => {
                 if (t === 'pomodoro') {
-                  addItem({ type: 'pomodoro', label: 'Pomodoro' });
+                  addItem({ type: 'pomodoro', label: tx('Pomodoro') });
                   return;
                 }
                 click();
@@ -1070,7 +1070,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
         <select value={prefs.askEveryH} onChange={(ev) => (click(), updateRotinas((d) => ({ ...d, prefs: { ...d.prefs, askEveryH: Number(ev.target.value) } })))}>
           {ASK_EVERY.map((h) => (
             <option key={h} value={h}>
-              {h < 1 ? '30 min' : `${h} h`}
+              {h < 1 ? tx('30 min') : `${h} h`}
             </option>
           ))}
         </select>
@@ -1886,7 +1886,7 @@ function FeriasPick({ r, click }) {
         <div className="rt-ferias-list">
           {periods(dates).map((x) => (
             <span key={x.from}>
-              <b className="rt-folga-badge is-fe">FE</b>
+              <b className="rt-folga-badge is-fe">{tx('FE')}</b>
               {x.n > 1 ? `${shortDay(x.from)} ${tx('a')} ${shortDay(x.to)}` : shortDay(x.from)} · {tx('{n} dia(s)', { n: x.n })}
               <button type="button" onClick={() => (click(), setFerias(r, daysFrom(x.from, x.n), false))} title={tx('Tirar estas férias')} aria-label={tx('Tirar estas férias')}>
                 <RtIcon name="x" size={11} />

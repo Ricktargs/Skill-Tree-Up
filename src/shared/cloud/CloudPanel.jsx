@@ -8,6 +8,7 @@ import { applyCloudAndReload, cloudWipeRemote, cloudConnect, cloudDisconnect, cl
 import { autoSnapshot } from '../autoBackup.js';
 import { flushImageStore } from '../imageStore.js';
 import './cloud.css';
+import { tx, getLocale } from '../../i18n/index.jsx';
 
 export function useCloudStatus() {
   const [s, setS] = useState(cloudStatus());
@@ -19,8 +20,8 @@ const ago = (t) => {
   if (!t) return 'nunca';
   const s = Math.round((Date.now() - t) / 1000);
   if (s < 45) return 'agora';
-  if (s < 3600) return `há ${Math.round(s / 60)} min`;
-  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
+  if (s < 3600) return tx('há {v1} min', { v1: Math.round(s / 60) });
+  if (s < 86400) return tx('há {v1} h', { v1: Math.round(s / 3600) });
   return new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 };
 const fmtSize = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -43,7 +44,7 @@ export function CloudCard({ click = () => {} }) {
     try {
       await fn();
     } catch (e) {
-      inform({ icon: '☁️', title: 'Não deu certo', message: (e && e.message) || String(e) });
+      inform({ icon: '☁️', title: tx('Não deu certo'), message: (e && e.message) || String(e) });
     } finally {
       setBusy('');
       force((n) => n + 1);
@@ -57,12 +58,12 @@ export function CloudCard({ click = () => {} }) {
       if (info.hasRemote) {
         mode = await choose({
           icon: '☁️',
-          title: 'A nuvem já tem dados',
-          message: `Conectado como ${info.email}.\nÚltima mudança na nuvem: ${info.remoteAt ? ago(info.remoteAt) : '—'}${info.remoteDev ? ` (${info.remoteDev})` : ''}.${info.remoteInfo ? `\n\nNa nuvem: ${info.remoteInfo}` : ''}${info.localInfo ? `\nNeste aparelho: ${info.localInfo}` : ''}\n\nO que fazer com os dados deste aparelho?`,
+          title: tx('A nuvem já tem dados'),
+          message: tx('Conectado como {email}.\nÚltima mudança na nuvem: {v2}{v3}.{v4}{v5}\n\nO que fazer com os dados deste aparelho?', { email: info.email, v2: info.remoteAt ? ago(info.remoteAt) : '—', v3: info.remoteDev ? ` (${info.remoteDev})` : '', v4: info.remoteInfo ? tx('\n\nNa nuvem: {remoteInfo}', { remoteInfo: info.remoteInfo }) : '', v5: info.localInfo ? tx('\nNeste aparelho: {localInfo}', { localInfo: info.localInfo }) : '' }),
           options: [
-            { value: 'merge', label: '🔀 Juntar os dois (recomendado)', hint: 'O que só existe aqui sobe; o que mudou nos dois lados fica com a versão da nuvem.' },
-            { value: 'cloud', label: '⬇️ Trazer da nuvem', hint: 'Este aparelho fica igual à nuvem (o que só existe aqui sai).' },
-            { value: 'device', label: '⬆️ Mandar este aparelho', hint: 'A nuvem fica igual a este aparelho.' }
+            { value: 'merge', label: tx('🔀 Juntar os dois (recomendado)'), hint: tx('O que só existe aqui sobe; o que mudou nos dois lados fica com a versão da nuvem.') },
+            { value: 'cloud', label: tx('⬇️ Trazer da nuvem'), hint: tx('Este aparelho fica igual à nuvem (o que só existe aqui sai).') },
+            { value: 'device', label: tx('⬆️ Mandar este aparelho'), hint: tx('A nuvem fica igual a este aparelho.') }
           ]
         });
         if (!mode) {
@@ -74,12 +75,12 @@ export function CloudCard({ click = () => {} }) {
       await autoSnapshot({ force: true }).catch(() => {});
       const r = await cloudFirstSync(mode);
       if (r && r.applied) {
-        await inform({ icon: '☁️', title: 'Pronto! Nuvem conectada', message: 'Os dados da nuvem chegaram. O programa vai recarregar.' });
+        await inform({ icon: '☁️', title: tx('Pronto! Nuvem conectada'), message: tx('Os dados da nuvem chegaram. O programa vai recarregar.') });
         await flushImageStore();
         window.location.reload();
         return;
       }
-      inform({ icon: '☁️', title: 'Pronto! Nuvem conectada', message: `Tudo deste aparelho foi para o seu Google Drive (${info.email}).\n\nDaqui pra frente é sozinho: o que você mudar sobe em segundos, e o que mudar nos outros aparelhos chega quando você abrir o programa.` });
+      inform({ icon: '☁️', title: tx('Pronto! Nuvem conectada'), message: tx('Tudo deste aparelho foi para o seu Google Drive ({email}).\n\nDaqui pra frente é sozinho: o que você mudar sobe em segundos, e o que mudar nos outros aparelhos chega quando você abrir o programa.', { email: info.email }) });
     });
 
   if (!cloudSupported())
@@ -87,8 +88,8 @@ export function CloudCard({ click = () => {} }) {
       <div className="st-backup cl-card">
         <span className="st-backup-ico" aria-hidden="true">☁️</span>
         <div className="st-backup-text">
-          <strong>Nuvem no Google Drive</strong>
-          <small>Atualize o app do celular para usar a nuvem (ou use pelo site orbeskill.vercel.app).</small>
+          <strong>{tx('Nuvem no Google Drive')}</strong>
+          <small>{tx('Atualize o app do celular para usar a nuvem (ou use pelo site orbeskill.vercel.app).')}</small>
         </div>
       </div>
     );
@@ -98,12 +99,12 @@ export function CloudCard({ click = () => {} }) {
       <div className="st-backup cl-card">
         <span className="st-backup-ico" aria-hidden="true">☁️</span>
         <div className="st-backup-text">
-          <strong>Nuvem no Google Drive · grátis</strong>
-          <small>Seus dados ficam numa pasta escondida do seu próprio Drive e circulam sozinhos entre o PC, o celular e o site. Sobe só o que mudou; fotos e áudios vão uma vez só. Sem precisar fazer backup.</small>
+          <strong>{tx('Nuvem no Google Drive · grátis')}</strong>
+          <small>{tx('Seus dados ficam numa pasta escondida do seu próprio Drive e circulam sozinhos entre o PC, o celular e o site. Sobe só o que mudou; fotos e áudios vão uma vez só. Sem precisar fazer backup.')}</small>
         </div>
         <div className="st-backup-btns">
           <button type="button" className="st-btn primary" onClick={connect} disabled={Boolean(busy)}>
-            {busy === 'connect' ? '⏳ Conectando…' : '☁️ Conectar ao Google'}
+            {busy === 'connect' ? tx('⏳ Conectando…') : tx('☁️ Conectar ao Google')}
           </button>
         </div>
       </div>
@@ -111,45 +112,45 @@ export function CloudCard({ click = () => {} }) {
 
   const state =
     st.state === 'syncing' || busy === 'sync'
-      ? '⏳ Sincronizando…'
+      ? tx('⏳ Sincronizando…')
       : st.state === 'error'
         ? `⚠️ ${st.error}`
         : st.state === 'needs-click'
-          ? '🔑 Toque em “Sincronizar agora” para continuar'
+          ? tx('🔑 Toque em “Sincronizar agora” para continuar')
           : st.pending
-            ? `📥 ${st.pending} mudança(s) de outro aparelho esperando`
+            ? tx('📥 {v1} mudança(s) de outro aparelho esperando', { v1: st.pending })
             : st.retry
-              ? `Sincronizado ${ago(st.lastSync)} · ${st.retry} arquivo(s) não baixaram, vou tentar de novo`
-              : `✅ Sincronizado ${ago(st.lastSync)}`;
+              ? tx('Sincronizado {v1} · {v2} arquivo(s) não baixaram, vou tentar de novo', { v1: ago(st.lastSync), v2: st.retry })
+              : tx('✅ Sincronizado {v1}', { v1: ago(st.lastSync) });
   return (
     <div className="st-backup cl-card on">
       <span className="st-backup-ico" aria-hidden="true">☁️</span>
       <div className="st-backup-text">
-        <strong>Nuvem conectada</strong>
+        <strong>{tx('Nuvem conectada')}</strong>
         <small>
-          {acc.email || 'Google Drive'} · {cloudPlatform() === 'desktop' ? 'este PC' : cloudPlatform() === 'android' ? 'este celular' : 'este navegador'}
+          {acc.email || tx('Google Drive')} · {cloudPlatform() === 'desktop' ? tx('este PC') : cloudPlatform() === 'android' ? tx('este celular') : tx('este navegador')}
         </small>
         <small className={`cl-state ${st.state}`}>{state}</small>
         {snaps && (
           <div className="cl-snaps">
-            <b>Cópias diárias na nuvem</b>
-            {!snaps.length && <small>Nenhuma ainda (a primeira sai na próxima sincronização).</small>}
+            <b>{tx('Cópias diárias na nuvem')}</b>
+            {!snaps.length && <small>{tx('Nenhuma ainda (a primeira sai na próxima sincronização).')}</small>}
             {snaps.map((s) => (
               <div key={s.id} className="cl-snap">
-                <span>{new Date(`${s.day}T12:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}{s.before ? ' (antes da troca)' : ''}</span>
+                <span>{new Date(`${s.day}T12:00`).toLocaleDateString(getLocale(), { weekday: 'short', day: '2-digit', month: '2-digit' })}{s.before ? tx(' (antes da troca)') : ''}</span>
                 <small>{fmtSize(s.size)}</small>
                 <button
                   type="button"
                   className="st-link"
                   onClick={() =>
                     run('restore', async () => {
-                      if (!(await ask({ icon: '🛟', title: `Voltar tudo para ${s.day.split('-').reverse().join('/')}?`, message: 'Este aparelho e a nuvem voltam a ficar como estavam nesse dia (os outros aparelhos seguem). Antes, uma cópia automática deste aparelho é feita.', yes: 'Voltar', danger: true }))) return;
+                      if (!(await ask({ icon: '🛟', title: tx('Voltar tudo para {v1}?', { v1: s.day.split('-').reverse().join('/') }), message: tx('Este aparelho e a nuvem voltam a ficar como estavam nesse dia (os outros aparelhos seguem). Antes, uma cópia automática deste aparelho é feita.'), yes: tx('Voltar'), danger: true }))) return;
                       await autoSnapshot({ force: true }).catch(() => {});
                       await restoreCloudSnapshot(s.id);
                     })
                   }
                 >
-                  voltar para este dia
+                  {tx('voltar para este dia')}
                 </button>
               </div>
             ))}
@@ -158,13 +159,13 @@ export function CloudCard({ click = () => {} }) {
               className="st-link cl-wipe"
               onClick={() =>
                 run('wipe', async () => {
-                  if (!(await ask({ icon: '🗑️', title: 'Apagar tudo da nuvem?', message: 'Apaga os dados e as cópias diárias guardados no seu Google Drive e desconecta. Os dados deste aparelho continuam aqui. Os outros aparelhos conectados param de sincronizar.', yes: 'Apagar da nuvem', danger: true }))) return;
+                  if (!(await ask({ icon: '🗑️', title: tx('Apagar tudo da nuvem?'), message: tx('Apaga os dados e as cópias diárias guardados no seu Google Drive e desconecta. Os dados deste aparelho continuam aqui. Os outros aparelhos conectados param de sincronizar.'), yes: tx('Apagar da nuvem'), danger: true }))) return;
                   const n = await cloudWipeRemote();
-                  inform({ icon: '🗑️', title: 'Nuvem apagada', message: `${n} arquivo(s) apagado(s) do seu Google Drive.` });
+                  inform({ icon: '🗑️', title: tx('Nuvem apagada'), message: tx('{n} arquivo(s) apagado(s) do seu Google Drive.', { n }) });
                 })
               }
             >
-              🗑️ apagar tudo da nuvem
+              {tx('🗑️ apagar tudo da nuvem')}
             </button>
           </div>
         )}
@@ -172,28 +173,28 @@ export function CloudCard({ click = () => {} }) {
       <div className="st-backup-btns">
         {st.pending > 0 ? (
           <button type="button" className="st-btn primary" onClick={() => run('sync', applyCloudAndReload)} disabled={Boolean(busy)}>
-            📥 Atualizar agora
+            {tx('📥 Atualizar agora')}
           </button>
         ) : (
           <button type="button" className="st-btn primary" onClick={() => run('sync', () => syncNow({ interactive: true }))} disabled={Boolean(busy) || st.state === 'syncing'}>
-            🔄 Sincronizar agora
+            {tx('🔄 Sincronizar agora')}
           </button>
         )}
         <button type="button" className="st-btn" onClick={() => (snaps ? setSnaps(null) : run('snaps', async () => setSnaps(await listCloudSnapshots())))} disabled={Boolean(busy)}>
-          {busy === 'snaps' ? '⏳' : snaps ? 'Esconder cópias' : '🛟 Cópias na nuvem'}
+          {busy === 'snaps' ? '⏳' : snaps ? tx('Esconder cópias') : tx('🛟 Cópias na nuvem')}
         </button>
         <button
           type="button"
           className="st-btn"
           onClick={() =>
             run('off', async () => {
-              if (!(await ask({ icon: '☁️', title: 'Desconectar a nuvem neste aparelho?', message: 'Os dados continuam aqui e na nuvem; só param de circular neste aparelho.', yes: 'Desconectar' }))) return;
+              if (!(await ask({ icon: '☁️', title: tx('Desconectar a nuvem neste aparelho?'), message: tx('Os dados continuam aqui e na nuvem; só param de circular neste aparelho.'), yes: tx('Desconectar') }))) return;
               await cloudDisconnect();
             })
           }
           disabled={Boolean(busy)}
         >
-          Desconectar
+          {tx('Desconectar')}
         </button>
       </div>
     </div>
@@ -212,7 +213,7 @@ export function CloudBanner() {
     try {
       await fn();
     } catch (e) {
-      inform({ icon: '☁️', title: 'Não deu certo', message: (e && e.message) || String(e) });
+      inform({ icon: '☁️', title: tx('Não deu certo'), message: (e && e.message) || String(e) });
     } finally {
       setBusy(false);
     }
@@ -220,20 +221,20 @@ export function CloudBanner() {
   if (st.pending > 0)
     return (
       <div className="cl-banner">
-        <span>☁️ Chegaram mudanças de outro aparelho</span>
+        <span>{tx('☁️ Chegaram mudanças de outro aparelho')}</span>
         <button type="button" onClick={() => go(applyCloudAndReload)} disabled={busy}>
-          {busy ? '⏳' : 'Atualizar'}
+          {busy ? '⏳' : tx('Atualizar')}
         </button>
       </div>
     );
   if (st.state === 'needs-click' && !hideClick)
     return (
       <div className="cl-banner soft">
-        <span>☁️ Toque para continuar sincronizando</span>
+        <span>{tx('☁️ Toque para continuar sincronizando')}</span>
         <button type="button" onClick={() => go(() => syncNow({ interactive: true }))} disabled={busy}>
-          {busy ? '⏳' : 'Sincronizar'}
+          {busy ? '⏳' : tx('Sincronizar')}
         </button>
-        <button type="button" className="x" onClick={() => setHideClick(true)} title="Esconder este aviso (dá para sincronizar depois nas Configurações)" aria-label="Fechar">
+        <button type="button" className="x" onClick={() => setHideClick(true)} title={tx('Esconder este aviso (dá para sincronizar depois nas Configurações)')} aria-label={tx('Fechar')}>
           ✕
         </button>
       </div>
@@ -243,9 +244,9 @@ export function CloudBanner() {
       <div className="cl-banner err">
         <span>☁️ {st.error}</span>
         <button type="button" onClick={() => go(() => syncNow({ interactive: true }))} disabled={busy}>
-          Tentar de novo
+          {tx('Tentar de novo')}
         </button>
-        <button type="button" className="x" onClick={() => setHideErr(st.error)} aria-label="Fechar">
+        <button type="button" className="x" onClick={() => setHideErr(st.error)} aria-label={tx('Fechar')}>
           ✕
         </button>
       </div>

@@ -15,6 +15,7 @@ import { sfx } from '../../arvore/lib/sound.js';
 import { setVideogameKeyHandler } from '../../../shared/videogamePanel.js';
 import { plain } from './wordlists.js';
 import { PeriodHistory } from './PeriodHistory.jsx';
+import { tx, getLocale } from '../../../i18n/index.jsx';
 
 const play = (n) => {
   try {
@@ -70,9 +71,9 @@ async function scoreAnswers(letter, answers) {
   const rows = CATEGORIES.map((c) => {
     const raw = String(answers[c.id] || '').trim();
     const p = plain(raw).replace(/[^A-Z ]/g, '').trim();
-    if (!raw) return { ...c, raw, pts: 0, why: 'em branco' };
-    if (!p.startsWith(letter)) return { ...c, raw, pts: 0, why: `não começa com ${letter}` };
-    if (p.replace(/ /g, '').length < 2) return { ...c, raw, pts: 0, why: 'muito curta' };
+    if (!raw) return { ...c, raw, pts: 0, why: tx('em branco') };
+    if (!p.startsWith(letter)) return { ...c, raw, pts: 0, why: tx('não começa com {letter}', { letter }) };
+    if (p.replace(/ /g, '').length < 2) return { ...c, raw, pts: 0, why: tx('muito curta') };
     return { ...c, raw, pts: 10, why: '', check: !c.proper };
   });
   // palavras comuns: o dicionário reconhece? (nomes, cidades e TV valem direto)
@@ -87,7 +88,7 @@ async function scoreAnswers(letter, answers) {
         toCheck.forEach((r, i) => {
           if (!ok.has(words[i])) {
             r.pts = 5;
-            r.why = 'o dicionário não conhece (vale meio)';
+            r.why = tx('o dicionário não conhece (vale meio)');
           }
         });
       }
@@ -206,39 +207,39 @@ export default function Adedonha({ onExit }) {
     <div className="pw-game ad">
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={onExit}>
-          ← Jogos
+          {tx('← Jogos')}
         </button>
-        <b className="pw-hud-title">✋ Adedonha</b>
+        <b className="pw-hud-title">{tx('✋ Adedonha')}</b>
         <span className="pw-hud-stats">
           {phase === 'play' && <span className={`ad-clock ${left <= 10 ? 'hurry' : ''}`}>⏱ {fmt(left)}</span>}
-          <span title="Partidas">🎮 {(save.log || []).length}</span>
+          <span title={tx('Partidas')}>🎮 {(save.log || []).length}</span>
         </span>
         <div className="pw-hud-btns">
           <button type="button" className="pw-chip" onClick={() => (play('tick'), setRankMode(save.mode), setShowRank(true))}>
-            🏆 Ranking
+            {tx('🏆 Ranking')}
           </button>
           <button type="button" className="pw-chip" onClick={() => (play('tick'), setShowHist(true))}>
-            📈 Pontuação
+            {tx('📈 Pontuação')}
           </button>
         </div>
       </div>
 
       {phase === 'menu' && (
         <div className="ad-menu">
-          <p className="pw-sub">Sorteie uma letra e preencha as 12 categorias com palavras que comecem com ela antes de o tempo acabar. Aperte STOP quando terminar.</p>
+          <p className="pw-sub">{tx('Sorteie uma letra e preencha as 12 categorias com palavras que comecem com ela antes de o tempo acabar. Aperte STOP quando terminar.')}</p>
           <div className="ad-modes">
             {MODES.map((m) => (
               <button key={m.id} type="button" className={`ad-mode ${save.mode === m.id ? 'on' : ''}`} onClick={() => (play('tick'), persist({ ...save, mode: m.id }))}>
                 <span>{m.icon}</span>
-                <b>{m.name}</b>
+                <b>{tx(m.name)}</b>
                 <small>{fmt(m.secs)}</small>
               </button>
             ))}
           </div>
           <button type="button" className="vg-btn primary ad-go" onClick={start}>
-            🎲 Sortear a letra
+            {tx('🎲 Sortear a letra')}
           </button>
-          <p className="pw-foot">Letras do sorteio: {LETTERS.join(' ')} (sem K, W, Y, X, Q, Z e H)</p>
+          <p className="pw-foot">{tx('Letras do sorteio:')} {LETTERS.join(' ')} {tx('(sem K, W, Y, X, Q, Z e H)')}</p>
         </div>
       )}
 
@@ -252,7 +253,7 @@ export default function Adedonha({ onExit }) {
               return (
                 <label key={c.id} className={`ad-field ${bad ? 'bad' : ''} ${v && !bad ? 'ok' : ''}`}>
                   <span>
-                    {c.name} {c.hint && <small>{c.hint}</small>}
+                    {tx(c.name)} {c.hint && <small>{tx(c.hint)}</small>}
                   </span>
                   <input
                     ref={i === 0 ? firstRef : undefined}
@@ -278,7 +279,7 @@ export default function Adedonha({ onExit }) {
             })}
           </div>
           <button type="button" className="ad-stop" disabled={phase !== 'play'} onClick={() => stop(false)}>
-            {phase === 'scoring' ? 'Conferindo…' : '✋ STOP!'}
+            {phase === 'scoring' ? tx('Conferindo…') : tx('✋ STOP!')}
           </button>
         </div>
       )}
@@ -288,9 +289,9 @@ export default function Adedonha({ onExit }) {
           <div className="ad-total">
             <span className="ad-letter small">{letter}</span>
             <div>
-              <b>{result.total} pontos</b>
+              <b>{result.total} {tx('pontos')}</b>
               <small>
-                {result.base} das respostas{result.bonus ? ` + ${result.bonus} de bônus pelo tempo` : ''} · 🎟️ +{result.tickets}
+                {result.base} {tx('das respostas')}{result.bonus ? tx(' + {bonus} de bônus pelo tempo', { bonus: result.bonus }) : ''} · 🎟️ +{result.tickets}
               </small>
             </div>
           </div>
@@ -306,21 +307,21 @@ export default function Adedonha({ onExit }) {
           </ul>
           <div className="pv-end-btns">
             <button type="button" className="vg-btn" onClick={() => setPhase('menu')}>
-              Trocar o modo
+              {tx('Trocar o modo')}
             </button>
             <button type="button" className="vg-btn primary" onClick={start}>
-              🎲 Jogar de novo
+              {tx('🎲 Jogar de novo')}
             </button>
           </div>
         </div>
       )}
-      <p className="pw-foot">Grátis · 10 pontos por resposta (5 se o dicionário não reconhecer) · STOP com tudo preenchido: bônus pelo tempo · 🎟️ 1 a cada 30 pontos.</p>
+      <p className="pw-foot">{tx('Grátis · 10 pontos por resposta (5 se o dicionário não reconhecer) · STOP com tudo preenchido: bônus pelo tempo · 🎟️ 1 a cada 30 pontos.')}</p>
 
       {showRank && (
         <div className="pw-modal" onPointerDown={(e) => e.target === e.currentTarget && setShowRank(false)}>
           <div className="pw-modal-box">
             <header>
-              <b>🏆 Ranking da Adedonha</b>
+              <b>{tx('🏆 Ranking da Adedonha')}</b>
               <button type="button" className="pw-chip" onClick={() => setShowRank(false)}>
                 ✕
               </button>
@@ -328,39 +329,39 @@ export default function Adedonha({ onExit }) {
             <div className="pw-seg">
               {MODES.map((m) => (
                 <button key={m.id} type="button" className={rankMode === m.id ? 'on' : ''} onClick={() => setRankMode(m.id)}>
-                  {m.icon} {m.name}
+                  {m.icon} {tx(m.name)}
                 </button>
               ))}
             </div>
             <div className="pw-seg small">
               {RANK_PERIODS.map((p) => (
                 <button key={p.id} type="button" className={rankPeriod === p.id ? 'on' : ''} onClick={() => setRankPeriod(p.id)}>
-                  {p.name}
+                  {tx(p.name)}
                 </button>
               ))}
             </div>
             <div className="pw-hist-stats">
               <span>
-                <b>{ranking.length}</b> partidas
+                <b>{ranking.length}</b> {tx('partidas')}
               </span>
               <span>
-                <b>{periodTotal}</b> pontos no total
+                <b>{periodTotal}</b> {tx('pontos no total')}
               </span>
               <span>
-                <b>{ranking.length ? Math.round(periodTotal / ranking.length) : 0}</b> de média
+                <b>{ranking.length ? Math.round(periodTotal / ranking.length) : 0}</b> {tx('de média')}
               </span>
             </div>
             {ranking.length === 0 ? (
-              <p className="pw-sub">Nenhuma partida neste modo e período.</p>
+              <p className="pw-sub">{tx('Nenhuma partida neste modo e período.')}</p>
             ) : (
               <ol className="ad-rank">
                 {ranking.slice(0, 20).map((r, i) => (
                   <li key={r.at}>
                     <span className="ad-pos">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}º`}</span>
-                    <b>{r.score} pts</b>
+                    <b>{r.score} {tx('pts')}</b>
                     <span className="ad-letter tiny">{r.letter}</span>
                     <small>
-                      {new Date(r.at).toLocaleDateString('pt-BR')} · {r.filled}/12
+                      {new Date(r.at).toLocaleDateString(getLocale())} · {r.filled}/12
                     </small>
                   </li>
                 ))}
@@ -372,14 +373,14 @@ export default function Adedonha({ onExit }) {
 
       {showHist && (
         <PeriodHistory
-          title="📈 Sua pontuação na Adedonha"
+          title={tx('📈 Sua pontuação na Adedonha')}
           onClose={() => setShowHist(false)}
           log={save.log || []}
           metrics={[
-            { id: 'total', label: 'pontos no total', get: (rows) => rows.reduce((n, r) => n + r.score, 0) },
-            { id: 'avg', label: 'média por partida', get: (rows) => Math.round(rows.reduce((n, r) => n + r.score, 0) / rows.length), better: 'up' },
-            { id: 'best', label: 'melhor partida', get: (rows) => Math.max(...rows.map((r) => r.score)), better: 'up' },
-            { id: 'n', label: 'partidas', get: (rows) => rows.length }
+            { id: 'total', label: tx('pontos no total'), get: (rows) => rows.reduce((n, r) => n + r.score, 0) },
+            { id: 'avg', label: tx('média por partida'), get: (rows) => Math.round(rows.reduce((n, r) => n + r.score, 0) / rows.length), better: 'up' },
+            { id: 'best', label: tx('melhor partida'), get: (rows) => Math.max(...rows.map((r) => r.score)), better: 'up' },
+            { id: 'n', label: tx('partidas'), get: (rows) => rows.length }
           ]}
         />
       )}

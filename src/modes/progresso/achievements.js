@@ -9,6 +9,7 @@ import { lifetime, readActivity, readProfile, writeActivity } from '../../shared
 import { reward } from '../../shared/rewards.js';
 import { loadGarden } from '../arvore/lib/garden.js';
 import { readProfileValue } from '../../atualizacao2_0/ProfileStorage.js';
+import { tx } from '../../i18n/index.jsx';
 import { getActiveProfileId } from '../../shared/activeProfile.js';
 
 export const GROUPS = [
@@ -174,7 +175,7 @@ export function achievementsState() {
         next,
         pct,
         complete: !next,
-        nextDesc: next ? (next.goal === 1 && ONE[a.id] ? ONE[a.id] : a.desc.replace('{n}', show(next.goal))) : a.desc.replace('{n}', show(a.tiers[a.tiers.length - 1][0])),
+        nextDesc: next ? (next.goal === 1 && ONE[a.id] ? tx(ONE[a.id]) : tx(a.desc, { n: show(next.goal) })) : tx(a.desc, { n: show(a.tiers[a.tiers.length - 1][0]) }),
         progressText: next ? `${show(Math.min(v, next.goal))} / ${show(next.goal)}` : '',
         lastAt: tiers.filter((t) => t.at).map((t) => t.at).sort().pop() || null
       };
@@ -192,12 +193,12 @@ export function checkAchievements() {
   const now = new Date().toISOString();
   fresh.forEach(({ a, t }) => (act.unlocked[`${a.id}:${t.i}`] = now));
   writeActivity(act);
-  const label = ({ a, t }) => `${a.name} ${ROMAN[t.i]}`;
+  const label = ({ a, t }) => `${tx(a.name)} ${ROMAN[t.i]}`;
   if (fresh.length > 2) {
     // vários de uma vez (ex.: primeira vez, com histórico antigo): um aviso só
     const sum = fresh.reduce((n, f) => n + f.t.tickets, 0);
-    reward({ tickets: sum, reason: `🏆 ${fresh.length} níveis de conquista desbloqueados!`, key: `ach:${fresh.map((f) => `${f.a.id}:${f.t.i}`).join(',')}` });
-  } else fresh.forEach((f) => reward({ tickets: f.t.tickets, reason: `🏆 Conquista: ${label(f)}`, key: `ach:${f.a.id}:${f.t.i}` }));
+    reward({ tickets: sum, reason: tx('🏆 {v1} níveis de conquista desbloqueados!', { v1: fresh.length }), key: `ach:${fresh.map((f) => `${f.a.id}:${f.t.i}`).join(',')}` });
+  } else fresh.forEach((f) => reward({ tickets: f.t.tickets, reason: tx('🏆 Conquista: {v1}', { v1: label(f) }), key: `ach:${f.a.id}:${f.t.i}` }));
   return fresh;
 }
 

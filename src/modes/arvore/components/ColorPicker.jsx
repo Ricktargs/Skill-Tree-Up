@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PASTEL_COLORS } from "../lib/constants";
+import { tx } from '../../../i18n/index.jsx';
 
 /** Botão com paleta pastel + seletor livre de cor. */
 export default function ColorPicker({ label, icon, value, onPick, title, keepFocus = false }) {
@@ -24,7 +25,7 @@ export default function ColorPicker({ label, icon, value, onPick, title, keepFoc
       </button>
       {open && (
         <div className="menu color-menu">
-          <div className="muted small strong">Cores pastel</div>
+          <div className="muted small strong">{tx('Cores pastel')}</div>
           <div className="color-grid">
             {PASTEL_COLORS.map((c) => (
               <button
@@ -37,16 +38,16 @@ export default function ColorPicker({ label, icon, value, onPick, title, keepFoc
                   onPick(c);
                   setOpen(false);
                 }}
-                aria-label={`Cor ${c}`}
+                aria-label={tx('Cor {c}', { c })}
               />
             ))}
           </div>
           <button type="button" className="link-button" onMouseDown={noFocus} onClick={() => setCustom((v) => !v)}>
-            {custom ? "➖ Ocultar" : "🌈 Outras cores"}
+            {custom ? tx("➖ Ocultar") : tx("🌈 Outras cores")}
           </button>
           {custom && (
             <label className="row small">
-              Seletor:
+              {tx('Seletor:')}
               <input type="color" value={value || "#000000"} onChange={(e) => onPick(e.target.value)} />
             </label>
           )}

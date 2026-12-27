@@ -29,6 +29,7 @@ import Emo from '../../shared/Emo.jsx';
 import WorkPanel from '../../rotinas/WorkPanel.jsx';
 import FreqCal from '../../rotinas/FreqCal.jsx';
 import { ChefeSprite, ChefeStats } from '../../rotinas/ChefeCerebro.jsx';
+import { tx, getLocale } from '../../i18n/index.jsx';
 
 // Números das partes novas, por dia: hábitos feitos, reflexões do Espelho e ideias (💭)
 function extraDays() {
@@ -128,7 +129,7 @@ function useTip() {
 // estrelas do nível: ★ alcançado, ☆ falta
 function Stars({ a }) {
   return (
-    <span className="pg-stars" aria-label={`nível ${a.reached} de ${a.tiers.length}`}>
+    <span className="pg-stars" aria-label={tx('nível {reached} de {length}', { reached: a.reached, length: a.tiers.length })}>
       {a.tiers.map((t) => (
         <i key={t.i} className={t.at ? 'on' : ''} title={`${ROMAN[t.i]} · ${t.at ? 'desbloqueado' : 'falta'} · 🎟️ +${t.tickets}`}>
           {t.at ? '★' : '☆'}
@@ -166,10 +167,10 @@ function Conquistas() {
       <div className="pg-summary">
         <div className="pg-summary-main">
           <b>
-            {tiersDone} <small>de {TOTAL_TIERS} níveis</small>
+            {tiersDone} <small>{tx('de')} {TOTAL_TIERS} {tx('níveis')}</small>
           </b>
           <span>
-            {complete} de {list.length} conquistas completas
+            {complete} {tx('de')} {list.length} {tx('conquistas completas')}
           </span>
           <div className="pg-bar big">
             <div style={{ width: `${(tiersDone / TOTAL_TIERS) * 100}%` }} />
@@ -177,20 +178,20 @@ function Conquistas() {
         </div>
         <div className="pg-summary-side">
           <span>🎟️ {fmtNum(earned)}</span>
-          <small>tickets ganhos com conquistas</small>
+          <small>{tx('tickets ganhos com conquistas')}</small>
         </div>
       </div>
 
       {almost.length > 0 && (
         <section className="pg-section">
-          <h4>✨ Quase lá</h4>
+          <h4>{tx('✨ Quase lá')}</h4>
           <div className="pg-almost">
             {almost.map((a) => (
               <div key={a.id} className="pg-almost-item">
                 <Medal a={a} small />
                 <div>
                   <b>
-                    {a.name} {ROMAN[a.next.i]}
+                    {tx(a.name)} {ROMAN[a.next.i]}
                   </b>
                   <small>{a.nextDesc}</small>
                   <div className="pg-bar">
@@ -207,7 +208,7 @@ function Conquistas() {
       )}
 
       <div className="pg-chips" role="tablist">
-        {[['todas', '', 'Todas'], ['feitas', '🏅', 'Com nível'], ['faltam', '🔒', 'Faltam'], ...GROUPS].map(([id, icon, name]) => (
+        {[['todas', '', tx('Todas')], ['feitas', '🏅', tx('Com nível')], ['faltam', '🔒', tx('Faltam')], ...GROUPS].map(([id, icon, name]) => (
           <button
             key={id}
             type="button"
@@ -219,7 +220,7 @@ function Conquistas() {
               setFilter(id);
             }}
           >
-            {icon} {name}
+            {icon} {tx(name)}
           </button>
         ))}
       </div>
@@ -229,11 +230,11 @@ function Conquistas() {
           <div key={a.id} className={`pg-ach ${a.reached ? 'on' : ''} ${a.complete ? 'complete' : ''} tier-${tierColor(a.reached, a.tiers.length)}`}>
             <Medal a={a} />
             <b>
-              {a.name}
+              {tx(a.name)}
               {a.reached > 0 ? ` ${ROMAN[a.reached - 1]}` : ''}
             </b>
             <Stars a={a} />
-            <small>{a.complete ? `Completa! ${a.nextDesc}` : `Próximo (${ROMAN[a.next.i]}): ${a.nextDesc}`}</small>
+            <small>{a.complete ? tx('Completa! {nextDesc}', { nextDesc: a.nextDesc }) : tx('Próximo ({v1}): {nextDesc}', { v1: ROMAN[a.next.i], nextDesc: a.nextDesc })}</small>
             {a.complete ? (
               <span className="pg-ach-done">🏅 {new Date(a.lastAt).toLocaleDateString()}</span>
             ) : (
@@ -284,13 +285,13 @@ function Bars({ days, list, field, title, unit, bind }) {
   const max = Math.max(1, ...vals);
   const total = vals.reduce((a, b) => a + b, 0);
   const labelEvery = buckets.length > 14 ? Math.ceil(buckets.length / 7) : 1;
-  const per = size === 30 ? 'por mês' : size === 7 ? 'por semana' : 'por dia';
-  const short = (d) => (size === 30 ? d.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }) : `${d.getDate()}/${d.getMonth() + 1}`);
+  const per = size === 30 ? tx('por mês') : size === 7 ? tx('por semana') : tx('por dia');
+  const short = (d) => (size === 30 ? d.toLocaleDateString(getLocale(), { month: 'short', year: '2-digit' }) : `${d.getDate()}/${d.getMonth() + 1}`);
   return (
     <section className="pg-card pg-chart">
       <header>
-        <h4>{title.replace('por dia', per)}</h4>
-        <span>{unit === 'min' ? fmtMin(total) : `${fmtNum(total)} ${unit}`} no período</span>
+        <h4>{title.replace(tx('por dia'), per)}</h4>
+        <span>{unit === 'min' ? fmtMin(total) : `${fmtNum(total)} ${unit}`} {tx('no período')}</span>
       </header>
       <div className="pg-bars" role="img" aria-label={`${title}: ${total} ${unit}`}>
         {buckets.map((b, i) => {
@@ -298,19 +299,19 @@ function Bars({ days, list, field, title, unit, bind }) {
           const d = b[0];
           const when =
             size === 1
-              ? d.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: '2-digit' })
-              : `${d.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })} – ${b[b.length - 1].toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })}`;
+              ? d.toLocaleDateString(getLocale(), { weekday: 'short', day: '2-digit', month: '2-digit' })
+              : `${d.toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' })} – ${b[b.length - 1].toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })}`;
           const text = `${when} · ${unit === 'min' ? fmtMin(v) : `${v} ${unit}`}`;
           return (
             <div key={i} className="pg-bar-col" {...bind(text)}>
               <div className={`pg-bar-v ${v ? '' : 'zero'}`} style={{ height: `${v ? Math.max(4, (v / max) * 100) : 0}%` }} />
-              <small>{i % labelEvery === 0 || i === buckets.length - 1 ? (size === 1 && buckets.length <= 7 ? WEEK[d.getDay()] : short(d)) : ''}</small>
+              <small>{i % labelEvery === 0 || i === buckets.length - 1 ? (size === 1 && buckets.length <= 7 ? tx(WEEK[d.getDay()]) : short(d)) : ''}</small>
             </div>
           );
         })}
       </div>
       <div className="pg-axis">
-        <span>máx. {unit === 'min' ? fmtMin(max) : max}</span>
+        <span>{tx('máx.')} {unit === 'min' ? fmtMin(max) : max}</span>
       </div>
     </section>
   );
@@ -339,13 +340,13 @@ function Heatmap({ days, bind, field = null, label = '' }) {
   return (
     <section className="pg-card">
       <header>
-        <h4>🗓️ {field ? `Mapa: ${label}` : 'Mapa de atividade'}</h4>
-        <span>últimas 17 semanas</span>
+        <h4>🗓️ {field ? tx('Mapa: {label}', { label }) : tx('Mapa de atividade')}</h4>
+        <span>{tx('últimas 17 semanas')}</span>
       </header>
       <div className="pg-heat">
         <div className="pg-heat-days">
           {['', 'seg', '', 'qua', '', 'sex', ''].map((t, i) => (
-            <small key={i}>{t}</small>
+            <small key={i}>{t && tx(t)}</small>
           ))}
         </div>
         {cols.map((col, w) => (
@@ -356,18 +357,18 @@ function Heatmap({ days, bind, field = null, label = '' }) {
               const lv = step(score(o));
               const text = field
                 ? `${d.toLocaleDateString()} · ${field === 'focus' ? fmtMin((o || {}).focus || 0) : `${(o || {})[field] || 0}`} ${field === 'focus' ? '' : label.replace(/^\S+\s/, '').toLowerCase()}`
-                : `${d.toLocaleDateString()} · ${o ? [o.focus ? fmtMin(o.focus) + ' de foco' : '', o.tasks ? `${o.tasks} tarefa(s)` : '', o.levels ? `${o.levels} nível(is)` : '', o.flash ? `${o.flash} flashcards` : ''].filter(Boolean).join(' · ') || 'nada' : 'nada'}`;
+                : `${d.toLocaleDateString()} · ${o ? [o.focus ? fmtMin(o.focus) + tx(' de foco') : '', o.tasks ? tx('{v1} tarefa(s)', { v1: o.tasks }) : '', o.levels ? tx('{v1} nível(is)', { v1: o.levels }) : '', o.flash ? tx('{v1} flashcards', { v1: o.flash }) : ''].filter(Boolean).join(' · ') || tx('nada') : tx('nada')}`;
               return <i key={dayKey(d)} className={`pg-heat-cell l${lv} ${future ? 'future' : ''}`} {...(future ? {} : bind(text))} />;
             })}
           </div>
         ))}
       </div>
       <div className="pg-heat-legend">
-        <small>menos</small>
+        <small>{tx('menos')}</small>
         {[0, 1, 2, 3, 4].map((l) => (
           <i key={l} className={`pg-heat-cell l${l}`} />
         ))}
-        <small>mais</small>
+        <small>{tx('mais')}</small>
       </div>
     </section>
   );
@@ -421,29 +422,29 @@ function Estatisticas() {
   const prev = period === 'all' ? [] : lastDays(n, new Date(Date.now() - n * 86400000));
   const KPIS = rtR
     ? [
-        ['rtmin', <RtIcon key="i" name="clock" size={13} />, 'Tempo de rotina', (v) => fmtMin(Math.round(v))],
-        ['rtitems', <RtIcon key="i" name="check" size={13} />, 'Itens do checklist', fmtNum],
-        ['focus', '⏱️', 'Foco', (v) => fmtMin(v)],
-        ['pomos', '🍅', 'Pomodoros', fmtNum],
-        ['tasks', '✅', 'Tarefas', fmtNum],
-        ['levels', '⬆️', 'Níveis', fmtNum],
-        ['flash', '🎴', 'Flashcards', fmtNum],
-        ['xp', '✨', 'XP ganho', fmtNum],
-        ['diamonds', '💎', 'Diamantes', fmtNum]
+        ['rtmin', <RtIcon key="i" name="clock" size={13} />, tx('Tempo de rotina'), (v) => fmtMin(Math.round(v))],
+        ['rtitems', <RtIcon key="i" name="check" size={13} />, tx('Itens do checklist'), fmtNum],
+        ['focus', '⏱️', tx('Foco'), (v) => fmtMin(v)],
+        ['pomos', '🍅', tx('Pomodoros'), fmtNum],
+        ['tasks', '✅', tx('Tarefas'), fmtNum],
+        ['levels', '⬆️', tx('Níveis'), fmtNum],
+        ['flash', '🎴', tx('Flashcards'), fmtNum],
+        ['xp', '✨', tx('XP ganho'), fmtNum],
+        ['diamonds', '💎', tx('Diamantes'), fmtNum]
       ]
     : [
-    ['focus', '⏱️', 'Foco', (v) => fmtMin(v)],
-    ['pomos', '🍅', 'Pomodoros', fmtNum],
-    ['tasks', '✅', 'Tarefas', fmtNum],
-    ['levels', '⬆️', 'Níveis', fmtNum],
-    ['flash', '🎴', 'Flashcards', fmtNum],
-    ['xp', '✨', 'XP ganho', fmtNum],
-    ['diamonds', '💎', 'Diamantes', fmtNum],
-    ['habits', '📝', 'Hábitos feitos', fmtNum],
-    ['reflex', '🪞', 'Reflexões', fmtNum],
-    ['ideas', '💭', 'Ideias anotadas', fmtNum],
-    ['books', '📚', 'Livros lidos', fmtNum],
-    ['pages', '📖', 'Páginas lidas', fmtNum]
+    ['focus', '⏱️', tx('Foco'), (v) => fmtMin(v)],
+    ['pomos', '🍅', tx('Pomodoros'), fmtNum],
+    ['tasks', '✅', tx('Tarefas'), fmtNum],
+    ['levels', '⬆️', tx('Níveis'), fmtNum],
+    ['flash', '🎴', tx('Flashcards'), fmtNum],
+    ['xp', '✨', tx('XP ganho'), fmtNum],
+    ['diamonds', '💎', tx('Diamantes'), fmtNum],
+    ['habits', '📝', tx('Hábitos feitos'), fmtNum],
+    ['reflex', '🪞', tx('Reflexões'), fmtNum],
+    ['ideas', '💭', tx('Ideias anotadas'), fmtNum],
+    ['books', '📚', tx('Livros lidos'), fmtNum],
+    ['pages', '📖', tx('Páginas lidas'), fmtNum]
   ];
   const focusKpi = KPIS.find((k) => k[0] === focusField) || null;
   // humor mais comum no período (o "humor do dia" de cada dia)
@@ -480,14 +481,14 @@ function Estatisticas() {
               setPeriod(n);
             }}
           >
-            {name}
+            {tx(name)}
           </button>
         ))}
       </div>
       {rot.data.routines.length > 0 && (
-        <div className="pg-chips pg-rt-chips" role="tablist" aria-label="Filtrar por rotina">
-          <span className="pg-rt-lbl">Rotina:</span>
-          {[{ id: 'all', name: 'Todas', emoji: null }, ...rot.data.routines].map((x) => (
+        <div className="pg-chips pg-rt-chips" role="tablist" aria-label={tx('Filtrar por rotina')}>
+          <span className="pg-rt-lbl">{tx('Rotina:')}</span>
+          {[{ id: 'all', name: tx('Todas'), emoji: null }, ...rot.data.routines].map((x) => (
             <button
               key={x.id}
               type="button"
@@ -500,13 +501,13 @@ function Estatisticas() {
                 setFocusField(null);
               }}
             >
-              {x.emoji ? <Emo value={x.emoji} /> : null} {x.name}
+              {x.emoji ? <Emo value={x.emoji} /> : null} {tx(x.name)}
             </button>
           ))}
         </div>
       )}
-      {rtR && <p className="pg-rt-note">Mostrando só o que aconteceu enquanto <b>{rtR.name}</b> estava rodando (conta a partir desta versão).</p>}
-      {empty && <p className="pg-empty">Os números aparecem conforme você usa: termine Pomodoros, tarefas, níveis e flashcards.</p>}
+      {rtR && <p className="pg-rt-note">{tx('Mostrando só o que aconteceu enquanto')} <b>{rtR.name}</b> {tx('estava rodando (conta a partir desta versão).')}</p>}
+      {empty && <p className="pg-empty">{tx('Os números aparecem conforme você usa: termine Pomodoros, tarefas, níveis e flashcards.')}</p>}
 
       <div className="pg-kpis">
         {KPIS.map(([f, icon, name, fmt]) => {
@@ -519,7 +520,7 @@ function Estatisticas() {
               className={`pg-kpi pg-kpi-click ${focusField === f ? 'on' : ''}`}
               role="button"
               tabIndex={0}
-              title={focusField === f ? 'Voltar aos gráficos normais' : `Ver os gráficos só de ${name.toLowerCase()}`}
+              title={focusField === f ? tx('Voltar aos gráficos normais') : tx('Ver os gráficos só de {v1}', { v1: name.toLowerCase() })}
               onClick={() => {
                 click();
                 setFocusField((x) => (x === f ? null : f));
@@ -527,29 +528,29 @@ function Estatisticas() {
               onKeyDown={(e) => e.key === 'Enter' && setFocusField((x) => (x === f ? null : f))}
             >
               <small>
-                {icon} {name}
+                {icon} {tx(name)}
               </small>
               <b>{fmt(v)}</b>
               <span className={`pg-delta ${diff === null ? '' : diff >= 0 ? 'up' : 'down'}`}>
-                {period === 'all' ? (v ? 'desde o começo' : '—') : diff === null ? (v ? 'novo no período' : '—') : `${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)}% vs. antes`}
+                {period === 'all' ? (v ? tx('desde o começo') : '—') : diff === null ? (v ? tx('novo no período') : '—') : tx('{v1} {diff}% vs. antes', { v1: diff >= 0 ? '▲' : '▼', diff: Math.abs(diff) })}
               </span>
             </div>
           );
         })}
         {!rtR && (
         <div className="pg-kpi">
-          <small>😊 Humor mais comum</small>
+          <small>{tx('😊 Humor mais comum')}</small>
           <b>{topMood ? <MoodIcon value={topMood[0]} /> : '—'}</b>
-          <span className="pg-delta">{topMood ? `${topMood[1].name || ''} · ${topMood[1].n} ${topMood[1].n === 1 ? 'dia' : 'dias'}` : 'marque no balão do herói'}</span>
+          <span className="pg-delta">{topMood ? `${tx(topMood[1].name || '')} · ${topMood[1].n} ${topMood[1].n === 1 ? tx('dia') : tx('dias')}` : tx('marque no balão do herói')}</span>
         </div>
         )}
         {!rtR && (
         <div className="pg-kpi streak">
-          <small>🔥 Sequência</small>
+          <small>{tx('🔥 Sequência')}</small>
           <b>
-            {life.current} {life.current === 1 ? 'dia' : 'dias'}
+            {life.current} {life.current === 1 ? tx('dia') : tx('dias')}
           </b>
-          <span className="pg-delta">melhor: {life.best} · {life.activeDays} dias ativos</span>
+          <span className="pg-delta">{tx('melhor:')} {life.best} · {life.activeDays} {tx('dias ativos')}</span>
         </div>
         )}
       </div>
@@ -557,19 +558,19 @@ function Estatisticas() {
       {focusKpi ? (
         <>
           <div className="pg-focus-note">
-            Mostrando só <b>{focusKpi[1]} {focusKpi[2]}</b>
+            {tx('Mostrando só')} <b>{focusKpi[1]} {focusKpi[2]}</b>
             <button type="button" onClick={() => setFocusField(null)}>
-              ✕ Ver tudo
+              {tx('✕ Ver tudo')}
             </button>
           </div>
-          <Bars days={days} list={list} field={focusKpi[0]} title={`${focusKpi[1]} ${focusKpi[2]} por dia`} unit={focusKpi[0] === 'focus' ? 'min' : focusKpi[2].toLowerCase()} bind={bind} />
+          <Bars days={days} list={list} field={focusKpi[0]} title={tx('{v1} {v2} por dia', { v1: focusKpi[1], v2: focusKpi[2] })} unit={focusKpi[0] === 'focus' ? tx('min') : focusKpi[2].toLowerCase()} bind={bind} />
           <Heatmap days={days} bind={bind} field={focusKpi[0]} label={`${focusKpi[1]} ${focusKpi[2]}`} />
         </>
       ) : (
         <>
           <div className="pg-two">
-            {rtR ? <Bars days={days} list={list} field="rtmin" title={`Tempo de ${rtR.name} por dia`} unit="min" bind={bind} /> : <Bars days={days} list={list} field="focus" title="⏱️ Minutos de foco por dia" unit="min" bind={bind} />}
-            <Bars days={days} list={list} field="tasks" title="✅ Tarefas por dia" unit="tarefas" bind={bind} />
+            {rtR ? <Bars days={days} list={list} field="rtmin" title={tx('Tempo de {name} por dia', { name: rtR.name })} unit={tx('min')} bind={bind} /> : <Bars days={days} list={list} field="focus" title={tx('⏱️ Minutos de foco por dia')} unit={tx('min')} bind={bind} />}
+            <Bars days={days} list={list} field="tasks" title={tx('✅ Tarefas por dia')} unit={tx('tarefas')} bind={bind} />
           </div>
           <Heatmap days={days} bind={bind} />
         </>
@@ -580,14 +581,14 @@ function Estatisticas() {
       <div className="pg-two">
         <section className="pg-card">
           <header>
-            <h4>✨ XP por categoria</h4>
-            <span>no período</span>
+            <h4>{tx('✨ XP por categoria')}</h4>
+            <span>{tx('no período')}</span>
           </header>
-          {!catList.length && <p className="pg-empty small">Sem XP neste período.</p>}
+          {!catList.length && <p className="pg-empty small">{tx('Sem XP neste período.')}</p>}
           <div className="pg-hbars">
             {catList.map(([c, v]) => (
-              <div key={c} className="pg-hbar" {...bind(`${c} · ${fmtNum(v)} XP`)}>
-                <span className="pg-hbar-name">{c}</span>
+              <div key={c} className="pg-hbar" {...bind(`${tx(c)} · ${fmtNum(v)} XP`)}>
+                <span className="pg-hbar-name">{tx(c)}</span>
                 <div className="pg-hbar-track">
                   <div style={{ width: `${(v / catMax) * 100}%` }} />
                 </div>
@@ -598,22 +599,22 @@ function Estatisticas() {
         </section>
         <section className="pg-card">
           <header>
-            <h4>🎒 Agora</h4>
-            <span>sua bolsa</span>
+            <h4>{tx('🎒 Agora')}</h4>
+            <span>{tx('sua bolsa')}</span>
           </header>
           <div className="pg-now">
             <div>
-              <small>🎟️ Tickets</small>
+              <small>{tx('🎟️ Tickets')}</small>
               <b>{fmtNum(g.tickets || 0)}</b>
             </div>
             <div>
-              <small>🪙 Moedas</small>
+              <small>{tx('🪙 Moedas')}</small>
               <b>{fmtNum(g.coins || 0)}</b>
             </div>
             <div>
-              <small>💎 Diamantes</small>
+              <small>{tx('💎 Diamantes')}</small>
               <b>{fmtNum(Number(readProfile().diamonds) || 0)}</b>
-              <span className="pg-delta">{fmtNum(life.totals.diamonds)} ganhos · {fmtNum(life.totals.diamondsSpent)} gastos</span>
+              <span className="pg-delta">{fmtNum(life.totals.diamonds)} {tx('ganhos ·')} {fmtNum(life.totals.diamondsSpent)} {tx('gastos')}</span>
             </div>
           </div>
         </section>
@@ -634,13 +635,13 @@ function RotinasStats({ rid = 'all' }) {
         log={log}
         rid={rid}
         extra={
-          <button type="button" className="pg-chefe-btn" onClick={() => (click(), setChefe(true))} title="Todas as estatísticas do Chefe Cérebro">
-            <ChefeSprite size={26} /> Chefe Cérebro
+          <button type="button" className="pg-chefe-btn" onClick={() => (click(), setChefe(true))} title={tx('Todas as estatísticas do Chefe Cérebro')}>
+            <ChefeSprite size={26} /> {tx('Chefe Cérebro')}
           </button>
         }
       />
       <section className="cs-card">
-        <h4>Frequência</h4>
+        <h4>{tx('Frequência')}</h4>
         <FreqCal routines={rid === 'all' ? data.routines : data.routines.filter((r) => r.id === rid)} log={log} click={() => click()} />
       </section>
       {chefe && <ChefeStats onClose={() => setChefe(false)} playSound={() => click()} />}
@@ -683,22 +684,22 @@ function Certificados() {
         <div className="cert-list">
           {issued.map((s) => (
             <div key={s.id} className="cert-card">
-              <div role="button" tabIndex={0} onClick={() => edit(s)} onKeyDown={(e) => e.key === 'Enter' && edit(s)} title="Abrir e personalizar">
+              <div role="button" tabIndex={0} onClick={() => edit(s)} onKeyDown={(e) => e.key === 'Enter' && edit(s)} title={tx('Abrir e personalizar')}>
                 <CertPreview skill={s} ctx={ctx} preview={false} />
               </div>
               <b>{s.title || s.name}</b>
               <small>
-                Emitido em {new Date(s.certificate.issuedAt).toLocaleDateString('pt-BR')} · {s.certificate.code}
+                {tx('Emitido em')} {new Date(s.certificate.issuedAt).toLocaleDateString(getLocale())} · {s.certificate.code}
               </small>
               <div className="cert-card-actions">
                 <button type="button" className="cert-btn" disabled={Boolean(busy)} onClick={() => down(s, 'pdf')}>
                   {busy === `${s.id}:pdf` ? '⏳' : '📄'} PDF
                 </button>
                 <button type="button" className="cert-btn" disabled={Boolean(busy)} onClick={() => down(s, 'png')}>
-                  {busy === `${s.id}:png` ? '⏳' : '🖼️'} Imagem
+                  {busy === `${s.id}:png` ? '⏳' : '🖼️'} {tx('Imagem')}
                 </button>
                 <button type="button" className="cert-btn" onClick={() => edit(s)}>
-                  ✏️ Editar
+                  {tx('✏️ Editar')}
                 </button>
               </div>
             </div>
@@ -707,24 +708,24 @@ function Certificados() {
       ) : (
         <div className="cert-empty">
           <b>🎓</b>
-          Nenhum certificado ainda. Na configuração de uma habilidade (⚙), ligue o <b style={{ display: 'inline', fontSize: 'inherit' }}>Certificado</b>: ao chegar no nível máximo ele é emitido sozinho — e você pode personalizar tudo.
+          {tx('Nenhum certificado ainda. Na configuração de uma habilidade (⚙), ligue o')} <b style={{ display: 'inline', fontSize: 'inherit' }}>{tx('Certificado')}</b>{tx(': ao chegar no nível máximo ele é emitido sozinho — e você pode personalizar tudo.')}
         </div>
       )}
       {pending.length > 0 && (
         <div className="cert-pending">
-          <h4>⏳ A caminho</h4>
+          <h4>{tx('⏳ A caminho')}</h4>
           {pending.map((s) => {
             const pct = Math.min(100, Math.round(((Number(s.level) || 0) / (Number(s.maxLevel) || 10)) * 100));
             return (
               <div key={s.id} className="cert-prow">
                 <span>
-                  {s.title || s.name} · nível {s.level || 0}/{s.maxLevel || 10}
+                  {s.title || s.name} {tx('· nível')} {s.level || 0}/{s.maxLevel || 10}
                 </span>
                 <div className="cert-bar">
                   <i style={{ width: `${pct}%` }} />
                 </div>
                 <button type="button" className="cert-btn" onClick={() => edit(s)}>
-                  Prévia
+                  {tx('Prévia')}
                 </button>
               </div>
             );
@@ -742,22 +743,22 @@ export default function Progresso() {
   const isAch = kind === 'conquistas';
   const isCert = kind === 'certificados';
   return (
-    <div className="pg-root" role="dialog" aria-label={isCert ? 'Certificados' : isAch ? 'Conquistas' : 'Estatísticas'} onPointerDown={(e) => e.target === e.currentTarget && setProgressPanel(null)}>
+    <div className="pg-root" role="dialog" aria-label={isCert ? tx('Certificados') : isAch ? tx('Conquistas') : tx('Estatísticas')} onPointerDown={(e) => e.target === e.currentTarget && setProgressPanel(null)}>
       <div className="pg-win">
         <header className="pg-top">
-          <span className="pg-title">{isCert ? '🎓 Certificados' : isAch ? '🏆 Conquistas' : '📈 Estatísticas'}</span>
+          <span className="pg-title">{isCert ? tx('🎓 Certificados') : isAch ? tx('🏆 Conquistas') : tx('📈 Estatísticas')}</span>
           <div className="pg-switch">
             <button type="button" className={isAch ? 'on' : ''} onClick={() => (click(), setProgressPanel('conquistas'))}>
-              🏆 Conquistas
+              {tx('🏆 Conquistas')}
             </button>
             <button type="button" className={!isAch && !isCert ? 'on' : ''} onClick={() => (click(), setProgressPanel('estatisticas'))}>
-              📈 Estatísticas
+              {tx('📈 Estatísticas')}
             </button>
             <button type="button" className={isCert ? 'on' : ''} onClick={() => (click(), setProgressPanel('certificados'))}>
-              🎓 Certificados
+              {tx('🎓 Certificados')}
             </button>
           </div>
-          <button type="button" className="pg-close nr-window-close" title="Fechar (Esc)" aria-label="Fechar" onClick={() => setProgressPanel(null)}>
+          <button type="button" className="pg-close nr-window-close" title={tx('Fechar (Esc)')} aria-label={tx('Fechar')} onClick={() => setProgressPanel(null)}>
             ✕
           </button>
         </header>

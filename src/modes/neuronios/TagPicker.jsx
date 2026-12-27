@@ -5,6 +5,7 @@
 // =========================================================
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { tx } from '../../i18n/index.jsx';
 
 const norm = (s) =>
   String(s || '')
@@ -82,17 +83,17 @@ export default function TagPicker({ allTags = [], value = [], colorOf, normalize
 
   return (
     <span className="nr-links-picker nr-tag-picker" ref={boxRef}>
-      <button ref={btnRef} type="button" className={`nr-links-btn ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} title="Adicionar tags (as que já existem ou uma nova)">
+      <button ref={btnRef} type="button" className={`nr-links-btn ${open ? 'on' : ''}`} onClick={() => setOpen((v) => !v)} title={tx('Adicionar tags (as que já existem ou uma nova)')}>
         # tag
       </button>
       {open &&
         createPortal(
-          <div ref={popRef} className="nr-links-pop nr-tag-pop" role="dialog" aria-label="Tags" style={pos ? { position: 'fixed', ...pos } : { visibility: 'hidden' }}>
+          <div ref={popRef} className="nr-links-pop nr-tag-pop" role="dialog" aria-label={tx('Tags')} style={pos ? { position: 'fixed', ...pos } : { visibility: 'hidden' }}>
             <div className="nr-links-head">
               <input
                 ref={inputRef}
                 className="nr-links-search"
-                placeholder="Buscar ou criar tag…"
+                placeholder={tx('Buscar ou criar tag…')}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => {
@@ -107,16 +108,16 @@ export default function TagPicker({ allTags = [], value = [], colorOf, normalize
             {typed && !exact && (
               <button type="button" className="nr-links-create" onClick={create}>
                 <span className="nr-links-plus">＋</span>
-                Criar tag <span className="nr-tag-chip" style={{ '--tag': colorOf(typed) }}>#{typed}</span>
+                {tx('Criar tag')} <span className="nr-tag-chip" style={{ '--tag': colorOf(typed) }}>#{typed}</span>
                 <kbd>Enter</kbd>
               </button>
             )}
             <div className="nr-links-list nr-tag-grid">
-              {list.length === 0 && <p className="nr-links-empty">{allTags.length ? 'Nenhuma tag encontrada.' : 'Nenhuma tag ainda: digite para criar a primeira.'}</p>}
+              {list.length === 0 && <p className="nr-links-empty">{allTags.length ? tx('Nenhuma tag encontrada.') : tx('Nenhuma tag ainda: digite para criar a primeira.')}</p>}
               {list.map((x) => {
                 const on = mine.has(x.tag);
                 return (
-                  <button key={x.tag} type="button" className={`nr-tag-chip ${on ? 'on' : ''}`} style={{ '--tag': colorOf(x.tag) }} onClick={() => toggle(x.tag)} title={on ? 'Tirar desta nota' : 'Pôr nesta nota'}>
+                  <button key={x.tag} type="button" className={`nr-tag-chip ${on ? 'on' : ''}`} style={{ '--tag': colorOf(x.tag) }} onClick={() => toggle(x.tag)} title={on ? tx('Tirar desta nota') : tx('Pôr nesta nota')}>
                     {on && <span className="nr-tag-ok">✓</span>}#{x.tag}
                     <small>{x.count}</small>
                   </button>

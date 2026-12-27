@@ -208,7 +208,7 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
             <MoodIcon value={faceIcon} />
           </span>
           <span className="tb-say" aria-live="polite">
-            {shown || ''}
+            {tx(shown || '')}
           </span>
         </span>
         {rain && (
@@ -257,7 +257,7 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
                   ['phrases', `✎ ${tx('Frases')}`]
                 ].map(([id, label]) => (
                   <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'on' : ''} onClick={() => (click(), setView(id))}>
-                    {label}
+                    {tx(label)}
                   </button>
                 ))}
               </div>
@@ -350,7 +350,7 @@ export default function ThoughtBubble({ emoji, onPick, thoughts = [], phrases, s
                       [0, tx('Nunca')]
                     ].map(([v, l]) => (
                       <button key={v} type="button" className={every === v ? 'on' : ''} onClick={() => (click(), savePhrases({ every: v }))}>
-                        {l}
+                        {tx(l)}
                       </button>
                     ))}
                   </div>

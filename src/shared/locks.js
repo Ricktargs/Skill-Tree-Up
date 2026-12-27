@@ -12,6 +12,7 @@ import { useSyncExternalStore } from 'react';
 import { askPassword } from './Dialog.jsx';
 import { captureVault, forgetVault } from './vault.js';
 import { rememberKey } from './noteCrypto.js';
+import { tx } from '../i18n/index.jsx';
 
 export const PW_RULE = /^[^\s\p{C}](?:[^\p{C}]{2,62})[^\s\p{C}]$/u;
 export const PW_HINT = 'De 4 a 64 caracteres. Quanto maior, mais difícil de descobrir: prefira uma frase curta.';
@@ -144,9 +145,9 @@ export async function askUnlock(item, what, scope) {
   if (open.has(item.id)) return true;
   const pw = await askPassword({
     icon: '🔒',
-    title: `Desbloquear ${what}`,
-    message: `Digite a senha de “${item.title || item.name || 'Sem título'}”.`,
-    yes: 'Desbloquear',
+    title: tx('Desbloquear {what}', { what }),
+    message: tx('Digite a senha de “{v1}”.', { v1: item.title || item.name || tx('Sem título') }),
+    yes: tx('Desbloquear'),
     auto: true,
     check: (v) => checkLock(item.lock, v)
   });
@@ -162,9 +163,9 @@ export async function askUnlock(item, what, scope) {
 export async function askNewLock(item, what) {
   const pw = await askPassword({
     icon: '🔒',
-    title: `Bloquear ${what}`,
-    message: `Crie uma senha para “${item.title || item.name || 'Sem título'}”. ${PW_HINT}\nSem a senha não dá para ver o conteúdo: guarde-a bem.`,
-    yes: 'Bloquear',
+    title: tx('Bloquear {what}', { what }),
+    message: tx('Crie uma senha para “{v1}”. {PW_HINT}\nSem a senha não dá para ver o conteúdo: guarde-a bem.', { v1: item.title || item.name || tx('Sem título'), PW_HINT: tx(PW_HINT) }),
+    yes: tx('Bloquear'),
     isNew: true
   });
   if (pw == null) return null;
@@ -178,9 +179,9 @@ export async function askNewLock(item, what) {
 export async function askRemoveLock(item, what) {
   const pw = await askPassword({
     icon: '🔓',
-    title: `Tirar o bloqueio ${what}`,
-    message: `Digite a senha de “${item.title || item.name || 'Sem título'}” para tirar o cadeado.`,
-    yes: 'Tirar o bloqueio',
+    title: tx('Tirar o bloqueio {what}', { what: tx(what) }),
+    message: tx('Digite a senha de “{v1}” para tirar o cadeado.', { v1: item.title || item.name || tx('Sem título') }),
+    yes: tx('Tirar o bloqueio'),
     check: (v) => checkLock(item.lock, v)
   });
   if (pw == null) return false;
@@ -224,12 +225,12 @@ export function noteHasLock(note, folders) {
 
 // Trocar a senha: pede a atual e depois a nova (2x). Devolve o lock novo ou null.
 export async function askChangeLock(item, what) {
-  const name = item.title || item.name || 'Sem título';
+  const name = item.title || item.name || tx('Sem título');
   const cur = await askPassword({
     icon: '🔐',
-    title: `Trocar a senha ${what}`,
-    message: `Primeiro, digite a senha atual de “${name}”.`,
-    yes: 'Continuar',
+    title: tx('Trocar a senha {what}', { what }),
+    message: tx('Primeiro, digite a senha atual de “{name}”.', { name }),
+    yes: tx('Continuar'),
     check: (v) => checkLock(item.lock, v)
   });
   if (cur == null) return null;
@@ -237,9 +238,9 @@ export async function askChangeLock(item, what) {
   await rememberKey(item.lock, cur); // 🔐 abre com a senha antiga (para trocar pela nova)
   const pw = await askPassword({
     icon: '🔐',
-    title: `Nova senha ${what}`,
-    message: `Crie a nova senha de “${name}”. ${PW_HINT}`,
-    yes: 'Salvar nova senha',
+    title: tx('Nova senha {what}', { what }),
+    message: tx('Crie a nova senha de “{name}”. {PW_HINT}', { name, PW_HINT: tx(PW_HINT) }),
+    yes: tx('Salvar nova senha'),
     isNew: true
   });
   if (pw == null) return null;
@@ -274,7 +275,7 @@ export function noteLockerAll(note, { folders = [], boards = [], boardFolders = 
   // 🔐 texto ainda criptografado (ex.: a senha foi trocada ou tirada em outro
   // aparelho): pede a senha com que ele foi trancado
   if (note._locked && note.enc && note.enc.lock && !isUnlocked(`enc:${note.id}`)) {
-    return { id: `enc:${note.id}`, lock: note.enc.lock, title: note.title || 'Nota', name: note.title || 'Nota', encOnly: true };
+    return { id: `enc:${note.id}`, lock: note.enc.lock, title: note.title || tx('Nota'), name: note.title || 'Nota', encOnly: true };
   }
   return null;
 }

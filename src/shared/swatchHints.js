@@ -10,7 +10,7 @@ import { tx } from '../i18n/index.jsx';
 
 const EMOJI_RE = /^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|[←-⇿⌀-⏿■-➿⬀-⯿])(?:️|‍(?:\p{Extended_Pictographic}|[♀♂])️?|\p{Emoji_Modifier})*$/u;
 const CANDIDATE = 'button, [role="button"], [role="option"], [role="radio"], [class*="swatch"], [class*="color"], [class*="emoji"], [class*="dot"]';
-const isEn = () => /^en/i.test(document.documentElement.lang || '');
+const isEn = () => /^(en|it|zh|ja)/i.test(document.documentElement.lang || '');
 
 // ---------- emojis ----------
 const emojiText = (el) => {
@@ -67,16 +67,16 @@ export function colorName(rgb) {
     else h = (r - g) / d + 4;
     h = (h * 60 + 360) % 360;
   }
-  if (l > 0.94) return en ? 'White' : 'Branco';
-  if (l < 0.09) return en ? 'Black' : 'Preto';
+  if (l > 0.94) return en ? 'White' : tx('Branco');
+  if (l < 0.09) return en ? 'Black' : tx('Preto');
   if (s < 0.13) {
-    if (l > 0.72) return en ? 'Light gray' : 'Cinza claro';
-    if (l < 0.32) return en ? 'Dark gray' : 'Cinza escuro';
-    return en ? 'Gray' : 'Cinza';
+    if (l > 0.72) return en ? 'Light gray' : tx('Cinza claro');
+    if (l < 0.32) return en ? 'Dark gray' : tx('Cinza escuro');
+    return en ? 'Gray' : tx('Cinza');
   }
   // marrom e bege: laranjas escuros ou apagados
-  if (h >= 12 && h < 50 && l < 0.42 && s < 0.85) return en ? 'Brown' : 'Marrom';
-  if (h >= 25 && h < 55 && l > 0.7 && s < 0.6) return en ? 'Beige' : 'Bege';
+  if (h >= 12 && h < 50 && l < 0.42 && s < 0.85) return en ? 'Brown' : tx('Marrom');
+  if (h >= 25 && h < 55 && l > 0.7 && s < 0.6) return en ? 'Beige' : tx('Bege');
   const [, pt, eng] = HUES.find(([lim]) => h < lim);
   let base = en ? eng : pt;
   if ((base === 'Vermelho' || base === 'Red') && l > 0.72) base = en ? 'Pink' : 'Rosa';
@@ -84,7 +84,7 @@ export function colorName(rgb) {
   if (l > 0.76 && s > 0.2) mod = en ? 'Pastel ' : ' pastel';
   else if (l > 0.62) mod = en ? 'Light ' : ' claro';
   else if (l < 0.3) mod = en ? 'Dark ' : ' escuro';
-  return en ? `${mod}${base.toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()) : `${base}${mod}`;
+  return en ? `${mod}${base.toLowerCase()}`.replace(/^./, (c) => c.toUpperCase()) : `${tx(base)}${tx(mod)}`;
 }
 
 // a bolinha de cor do elemento (ele mesmo ou um filho sem texto)

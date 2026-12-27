@@ -8,6 +8,7 @@
 // Mês sem dados próprios soma as semanas dele; ano soma os meses
 // (em %, é a média).
 // =========================================================
+import { tx } from '../../i18n/index.jsx';
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const KINDS = [
   ['week', 'Semana'],
@@ -85,17 +86,17 @@ export function dateLabel(key, short = false) {
   if (kind === 'year') return key;
   if (kind === 'month') {
     const [y, m] = key.split('-').map(Number);
-    const name = MONTHS[m - 1];
-    return short ? name.slice(0, 3) : `${name.charAt(0).toUpperCase()}${name.slice(1)} de ${y}`;
+    const name = tx(MONTHS[m - 1]);
+    return short ? name.slice(0, 3) : tx('{m} de {y}', { m: name.charAt(0).toUpperCase() + name.slice(1), y });
   }
   if (kind === 'week') {
     const a = weekStart(key);
     const b = new Date(a.getTime() + 6 * DAY);
-    const mon = (d) => MONTHS[d.getUTCMonth()].slice(0, 3);
-    const range = a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()} a ${b.getUTCDate()} ${mon(b)}` : `${a.getUTCDate()} ${mon(a)} a ${b.getUTCDate()} ${mon(b)}`;
-    return short ? range : `${range} de ${b.getUTCFullYear()}`;
+    const mon = (d) => tx(MONTHS[d.getUTCMonth()]).slice(0, 3);
+    const range = a.getUTCMonth() === b.getUTCMonth() ? tx('{a} a {b}', { a: a.getUTCDate(), b: `${b.getUTCDate()} ${mon(b)}` }) : tx('{a} a {b}', { a: `${a.getUTCDate()} ${mon(a)}`, b: `${b.getUTCDate()} ${mon(b)}` });
+    return short ? range : tx('{m} de {y}', { m: range, y: b.getUTCFullYear() });
   }
-  return 'Geral';
+  return tx('Geral');
 }
 
 /** de onde vêm os dados da data: as próprias ('own'), a soma das partes ('sum') ou nada ('') */

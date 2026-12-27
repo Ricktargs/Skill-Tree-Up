@@ -7,6 +7,7 @@
 import React, { useRef } from 'react';
 import EmojiTableButton from '../../shared/EmojiTableButton.jsx';
 import { importPhoto } from '../../profiles/ProfilePhoto.jsx';
+import { tx } from '../../i18n/index.jsx';
 
 export const BANK_BRANDS = [
   { id: 'nubank', name: 'Nubank', bg: '#820ad1', fg: '#fff', mark: 'nu', color: '#820ad1' },
@@ -34,7 +35,7 @@ export const BANK_BRANDS = [
 // Mercado Pago: oval azul, contorno azul-escuro e o aperto de mãos (desenhado aqui, sem fundo branco)
 function MercadoPagoSvg({ size }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" className="og-blogo-svg" aria-label="Mercado Pago">
+    <svg width={size} height={size} viewBox="0 0 64 64" className="og-blogo-svg" aria-label={tx('Mercado Pago')}>
       <ellipse cx="32" cy="32" rx="30" ry="22" fill="#2d3277" />
       <ellipse cx="32" cy="32" rx="27" ry="19" fill="#00b1ea" />
       <path d="M7 31.5 C15 31 20 30 23 27.5 L31 24.5 C35.5 23 39.5 23.5 43 26 L57 31" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.55" />
@@ -71,23 +72,23 @@ export function BankLogoPicker({ acc, onPick }) {
   const file = useRef(null);
   return (
     <div className="og-blogo-picker">
-      <span className="og-lbl">Ícone do banco</span>
+      <span className="og-lbl">{tx('Ícone do banco')}</span>
       <div className="og-blogo-grid">
         {BANK_BRANDS.map((b) => (
-          <button key={b.id} type="button" className={acc.logo === b.id && !acc.logoImg ? 'on' : ''} onClick={() => onPick({ logo: b.id, logoImg: null, color: b.color, ...(acc.name === 'Novo banco' || !acc.name ? { name: b.name } : {}) })} title={b.name}>
+          <button key={b.id} type="button" className={acc.logo === b.id && !acc.logoImg ? 'on' : ''} onClick={() => onPick({ logo: b.id, logoImg: null, color: b.color, ...(acc.name === 'Novo banco' || !acc.name ? { name: b.name } : {}) })} title={tx(b.name)}>
             <BankLogo acc={{ logo: b.id }} size={34} />
-            <small>{b.name}</small>
+            <small>{tx(b.name)}</small>
           </button>
         ))}
       </div>
       <div className="og-row">
-        <EmojiTableButton className="og-btn" label={<span>😀 Usar emoji</span>} onPick={(v) => onPick({ emoji: v, logo: null, logoImg: null })} />
+        <EmojiTableButton className="og-btn" label={<span>{tx('😀 Usar emoji')}</span>} onPick={(v) => onPick({ emoji: v, logo: null, logoImg: null })} />
         <button type="button" className="og-btn" onClick={() => file.current && file.current.click()}>
-          ⇪ Importar imagem
+          {tx('⇪ Importar imagem')}
         </button>
         {(acc.logo || acc.logoImg) && (
           <button type="button" className="og-link" onClick={() => onPick({ logo: null, logoImg: null })}>
-            tirar ícone
+            {tx('tirar ícone')}
           </button>
         )}
         <input

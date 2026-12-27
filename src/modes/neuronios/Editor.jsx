@@ -130,7 +130,7 @@ function BlockBar({ bar, onPlace, onHold, ...rest }) {
       inside={(node) => bar.el.contains(node)}
     >
       {[1, -1].map((side) => (
-        <span key={side} className="nr-fig-handle" style={{ left: side > 0 ? box.right - 10 : box.left - 4, top: foot - 10, cursor: side > 0 ? 'nwse-resize' : 'nesw-resize' }} onPointerDown={(e) => startSize(e, side)} title="Arraste para mudar o tamanho" />
+        <span key={side} className="nr-fig-handle" style={{ left: side > 0 ? box.right - 10 : box.left - 4, top: foot - 10, cursor: side > 0 ? 'nwse-resize' : 'nesw-resize' }} onPointerDown={(e) => startSize(e, side)} title={tx('Arraste para mudar o tamanho')} />
       ))}
       {sizing && (
         <span className="nr-chart-size" style={{ left: box.left + box.width / 2, top: foot - 34 }}>
@@ -176,6 +176,7 @@ import { isImageFile } from '../../shared/dropAnywhere.js';
 import { popOpenPage, pushOpenPage } from '../../shared/openPage.js';
 import { sanitizeHtml } from '../arvore/lib/html.js';
 import { askUnlock, noteLockerAll, useLocks } from '../../shared/locks.js';
+import { tx, getLocale } from '../../i18n/index.jsx';
 
 // Cores do marca-texto (a escolhida fica lembrada)
 // uma de cada: amarelo, laranja, vermelho, rosa, lilás, azul, ciano, verde, lima, cinza
@@ -219,7 +220,7 @@ const loadHl = () => {
 const MAX_IMG_SIDE = 1100;
 const readImage = (file) =>
   new Promise((resolve, reject) => {
-    if (!file || !isImageFile(file)) return reject(new Error('não é imagem'));
+    if (!file || !isImageFile(file)) return reject(new Error(tx('não é imagem')));
     const reader = new FileReader();
     reader.onerror = () => reject(reader.error);
     reader.onload = () => {
@@ -227,7 +228,7 @@ const readImage = (file) =>
       // GIF pequeno fica como está (para manter a animação)
       if (file.type === 'image/gif' && file.size <= 3 * 1024 * 1024) return resolve(src);
       const img = new Image();
-      img.onerror = () => reject(new Error('imagem inválida'));
+      img.onerror = () => reject(new Error(tx('imagem inválida')));
       img.onload = () => {
         const k = Math.min(1, MAX_IMG_SIDE / Math.max(img.width, img.height));
         const w = Math.max(1, Math.round(img.width * k));
@@ -271,10 +272,10 @@ const TRIGGERS = {
 const timeAgo = (iso) => {
   if (!iso) return '';
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return 'agora mesmo';
-  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
-  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  if (s < 60) return tx('agora mesmo');
+  if (s < 3600) return tx('há {v1} min', { v1: Math.floor(s / 60) });
+  if (s < 86400) return tx('há {v1} h', { v1: Math.floor(s / 3600) });
+  return new Date(iso).toLocaleDateString(getLocale(), { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
 // Bloco (parágrafo, título, item...) onde está o cursor
@@ -405,8 +406,8 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
     <section ref={paneRef} className={`nr-editor-pane ${fw && fw.floating ? 'fw-floating' : ''}`} style={fw ? fw.style : undefined}>
       {fw && fw.enabled && (
         <>
-          <span className="fw-resize br" onPointerDown={(e) => fw.start(e, 'br', paneRef.current)} title="Arraste para mudar o tamanho" aria-hidden="true" />
-          <span className="fw-resize tr" onPointerDown={(e) => fw.start(e, 'tr', paneRef.current)} title="Arraste para mudar o tamanho" aria-hidden="true" />
+          <span className="fw-resize br" onPointerDown={(e) => fw.start(e, 'br', paneRef.current)} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
+          <span className="fw-resize tr" onPointerDown={(e) => fw.start(e, 'tr', paneRef.current)} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
         </>
       )}
       <div
@@ -414,11 +415,11 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
         role="tablist"
         onPointerDown={fw && fw.enabled ? (e) => fw.start(e, 'move', paneRef.current) : undefined}
         onDoubleClick={fw && fw.enabled ? (e) => !e.target.closest('[role="tab"], button') && fw.reset() : undefined}
-        title={fw && fw.enabled ? 'Arraste aqui para mover a janela · duplo clique volta ao lugar' : undefined}
+        title={fw && fw.enabled ? tx('Arraste aqui para mover a janela · duplo clique volta ao lugar') : undefined}
       >
         {onBackToMap && (
-          <button type="button" className="nr-back" onClick={onBackToMap} title="Voltar ao mapa">
-            ← Mapa
+          <button type="button" className="nr-back" onClick={onBackToMap} title={tx('Voltar ao mapa')}>
+            {tx('← Mapa')}
           </button>
         )}
         {openIds.map((id) => {
@@ -430,12 +431,12 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
               role="tab"
               aria-selected={id === activeId}
               className={`nr-tab ${id === activeId ? 'active' : ''} ${ghost && ghost.id === id ? 'dragging' : ''}`}
-              onPointerDown={(e) => startTabDrag(e, id, n.title || 'Sem título')}
+              onPointerDown={(e) => startTabDrag(e, id, n.title || tx('Sem título'))}
               onAuxClick={(e) => e.button === 1 && onCloseTab(id)}
-              title={noteLockerAll(n.pageOf ? store.byId.get(n.pageOf.noteId) || n : n, lockCtx) ? 'Bloqueada' : `${n.title} · arraste para fora para abrir numa janela própria`}
+              title={noteLockerAll(n.pageOf ? store.byId.get(n.pageOf.noteId) || n : n, lockCtx) ? tx('Bloqueada') : tx('{title} · arraste para fora para abrir numa janela própria', { title: n.title })}
             >
               <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />
-              <span>{noteLockerAll(n.pageOf ? store.byId.get(n.pageOf.noteId) || n : n, lockCtx) ? '🔒 Bloqueada' : n.title || 'Sem título'}</span>
+              <span>{noteLockerAll(n.pageOf ? store.byId.get(n.pageOf.noteId) || n : n, lockCtx) ? tx('🔒 Bloqueada') : n.title || tx('Sem título')}</span>
               <button
                 type="button"
                 className="nr-tab-close"
@@ -443,7 +444,7 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
                   e.stopPropagation();
                   onCloseTab(id);
                 }}
-                aria-label="Fechar aba"
+                aria-label={tx('Fechar aba')}
               >
                 ×
               </button>
@@ -451,7 +452,7 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
           );
         })}
         {onCloseAll && (
-          <button type="button" className="nr-window-close" onClick={onCloseAll} title="Fechar a janela (volta ao mapa)" aria-label="Fechar a janela">
+          <button type="button" className="nr-window-close" onClick={onCloseAll} title={tx('Fechar a janela (volta ao mapa)')} aria-label={tx('Fechar a janela')}>
             ✕
           </button>
         )}
@@ -460,20 +461,20 @@ export default function EditorPane({ store, openIds, activeId, onActivate, onClo
       {note && blocked ? (
         <div className="empty nr-empty nr-locked">
           <div style={{ fontSize: 34 }}>🔒</div>
-          <p>{blocked === lockNote ? 'Esta nota está bloqueada.' : blocked.encOnly ? 'O texto desta nota está criptografado com a senha que ela tinha antes. Digite essa senha para abrir.' : blocked.cards ? `Esta nota está no quadro “${blocked.title || 'Sem nome'}” do Kanban, que tem senha.` : `Esta nota está na pasta “${blocked.name}”, que está bloqueada.`}</p>
+          <p>{blocked === lockNote ? tx('Esta nota está bloqueada.') : blocked.encOnly ? tx('O texto desta nota está criptografado com a senha que ela tinha antes. Digite essa senha para abrir.') : blocked.cards ? tx('Esta nota está no quadro “{v1}” do Kanban, que tem senha.', { v1: blocked.title || tx('Sem nome') }) : tx('Esta nota está na pasta “{name}”, que está bloqueada.', { name: blocked.name })}</p>
           <button type="button" className="btn small btn-primary" onClick={unlock}>
-            🔓 Desbloquear
+            {tx('🔓 Desbloquear')}
           </button>
         </div>
       ) : note ? (
         <NeuronEditor key={note.id} note={note} store={store} onOpen={onOpen} onDelete={onDelete} />
       ) : (
-        <div className="empty nr-empty">Clique num neurônio do mapa para abrir aqui.</div>
+        <div className="empty nr-empty">{tx('Clique num neurônio do mapa para abrir aqui.')}</div>
       )}
       {ghost &&
         createPortal(
           <div className={`nr-tab-ghost ${ghost.out ? 'out' : ''}`} style={{ left: ghost.x, top: ghost.y }}>
-            {ghost.out ? '🪟 Soltar: abre numa janela própria' : `↔ ${ghost.title}`}
+            {ghost.out ? tx('🪟 Soltar: abre numa janela própria') : `↔ ${ghost.title}`}
           </div>,
           document.body
         )}
@@ -600,7 +601,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     el.querySelectorAll('a.wikilink').forEach((a) => {
       a.setAttribute('contenteditable', 'false');
       const target = store.byId.get(a.dataset.id);
-      if (target) a.textContent = target.title || 'Sem título';
+      if (target) a.textContent = target.title || tx('Sem título');
       a.classList.toggle('broken', !target);
     });
     syncPagelinks(el);
@@ -619,7 +620,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     el.querySelectorAll('a.wikilink').forEach((a) => {
       a.setAttribute('contenteditable', 'false');
       const target = store.byId.get(a.dataset.id);
-      if (target) a.textContent = target.title || 'Sem título';
+      if (target) a.textContent = target.title || tx('Sem título');
       a.classList.toggle('broken', !target);
     });
     linkifyVideos(el, { force: true });
@@ -646,7 +647,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
         changed = true;
         return;
       }
-      a.textContent = pages[pid].title || 'Página sem título';
+      a.textContent = pages[pid].title || tx('Página sem título');
     });
     return changed;
   };
@@ -1390,7 +1391,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
 
     if (suggest.kind === 'page') {
       // +Pag: página nova (ou uma que já existe) e abre ela por cima
-      const pg = target || store.addPage(note.id, { title: query || 'Nova página' });
+      const pg = target || store.addPage(note.id, { title: query || tx('Nova página') });
       document.execCommand('insertHTML', false, `${pagelinkHtml(pg)}&nbsp;`);
       setSuggest(null);
       save();
@@ -1420,7 +1421,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       }
       if (openPage === target.id) setOpenPage(null);
     }
-    if (!linked) linked = store.addNote({ title: query || 'Novo neurônio', tags: [] });
+    if (!linked) linked = store.addNote({ title: query || tx('Novo neurônio'), tags: [] });
     document.execCommand('insertHTML', false, `${wikilinkHtml(linked)}&nbsp;`);
     sfx.play('branch');
     setSuggest(null);
@@ -1839,7 +1840,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       if (cap) cap.remove();
       else {
         cap = document.createElement('figcaption');
-        cap.textContent = 'Escreva uma legenda';
+        cap.textContent = tx('Escreva uma legenda');
         f.appendChild(cap);
         // já seleciona o texto para trocar
         const r = document.createRange();
@@ -2021,10 +2022,10 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     const inner = pagesIn(pg.content).filter((pid) => pages[pid]).length;
     const ok = await ask({
       icon: '📄',
-      title: `Excluir a página “${pg.title || 'Página sem título'}”?`,
-      message: inner ? `As ${inner} página(s) dentro dela também saem.` : 'O texto dela será apagado.',
-      yes: 'Excluir',
-      no: 'Cancelar',
+      title: tx('Excluir a página “{v1}”?', { v1: pg.title || tx('Página sem título') }),
+      message: inner ? tx('As {inner} página(s) dentro dela também saem.', { inner }) : tx('O texto dela será apagado.'),
+      yes: tx('Excluir'),
+      no: tx('Cancelar'),
       danger: true
     });
     if (!ok) return;
@@ -2037,7 +2038,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
   // ---------- Ligações (botão): ficam guardadas na nota, sem escrever no texto ----------
   const hidden = Array.isArray(note.links) ? note.links : [];
   const linkedNow = new Set([...linksIn(doc.content || ''), ...hidden].filter((id) => store.byId.has(id) && id !== note.id));
-  const pageItems = page ? [] : Object.values(pages).map((p) => ({ id: p.id, title: p.title || 'Página sem título', kind: 'page' }));
+  const pageItems = page ? [] : Object.values(pages).map((p) => ({ id: p.id, title: p.title || tx('Página sem título'), kind: 'page' }));
   const toggleLink = (t) => {
     if (!t) return;
     // página +Pag: sai daqui de dentro e vira neurônio ligado a este
@@ -2085,7 +2086,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       {page && (
         <div className="nr-page-bar">
           <span>
-            📄 Página dentro de “{note.title || 'Sem título'}”
+            {tx('📄 Página dentro de “')}{note.title || tx('Sem título')}”
           </span>
           <span className="nr-page-actions">
             {pageMirrorOf(store.notes, note.id, page.id) ? (
@@ -2096,9 +2097,9 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                   store.pageOffMap(note.id, page.id);
                   sfx.play('tick');
                 }}
-                title="Esta página também está no mapa dos neurônios. Clique para tirar ela do mapa (ela continua aqui)"
+                title={tx('Esta página também está no mapa dos neurônios. Clique para tirar ela do mapa (ela continua aqui)')}
               >
-                🧠 No mapa ✓
+                {tx('🧠 No mapa ✓')}
               </button>
             ) : (
               <button
@@ -2107,15 +2108,15 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                 onClick={() => {
                   if (store.pageToMap(note.id, page.id)) sfx.play('branch');
                 }}
-                title="Aparece no mapa dos neurônios e continua sendo uma página aqui dentro"
+                title={tx('Aparece no mapa dos neurônios e continua sendo uma página aqui dentro')}
               >
-                🧠 Virar neurônio
+                {tx('🧠 Virar neurônio')}
               </button>
             )}
-            <button type="button" className="nr-page-delete" onClick={() => removePage(page)} title="Excluir esta página">
-              🗑 Excluir
+            <button type="button" className="nr-page-delete" onClick={() => removePage(page)} title={tx('Excluir esta página')}>
+              {tx('🗑 Excluir')}
             </button>
-            <button type="button" className="nr-page-close" onClick={onClosePage} title="Fechar página (Esc)" aria-label="Fechar página">
+            <button type="button" className="nr-page-close" onClick={onClosePage} title={tx('Fechar página (Esc)')} aria-label={tx('Fechar página')}>
               ×
             </button>
           </span>
@@ -2132,8 +2133,8 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               const r = e.currentTarget.getBoundingClientRect();
               setColorPick({ kind: 'note', x: r.left, y: r.bottom + 6 });
             }}
-            title="Cor do neurônio"
-            aria-label="Cor do neurônio"
+            title={tx('Cor do neurônio')}
+            aria-label={tx('Cor do neurônio')}
           />
         )}
         <button
@@ -2143,8 +2144,8 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             const r = e.currentTarget.getBoundingClientRect();
             setEmojiPick({ x: r.left, y: r.bottom + 6 });
           }}
-          title={page ? 'Emoji da página' : 'Emoji da nota (aparece na lista, no Kanban e no mapa)'}
-          aria-label={page ? 'Escolher emoji da página' : 'Escolher emoji da nota'}
+          title={page ? tx('Emoji da página') : tx('Emoji da nota (aparece na lista, no Kanban e no mapa)')}
+          aria-label={page ? tx('Escolher emoji da página') : tx('Escolher emoji da nota')}
         >
           <NoteIcon note={doc} fallback={page ? '📄' : '☺'} />
         </button>
@@ -2154,15 +2155,15 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             className="nr-del-ghost"
             onClick={async () => {
               const ok = await ask({
-                title: 'Excluir este neurônio?',
-                message: `“${note.title || 'Sem título'}” será apagado. As ligações para ele ficam marcadas como quebradas.`,
-                yes: 'Excluir',
+                title: tx('Excluir este neurônio?'),
+                message: tx('“{v1}” será apagado. As ligações para ele ficam marcadas como quebradas.', { v1: note.title || tx('Sem título') }),
+                yes: tx('Excluir'),
                 danger: true
               });
               if (ok) onDelete(note);
             }}
-            title="Excluir"
-            aria-label="Excluir"
+            title={tx('Excluir')}
+            aria-label={tx('Excluir')}
           >
             <ToolIcon id="trash" size={15} />
           </button>
@@ -2172,7 +2173,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           ref={titleRef}
           className="title-input nr-title"
           value={fresh ? '' : doc.title}
-          placeholder={page ? (fresh ? 'Escreva o título da página…' : 'Título da página') : 'Título do neurônio'}
+          placeholder={page ? (fresh ? tx('Escreva o título da página…') : tx('Título da página')) : tx('Título do neurônio')}
           maxLength={120}
           onChange={(e) => {
             const v = e.target.value;
@@ -2196,7 +2197,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       <div className="nr-props">
       <div className="nr-prop">
         <span className="nr-prop-k">
-          <ToolIcon id="tag" size={14} stroke={2} /> Tags
+          <ToolIcon id="tag" size={14} stroke={2} /> {tx('Tags')}
         </span>
       <div className="nr-prop-v nr-tags-line">
         {(doc.tags || []).map((t) => (
@@ -2208,11 +2209,11 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                 const r = e.currentTarget.getBoundingClientRect();
                 setColorPick({ kind: 'tag', tag: t, x: r.left, y: r.bottom + 6 });
               }}
-              title="Mudar a cor desta tag"
+              title={tx('Mudar a cor desta tag')}
             >
               #{t}
             </button>
-            <button type="button" onClick={() => removeTag(t)} aria-label={`Remover tag ${t}`}>
+            <button type="button" onClick={() => removeTag(t)} aria-label={tx('Remover tag {t}', { t })}>
               ×
             </button>
           </span>
@@ -2222,7 +2223,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       </div>
       <div className="nr-prop">
         <span className="nr-prop-k">
-          <ToolIcon id="sword" size={14} stroke={2} /> Habilidade
+          <ToolIcon id="sword" size={14} stroke={2} /> {tx('Habilidade')}
         </span>
         <div className="nr-prop-v">
         <SkillLink
@@ -2237,7 +2238,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       </div>
       <div className="nr-prop">
         <span className="nr-prop-k">
-          <ToolIcon id="link" size={14} stroke={2} /> Ligações
+          <ToolIcon id="link" size={14} stroke={2} /> {tx('Ligações')}
         </span>
         <div className="nr-prop-v">
         {/* Ligações com qualquer nota ou neurônio (o mesmo que [[ ]]) */}
@@ -2257,24 +2258,24 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       {/* Barra de formatação */}
       <div className={`editor-wrap nr-editor-wrap ${toolbarHidden ? 'nr-bar-hidden' : ''}`}>
         <div className="toolbar nr-toolbar" onMouseDown={(e) => e.target.closest('button') && e.preventDefault()}>
-          <select className="tool" value={block} onChange={(e) => formatBlock(e.target.value)} title="Estilo do bloco">
+          <select className="tool" value={block} onChange={(e) => formatBlock(e.target.value)} title={tx('Estilo do bloco')}>
             {BLOCKS.map(([v, label]) => (
               <option key={v} value={v}>
-                {label}
+                {tx(label)}
               </option>
             ))}
           </select>
           <span className="toolbar-sep" />
-          <button type="button" className={`tool ${active.bold ? 'active' : ''}`} onClick={() => exec('bold')} title="Negrito (Ctrl+B)">
+          <button type="button" className={`tool ${active.bold ? 'active' : ''}`} onClick={() => exec('bold')} title={tx('Negrito (Ctrl+B)')}>
             <b>N</b>
           </button>
-          <button type="button" className={`tool ${active.italic ? 'active' : ''}`} onClick={() => exec('italic')} title="Itálico (Ctrl+I)">
+          <button type="button" className={`tool ${active.italic ? 'active' : ''}`} onClick={() => exec('italic')} title={tx('Itálico (Ctrl+I)')}>
             <i>I</i>
           </button>
-          <button type="button" className={`tool ${active.underline ? 'active' : ''}`} onClick={() => exec('underline')} title="Sublinhado (Ctrl+U)">
+          <button type="button" className={`tool ${active.underline ? 'active' : ''}`} onClick={() => exec('underline')} title={tx('Sublinhado (Ctrl+U)')}>
             <u>S</u>
           </button>
-          <button type="button" className={`tool ${active.strikeThrough ? 'active' : ''}`} onClick={() => exec('strikeThrough')} title="Riscado">
+          <button type="button" className={`tool ${active.strikeThrough ? 'active' : ''}`} onClick={() => exec('strikeThrough')} title={tx('Riscado')}>
             <s>R</s>
           </button>
           <button
@@ -2284,7 +2285,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               rememberRange();
               paintText(textColor);
             }}
-            title="Cor do lápis (cor do texto)"
+            title={tx('Cor do lápis (cor do texto)')}
           >
             <span className="nr-hl-icon">
               <PencilIcon />
@@ -2299,12 +2300,12 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               const r = e.currentTarget.getBoundingClientRect();
               setTextPick({ x: r.left - 60, y: r.bottom + 6 });
             }}
-            title="Escolher a cor do lápis"
-            aria-label="Escolher a cor do lápis"
+            title={tx('Escolher a cor do lápis')}
+            aria-label={tx('Escolher a cor do lápis')}
           >
             ▾
           </button>
-          <button type="button" className={`tool ${active.highlight ? 'active' : ''}`} onClick={toggleHighlight} title="Marca-texto (clique de novo ou Esc para parar)">
+          <button type="button" className={`tool ${active.highlight ? 'active' : ''}`} onClick={toggleHighlight} title={tx('Marca-texto (clique de novo ou Esc para parar)')}>
             <span className="nr-hl-icon">
               <MarkerIcon />
               <i style={{ background: withAlpha(hlColor, Math.max(0.35, hlAlpha)) }} />
@@ -2318,26 +2319,26 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               const r = e.currentTarget.getBoundingClientRect();
               setHlPick({ x: r.left - 60, y: r.bottom + 6 });
             }}
-            title="Cor do marca-texto"
-            aria-label="Cor do marca-texto"
+            title={tx('Cor do marca-texto')}
+            aria-label={tx('Cor do marca-texto')}
           >
             ▾
           </button>
-          <button type="button" className={`tool ${active.code ? 'active' : ''}`} onClick={inlineCode} title="Código (clique de novo ou Esc para parar)">
+          <button type="button" className={`tool ${active.code ? 'active' : ''}`} onClick={inlineCode} title={tx('Código (clique de novo ou Esc para parar)')}>
             {'</>'}
           </button>
           <span className="toolbar-sep" />
-          <button type="button" className={`tool ${active.insertUnorderedList ? 'active' : ''}`} onClick={() => exec('insertUnorderedList')} title="Lista">
+          <button type="button" className={`tool ${active.insertUnorderedList ? 'active' : ''}`} onClick={() => exec('insertUnorderedList')} title={tx('Lista')}>
             • ≡
           </button>
-          <button type="button" className={`tool ${active.insertOrderedList ? 'active' : ''}`} onClick={() => exec('insertOrderedList')} title="Lista numerada">
+          <button type="button" className={`tool ${active.insertOrderedList ? 'active' : ''}`} onClick={() => exec('insertOrderedList')} title={tx('Lista numerada')}>
             1.≡
           </button>
-          <button type="button" className={`tool ${active.checklist ? 'active' : ''}`} onClick={toggleChecklist} title="Lista de tarefas">
+          <button type="button" className={`tool ${active.checklist ? 'active' : ''}`} onClick={toggleChecklist} title={tx('Lista de tarefas')}>
             ☑
           </button>
           <span className="toolbar-sep" />
-          <button type="button" className="tool" onClick={startLink} title="Link (Ctrl+K)">
+          <button type="button" className="tool" onClick={startLink} title={tx('Link (Ctrl+K)')}>
             <RtIcon name="link" size={15} />
           </button>
           <button
@@ -2347,7 +2348,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               exec('insertText', '[[');
               setTimeout(detectSuggest, 0);
             }}
-            title="Ligar a outro neurônio ([[)"
+            title={tx('Ligar a outro neurônio ([[)')}
           >
             [[ ]]
           </button>
@@ -2358,7 +2359,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               rememberRange();
               imageInputRef.current?.click();
             }}
-            title="Inserir imagem (também dá para colar ou arrastar)"
+            title={tx('Inserir imagem (também dá para colar ou arrastar)')}
           >
             <RtIcon name="image" size={15} />
           </button>
@@ -2381,8 +2382,8 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               sfx.play('open');
               openChart();
             }}
-            title="Gráfico (selecione textos e imagens da nota antes para já transformar em gráfico)"
-            aria-label="Gráfico"
+            title={tx('Gráfico (selecione textos e imagens da nota antes para já transformar em gráfico)')}
+            aria-label={tx('Gráfico')}
           >
             <RtIcon name="columns" size={16} />
           </button>
@@ -2392,42 +2393,42 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             onClick={async () => {
               rememberRange();
               const mode = await choose({
-                title: 'Planilha de Rotinas',
-                message: 'Ela fica na nota e se atualiza sozinha com as suas rotinas.',
+                title: tx('Planilha de Rotinas'),
+                message: tx('Ela fica na nota e se atualiza sozinha com as suas rotinas.'),
                 options: [
-                  { value: 'week', label: 'Semana', hint: 'horários × dias da semana' },
-                  { value: 'month', label: 'Mês', hint: 'o calendário do mês' }
+                  { value: 'week', label: tx('Semana'), hint: tx('horários × dias da semana') },
+                  { value: 'month', label: tx('Mês'), hint: tx('o calendário do mês') }
                 ]
               });
               if (!mode) return;
               insertBlockHtml(rotinasFigureHtml(mode));
               sfx.play('drop');
             }}
-            title="Planilha de Rotinas (semana ou mês)"
+            title={tx('Planilha de Rotinas (semana ou mês)')}
           >
             <RtIcon name="table" size={15} />
           </button>
-          <button type="button" className="tool" onClick={() => exec('insertHorizontalRule')} title="Linha divisória">
+          <button type="button" className="tool" onClick={() => exec('insertHorizontalRule')} title={tx('Linha divisória')}>
             ―
           </button>
           <span className="toolbar-sep" />
-          <button type="button" className="tool" onClick={() => exec('justifyLeft')} title="Alinhar à esquerda">
+          <button type="button" className="tool" onClick={() => exec('justifyLeft')} title={tx('Alinhar à esquerda')}>
             ⫷
           </button>
-          <button type="button" className="tool" onClick={() => exec('justifyCenter')} title="Centralizar">
+          <button type="button" className="tool" onClick={() => exec('justifyCenter')} title={tx('Centralizar')}>
             ≡
           </button>
-          <button type="button" className="tool" onClick={() => exec('removeFormat')} title="Limpar formatação">
+          <button type="button" className="tool" onClick={() => exec('removeFormat')} title={tx('Limpar formatação')}>
             ⌫
           </button>
-          <button type="button" className="nr-bar-toggle" onClick={() => setToolbarHidden(true)} title="Esconder a barra de formatação" aria-label="Esconder a barra de formatação">
+          <button type="button" className="nr-bar-toggle" onClick={() => setToolbarHidden(true)} title={tx('Esconder a barra de formatação')} aria-label={tx('Esconder a barra de formatação')}>
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <path d="M3.5 10l4.5-4.5 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
         </div>
         {toolbarHidden && (
-          <button type="button" className={`nr-bar-show ${toolbarHintSeen() ? "" : "nr-bar-blink"}`} onClick={() => setToolbarHidden(false)} title="Mostrar a barra de formatação" aria-label="Mostrar a barra de formatação">
+          <button type="button" className={`nr-bar-show ${toolbarHintSeen() ? "" : "nr-bar-blink"}`} onClick={() => setToolbarHidden(false)} title={tx('Mostrar a barra de formatação')} aria-label={tx('Mostrar a barra de formatação')}>
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
               <path d="M3.5 6l4.5 4.5 4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -2538,7 +2539,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           <ColorPicker
             x={hlPick.x}
             y={hlPick.y}
-            title="Cor do marca-texto"
+            title={tx('Cor do marca-texto')}
             value={hlColor}
             colors={HIGHLIGHT_COLORS}
             alpha={hlAlpha}
@@ -2546,7 +2547,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
             extra={
               <label className="nr-alpha">
                 <span>
-                  Opacidade <b>{Math.round(hlAlpha * 100)}%</b>
+                  {tx('Opacidade')} <b>{Math.round(hlAlpha * 100)}%</b>
                 </span>
                 <input
                   type="range"
@@ -2565,7 +2566,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           <ColorPicker
             x={textPick.x}
             y={textPick.y}
-            title="Cor do lápis"
+            title={tx('Cor do lápis')}
             value={textColor}
             colors={TEXT_COLORS}
             onPick={(c) => pickTextColor(c)}
@@ -2573,7 +2574,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               clearTextColor();
               setTextPick(null);
             }}
-            resetLabel="Cor normal"
+            resetLabel={tx('Cor normal')}
             onClose={() => setTextPick(null)}
           />
         )}
@@ -2584,54 +2585,54 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               style={{ left: Math.max(8, Math.min(fig.x - 260, window.innerWidth - 528)), top: Math.max(8, fig.y - 46) }}
               onMouseDown={(e) => e.preventDefault()}
             >
-              <button type="button" className="nr-fig-grip" title="Arraste para mover a foto para outro lugar do texto" onPointerDown={startFigMove}>
+              <button type="button" className="nr-fig-grip" title={tx('Arraste para mover a foto para outro lugar do texto')} onPointerDown={startFigMove}>
                 ⠿
               </button>
               <span className="nr-fig-sep" />
-              <button type="button" title="Alinhar à esquerda" className={fig.el.dataset.align === 'left' ? 'on' : ''} onClick={() => figAction('align', 'left')}>
+              <button type="button" title={tx('Alinhar à esquerda')} className={fig.el.dataset.align === 'left' ? 'on' : ''} onClick={() => figAction('align', 'left')}>
                 ⫷
               </button>
-              <button type="button" title="Centralizar" className={fig.el.dataset.align === 'center' ? 'on' : ''} onClick={() => figAction('align', 'center')}>
+              <button type="button" title={tx('Centralizar')} className={fig.el.dataset.align === 'center' ? 'on' : ''} onClick={() => figAction('align', 'center')}>
                 ≡
               </button>
-              <button type="button" title="Alinhar à direita" className={fig.el.dataset.align === 'right' ? 'on' : ''} onClick={() => figAction('align', 'right')}>
+              <button type="button" title={tx('Alinhar à direita')} className={fig.el.dataset.align === 'right' ? 'on' : ''} onClick={() => figAction('align', 'right')}>
                 ⫸
               </button>
-              <button type="button" title="Texto ao lado (foto à esquerda)" className={fig.el.dataset.align === 'wrap-left' ? 'on' : ''} onClick={() => figAction('align', 'wrap-left')}>
+              <button type="button" title={tx('Texto ao lado (foto à esquerda)')} className={fig.el.dataset.align === 'wrap-left' ? 'on' : ''} onClick={() => figAction('align', 'wrap-left')}>
                 ▧≡
               </button>
-              <button type="button" title="Texto ao lado (foto à direita)" className={fig.el.dataset.align === 'wrap-right' ? 'on' : ''} onClick={() => figAction('align', 'wrap-right')}>
+              <button type="button" title={tx('Texto ao lado (foto à direita)')} className={fig.el.dataset.align === 'wrap-right' ? 'on' : ''} onClick={() => figAction('align', 'wrap-right')}>
                 ≡▨
               </button>
-              <button type="button" title="Fotos lado a lado: junta com a foto vizinha na mesma linha (ou arraste a foto para o lado de outra)" aria-label="Fotos lado a lado" className={fig.el.dataset.align === 'row' ? 'on' : ''} onClick={() => figAction('align', 'row')}>
+              <button type="button" title={tx('Fotos lado a lado: junta com a foto vizinha na mesma linha (ou arraste a foto para o lado de outra)')} aria-label={tx('Fotos lado a lado')} className={fig.el.dataset.align === 'row' ? 'on' : ''} onClick={() => figAction('align', 'row')}>
                 <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
                   <path d="M2.5 5H9v10H2.5zM11 5h6.5v10H11z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
                 </svg>
               </button>
               <span className="nr-fig-sep" />
-              <button type="button" title="Diminuir" onClick={() => figAction('grow', -10)}>
+              <button type="button" title={tx('Diminuir')} onClick={() => figAction('grow', -10)}>
                 −
               </button>
-              <span className="nr-fig-size" title="Arraste os cantos da foto para mudar o tamanho">
+              <span className="nr-fig-size" title={tx('Arraste os cantos da foto para mudar o tamanho')}>
                 {parseInt(fig.el.style.width, 10) || 70}%
               </span>
-              <button type="button" title="Aumentar" onClick={() => figAction('grow', 10)}>
+              <button type="button" title={tx('Aumentar')} onClick={() => figAction('grow', 10)}>
                 ＋
               </button>
               <span className="nr-fig-sep" />
-              <button type="button" title="Legenda" className={fig.el.querySelector('figcaption') ? 'on' : ''} onClick={() => figAction('caption')}>
+              <button type="button" title={tx('Legenda')} className={fig.el.querySelector('figcaption') ? 'on' : ''} onClick={() => figAction('caption')}>
                 💬
               </button>
-              <button type="button" title="Editar: cortar, girar, grifar, escrever, ajustar cores" className="nr-fig-edit" onClick={() => figAction('edit')}>
-                ✎ Editar
+              <button type="button" title={tx('Editar: cortar, girar, grifar, escrever, ajustar cores')} className="nr-fig-edit" onClick={() => figAction('edit')}>
+                {tx('✎ Editar')}
               </button>
               {fig.el.dataset.orig && (
-                <button type="button" title="Voltar à foto original (desfaz as edições)" onClick={() => figAction('original')}>
+                <button type="button" title={tx('Voltar à foto original (desfaz as edições)')} onClick={() => figAction('original')}>
                   ↺
                 </button>
               )}
               <span className="nr-fig-sep" />
-              <button type="button" title="Excluir a foto" className="danger" onClick={() => figAction('delete')}>
+              <button type="button" title={tx('Excluir a foto')} className="danger" onClick={() => figAction('delete')}>
                 🗑
               </button>
             </div>
@@ -2642,8 +2643,8 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               const ir = img ? img.getBoundingClientRect() : r;
               return (
                 <>
-                  <span className="nr-fig-handle" style={{ left: ir.right - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'right')} title="Arraste para mudar o tamanho" />
-                  <span className="nr-fig-handle" style={{ left: ir.left - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'left')} title="Arraste para mudar o tamanho" />
+                  <span className="nr-fig-handle" style={{ left: ir.right - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'right')} title={tx('Arraste para mudar o tamanho')} />
+                  <span className="nr-fig-handle" style={{ left: ir.left - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'left')} title={tx('Arraste para mudar o tamanho')} />
                   <span className="nr-fig-outline" style={{ left: ir.left, top: ir.top, width: ir.width, height: ir.height }} />
                 </>
               );
@@ -2668,7 +2669,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           <ColorPicker
             x={colorPick.x}
             y={colorPick.y}
-            title={colorPick.kind === 'tag' ? `Cor da tag #${colorPick.tag}` : 'Cor do neurônio'}
+            title={colorPick.kind === 'tag' ? tx('Cor da tag #{tag}', { tag: colorPick.tag }) : tx('Cor do neurônio')}
             value={colorPick.kind === 'tag' ? tagColor(colorPick.tag) : note.color}
             onPick={(c) => {
               sfx.play('tick');
@@ -2688,7 +2689,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                     setColorPick(null);
                   }
             }
-            resetLabel={colorPick.kind === 'tag' ? 'Cor automática' : 'Cor da tag'}
+            resetLabel={colorPick.kind === 'tag' ? tx('Cor automática') : tx('Cor da tag')}
             onClose={() => setColorPick(null)}
           />
         )}
@@ -2727,7 +2728,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           <EmojiPicker
             x={emojiPick.x}
             y={emojiPick.y}
-            title={page ? 'Emoji da página' : 'Emoji da nota'}
+            title={page ? tx('Emoji da página') : tx('Emoji da nota')}
             value={doc.emoji}
             onPick={(em) => {
               sfx.play('tick');
@@ -2744,7 +2745,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               update({ emoji: null, icon: null });
               setEmojiPick(null);
             }}
-            resetLabel="Sem emoji"
+            resetLabel={tx('Sem emoji')}
             onClose={() => setEmojiPick(null)}
           />
         )}
@@ -2765,10 +2766,10 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
               }}
             />
             <button type="button" className="btn small btn-primary" onClick={applyLink}>
-              Aplicar
+              {tx('Aplicar')}
             </button>
             <button type="button" className="btn small" onClick={() => setLinkBox(null)}>
-              Cancelar
+              {tx('Cancelar')}
             </button>
           </div>
         )}
@@ -2779,7 +2780,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
           contentEditable
           suppressContentEditableWarning
           spellCheck
-          data-placeholder={page ? 'Escreva a página… use +Pag para outra página dentro dela' : 'Escreva aqui… use [[ para ligar a outro neurônio, +Pag para criar uma página'}
+          data-placeholder={page ? tx('Escreva a página… use +Pag para outra página dentro dela') : tx('Escreva aqui… use [[ para ligar a outro neurônio, +Pag para criar uma página')}
           onInput={(e) => {
             const ne = e.nativeEvent;
             if (ne && ne.inputType === 'insertText' && ne.data && ne.data.endsWith(' ')) markdownShortcut();
@@ -2877,8 +2878,8 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                   }}
                 >
                   {suggest.kind === 'page'
-                    ? `＋ Criar nova página${suggest.query.trim() ? ` “${suggest.query.trim()}”` : ''}`
-                    : `＋ Criar “${suggest.query.trim() || 'Novo neurônio'}”`}
+                    ? tx('＋ Criar nova página{v1}', { v1: suggest.query.trim() ? ` “${suggest.query.trim()}”` : '' })
+                    : tx('＋ Criar “{v1}”', { v1: suggest.query.trim() || tx('Novo neurônio') })}
                 </button>
               );
               const items = matches.map((n, i) => {
@@ -2892,17 +2893,17 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                       e.preventDefault();
                       chooseSuggestion(n);
                     }}
-                    title={n.kind === 'page' && suggest.kind === 'link' ? 'Ligar com [[ ]] transforma esta página num neurônio' : undefined}
+                    title={n.kind === 'page' && suggest.kind === 'link' ? tx('Ligar com [[ ]] transforma esta página num neurônio') : undefined}
                   >
                     {n.kind === 'chart' ? <span className="nr-suggest-page"><RtIcon name="columns" size={13} /></span> : n.kind === 'page' ? <span className="nr-suggest-page">{n.emoji || '📄'}</span> : <i style={{ background: n.color || (n.tags?.[0] ? tagColor(n.tags[0]) : 'var(--foliage)') }} />}
                     {n.title}
-                    {n.kind === 'page' && suggest.kind === 'link' && <small> · vira neurônio</small>}
-                    {n.kind === 'chart' && <small> · gráfico de “{n.places[0]}”</small>}
+                    {n.kind === 'page' && suggest.kind === 'link' && <small> {tx('· vira neurônio')}</small>}
+                    {n.kind === 'chart' && <small> {tx('· gráfico de “')}{n.places[0]}”</small>}
                   </button>
                 );
               });
               if (!createFirst) return [...items, createBtn(matches.length)];
-              return [createBtn(0), ...(items.length ? [<div key="__sep" className="nr-suggest-sep">Páginas que já existem</div>] : []), ...items];
+              return [createBtn(0), ...(items.length ? [<div key="__sep" className="nr-suggest-sep">{tx('Páginas que já existem')}</div>] : []), ...items];
             })()}
           </div>
         )}
@@ -2911,22 +2912,22 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
       <div className="nr-footer nr-footer-compact">
         <div className="nr-foot-bar">
           {pageList.length > 0 && (
-            <button type="button" className={`nr-foot-tab ${footTab === 'pages' ? 'on' : ''}`} onClick={() => toggleFoot('pages')} title="Páginas desta nota">
-              📄 Páginas <b>{pageList.length}</b>
+            <button type="button" className={`nr-foot-tab ${footTab === 'pages' ? 'on' : ''}`} onClick={() => toggleFoot('pages')} title={tx('Páginas desta nota')}>
+              {tx('📄 Páginas')} <b>{pageList.length}</b>
             </button>
           )}
           {incoming.length > 0 && (
-            <button type="button" className={`nr-foot-tab ${footTab === 'in' ? 'on' : ''}`} onClick={() => toggleFoot('in')} title="Notas que citam esta">
-              ← Mencionado em <b>{incoming.length}</b>
+            <button type="button" className={`nr-foot-tab ${footTab === 'in' ? 'on' : ''}`} onClick={() => toggleFoot('in')} title={tx('Notas que citam esta')}>
+              {tx('← Mencionado em')} <b>{incoming.length}</b>
             </button>
           )}
           {outgoing.length > 0 && (
-            <button type="button" className={`nr-foot-tab ${footTab === 'out' ? 'on' : ''}`} onClick={() => toggleFoot('out')} title="Notas que esta cita">
-              → Liga para <b>{outgoing.length}</b>
+            <button type="button" className={`nr-foot-tab ${footTab === 'out' ? 'on' : ''}`} onClick={() => toggleFoot('out')} title={tx('Notas que esta cita')}>
+              {tx('→ Liga para')} <b>{outgoing.length}</b>
             </button>
           )}
           <span className="nr-meta small muted">
-            {words} {words === 1 ? 'palavra' : 'palavras'} · {text.length} caracteres · editado {timeAgo(doc.updatedAt)}
+            {words} {words === 1 ? tx('palavra') : tx('palavras')} · {text.length} {tx('caracteres · editado')} {tx(timeAgo(doc.updatedAt))}
           </span>
         </div>
         {footTab === 'pages' && pageList.length > 0 && (
@@ -2939,11 +2940,11 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
                     sfx.play('open');
                     setOpenPage(p.id);
                   }}
-                  title="Abrir a página"
+                  title={tx('Abrir a página')}
                 >
-                  {p.icon ? <NoteIcon note={p} /> : p.emoji || '📄'} {p.title || 'Página sem título'}
+                  {p.icon ? <NoteIcon note={p} /> : p.emoji || '📄'} {p.title || tx('Página sem título')}
                 </button>
-                <button type="button" className="nr-page-chip-x" onClick={() => removePage(p)} title="Excluir a página" aria-label="Excluir a página">
+                <button type="button" className="nr-page-chip-x" onClick={() => removePage(p)} title={tx('Excluir a página')} aria-label={tx('Excluir a página')}>
                   ×
                 </button>
               </span>

@@ -25,6 +25,7 @@ import { answer, bare, checkTyped, nextTask, planRound, startRound, withCard } f
 import '../palavras/palavras.css';
 import '../palavras/palavras-extra.css';
 import './drops.css';
+import { tx } from '../../../i18n/index.jsx';
 
 const KEY = 'orbe-jogo-drops-v1';
 const PAID_ROUNDS = 3; // rodadas por dia que dão tickets
@@ -38,7 +39,7 @@ const play = (n) => {
 };
 const readSave = () => ({ lang: 'en', minutes: 5, sound: true, voice: {}, en: {}, es: {}, days: {}, history: [], ...(readProfileValue(KEY, getActiveProfileId(), {}) || {}) });
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
-const inDays = (n) => (n <= 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`);
+const inDays = (n) => (n <= 0 ? tx('hoje') : n === 1 ? tx('amanhã') : tx('em {n} dias', { n }));
 
 // na rodada, até as instruções são no idioma (o português fica no title)
 const UI = {
@@ -47,8 +48,8 @@ const UI = {
 };
 const PT = { newWord: 'Palavra nova', newPhrase: 'Frase nova', learn: 'Entendi', known: 'Já conheço: prove escrevendo e ela só volta daqui a duas semanas', pic: 'Qual é?', word: 'Como se diz?', hear: 'O que você ouviu?', tf: 'Está certo?', build: 'Monte a palavra', type: 'Escreva a palavra', order: 'Monte a frase', blind: 'Monte o que você ouviu', match: 'Ligue os pares', check: 'Conferir', dunno: 'Não lembro', next: 'Continuar (Enter)' };
 const Label = ({ lang, k }) => (
-  <small className="dr-label" data-k={k} title={PT[k]}>
-    {UI[lang][k]}
+  <small className="dr-label" data-k={k} title={tx(PT[k])}>
+    {tx(UI[lang][k])}
   </small>
 );
 
@@ -134,7 +135,7 @@ export default function Drops({ onExit }) {
       days: { ...s.days, [k]: { ...(s.days[k] || {}), r: ((s.days[k] || {}).r || 0) + 1 } },
       history: [{ at: Date.now(), lang, ok: r.ok, no: r.no, fresh: r.fresh.length, pts: r.pts, sec: r.sec }, ...s.history].slice(0, 300)
     }));
-    if (tickets) reward({ tickets, reason: `Drops Idiomas (${LANGS[lang].name})`, key: `drops-${today}-${doneToday}` });
+    if (tickets) reward({ tickets, reason: `Drops Idiomas (${tx(LANGS[lang].name)})`, key: `drops-${today}-${doneToday}` });
     play(r.ok >= r.no ? 'coin' : 'tick');
     window.dispatchEvent(new Event('orbe-activity-changed'));
     setResult({ ...r, tickets, paidOver: doneToday >= PAID_ROUNDS });
@@ -223,42 +224,42 @@ function Home({ save, lang, today, persist, voiceLang, bank, start, onExit, open
     <>
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={onExit}>
-          <RtIcon name="left" size={14} /> Jogos
+          <RtIcon name="left" size={14} /> {tx('Jogos')}
         </button>
-        <div className="dr-langs" role="group" aria-label="Idioma">
+        <div className="dr-langs" role="group" aria-label={tx('Idioma')}>
           {Object.values(LANGS).map((l) => (
             <button key={l.id} type="button" className={lang === l.id ? 'on' : ''} aria-pressed={lang === l.id} onClick={() => (play('tick'), persist(() => ({ lang: l.id })))}>
-              <i>{l.short}</i> {l.name}
+              <i>{l.short}</i> {tx(l.name)}
             </button>
           ))}
         </div>
         <span className="pw-hud-stats">
-          <span title="Dias seguidos jogando">🔥 {streakDays(save.days, today)}</span>
-          <span title="Palavras e frases que você já viu neste idioma">{seen}/{bank.items.size}</span>
+          <span title={tx('Dias seguidos jogando')}>🔥 {streakDays(save.days, today)}</span>
+          <span title={tx('Palavras e frases que você já viu neste idioma')}>{seen}/{bank.items.size}</span>
         </span>
       </div>
 
       <div className="dr-home">
         <section className="dr-play" style={{ '--dc': 'var(--theme-accent, #38bdf8)' }}>
           <div className="dr-play-txt">
-            <b>{!theme ? 'Todas as pastas' : picks.length <= 2 ? picks.map((id) => bank.themes.find((t) => t.id === id).name).join(' + ') : `${picks.length} pastas escolhidas`}</b>
+            <b>{!theme ? tx('Todas as pastas') : picks.length <= 2 ? picks.map((id) => bank.themes.find((t) => t.id === id)).map((t) => tx(t.name)).join(' + ') : tx('{length} pastas escolhidas', { length: picks.length })}</b>
             <span>
               {nothing
-                ? 'Você já viu tudo daqui. Jogar agora treina o que está mais fraco.'
-                : [plan.reviews.length > 0 && `${plan.reviews.length} para revisar hoje`, plan.fresh.length > 0 && `${plan.fresh.length} ${plan.fresh.length === 1 ? 'nova' : 'novas'}`].filter(Boolean).join(' · ')}
+                ? tx('Você já viu tudo daqui. Jogar agora treina o que está mais fraco.')
+                : [plan.reviews.length > 0 && tx('{v1} para revisar hoje', { v1: plan.reviews.length }), plan.fresh.length > 0 && `${plan.fresh.length} ${tx(plan.fresh.length === 1 ? 'nova' : 'novas')}`].filter(Boolean).join(' · ')}
             </span>
-            {!plan.fresh.length && plan.due > 0 && <small>Sem palavras novas até a revisão baixar: assim nada se acumula.</small>}
+            {!plan.fresh.length && plan.due > 0 && <small>{tx('Sem palavras novas até a revisão baixar: assim nada se acumula.')}</small>}
           </div>
           <div className="dr-play-act">
-            <div className="pw-seg small" role="group" aria-label="Duração">
+            <div className="pw-seg small" role="group" aria-label={tx('Duração')}>
               {[2, 5, 10, 30, 0].map((m) => (
-                <button key={m} type="button" className={save.minutes === m ? 'on' : ''} onClick={() => persist(() => ({ minutes: m }))} title={m ? '' : 'Sem relógio: você termina quando quiser'}>
-                  {m ? `${m} min` : 'Ilimitado'}
+                <button key={m} type="button" className={save.minutes === m ? 'on' : ''} onClick={() => persist(() => ({ minutes: m }))} title={m ? '' : tx('Sem relógio: você termina quando quiser')}>
+                  {m ? tx('{m} min', { m }) : tx('Ilimitado')}
                 </button>
               ))}
             </div>
             <button type="button" className="dr-go" onClick={() => start({ theme })}>
-              <RtIcon name="play" size={16} /> Jogar
+              <RtIcon name="play" size={16} /> {tx('Jogar')}
             </button>
           </div>
         </section>
@@ -266,9 +267,9 @@ function Home({ save, lang, today, persist, voiceLang, bank, start, onExit, open
         <div className="dr-info">
           <section>
             <header>
-              <b>Sua memória</b>
+              <b>{tx('Sua memória')}</b>
               <button type="button" className="pw-chip" onClick={openWords} disabled={!seen}>
-                <RtIcon name="list" size={13} /> Palavras
+                <RtIcon name="list" size={13} /> {tx('Palavras')}
               </button>
             </header>
             <div className="dr-mem" aria-hidden="true">
@@ -279,24 +280,24 @@ function Home({ save, lang, today, persist, voiceLang, bank, start, onExit, open
             <div className="dr-mem-leg">
               {LEVELS.map(([k, n, c]) => (
                 <span key={k}>
-                  <i style={{ background: c }} /> {n} <b>{count[k]}</b>
+                  <i style={{ background: c }} /> {tx(n)} <b>{count[k]}</b>
                 </span>
               ))}
             </div>
-            <button type="button" className="pw-chip" disabled={!hard} onClick={() => start({ hardOnly: true })} title="As que você já esqueceu mais de uma vez">
-              <RtIcon name="alert" size={13} /> Treinar difíceis ({hard})
+            <button type="button" className="pw-chip" disabled={!hard} onClick={() => start({ hardOnly: true })} title={tx('As que você já esqueceu mais de uma vez')}>
+              <RtIcon name="alert" size={13} /> {tx('Treinar difíceis (')}{hard})
             </button>
           </section>
           <section>
             <header>
-              <b>Voltam nos próximos dias</b>
+              <b>{tx('Voltam nos próximos dias')}</b>
             </header>
             <div className="dr-days">
               {days.map((n, i) => (
-                <span key={i} title={`${n} palavra(s) ${inDays(i)}`}>
+                <span key={i} title={tx('{n} palavra(s) {i}', { n, i: tx(inDays(i)) })}>
                   <small>{n || ''}</small>
                   <i style={{ height: `${Math.max(3, (n / top) * 44)}px` }} className={n ? '' : 'zero'} />
-                  <em>{i === 0 ? 'hoje' : ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][(new Date().getDay() + i) % 7]}</em>
+                  <em>{i === 0 ? tx('hoje') : tx(['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][(new Date().getDay() + i) % 7])}</em>
                 </span>
               ))}
             </div>
@@ -305,9 +306,9 @@ function Home({ save, lang, today, persist, voiceLang, bank, start, onExit, open
 
         <div className="dr-voice">
           <button type="button" className={`pw-chip ${save.sound ? 'dr-on' : ''}`} aria-pressed={save.sound} onClick={() => persist((s) => ({ sound: !s.sound }))}>
-            <RtIcon name="headphones" size={13} /> Voz {save.sound ? 'ligada' : 'desligada'}
+            <RtIcon name="headphones" size={13} /> {tx('Voz')} {save.sound ? tx('ligada') : tx('desligada')}
           </button>
-          <div className="pw-seg small" role="group" aria-label="Sotaque">
+          <div className="pw-seg small" role="group" aria-label={tx('Sotaque')}>
             {LANGS[lang].voices.map(([code, name]) => (
               <button
                 key={code}
@@ -322,13 +323,13 @@ function Home({ save, lang, today, persist, voiceLang, bank, start, onExit, open
               </button>
             ))}
           </div>
-          <button type="button" className={`dr-gear ${editing ? 'on' : ''}`} aria-pressed={editing} onClick={() => (play('tick'), setEditing(!editing))} title={editing ? 'Voltar a escolher pastas' : 'Configurar as pastas'} aria-label="Configurar as pastas">
+          <button type="button" className={`dr-gear ${editing ? 'on' : ''}`} aria-pressed={editing} onClick={() => (play('tick'), setEditing(!editing))} title={editing ? tx('Voltar a escolher pastas') : tx('Configurar as pastas')} aria-label={tx('Configurar as pastas')}>
             <RtIcon name="gear" size={17} />
           </button>
-          {!voiceOk && <small>Este computador não tem voz em {LANGS[lang].name.toLowerCase()}, então o jogo fica sem áudio. Para ter: Configurações do Windows › Hora e idioma › Fala › Adicionar vozes.</small>}
+          {!voiceOk && <small>{tx('Este computador não tem voz em')} {tx(LANGS[lang].name).toLowerCase()}{tx(', então o jogo fica sem áudio. Para ter: Configurações do Windows › Hora e idioma › Fala › Adicionar vozes.')}</small>}
         </div>
 
-        <small className="dr-note">{editing ? 'Clique numa pasta para abrir as configurações dela: nome, palavras, desenhos e o que entra no jogo.' : 'Clique nas pastas que quer jogar, uma ou várias. Durante o jogo, a tradução aparece com o mouse em cima da palavra ou do desenho (no celular, toque).'}</small>
+        <small className="dr-note">{editing ? tx('Clique numa pasta para abrir as configurações dela: nome, palavras, desenhos e o que entra no jogo.') : tx('Clique nas pastas que quer jogar, uma ou várias. Durante o jogo, a tradução aparece com o mouse em cima da palavra ou do desenho (no celular, toque).')}</small>
 
         <div className={`dr-themes ${editing ? 'editing' : ''}`}>
           {!editing && (
@@ -336,8 +337,8 @@ function Home({ save, lang, today, persist, voiceLang, bank, start, onExit, open
               <span className="dr-theme-ico">
                 <RtIcon name="folder" size={26} />
               </span>
-              <b>Todas</b>
-              <small>jogar com todas as pastas</small>
+              <b>{tx('Todas')}</b>
+              <small>{tx('jogar com todas as pastas')}</small>
             </button>
           )}
           {allFolders(custom).map((f) => {
@@ -346,7 +347,7 @@ function Home({ save, lang, today, persist, voiceLang, bank, start, onExit, open
             const got = all.filter((x) => cards[x.id]);
             const due = got.filter((x) => isDue(cards[x.id], today)).length;
             return (
-              <button key={f.id} type="button" className={`dr-theme ${f.off ? 'off' : ''} ${!editing && picks.includes(f.id) ? 'on' : ''}`} style={{ '--dc': f.color }} aria-pressed={editing ? undefined : picks.includes(f.id)} disabled={!editing && !all.length} onClick={() => (editing ? openFolder(f.id) : toggle(f.id))} title={editing ? 'Abrir as configurações' : all.length ? '' : 'Sem palavras no jogo. Abra pela engrenagem.'}>
+              <button key={f.id} type="button" className={`dr-theme ${f.off ? 'off' : ''} ${!editing && picks.includes(f.id) ? 'on' : ''}`} style={{ '--dc': f.color }} aria-pressed={editing ? undefined : picks.includes(f.id)} disabled={!editing && !all.length} onClick={() => (editing ? openFolder(f.id) : toggle(f.id))} title={editing ? tx('Abrir as configurações') : all.length ? '' : tx('Sem palavras no jogo. Abra pela engrenagem.')}>
                 {editing ? (
                   <span className="dr-theme-gear">
                     <RtIcon name="gear" size={13} />
@@ -358,12 +359,12 @@ function Home({ save, lang, today, persist, voiceLang, bank, start, onExit, open
                     </span>
                   )
                 )}
-                {!editing && due > 0 && <em title="Para revisar hoje">{due}</em>}
+                {!editing && due > 0 && <em title={tx('Para revisar hoje')}>{due}</em>}
                 <span className="dr-theme-ico">
                   <Art v={f.icon} />
                 </span>
-                <b>{f.name}</b>
-                <small>{f.off ? 'fora do jogo' : `${got.length}/${all.length}`}</small>
+                <b>{tx(f.name)}</b>
+                <small>{f.off ? tx('fora do jogo') : `${got.length}/${all.length}`}</small>
                 <i className="dr-theme-bar">
                   <i style={{ width: `${(got.length / Math.max(1, all.length)) * 100}%` }} />
                 </i>
@@ -375,8 +376,8 @@ function Home({ save, lang, today, persist, voiceLang, bank, start, onExit, open
               <span className="dr-theme-ico">
                 <RtIcon name="plus" size={26} />
               </span>
-              <b>Nova pasta</b>
-              <small>com as suas palavras</small>
+              <b>{tx('Nova pasta')}</b>
+              <small>{tx('com as suas palavras')}</small>
             </button>
           )}
         </div>
@@ -545,9 +546,9 @@ function Round({ bank, save, lang, today, persist, say, voiceLang, opts, onFinis
   if (!task) {
     return (
       <div className="dr-empty">
-        <p>Nada para treinar aqui agora.</p>
+        <p>{tx('Nada para treinar aqui agora.')}</p>
         <button type="button" className="vg-btn primary" onClick={end}>
-          Voltar
+          {tx('Voltar')}
         </button>
       </div>
     );
@@ -558,16 +559,16 @@ function Round({ bank, save, lang, today, persist, say, voiceLang, opts, onFinis
   return (
     <div className="dr-round" style={{ '--dc': color }}>
       <div className="dr-top">
-        <button type="button" className="dr-round-btn" onClick={() => setPaused(true)} aria-label="Pausar" title="Pausar (Esc)">
+        <button type="button" className="dr-round-btn" onClick={() => setPaused(true)} aria-label={tx('Pausar')} title={tx('Pausar (Esc)')}>
           <RtIcon name="pause" size={16} />
         </button>
-        <div className="dr-time" role="timer" aria-label={total ? `Faltam ${clock(left)}` : `Jogando há ${clock(-left)}`}>
+        <div className="dr-time" role="timer" aria-label={total ? tx('Faltam {left}', { left: clock(left) }) : tx('Jogando há {v1}', { v1: clock(-left) })}>
           <i style={{ width: `${total ? Math.max(0, left / total) * 100 : 100}%` }} />
         </div>
-        <b className="dr-clock">{!total ? clock(-left) : left > 0 ? clock(left) : UI[lang].last}</b>
+        <b className="dr-clock">{!total ? clock(-left) : left > 0 ? clock(left) : tx(UI[lang].last)}</b>
         {!total && (
           <button type="button" className="pw-chip" onClick={end}>
-            Terminar
+            {tx('Terminar')}
           </button>
         )}
         <span className={`dr-pts ${score.combo >= 3 ? 'hot' : ''}`} key={score.pts}>
@@ -599,20 +600,20 @@ function Round({ bank, save, lang, today, persist, say, voiceLang, opts, onFinis
         <div className={`dr-fb ${fb.ok ? 'ok' : 'no'}`} role="status">
           <div>
             <b>
-              {fb.near ? UI[lang].near : fb.ok ? UI[lang].ok : UI[lang].bad}{' '}
+              {fb.near ? tx(UI[lang].near) : fb.ok ? tx(UI[lang].ok) : tx(UI[lang].bad)}{' '}
               <Peek pt={task.item.pt} onPeek={() => clearTimeout(autoT.current)}>
                 {task.item.text}
               </Peek>
             </b>
             {task.item.alts.length > 1 && (
               <span>
-                {UI[lang].also}: {task.item.alts.slice(1).join(', ')}
+                {tx(UI[lang].also)}: {task.item.alts.slice(1).join(', ')}
               </span>
             )}
             {!fb.ok && task.item.tip && <small>{task.item.tip}</small>}
           </div>
-          <button type="button" className="dr-go" onClick={() => goNext(fb.round)} title={PT.next}>
-            {UI[lang].next}
+          <button type="button" className="dr-go" onClick={() => goNext(fb.round)} title={tx(PT.next)}>
+            {tx(UI[lang].next)}
           </button>
         </div>
       )}
@@ -620,13 +621,13 @@ function Round({ bank, save, lang, today, persist, say, voiceLang, opts, onFinis
       {paused && (
         <div className="pw-modal" onPointerDown={(e) => e.target === e.currentTarget && setPaused(false)}>
           <div className="pw-modal-box dr-pause">
-            <b>Rodada pausada</b>
-            <p>O que você já respondeu está guardado.</p>
+            <b>{tx('Rodada pausada')}</b>
+            <p>{tx('O que você já respondeu está guardado.')}</p>
             <button type="button" className="vg-btn primary" onClick={() => setPaused(false)}>
-              Continuar
+              {tx('Continuar')}
             </button>
             <button type="button" className="vg-btn" onClick={end}>
-              Terminar agora
+              {tx('Terminar agora')}
             </button>
           </div>
         </div>
@@ -637,11 +638,11 @@ function Round({ bank, save, lang, today, persist, say, voiceLang, opts, onFinis
 
 const Speak = ({ say, text, lang, big = false }) => (
   <span className="dr-speak">
-    <button type="button" className={big ? 'big' : ''} onClick={() => say(text)} title="Ouvir (espaço)" aria-label="Ouvir">
+    <button type="button" className={big ? 'big' : ''} onClick={() => say(text)} title={tx('Ouvir (espaço)')} aria-label={tx('Ouvir')}>
       <RtIcon name="headphones" size={big ? 34 : 18} />
     </button>
-    <button type="button" className="slow" onClick={() => say(text, true)} title="Ouvir devagar">
-      {UI[lang].slow}
+    <button type="button" className="slow" onClick={() => say(text, true)} title={tx('Ouvir devagar')}>
+      {tx(UI[lang].slow)}
     </button>
   </span>
 );
@@ -675,12 +676,12 @@ function Intro({ task, done, keys, say, sound, lang }) {
       {item.tip && <small className="dr-tip">{item.tip}</small>}
       {sound && <Speak lang={lang} say={say} text={item.text} />}
       <div className="dr-row">
-        <button type="button" className="dr-go" onClick={() => done(true)} title={PT.learn}>
-          {UI[lang].learn}
+        <button type="button" className="dr-go" onClick={() => done(true)} title={tx(PT.learn)}>
+          {tx(UI[lang].learn)}
         </button>
         {item.kind === 'w' && (
-          <button type="button" className="vg-btn" onClick={() => done(true, { known: true })} title={PT.known}>
-            {UI[lang].known}
+          <button type="button" className="vg-btn" onClick={() => done(true, { known: true })} title={tx(PT.known)}>
+            {tx(UI[lang].known)}
           </button>
         )}
       </div>
@@ -749,10 +750,10 @@ function TrueFalse({ task, fb, done, keys, say, sound, lang, peek }) {
       </div>
       <div className="dr-opts two">
         <button type="button" disabled={Boolean(fb)} className={fb ? (right ? 'ok' : 'dim') : ''} onClick={() => pick(true)}>
-          <kbd>1</kbd> <RtIcon name="check" size={18} /> {UI[lang].yes}
+          <kbd>1</kbd> <RtIcon name="check" size={18} /> {tx(UI[lang].yes)}
         </button>
         <button type="button" disabled={Boolean(fb)} className={fb ? (!right ? 'ok' : 'dim') : ''} onClick={() => pick(false)}>
-          <kbd>2</kbd> <RtIcon name="x" size={18} /> {UI[lang].no}
+          <kbd>2</kbd> <RtIcon name="x" size={18} /> {tx(UI[lang].no)}
         </button>
       </div>
     </>
@@ -795,7 +796,7 @@ function Build({ task, fb, done, keys, say, sound, lang, peek }) {
         <Label lang={lang} k="build" />
         <Drawing item={item} peek={peek} mid />
       </div>
-      <button type="button" className={`dr-built ${fb ? (fb.ok ? 'ok' : 'no') : ''}`} onClick={p.back} title="Toque para tirar a última peça" aria-label={`Montado: ${built || 'nada ainda'}`}>
+      <button type="button" className={`dr-built ${fb ? (fb.ok ? 'ok' : 'no') : ''}`} onClick={p.back} title={tx('Toque para tirar a última peça')} aria-label={tx('Montado: {v1}', { v1: built || tx('nada ainda') })}>
         {item.pre && <em>{item.pre}</em>}
         {shape}
       </button>
@@ -832,14 +833,14 @@ function Type({ task, fb, done, keys, lang, peek }) {
         <Label lang={lang} k="type" />
         <Drawing item={item} peek={peek} mid />
       </div>
-      <input ref={box} className={`dr-input ${fb ? (fb.ok ? 'ok' : 'no') : ''}`} value={text} readOnly={Boolean(fb)} onChange={(e) => setText(e.target.value)} placeholder={clue} maxLength={60} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} lang={lang} aria-label="Sua resposta" />
+      <input ref={box} className={`dr-input ${fb ? (fb.ok ? 'ok' : 'no') : ''}`} value={text} readOnly={Boolean(fb)} onChange={(e) => setText(e.target.value)} placeholder={clue} maxLength={60} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} lang={lang} aria-label={tx('Sua resposta')} />
       {!fb && (
         <div className="dr-row">
-          <button type="button" className="dr-go" disabled={!text.trim()} onClick={send} title={PT.check}>
-            {UI[lang].check}
+          <button type="button" className="dr-go" disabled={!text.trim()} onClick={send} title={tx(PT.check)}>
+            {tx(UI[lang].check)}
           </button>
-          <button type="button" className="vg-btn" onClick={() => done(false)} title={PT.dunno}>
-            {UI[lang].dunno}
+          <button type="button" className="vg-btn" onClick={() => done(false)} title={tx(PT.dunno)}>
+            {tx(UI[lang].dunno)}
           </button>
         </div>
       )}
@@ -870,7 +871,7 @@ function Order({ task, fb, done, keys, say, sound, lang, peek }) {
       </div>
       <div className={`dr-line ${fb ? (fb.ok ? 'ok' : 'no') : ''}`}>
         {p.used.map((i) => (
-          <button key={i} type="button" onClick={() => p.drop(i)} title="Tirar">
+          <button key={i} type="button" onClick={() => p.drop(i)} title={tx('Tirar')}>
             {tiles[i]}
           </button>
         ))}
@@ -883,8 +884,8 @@ function Order({ task, fb, done, keys, say, sound, lang, peek }) {
         ))}
       </div>
       {!fb && (
-        <button type="button" className="dr-go" disabled={!p.used.length} onClick={send} title={PT.check}>
-          {UI[lang].check}
+        <button type="button" className="dr-go" disabled={!p.used.length} onClick={send} title={tx(PT.check)}>
+          {tx(UI[lang].check)}
         </button>
       )}
       {fb && sound && <Speak lang={lang} say={say} text={item.text} />}
@@ -968,9 +969,9 @@ function SendCards({ lang, items, label }) {
         toFlash(lang, items);
         setSent(true);
       }}
-      title={`Vão para o deck “Drops ${LANGS[lang].name}”. As que já estão lá não repetem.`}
+      title={tx('Vão para o deck “Drops {name}”. As que já estão lá não repetem.', { name: tx(LANGS[lang].name) })}
     >
-      <RtIcon name={sent ? 'check' : 'deck'} size={13} /> {sent ? 'Enviadas' : label}
+      <RtIcon name={sent ? 'check' : 'deck'} size={13} /> {sent ? tx('Enviadas') : label}
     </button>
   );
 }
@@ -981,12 +982,12 @@ function End({ bank, save, lang, today, say, r, again, onHome }) {
   const list = (ids, name) =>
     ids.length > 0 && (
       <section>
-        <b>{name}</b>
+        <b>{tx(name)}</b>
         <div className="dr-end-words">
           {ids.map((id) => {
             const x = bank.items.get(id);
             return (
-              <button key={id} type="button" onClick={() => say(x.text)} title="Ouvir">
+              <button key={id} type="button" onClick={() => say(x.text)} title={tx('Ouvir')}>
                 <span>
                   <Art v={x.emoji || x.icon} />
                 </span>
@@ -994,7 +995,7 @@ function End({ bank, save, lang, today, say, r, again, onHome }) {
                   <b>{x.text}</b>
                   <small>
                     <span className="dr-hide">{x.pt}</span>
-                    {cards[id] && `volta ${inDays(cards[id].due - today)}`}
+                    {cards[id] && tx('volta {v1}', { v1: tx(inDays(cards[id].due - today)) })}
                   </small>
                 </span>
               </button>
@@ -1006,35 +1007,35 @@ function End({ bank, save, lang, today, say, r, again, onHome }) {
   const fresh = r.fresh.filter((id) => !r.missed.includes(id));
   return (
     <div className="dr-end">
-      <h3>{pct >= 90 ? 'Excelente!' : pct >= 70 ? 'Muito bem!' : 'Boa! Errar aqui é o que fixa.'}</h3>
+      <h3>{pct >= 90 ? tx('Excelente!') : pct >= 70 ? tx('Muito bem!') : tx('Boa! Errar aqui é o que fixa.')}</h3>
       <div className="pw-hist-stats">
         <span>
-          <b>{r.pts}</b> pontos
+          <b>{r.pts}</b> {tx('pontos')}
         </span>
         <span>
-          <b>{pct}%</b> de acerto
+          <b>{pct}%</b> {tx('de acerto')}
         </span>
         <span>
-          <b>{r.fresh.length}</b> {r.fresh.length === 1 ? 'nova' : 'novas'}
+          <b>{r.fresh.length}</b> {r.fresh.length === 1 ? tx('nova') : tx('novas')}
         </span>
         <span>
-          <b>{r.best}</b> seguidas
+          <b>{r.best}</b> {tx('seguidas')}
         </span>
         <span>
-          <b>{r.tickets ? `+${r.tickets}` : 0}</b> tickets
+          <b>{r.tickets ? `+${r.tickets}` : 0}</b> {tx('tickets')}
         </span>
       </div>
-      {r.paidOver && <small className="dr-note">As {PAID_ROUNDS} rodadas com tickets de hoje já foram. A memória continua contando.</small>}
+      {r.paidOver && <small className="dr-note">{tx('As')} {PAID_ROUNDS} {tx('rodadas com tickets de hoje já foram. A memória continua contando.')}</small>}
       {list(r.missed, 'Para reforçar')}
       {list(fresh, 'Novas de hoje')}
       <div className="dr-row">
         <button type="button" className="dr-go" onClick={again}>
-          <RtIcon name="play" size={15} /> Mais uma
+          <RtIcon name="play" size={15} /> {tx('Mais uma')}
         </button>
         <button type="button" className="vg-btn" onClick={onHome}>
-          Início
+          {tx('Início')}
         </button>
-        {r.missed.length > 0 && <SendCards lang={lang} items={r.missed.map((id) => bank.items.get(id))} label="Mandar as erradas para os Flashcards" />}
+        {r.missed.length > 0 && <SendCards lang={lang} items={r.missed.map((id) => bank.items.get(id))} label={tx('Mandar as erradas para os Flashcards')} />}
       </div>
     </div>
   );
@@ -1056,28 +1057,28 @@ function Words({ bank, save, lang, today, say, onBack }) {
     <>
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={onBack}>
-          <RtIcon name="left" size={14} /> Voltar
+          <RtIcon name="left" size={14} /> {tx('Voltar')}
         </button>
-        <b className="pw-hud-title">Palavras em {LANGS[lang].name.toLowerCase()}</b>
-        <input className="dr-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar" aria-label="Procurar palavra" />
+        <b className="pw-hud-title">{tx('Palavras em')} {tx(LANGS[lang].name).toLowerCase()}</b>
+        <input className="dr-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('Procurar')} aria-label={tx('Procurar palavra')} />
       </div>
       <div className="dr-words">
         <div className="dr-words-top">
           <div className="pw-seg small">
             {[['todas', 'Todas'], ...LEVELS.map(([k, n]) => [k, n]), ['dificeis', 'Difíceis']].map(([k, n]) => (
               <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-                {n}
+                {tx(n)}
               </button>
             ))}
           </div>
-          <SendCards key={`${tab}|${q}`} lang={lang} items={rows} label={`Mandar ${rows.length} para os Flashcards`} />
+          <SendCards key={`${tab}|${q}`} lang={lang} items={rows} label={tx('Mandar {length} para os Flashcards', { length: rows.length })} />
         </div>
-        {!rows.length && <p className="pw-sub">Nada aqui.</p>}
+        {!rows.length && <p className="pw-sub">{tx('Nada aqui.')}</p>}
         {rows.map((x) => {
           const c = cards[x.id];
           const pct = Math.round(recall(c, today) * 100);
           return (
-            <button key={x.id} type="button" className="dr-word" onClick={() => say(x.text)} title="Ouvir">
+            <button key={x.id} type="button" className="dr-word" onClick={() => say(x.text)} title={tx('Ouvir')}>
               <span className="dr-word-ico" aria-hidden="true">
                 <Art v={x.emoji || x.icon} />
               </span>
@@ -1085,12 +1086,12 @@ function Words({ bank, save, lang, today, say, onBack }) {
                 <b>{x.text}</b>
                 <small className="dr-hide">{x.pt}</small>
               </span>
-              <span className="dr-word-mem" title="Chance de você lembrar hoje">
+              <span className="dr-word-mem" title={tx('Chance de você lembrar hoje')}>
                 <i>
                   <i style={{ width: `${pct}%`, background: LEVELS.find(([k]) => k === levelOf(c))[2] }} />
                 </i>
                 <small>
-                  {pct}% · volta {inDays(c.due - today)}
+                  {pct}{tx('% · volta')} {tx(inDays(c.due - today))}
                 </small>
               </span>
             </button>

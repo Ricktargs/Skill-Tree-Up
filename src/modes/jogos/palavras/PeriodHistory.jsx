@@ -5,6 +5,7 @@
 // log: [{ at, ... }] · metrics: [{ id, label, get(rows), suffix, better: 'up'|'down' }]
 // =========================================================
 import React, { useMemo, useState } from 'react';
+import { tx } from '../../../i18n/index.jsx';
 
 export const PERIODS = [
   { id: 'dia', name: 'Dias' },
@@ -19,7 +20,7 @@ const pad = (n) => String(n).padStart(2, '0');
 export function periodOf(ts, kind) {
   const d = new Date(ts);
   if (kind === 'ano') return { key: `${d.getFullYear()}`, label: `${d.getFullYear()}` };
-  if (kind === 'mes') return { key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: `${MONTHS[d.getMonth()]}/${d.getFullYear()}` };
+  if (kind === 'mes') return { key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`, label: `${tx(MONTHS[d.getMonth()])}/${d.getFullYear()}` };
   if (kind === 'semana') {
     // semana começando na segunda
     const s = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -60,13 +61,13 @@ export function PeriodHistory({ title, log, metrics, onClose, extra = null }) {
         <div className="pw-seg">
           {PERIODS.map((p) => (
             <button key={p.id} type="button" className={kind === p.id ? 'on' : ''} onClick={() => setKind(p.id)}>
-              {p.name}
+              {tx(p.name)}
             </button>
           ))}
         </div>
         {extra}
         {groups.length === 0 ? (
-          <p className="pw-sub">Jogue algumas vezes para ver a sua evolução aqui.</p>
+          <p className="pw-sub">{tx('Jogue algumas vezes para ver a sua evolução aqui.')}</p>
         ) : (
           <div className="pw-period-list">
             {groups.map((g, gi) => {
@@ -105,7 +106,7 @@ export function PeriodHistory({ title, log, metrics, onClose, extra = null }) {
             })}
           </div>
         )}
-        <p className="pw-foot">▲ melhorou · ▼ piorou (em relação ao período anterior)</p>
+        <p className="pw-foot">{tx('▲ melhorou · ▼ piorou (em relação ao período anterior)')}</p>
       </div>
     </div>
   );

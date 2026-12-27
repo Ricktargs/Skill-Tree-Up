@@ -30,12 +30,13 @@ import { generateId, colorForId } from "../lib/ids";
 import { stripHtml, recordLabel } from "../lib/html";
 import { getDraggedNoteId, isNoteDrag } from "../lib/dnd";
 import { sfx } from "../lib/sound";
+import { tx } from '../../../i18n/index.jsx';
 
 /** Janela de um galho: notas, pastas e subgalhos. */
 export default function BranchPanel({ branchId, initialPath, onNavigate, ...windowProps }) {
   const { data } = useArvore();
   const depth = getDepth(data.tree, branchId);
-  const title = branchId === ROOT_ID ? "Tronco" : depth > 1 ? "Subgalho" : "Galho";
+  const title = tx(branchId === ROOT_ID ? "Tronco" : depth > 1 ? "Subgalho" : "Galho");
   const icon = branchId === ROOT_ID ? "🪵" : depth > 1 ? "🍃" : "🌿";
 
   return (
@@ -177,11 +178,11 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
   const confirmDeleteFolder = async (folderId, targetLevel) => {
     const name = getItemName(tree, foldersMap, folderId);
     const node = findBranch(tree, folderId);
-    const extra = node?.children?.length ? " Os subgalhos dentro dele também serão removidos." : "";
+    const extra = node?.children?.length ? tx(' Os subgalhos dentro dele também serão removidos.') : "";
     const ok = await ask({
-      title: `Excluir a pasta "${name}"?`,
-      message: `As notas de dentro serão movidas para "${getItemName(tree, foldersMap, targetLevel)}".${extra}\n(Ctrl+Z desfaz)`,
-      yes: "Excluir",
+      title: tx('Excluir a pasta "{name}"?', { name: tx(name) }),
+      message: tx('As notas de dentro serão movidas para "{tree}".{extra}\n(Ctrl+Z desfaz)', { tree: tx(getItemName(tree, foldersMap, targetLevel)), extra }),
+      yes: tx("Excluir"),
       danger: true,
     });
     if (!ok) return false;
@@ -200,11 +201,11 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
     const scope = branchDeletionScope(data, branchId);
     const sub = scope.treeIds.length - 1;
     const msg =
-      `Serão apagados: ${scope.recordIds.length} nota(s)` +
-      (sub ? `, ${sub} subgalho(s)` : "") +
-      (scope.folderIds.length ? `, ${scope.folderIds.length} pasta(s)` : "") +
-      `.\n(Ctrl+Z desfaz)`;
-    if (!(await ask({ title: `Excluir o galho "${branch.name}"?`, message: msg, yes: "Excluir", danger: true }))) return;
+      tx('Serão apagados: {v1} nota(s)', { v1: scope.recordIds.length }) +
+      (sub ? tx(', {v1} subgalho(s)', { v1: sub }) : "") +
+      (scope.folderIds.length ? tx(', {v1} pasta(s)', { v1: scope.folderIds.length }) : "") +
+      tx('.\n(Ctrl+Z desfaz)');
+    if (!(await ask({ title: tx('Excluir o galho "{name}"?', { name: branch.name }), message: msg, yes: tx("Excluir"), danger: true }))) return;
     commit((d) => deleteBranch(d, branchId));
     sfx.play("delete");
     onClose();
@@ -214,7 +215,7 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
     const targetId = atRoot ? branchId : levelId;
     if (findBranch(tree, targetId)) {
       const result = subbranchToFolder(data, targetId);
-      if (result.error) return inform({ title: "Não foi possível", message: result.error });
+      if (result.error) return inform({ title: tx("Não foi possível"), message: tx(result.error) });
       commit(() => result.data);
       sfx.play("folder");
       if (atRoot) onNavigate(result.newOwner, [targetId]);
@@ -225,7 +226,7 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
   };
 
   const handleDeleteRecord = async (record) => {
-    if (!(await ask({ title: "Excluir a nota?", message: `"${recordLabel(record)}"\n(Ctrl+Z desfaz)`, yes: "Excluir", danger: true }))) return;
+    if (!(await ask({ title: tx("Excluir a nota?"), message: tx('"{record}"\n(Ctrl+Z desfaz)', { record: tx(recordLabel(record)) }), yes: tx("Excluir"), danger: true }))) return;
     sfx.play("delete");
     commit((d) => ({ ...d, records: d.records.filter((r) => r.id !== record.id) }));
   };
@@ -278,7 +279,7 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
           <>
             <div className="breadcrumb" title={breadcrumb}>{breadcrumb} ›</div>
             <h2>
-              {levelName} {levelIsBranch && <span className="heading-leaf">🍃</span>}
+              {tx(levelName)} {levelIsBranch && <span className="heading-leaf">🍃</span>}
             </h2>
           </>
         )}
@@ -295,41 +296,41 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
       )}
 
       <div className="panel-count">
-        {levelRecords.length} {levelRecords.length === 1 ? "nota" : "notas"}
+        {levelRecords.length} {levelRecords.length === 1 ? tx("nota") : tx("notas")}
         {items.length > 0 && ` · ${items.length} ${items.length === 1 ? "pasta" : "pastas"}`}
       </div>
 
       <div className="panel-toolbar">
         <div className="row wrap">
-          <button type="button" className="btn" onClick={startNewNote}>+ Criar nota</button>
+          <button type="button" className="btn" onClick={startNewNote}>{tx('+ Criar nota')}</button>
           {(!atRoot || isSubbranchPanel) && (
             <button
               type="button"
               className={`btn small ${levelIsBranch ? "btn-primary" : ""}`}
               onClick={handleToggleSubbranch}
-              title={levelIsBranch ? "Desfazer subgalho e deixar apenas como pasta" : "Transformar pasta em subgalho (aparece na árvore)"}
+              title={levelIsBranch ? tx("Desfazer subgalho e deixar apenas como pasta") : tx("Transformar pasta em subgalho (aparece na árvore)")}
             >
-              {levelIsBranch ? "É Subgalho 🍃" : "Virar Subgalho 🌿"}
+              {levelIsBranch ? tx("É Subgalho 🍃") : tx("Virar Subgalho 🌿")}
             </button>
           )}
         </div>
 
         <div className="menu-anchor" ref={menuRef}>
-          <button type="button" className="icon-button" onClick={() => setMenuOpen((v) => !v)} title="Opções">⚙️</button>
+          <button type="button" className="icon-button" onClick={() => setMenuOpen((v) => !v)} title={tx('Opções')}>⚙️</button>
           {menuOpen && (
             <div className="menu">
-              <button type="button" onClick={() => { resetForms(); setMode("branch"); }}>🌿 Criar subgalho</button>
+              <button type="button" onClick={() => { resetForms(); setMode("branch"); }}>{tx('🌿 Criar subgalho')}</button>
               <button type="button" onClick={() => { setEditFolders((v) => !v); setMenuOpen(false); }}>
-                {editFolders ? "✓ Concluir edição de pastas" : "✏️ Editar pastas"}
+                {editFolders ? tx("✓ Concluir edição de pastas") : tx("✏️ Editar pastas")}
               </button>
               {(branchId !== ROOT_ID || !atRoot) && (
                 <button type="button" onClick={() => { resetForms(); setNameInput(atRoot ? branch.name : levelName); setMode("rename"); }}>
-                  ✏️ Renomear {atRoot ? "galho" : "pasta"}
+                  {tx('✏️ Renomear')} {atRoot ? tx("galho") : tx("pasta")}
                 </button>
               )}
               {(branchId !== ROOT_ID || !atRoot) && (
                 <button type="button" className="danger" onClick={handleDeleteCurrent}>
-                  🗑️ Excluir {atRoot ? "galho" : "pasta"}
+                  {tx('🗑️ Excluir')} {atRoot ? tx("galho") : tx("pasta")}
                 </button>
               )}
             </div>
@@ -345,13 +346,13 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
                 type="button"
                 className="btn small"
                 onClick={() => { setPath((p) => p.slice(0, -1)); setPickerOpen(false); setColorOpen(false); }}
-                title="Voltar (ou arraste uma nota aqui para tirá-la desta pasta)"
+                title={tx('Voltar (ou arraste uma nota aqui para tirá-la desta pasta)')}
                 {...dropZone(parentLevelId)}
               >
-                ← Voltar
+                {tx('← Voltar')}
               </button>
               <div className="menu-anchor">
-                <button type="button" className="icon-button" onClick={() => setColorOpen((v) => !v)} title="Cor da pasta">
+                <button type="button" className="icon-button" onClick={() => setColorOpen((v) => !v)} title={tx('Cor da pasta')}>
                   🎨
                 </button>
                 {colorOpen && (
@@ -363,18 +364,18 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
                         className={`swatch ${currentColor === c ? "active" : ""}`}
                         style={{ background: c }}
                         onClick={() => { commit((d) => setItemColor(d, levelId, c, parentLevelId)); setColorOpen(false); }}
-                        aria-label={`Cor ${c}`}
+                        aria-label={tx('Cor {c}', { c })}
                       />
                     ))}
                   </div>
                 )}
               </div>
-              <button type="button" className="icon-button" onClick={() => setPickerOpen((v) => !v)} title="Trazer notas deste galho para esta pasta">
+              <button type="button" className="icon-button" onClick={() => setPickerOpen((v) => !v)} title={tx('Trazer notas deste galho para esta pasta')}>
                 ＋
               </button>
             </>
           ) : (
-            <button type="button" className="btn small" onClick={() => onNavigate(parentBranch.id, [])} title={`Voltar para ${parentBranch.name}`}>
+            <button type="button" className="btn small" onClick={() => onNavigate(parentBranch.id, [])} title={tx('Voltar para {name}', { name: parentBranch.name })}>
               ← {parentBranch.name}
             </button>
           )}
@@ -384,10 +385,10 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
       <div className="divider" />
 
       {mode === "rename" && (
-        <NameForm label="Novo nome" value={nameInput} onChange={setNameInput} onSubmit={handleRename} onCancel={resetForms} submitLabel="Salvar" />
+        <NameForm label={tx('Novo nome')} value={nameInput} onChange={setNameInput} onSubmit={handleRename} onCancel={resetForms} submitLabel={tx('Salvar')} />
       )}
       {mode === "branch" && (
-        <NameForm label="Nome do subgalho" placeholder="Ex.: Projetos" value={nameInput} onChange={setNameInput} onSubmit={handleCreateSubbranch} onCancel={resetForms} submitLabel="Criar" />
+        <NameForm label={tx('Nome do subgalho')} placeholder={tx('Ex.: Projetos')} value={nameInput} onChange={setNameInput} onSubmit={handleCreateSubbranch} onCancel={resetForms} submitLabel={tx('Criar')} />
       )}
       {mode === "note" && (
         <NoteForm
@@ -403,13 +404,13 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
         <div className="panel-list">
           {editFolders && (
             <div className="edit-banner">
-              <span>Modo de edição: clique no × para excluir uma pasta</span>
-              <button type="button" className="btn small btn-primary" onClick={() => setEditFolders(false)}>Concluir</button>
+              <span>{tx('Modo de edição: clique no × para excluir uma pasta')}</span>
+              <button type="button" className="btn small btn-primary" onClick={() => setEditFolders(false)}>{tx('Concluir')}</button>
             </div>
           )}
 
           <div className="folder-row">
-            <button type="button" className="btn small" onClick={() => setSearchOpen((v) => !v)} title="Pesquisar subgalhos e pastas deste galho">🔍</button>
+            <button type="button" className="btn small" onClick={() => setSearchOpen((v) => !v)} title={tx('Pesquisar subgalhos e pastas deste galho')}>🔍</button>
             {items.map((f) => (
               <div key={f.id} className="folder-chip-wrap">
                 <button
@@ -417,24 +418,24 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
                   className={`folder-chip ${f.isSubbranch ? "is-branch" : ""}`}
                   style={{ background: f.color }}
                   onClick={() => !editFolders && setPath((p) => [...p, f.id])}
-                  title={f.isSubbranch ? "Subgalho" : "Pasta"}
+                  title={f.isSubbranch ? tx("Subgalho") : tx("Pasta")}
                   {...dropZone(f.id)}
                 >
                   <span className="chip-icon">{f.isSubbranch ? "🍃" : "📁"}</span>
                   {f.name}
                 </button>
                 {editFolders && (
-                  <button type="button" className="chip-delete" title="Excluir" onClick={() => confirmDeleteFolder(f.id, levelId)}>×</button>
+                  <button type="button" className="chip-delete" title={tx('Excluir')} onClick={() => confirmDeleteFolder(f.id, levelId)}>×</button>
                 )}
               </div>
             ))}
             {mode === "folder" ? null : (
-              <button type="button" className="btn small dashed" onClick={() => { resetForms(); setMode("folder"); }}>+ Pasta</button>
+              <button type="button" className="btn small dashed" onClick={() => { resetForms(); setMode("folder"); }}>{tx('+ Pasta')}</button>
             )}
           </div>
 
           {mode === "folder" && (
-            <NameForm label="Nome da nova pasta" placeholder="Ex.: Projetos rápidos" value={nameInput} onChange={setNameInput} onSubmit={handleCreateFolder} onCancel={resetForms} submitLabel="Criar" />
+            <NameForm label={tx('Nome da nova pasta')} placeholder={tx('Ex.: Projetos rápidos')} value={nameInput} onChange={setNameInput} onSubmit={handleCreateFolder} onCancel={resetForms} submitLabel={tx('Criar')} />
           )}
 
           {searchOpen && (
@@ -449,7 +450,7 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
               records={records.filter(
                 (r) => !isRecordAtLevel(r, levelId) && getEffectiveBranchId(tree, foldersMap, r) === branchId
               )}
-              describe={(r) => (r.folderId ? getItemName(tree, foldersMap, r.folderId) : "Raiz do galho")}
+              describe={(r) => (r.folderId ? getItemName(tree, foldersMap, r.folderId) : tx('Raiz do galho'))}
               onMove={(ids) => { commit((d) => moveRecordsToLevel(d, ids, levelId)); setPickerOpen(false); }}
               onClose={() => setPickerOpen(false)}
             />
@@ -466,7 +467,7 @@ function BranchPanelBody({ branchId, initialPath, onNavigate, onClose }) {
                 onDropOnCard={onDropOnCard}
               />
             ))}
-            <button type="button" className="add-tile" onClick={startNewNote} title="Criar nova nota">+</button>
+            <button type="button" className="add-tile" onClick={startNewNote} title={tx('Criar nova nota')}>+</button>
           </div>
         </div>
       ) : null}
@@ -495,7 +496,7 @@ function NameForm({ label, value, onChange, onSubmit, onCancel, submitLabel, pla
         />
       </label>
       <div className="form-buttons">
-        <button type="button" className="cancel-button" onClick={onCancel}>Cancelar</button>
+        <button type="button" className="cancel-button" onClick={onCancel}>{tx('Cancelar')}</button>
         <button type="submit" className="save-button" disabled={!value.trim()}>{submitLabel}</button>
       </div>
     </form>
@@ -508,10 +509,10 @@ function FolderSearch({ items, onPick }) {
   const filtered = items.filter((i) => i.name.toLowerCase().includes(q));
   return (
     <div className="inline-box">
-      <input type="text" placeholder="Pesquisar pasta ou subgalho..." value={query} autoFocus onChange={(e) => setQuery(e.target.value)} />
+      <input type="text" placeholder={tx('Pesquisar pasta ou subgalho...')} value={query} autoFocus onChange={(e) => setQuery(e.target.value)} />
       <div className="inline-list">
         {filtered.length === 0 ? (
-          <span className="muted small">Nada encontrado.</span>
+          <span className="muted small">{tx('Nada encontrado.')}</span>
         ) : (
           filtered.map((item) => (
             <button type="button" key={item.id} className="list-item" onClick={() => onPick(item)}>
@@ -535,13 +536,13 @@ function NotePicker({ records, describe, onMove, onClose }) {
   return (
     <div className="inline-box">
       <div className="row space-between">
-        <strong className="small">Trazer notas para esta pasta</strong>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Fechar">×</button>
+        <strong className="small">{tx('Trazer notas para esta pasta')}</strong>
+        <button type="button" className="icon-button" onClick={onClose} aria-label={tx('Fechar')}>×</button>
       </div>
-      <input type="text" placeholder="Pesquisar por título ou conteúdo..." value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input type="text" placeholder={tx('Pesquisar por título ou conteúdo...')} value={query} onChange={(e) => setQuery(e.target.value)} />
       <div className="inline-list">
         {list.length === 0 ? (
-          <span className="muted small">{q ? "Nenhuma nota encontrada." : "Nenhuma nota disponível neste galho."}</span>
+          <span className="muted small">{q ? tx("Nenhuma nota encontrada.") : tx("Nenhuma nota disponível neste galho.")}</span>
         ) : (
           list.map((r) => {
             const checked = selected.includes(r.id);
@@ -553,7 +554,7 @@ function NotePicker({ records, describe, onMove, onClose }) {
                   onChange={(e) => setSelected((s) => (e.target.checked ? [...s, r.id] : s.filter((id) => id !== r.id)))}
                 />
                 <span className="ellipsis">
-                  <strong>{recordLabel(r, 28)}</strong> <span className="muted small">({describe(r)})</span>
+                  <strong>{tx(recordLabel(r, 28))}</strong> <span className="muted small">({describe(r)})</span>
                 </span>
               </label>
             );
@@ -562,7 +563,7 @@ function NotePicker({ records, describe, onMove, onClose }) {
       </div>
       {list.length > 0 && (
         <button type="button" className="save-button" disabled={!selected.length} onClick={() => onMove(selected)}>
-          Mover {selected.length} nota(s)
+          {tx('Mover')} {selected.length} {tx('nota(s)')}
         </button>
       )}
     </div>

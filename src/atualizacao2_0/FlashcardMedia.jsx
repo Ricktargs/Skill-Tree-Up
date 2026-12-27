@@ -212,7 +212,7 @@ export function FaceEditor({ label, placeholder, text, onText, media, onMedia, c
                 <select value={media.lang || defaultVoiceLang()} onChange={(e) => set({ lang: e.target.value })} title={tx('Idioma da voz')}>
                   {VOICE_LANGS.map((l) => (
                     <option key={l.code} value={l.code}>
-                      {l.label}
+                      {tx(l.label)}
                     </option>
                   ))}
                 </select>
@@ -409,7 +409,7 @@ export function VoicePicker({ voice, lang, onChange }) {
         <select value={lang || defaultVoiceLang()} onChange={(e) => onChange({ voice, lang: e.target.value })} title={tx('Idioma da voz')}>
           {VOICE_LANGS.map((l) => (
             <option key={l.code} value={l.code}>
-              {l.label}
+              {tx(l.label)}
             </option>
           ))}
         </select>
@@ -510,7 +510,7 @@ export function SelectionMedia({ cards, onUpdate, click, flash }) {
             ['back', tx('Resposta')]
           ].map(([k, label]) => (
             <button key={k} type="button" className={side === k ? 'on' : ''} onClick={() => setSide(k)}>
-              {label}
+              {tx(label)}
             </button>
           ))}
         </span>

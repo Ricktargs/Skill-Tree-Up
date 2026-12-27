@@ -8,6 +8,7 @@ import { dateLabel } from './chartDates.js';
 import DatePick from './ChartDates.jsx';
 import RtIcon from '../../rotinas/RtIcon.jsx';
 import './charts.css';
+import { tx } from '../../i18n/index.jsx';
 
 /**
  * sheet: 'week' | 'month' quando é a Planilha de Rotinas (senão, model é o gráfico)
@@ -68,17 +69,17 @@ export default function ChartBar({ model, sheet = null, style, top = 0, busy = f
       ))}
       {!sheet && (
         <>
-          <button type="button" className={dates || model.date ? 'on' : ''} aria-haspopup="dialog" aria-expanded={dates} onClick={() => setDates((v) => !v)} title="Ver os dados de uma semana, mês ou ano">
-            <RtIcon name="calendar" size={13} /> {model.date ? dateLabel(model.date) : 'Datas'}
+          <button type="button" className={dates || model.date ? 'on' : ''} aria-haspopup="dialog" aria-expanded={dates} onClick={() => setDates((v) => !v)} title={tx('Ver os dados de uma semana, mês ou ano')}>
+            <RtIcon name="calendar" size={13} /> {model.date ? tx(dateLabel(model.date)) : tx('Datas')}
           </button>
           {dates && (
             // abre para baixo; sem espaço embaixo, para cima
-            <div className={`nr-chart-dates ${top > window.innerHeight - 330 ? 'is-up' : ''}`} role="dialog" aria-label="Datas do gráfico">
+            <div className={`nr-chart-dates ${top > window.innerHeight - 330 ? 'is-up' : ''}`} role="dialog" aria-label={tx('Datas do gráfico')}>
               <DatePick m={model} onPick={onDate} />
             </div>
           )}
           <button type="button" onClick={onEdit}>
-            <RtIcon name="activity" size={13} /> Editar
+            <RtIcon name="activity" size={13} /> {tx('Editar')}
           </button>
         </>
       )}

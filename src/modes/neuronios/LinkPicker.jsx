@@ -7,6 +7,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { createPortal } from 'react-dom';
 import { isNeuron } from './store.js';
 import NoteIcon from './NoteIcon.jsx';
+import { tx } from '../../i18n/index.jsx';
 
 const norm = (s) =>
   String(s || '')
@@ -105,18 +106,18 @@ export default function LinkPicker({ notes, pages = [], selfId, linkedIds, folde
         type="button"
         className={`nr-links-btn ${open ? 'on' : ''} ${linkedIds.size ? 'has' : ''}`}
         onClick={() => setOpen((v) => !v)}
-        title="Ligar este texto a outras notas e neurônios (o mesmo que [[ ]])"
+        title={tx('Ligar este texto a outras notas e neurônios (o mesmo que [[ ]])')}
       >
-        🔗 Ligações{linkedIds.size ? <b>{linkedIds.size}</b> : null}
+        {tx('🔗 Ligações')}{linkedIds.size ? <b>{linkedIds.size}</b> : null}
       </button>
       {open &&
         createPortal(
-        <div ref={popRef} className="nr-links-pop" role="dialog" aria-label="Ligações" style={pos ? { position: 'fixed', ...pos } : { visibility: 'hidden' }}>
+        <div ref={popRef} className="nr-links-pop" role="dialog" aria-label={tx('Ligações')} style={pos ? { position: 'fixed', ...pos } : { visibility: 'hidden' }}>
           <div className="nr-links-head">
             <input
               ref={inputRef}
               className="nr-links-search"
-              placeholder="Buscar ou criar neurônio…"
+              placeholder={tx('Buscar ou criar neurônio…')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
@@ -128,37 +129,37 @@ export default function LinkPicker({ notes, pages = [], selfId, linkedIds, folde
                 }
               }}
             />
-            <label className="nr-links-only" title="Mostrar só o que já está ligado">
+            <label className="nr-links-only" title={tx('Mostrar só o que já está ligado')}>
               <input type="checkbox" checked={onlyLinked} onChange={() => setOnlyLinked((v) => !v)} />
-              Ligados
+              {tx('Ligados')}
             </label>
           </div>
 
           {q.trim() && !exact && (
             <button type="button" className="nr-links-create" onClick={create}>
               <span className="nr-links-plus">＋</span>
-              Criar neurônio “<b>{q.trim()}</b>” e ligar
+              {tx('Criar neurônio “')}<b>{q.trim()}</b>{tx('” e ligar')}
               <kbd>Enter</kbd>
             </button>
           )}
 
           <div className="nr-links-list">
-            {pageList.length > 0 && <div className="nr-links-sub">Páginas deste texto (+Pag)</div>}
+            {pageList.length > 0 && <div className="nr-links-sub">{tx('Páginas deste texto (+Pag)')}</div>}
             {pageList.map((pg) => (
-              <button key={pg.id} type="button" className="nr-links-item is-page" onClick={() => onToggle(pg)} title="Ligar transforma esta página num neurônio">
+              <button key={pg.id} type="button" className="nr-links-item is-page" onClick={() => onToggle(pg)} title={tx('Ligar transforma esta página num neurônio')}>
                 <span className="nr-links-check" aria-hidden="true" />
                 <span className="nr-links-emoji">📄</span>
                 <span className="nr-links-title">{pg.title}</span>
-                <span className="nr-links-kind page">página</span>
+                <span className="nr-links-kind page">{tx('página')}</span>
               </button>
             ))}
-            {pageList.length > 0 && list.length > 0 && <div className="nr-links-sub">Notas e neurônios</div>}
-            {list.length === 0 && !pageList.length && <p className="nr-links-empty">{onlyLinked ? 'Nada ligado ainda.' : 'Nada encontrado.'}</p>}
+            {pageList.length > 0 && list.length > 0 && <div className="nr-links-sub">{tx('Notas e neurônios')}</div>}
+            {list.length === 0 && !pageList.length && <p className="nr-links-empty">{onlyLinked ? tx('Nada ligado ainda.') : tx('Nada encontrado.')}</p>}
             {list.map((n) => {
               const on = linkedIds.has(n.id);
               const neuron = isNeuron(n);
               return (
-                <button key={n.id} type="button" className={`nr-links-item ${on ? 'on' : ''}`} onClick={() => onToggle(n)} title={on ? 'Desligar' : 'Ligar'}>
+                <button key={n.id} type="button" className={`nr-links-item ${on ? 'on' : ''}`} onClick={() => onToggle(n)} title={on ? tx('Desligar') : tx('Ligar')}>
                   <span className="nr-links-check" aria-hidden="true">
                     {on ? '✓' : ''}
                   </span>
@@ -166,15 +167,15 @@ export default function LinkPicker({ notes, pages = [], selfId, linkedIds, folde
                     <NoteIcon note={n} fallback={neuron ? '🧠' : '📝'} />
                   </span>
                   <span className="nr-links-title">
-                    {n.title || 'Sem título'}
+                    {n.title || tx('Sem título')}
                     {n.folderId && folderName.get(n.folderId) && <small>📁 {folderName.get(n.folderId)}</small>}
                   </span>
-                  <span className={`nr-links-kind ${neuron ? 'neuron' : 'note'}`}>{neuron ? 'neurônio' : 'nota'}</span>
+                  <span className={`nr-links-kind ${neuron ? 'neuron' : 'note'}`}>{neuron ? tx('neurônio') : tx('nota')}</span>
                 </button>
               );
             })}
           </div>
-          <p className="nr-links-tip">A ligação fica guardada (não aparece escrita no texto) e vira fio no mapa.</p>
+          <p className="nr-links-tip">{tx('A ligação fica guardada (não aparece escrita no texto) e vira fio no mapa.')}</p>
         </div>,
           document.body
         )}

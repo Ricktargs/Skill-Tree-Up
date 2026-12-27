@@ -16,6 +16,7 @@ import { sfx } from '../../arvore/lib/sound.js';
 import { setVideogameKeyHandler } from '../../../shared/videogamePanel.js';
 import { ORBE_PHRASES, plain } from './wordlists.js';
 import { PeriodHistory } from './PeriodHistory.jsx';
+import { tx } from '../../../i18n/index.jsx';
 
 const play = (n) => {
   try {
@@ -246,7 +247,7 @@ export default function Digitacao({ onExit }) {
     const acc = Math.max(0, Math.min(100, Math.round(((totalKeys - errors) / totalKeys) * 100)));
     let tickets = 0;
     if (acc >= 90 && wrongLeft === 0) tickets = Math.max(1, Math.round(phrase.length / 45)) + (errors === 0 ? 1 : 0);
-    if (tickets) reward({ tickets, reason: '⌨️ Digitação' });
+    if (tickets) reward({ tickets, reason: tx('⌨️ Digitação') });
     play(tickets ? 'coin' : wrongLeft ? 'fail' : 'tick');
     const record = acc >= 90 && wrongLeft === 0 && wpm > (save.best || 0);
     update((s) => ({
@@ -277,42 +278,42 @@ export default function Digitacao({ onExit }) {
     <div className="pw-game dg">
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={onExit}>
-          ← Jogos
+          {tx('← Jogos')}
         </button>
-        <b className="pw-hud-title">⌨️ Digitação</b>
+        <b className="pw-hud-title">{tx('⌨️ Digitação')}</b>
         <span className="pw-hud-stats">
-          <span title="Tempo desta frase">⏱ {fmtTime(elapsed)}</span>
-          <span title="Frases nesta sessão">📝 {session.rounds}</span>
-          <span title="Tickets nesta sessão">🎟️ +{session.tickets}</span>
-          <span title="Recorde de palavras por minuto">🏆 {save.best || 0} ppm</span>
+          <span title={tx('Tempo desta frase')}>⏱ {fmtTime(elapsed)}</span>
+          <span title={tx('Frases nesta sessão')}>📝 {session.rounds}</span>
+          <span title={tx('Tickets nesta sessão')}>🎟️ +{session.tickets}</span>
+          <span title={tx('Recorde de palavras por minuto')}>🏆 {save.best || 0} {tx('ppm')}</span>
         </span>
         <div className="pw-hud-btns">
           <button type="button" className="pw-chip" onClick={() => (play('tick'), setShowHist(true))}>
-            📈 Histórico
+            {tx('📈 Histórico')}
           </button>
         </div>
       </div>
 
       <div className="dg-options">
-        <span className="dg-lbl">Frases de:</span>
+        <span className="dg-lbl">{tx('Frases de:')}</span>
         {SOURCES.map((s) => (
           <button key={s.id} type="button" className={`dg-src ${save.source === s.id ? 'on' : ''}`} onClick={() => (play('tick'), update({ source: s.id }))}>
-            {s.icon} {s.name}
+            {s.icon} {tx(s.name)}
           </button>
         ))}
       </div>
       <div className="dg-options">
-        <span className="dg-lbl">Tamanho:</span>
+        <span className="dg-lbl">{tx('Tamanho:')}</span>
         {LENGTHS.map((s) => (
           <button key={s.id} type="button" className={`dg-src ${save.length === s.id ? 'on' : ''}`} onClick={() => (play('tick'), update({ length: s.id }))}>
-            {s.icon} {s.name}
+            {s.icon} {tx(s.name)}
           </button>
         ))}
-        <label className="dg-easy" title="Não diferencia acento nem maiúscula">
-          <input type="checkbox" checked={save.easy} onChange={(e) => update({ easy: e.target.checked })} /> Sem acento/maiúscula
+        <label className="dg-easy" title={tx('Não diferencia acento nem maiúscula')}>
+          <input type="checkbox" checked={save.easy} onChange={(e) => update({ easy: e.target.checked })} /> {tx('Sem acento/maiúscula')}
         </label>
       </div>
-      {usingFallback && <p className="dg-note">Ainda não há {save.length === 'textos' ? 'textos' : 'frases'} em “{SOURCES.find((s) => s.id === save.source).name}”: usando as do ORBE-G.</p>}
+      {usingFallback && <p className="dg-note">{tx('Ainda não há')} {save.length === 'textos' ? tx('textos') : tx('frases')} {tx('em “')}{tx(SOURCES.find((s) => s.id === save.source).name)}{tx('”: usando as do ORBE-G.')}</p>}
 
       <div className="dg-board" onClick={() => inputRef.current && inputRef.current.focus()}>
         <div className="dg-bar">
@@ -335,14 +336,14 @@ export default function Digitacao({ onExit }) {
           autoCorrect="off"
           autoCapitalize="off"
           autoComplete="off"
-          aria-label="Digite aqui"
+          aria-label={tx('Digite aqui')}
           rows={2}
         />
         <div className="dg-live">
-          <span className={errors ? 'bad' : ''}>❌ {errors} erro{errors === 1 ? '' : 's'}</span>
+          <span className={errors ? 'bad' : ''}>❌ {errors} {tx('erro')}{errors === 1 ? '' : 's'}</span>
           {!result && typed.length > 0 && (
             <button type="button" className="pw-chip" onClick={(e) => (e.stopPropagation(), repeat())}>
-              ↺ Recomeçar
+              {tx('↺ Recomeçar')}
             </button>
           )}
         </div>
@@ -352,42 +353,42 @@ export default function Digitacao({ onExit }) {
         <div className="dg-result">
           <div>
             <b>{result.wpm}</b>
-            <small>palavras/min</small>
+            <small>{tx('palavras/min')}</small>
           </div>
           <div>
             <b>{result.acc}%</b>
-            <small>precisão</small>
+            <small>{tx('precisão')}</small>
           </div>
           <div>
             <b>{fmtTime(result.ms)}</b>
-            <small>tempo</small>
+            <small>{tx('tempo')}</small>
           </div>
           <div>
             <b>🎟️ +{result.tickets}</b>
-            <small>{result.tickets ? (result.record ? '🏆 novo recorde!' : 'tickets') : result.wrongLeft ? `${result.wrongLeft} letra(s) erradas no fim` : 'acerte 90% para ganhar'}</small>
+            <small>{result.tickets ? (result.record ? tx('🏆 novo recorde!') : tx('tickets')) : result.wrongLeft ? tx('{wrongLeft} letra(s) erradas no fim', { wrongLeft: result.wrongLeft }) : tx('acerte 90% para ganhar')}</small>
           </div>
           <div className="dg-result-btns">
             <button type="button" className="vg-btn" onClick={repeat}>
-              ↺ Repetir esta
+              {tx('↺ Repetir esta')}
             </button>
             <button type="button" className="vg-btn primary" onClick={next}>
-              Próxima (Enter)
+              {tx('Próxima (Enter)')}
             </button>
           </div>
         </div>
       )}
-      <p className="pw-foot">Grátis: jogue quanto quiser. Chegou ao fim, passa — mesmo com erros. Tickets: 90% de precisão e sem letras erradas no fim (+1 sem nenhum erro).</p>
+      <p className="pw-foot">{tx('Grátis: jogue quanto quiser. Chegou ao fim, passa — mesmo com erros. Tickets: 90% de precisão e sem letras erradas no fim (+1 sem nenhum erro).')}</p>
 
       {showHist && (
         <PeriodHistory
-          title="📈 Sua evolução na Digitação"
+          title={tx('📈 Sua evolução na Digitação')}
           onClose={() => setShowHist(false)}
           log={save.log || []}
           metrics={[
-            { id: 'wpm', label: 'palavras/min (média)', get: (rows) => Math.round(rows.reduce((n, r) => n + r.wpm, 0) / rows.length), better: 'up' },
-            { id: 'acc', label: 'precisão média', get: (rows) => Math.round(rows.reduce((n, r) => n + r.acc, 0) / rows.length), suffix: '%', better: 'up' },
-            { id: 'err', label: 'erros a cada 100 letras', get: (rows) => Math.round((rows.reduce((n, r) => n + r.errors, 0) / Math.max(1, rows.reduce((n, r) => n + r.chars, 0))) * 1000) / 10, better: 'down' },
-            { id: 'n', label: 'frases', get: (rows) => rows.length }
+            { id: 'wpm', label: tx('palavras/min (média)'), get: (rows) => Math.round(rows.reduce((n, r) => n + r.wpm, 0) / rows.length), better: 'up' },
+            { id: 'acc', label: tx('precisão média'), get: (rows) => Math.round(rows.reduce((n, r) => n + r.acc, 0) / rows.length), suffix: '%', better: 'up' },
+            { id: 'err', label: tx('erros a cada 100 letras'), get: (rows) => Math.round((rows.reduce((n, r) => n + r.errors, 0) / Math.max(1, rows.reduce((n, r) => n + r.chars, 0))) * 1000) / 10, better: 'down' },
+            { id: 'n', label: tx('frases'), get: (rows) => rows.length }
           ]}
         />
       )}

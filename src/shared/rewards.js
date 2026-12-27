@@ -10,6 +10,7 @@
 // Tudo fica guardado junto do Santuário (entra no backup).
 // =========================================================
 import { loadGarden, saveGarden } from '../modes/arvore/lib/garden.js';
+import { tx } from '../i18n/index.jsx';
 import { logActivity } from './activity.js';
 
 const changed = () => window.dispatchEvent(new Event('orbe-garden-changed'));
@@ -44,13 +45,13 @@ export const rewardPomodoro = (focusSeconds, name) => {
   const min = Math.floor((focusSeconds || 0) / 60);
   if (min < 5) return;
   logActivity({ focus: min, pomos: 1 });
-  reward({ tickets: Math.min(12, Math.floor(min / 5)), reason: `Pomodoro de ${min} min` });
+  reward({ tickets: Math.min(12, Math.floor(min / 5)), reason: tx('Pomodoro de {v1} min', { v1: min }) });
 };
-export const rewardTask = (title) => reward({ tickets: 2, reason: `Tarefa: ${title || 'concluída'}` });
-export const rewardList = (title) => logActivity({ lists: 1 }) || reward({ tickets: 5, reason: `Lista completa: ${title || ''}` });
+export const rewardTask = (title) => reward({ tickets: 2, reason: tx('Tarefa: {v1}', { v1: title || tx('concluída') }) });
+export const rewardList = (title) => logActivity({ lists: 1 }) || reward({ tickets: 5, reason: tx('Lista completa: {v1}', { v1: title || '' }) });
 export const rewardLevel = (skillId, moduleId, level, title) =>
-  reward({ tickets: 3, reason: `${title || 'Habilidade'} · nível ${level}`, key: `lvl:${skillId}:${moduleId || 'default'}:${level}` });
-export const rewardFlashcards = (deck) => reward({ tickets: 2, reason: `Flashcards: ${deck || ''}` });
+  reward({ tickets: 3, reason: tx('{v1} · nível {v2}', { v1: title || tx('Habilidade'), v2: level }), key: `lvl:${skillId}:${moduleId || 'default'}:${level}` });
+export const rewardFlashcards = (deck) => reward({ tickets: 2, reason: tx('Flashcards: {v1}', { v1: deck || '' }) });
 
 /* ---------- aviso pequeno no canto (some sozinho) ---------- */
 let box = null;
@@ -66,7 +67,7 @@ function toast(main, reason) {
   const b = document.createElement('b');
   b.textContent = main;
   const s = document.createElement('small');
-  s.textContent = reason ? `${reason} · troque com o Alberto 🐸` : 'troque com o Alberto 🐸';
+  s.textContent = reason ? tx('{v1} · troque com o Alberto 🐸', { v1: reason }) : tx('troque com o Alberto 🐸');
   el.append(b, s);
   box.appendChild(el);
   setTimeout(() => el.classList.add('out'), 3200);

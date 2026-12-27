@@ -617,7 +617,7 @@ function TodayPanel({ fc, total, onStudy }) {
             <span key={f.day} className={i === 0 ? 'today' : ''} title={tx('{n} carta(s) para revisar', { n: f.n })}>
               <em>{f.n || ''}</em>
               <i style={{ height: `${f.n ? Math.max(8, (f.n / maxF) * 100) : 3}%` }} />
-              <small>{i === 0 ? tx('hoje') : WEEKDAY[new Date(`${f.day}T12:00`).getDay()]}</small>
+              <small>{i === 0 ? tx('hoje') : tx(WEEKDAY[new Date(`${f.day}T12:00`).getDay()])}</small>
             </span>
           ))}
         </div>
@@ -820,7 +820,7 @@ function SkillPicker({ fc, skills, click, onBack, onCreated }) {
               <span className="fc-skill-row-name">
                 {skill.title}
                 <small>
-                  {skill.category || 'Geral'} · {tx('Nv.')} {skill.level || 0}/{skill.maxLevel || 10}
+                  {skill.category || tx('Geral')} · {tx('Nv.')} {skill.level || 0}/{skill.maxLevel || 10}
                 </small>
               </span>
               <span className="fc-skill-row-count">
@@ -1113,8 +1113,8 @@ function DeckEditor({ fc, deck, skills, click, deckColor, skillOf, onBack, onStu
       <div className="fc2-tabs" role="tablist">
         {tabs.map(([k, ic, n, c]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-            <span>{ic}</span> {n}
-            {c != null && <em>{c}</em>}
+            <span>{tx(ic)}</span> {tx(n)}
+            {c != null && <em>{tx(c)}</em>}
           </button>
         ))}
       </div>
@@ -1792,7 +1792,7 @@ function IntervalsEditor({ fc, deck, click, onSave }) {
           {RATINGS.map((r) => (
             <div key={r.value} className={`fc-iv-row ${r.cls}`}>
               <span className="fc-iv-label">
-                <kbd>{r.key}</kbd> {tx(r.label)}
+                <kbd>{tx(r.key)}</kbd> {tx(r.label)}
               </span>
               <input
                 className="fc-input fc-iv-num"
@@ -1894,7 +1894,7 @@ function DeckStats({ fc, cards, s, onEdit }) {
         <div className="fc2-dist-legend">
           {SEG.map(([k, n, c]) => (
             <span key={k}>
-              <i style={{ background: c }} /> {n} <b>{st[k]}</b>
+              <i style={{ background: c }} /> {tx(n)} <b>{st[k]}</b>
             </span>
           ))}
         </div>
@@ -1998,7 +1998,7 @@ function GroupChooser({ fc, deck, color, click, onBack, onStart }) {
           return (
             <label key={o.id} className={`fc-pick-row ${picked.has(o.id) ? 'on' : ''}`}>
               <input type="checkbox" checked={picked.has(o.id)} onChange={() => toggle(o.id)} />
-              <span className="fc-pick-name">{o.name}</span>
+              <span className="fc-pick-name">{tx(o.name)}</span>
               <span className="fc-pick-count">
                 {tx('{s} para estudar · {t} cartas', { s: toStudy, t: inGroup.length })}
               </span>
@@ -2228,7 +2228,7 @@ function StudySession({ fc, deck, skill, queue: initialQueue, color, click, onEx
             <button key={r.value} type="button" className={`fc-rate ${r.cls}`} onClick={() => rate(r.value)}>
               <b>{tx(r.label)}</b>
               <small>{intervalLabel(schedule(card, r.value, fc.intervalsOf(card.deckId)).interval)}</small>
-              <kbd>{r.key}</kbd>
+              <kbd>{tx(r.key)}</kbd>
             </button>
           ))
         ) : (

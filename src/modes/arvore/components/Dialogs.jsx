@@ -10,16 +10,17 @@ import { pointsForType, ROOT_ID } from "../lib/constants";
 import { generateId } from "../lib/ids";
 import { recordLabel } from "../lib/html";
 import { sfx, setSoundSettings, useSoundSettings } from "../lib/sound";
+import { tx } from '../../../i18n/index.jsx';
 
 /* ---------------- Nota rápida (salva no tronco) ---------------- */
 export function QuickNoteModal({ onClose }) {
   const { commit, logPoints } = useArvore();
   return (
-    <Modal title="Nova nota no Tronco" icon="📝" onClose={onClose}>
+    <Modal title={tx('Nova nota no Tronco')} icon="📝" onClose={onClose}>
       <NoteForm
         autoFocusTitle
-        titlePlaceholder="Ex.: Ideia rápida para o tronco..."
-        submitLabel="Salvar no Tronco"
+        titlePlaceholder={tx('Ex.: Ideia rápida para o tronco...')}
+        submitLabel={tx('Salvar no Tronco')}
         onCancel={onClose}
         onSave={({ type, title, text }) => {
           const record = { id: generateId(), branchId: ROOT_ID, folderId: null, title, type, text, date: new Date().toISOString() };
@@ -57,14 +58,14 @@ export function SettingsModal({ onClose, onShuffle, onOpenRevisions, onOpenInfo 
       try {
         const backup = JSON.parse(reader.result);
         if (!backup || backup.app !== "Eu Sou Árvore" || !isValidTree(backup.tree)) {
-          inform({ title: "Arquivo inválido", message: "Este arquivo não parece ser um backup da Árvore." });
+          inform({ title: tx("Arquivo inválido"), message: tx("Este arquivo não parece ser um backup da Árvore.") });
           return;
         }
         const count = Array.isArray(backup.records) ? backup.records.length : 0;
         const ok = await ask({
-          title: "Importar backup?",
-          message: `O backup tem ${count} nota(s) e substitui os dados atuais.\n(Ctrl+Z desfaz)`,
-          yes: "Importar",
+          title: tx("Importar backup?"),
+          message: tx('O backup tem {count} nota(s) e substitui os dados atuais.\n(Ctrl+Z desfaz)', { count }),
+          yes: tx("Importar"),
         });
         if (!ok) return;
         commit(() => ({
@@ -75,52 +76,52 @@ export function SettingsModal({ onClose, onShuffle, onOpenRevisions, onOpenInfo 
         }));
         onClose();
       } catch {
-        inform({ title: "Erro", message: "Não foi possível ler o arquivo de backup." });
+        inform({ title: tx("Erro"), message: tx("Não foi possível ler o arquivo de backup.") });
       }
     };
     reader.readAsText(file);
   };
 
   return (
-    <Modal title="Configurações" icon="⚙️" onClose={onClose} width={440}>
+    <Modal title={tx('Configurações')} icon="⚙️" onClose={onClose} width={440}>
       <section className="settings-section">
-        <h4 className="section-title">Árvore</h4>
+        <h4 className="section-title">{tx('Árvore')}</h4>
         <div className="settings-grid">
-          <button type="button" className="tile" onClick={onShuffle} title="Ctrl + M">
+          <button type="button" className="tile" onClick={onShuffle} title={tx('Ctrl + M')}>
             <span className="tile-icon">🔀</span>
-            <span>Aleatorizar galhos</span>
+            <span>{tx('Aleatorizar galhos')}</span>
           </button>
         </div>
       </section>
 
       <section className="settings-section">
-        <h4 className="section-title">Dados</h4>
+        <h4 className="section-title">{tx('Dados')}</h4>
         <div className="settings-grid three">
           <button type="button" className="tile" onClick={onOpenRevisions}>
             <span className="tile-icon">📜</span>
-            <span>Restaurar</span>
+            <span>{tx('Restaurar')}</span>
           </button>
           <button type="button" className="tile" onClick={handleExport}>
             <span className="tile-icon">💾</span>
-            <span>Exportar</span>
+            <span>{tx('Exportar')}</span>
           </button>
           <label className="tile">
             <span className="tile-icon">📥</span>
-            <span>Importar</span>
+            <span>{tx('Importar')}</span>
             <input type="file" accept=".json,application/json" onChange={handleImport} hidden />
           </label>
         </div>
       </section>
 
       <section className="settings-section">
-        <h4 className="section-title">Som</h4>
+        <h4 className="section-title">{tx('Som')}</h4>
         <div className="settings-card">
           <label className="switch-row">
-            <span>Efeitos sonoros</span>
+            <span>{tx('Efeitos sonoros')}</span>
             <input type="checkbox" className="switch" checked={sound.enabled} onChange={(e) => setSoundSettings({ enabled: e.target.checked })} />
           </label>
           <label className="switch-row">
-            <span>Som ambiente <span className="muted">(vento e pássaros)</span></span>
+            <span>{tx('Som ambiente')} <span className="muted">{tx('(vento e pássaros)')}</span></span>
             <input
               type="checkbox"
               className="switch"
@@ -130,7 +131,7 @@ export function SettingsModal({ onClose, onShuffle, onOpenRevisions, onOpenInfo 
             />
           </label>
           <label className="switch-row">
-            <span>Volume</span>
+            <span>{tx('Volume')}</span>
             <input
               type="range"
               className="slider"
@@ -147,7 +148,7 @@ export function SettingsModal({ onClose, onShuffle, onOpenRevisions, onOpenInfo 
       </section>
 
       <button type="button" className="link-button footer-link" onClick={onOpenInfo}>
-        ℹ️ Atalhos e dicas
+        {tx('ℹ️ Atalhos e dicas')}
       </button>
     </Modal>
   );
@@ -167,30 +168,30 @@ export function RevisionsModal({ onClose }) {
   }, []);
 
   return (
-    <Modal title="Pontos de restauração" icon="📜" onClose={onClose} width={480} className="tall">
+    <Modal title={tx('Pontos de restauração')} icon="📜" onClose={onClose} width={480} className="tall">
       <p className="muted small">
-        O app guarda 1 ponto de restauração por dia (o último estado do dia). Pontos com mais de 2 meses são apagados automaticamente.
+        {tx('O app guarda 1 ponto de restauração por dia (o último estado do dia). Pontos com mais de 2 meses são apagados automaticamente.')}
       </p>
       <div className="modal-list">
         {revisions === null ? (
-          <div className="empty">Carregando…</div>
+          <div className="empty">{tx('Carregando…')}</div>
         ) : revisions.length === 0 ? (
-          <div className="empty">Nenhum ponto de restauração ainda.</div>
+          <div className="empty">{tx('Nenhum ponto de restauração ainda.')}</div>
         ) : (
           revisions.map((rev) => (
             <div key={rev.dateKey} className="revision-item">
               <div>
                 <strong>{rev.dateLabel}</strong>
                 <div className="muted small">
-                  {countDescendants(rev.tree)} galho(s) • {rev.records?.length || 0} nota(s)
+                  {countDescendants(rev.tree)} {tx('galho(s) •')} {rev.records?.length || 0} {tx('nota(s)')}
                 </div>
               </div>
               <button
                 type="button"
                 className="btn small btn-primary"
                 onClick={async () => {
-                  if (!(await ask({ title: "Restaurar esta versão?", message: `Versão de ${rev.dateLabel}.\n(Ctrl+Z desfaz)`, yes: "Restaurar" }))) return;
-                  if (!isValidTree(rev.tree)) return inform({ title: "Não foi possível", message: "Este ponto de restauração está corrompido." });
+                  if (!(await ask({ title: tx("Restaurar esta versão?"), message: tx('Versão de {dateLabel}.\n(Ctrl+Z desfaz)', { dateLabel: rev.dateLabel }), yes: tx("Restaurar") }))) return;
+                  if (!isValidTree(rev.tree)) return inform({ title: tx("Não foi possível"), message: tx("Este ponto de restauração está corrompido.") });
                   sfx.play("save");
                   commit(() => ({
                     tree: rev.tree,
@@ -201,7 +202,7 @@ export function RevisionsModal({ onClose }) {
                   onClose();
                 }}
               >
-                Restaurar
+                {tx('Restaurar')}
               </button>
             </div>
           ))
@@ -214,23 +215,23 @@ export function RevisionsModal({ onClose }) {
 /* ---------------- Informações ---------------- */
 export function InfoModal({ onClose }) {
   return (
-    <Modal title="Atalhos e dicas" icon="ℹ️" onClose={onClose} width={460}>
+    <Modal title={tx('Atalhos e dicas')} icon="ℹ️" onClose={onClose} width={460}>
       <ul className="info-list">
-        <li><kbd>Clique</kbd> em um galho: abre o painel dele.</li>
-        <li><kbd>Shift</kbd> + clique: abre mais um painel sem fechar os outros.</li>
-        <li><kbd>Arrastar</kbd> um galho: reposiciona (os subgalhos vão junto).</li>
-        <li><kbd>Segurar</kbd> um galho por 1,5s: modo de troca de posição.</li>
-        <li><kbd>Arrastar</kbd> uma nota até um galho da árvore: move a nota (segurar em cima por 1s abre o galho).</li>
-        <li><kbd>Roda do mouse</kbd>: zoom • <kbd>Espaço</kbd> 2x: centraliza a visão.</li>
-        <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Ctrl</kbd> + <kbd>Y</kbd>: desfaz e refaz (na árvore ou dentro do editor da nota).</li>
-        <li><kbd>Ctrl</kbd> + <kbd>M</kbd>: aleatoriza os galhos do tronco.</li>
-        <li><kbd>Ctrl</kbd> + clique no ×: fecha todas as janelas.</li>
-        <li><kbd>Esc</kbd>: fecha a janela da frente.</li>
-        <li><kbd>Ctrl</kbd> + <kbd>S</kbd> no editor: salva a nota.</li>
+        <li><kbd>{tx('Clique')}</kbd> {tx('em um galho: abre o painel dele.')}</li>
+        <li><kbd>Shift</kbd> {tx('+ clique: abre mais um painel sem fechar os outros.')}</li>
+        <li><kbd>{tx('Arrastar')}</kbd> {tx('um galho: reposiciona (os subgalhos vão junto).')}</li>
+        <li><kbd>{tx('Segurar')}</kbd> {tx('um galho por 1,5s: modo de troca de posição.')}</li>
+        <li><kbd>{tx('Arrastar')}</kbd> {tx('uma nota até um galho da árvore: move a nota (segurar em cima por 1s abre o galho).')}</li>
+        <li><kbd>{tx('Roda do mouse')}</kbd>{tx(': zoom •')} <kbd>{tx('Espaço')}</kbd> {tx('2x: centraliza a visão.')}</li>
+        <li><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Ctrl</kbd> + <kbd>Y</kbd>{tx(': desfaz e refaz (na árvore ou dentro do editor da nota).')}</li>
+        <li><kbd>Ctrl</kbd> + <kbd>M</kbd>{tx(': aleatoriza os galhos do tronco.')}</li>
+        <li><kbd>Ctrl</kbd> {tx('+ clique no ×: fecha todas as janelas.')}</li>
+        <li><kbd>Esc</kbd>{tx(': fecha a janela da frente.')}</li>
+        <li><kbd>Ctrl</kbd> + <kbd>S</kbd> {tx('no editor: salva a nota.')}</li>
       </ul>
-      <p>Use <strong>[palavra]</strong> nas notas para criar cipós (conexões) entre galhos!</p>
+      <p>{tx('Use')} <strong>{tx('[palavra]')}</strong> {tx('nas notas para criar cipós (conexões) entre galhos!')}</p>
       <div className="form-buttons">
-        <button type="button" className="save-button primary" onClick={onClose}>Entendi</button>
+        <button type="button" className="save-button primary" onClick={onClose}>{tx('Entendi')}</button>
       </div>
     </Modal>
   );

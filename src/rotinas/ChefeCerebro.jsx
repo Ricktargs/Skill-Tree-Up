@@ -7,7 +7,7 @@
 // =========================================================
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { tx } from '../i18n/index.jsx';
+import { getLocale, tx } from '../i18n/index.jsx';
 import { answerChefe, chefeDismiss, pendingItems, useChefeQueue } from './rotinasEngine.js';
 import { JUST_REASONS, countDays, indexLog, reasonOf } from './faltas.js';
 import { factsOf } from './chefeFatos.js';
@@ -440,7 +440,7 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
   }, [shown, log, days]);
   const mins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)}min`);
   const recent = answers.slice(-30).reverse();
-  const time = (t) => new Date(t).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const time = (t) => new Date(t).toLocaleString(getLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
   // linha das semanas
   const W = 520;
@@ -501,7 +501,7 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
                 [freq.just, 'dias justificados']
               ].map(([v, l]) => (
                 <div key={l} className="cs-kpi">
-                  <b>{v}</b>
+                  <b>{tx(v)}</b>
                   <small>{tx(l)}</small>
                 </div>
               ))}
@@ -650,7 +650,7 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
                 {stats.acts.slice(0, 12).map((a) => {
                   const d = diffOf(a.diff);
                   return (
-                    <div key={a.key} className="cs-act" title={`${a.sim} sim · ${a.nao} não`}>
+                    <div key={a.key} className="cs-act" title={tx('{sim} sim · {nao} não', { sim: a.sim, nao: a.nao })}>
                       <span className="cs-act-name">
                         <b>{a.label}</b>
                         <small>
@@ -678,7 +678,7 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
                   {stats.hourRows.map((x) => {
                     const n = x.sim + x.nao;
                     return (
-                      <div key={x.h} className="cs-hour" title={`${String(x.h).padStart(2, '0')}h · ${x.sim} sim · ${x.nao} não`}>
+                      <div key={x.h} className="cs-hour" title={tx('{v1}h · {sim} sim · {nao} não', { v1: String(x.h).padStart(2, '0'), sim: x.sim, nao: x.nao })}>
                         <span className="cs-hour-col">
                           <i className="no" style={{ height: `${(x.nao / stats.hourMax) * 100}%` }} />
                           <i className="yes" style={{ height: `${(x.sim / stats.hourMax) * 100}%` }} />

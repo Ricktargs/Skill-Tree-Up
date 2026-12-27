@@ -4,6 +4,7 @@
 // enxerga o que ele mesmo criou.
 // =========================================================
 import { googleFetch } from './cloudAuth.js';
+import { tx } from '../../i18n/index.jsx';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UP = 'https://www.googleapis.com/upload/drive/v3';
@@ -30,7 +31,7 @@ export async function driveList(token) {
   do {
     const url = `${API}/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,modifiedTime,size,version)${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`;
     const r = await googleFetch(token, url);
-    if (!r.ok) throw fail(r, 'Listar arquivos');
+    if (!r.ok) throw fail(r, tx('Listar arquivos'));
     const j = json(r);
     out.push(...(j.files || []));
     page = j.nextPageToken || '';
@@ -40,14 +41,14 @@ export async function driveList(token) {
 
 export async function driveMeta(token, id) {
   const r = await googleFetch(token, `${API}/files/${id}?fields=id,name,modifiedTime,size,version`);
-  if (!r.ok) throw fail(r, 'Ler arquivo');
+  if (!r.ok) throw fail(r, tx('Ler arquivo'));
   return json(r);
 }
 
 /** Conteúdo do arquivo (bytes) */
 export async function driveRead(token, id) {
   const r = await googleFetch(token, `${API}/files/${id}?alt=media`);
-  if (!r.ok) throw fail(r, 'Baixar arquivo');
+  if (!r.ok) throw fail(r, tx('Baixar arquivo'));
   return r.bytes;
 }
 
@@ -58,7 +59,7 @@ export async function driveWrite(token, { id, name, mime = 'application/octet-st
   const bytes = await toBytes(data);
   if (id) {
     const r = await googleFetch(token, `${UP}/files/${id}?uploadType=media&fields=id,modifiedTime,version`, { method: 'PATCH', headers: { 'Content-Type': mime }, body: bytes });
-    if (!r.ok) throw fail(r, 'Enviar arquivo');
+    if (!r.ok) throw fail(r, tx('Enviar arquivo'));
     return json(r);
   }
   const b = `orbe${Math.random().toString(36).slice(2)}`;
@@ -70,19 +71,19 @@ export async function driveWrite(token, { id, name, mime = 'application/octet-st
   body.set(bytes, head.length);
   body.set(tail, head.length + bytes.length);
   const r = await googleFetch(token, `${UP}/files?uploadType=multipart&fields=id,modifiedTime,version`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body });
-  if (!r.ok) throw fail(r, 'Enviar arquivo');
+  if (!r.ok) throw fail(r, tx('Enviar arquivo'));
   return json(r);
 }
 
 export async function driveDelete(token, id) {
   const r = await googleFetch(token, `${API}/files/${id}`, { method: 'DELETE' });
-  if (!r.ok && r.status !== 404) throw fail(r, 'Apagar arquivo');
+  if (!r.ok && r.status !== 404) throw fail(r, tx('Apagar arquivo'));
 }
 
 /** Conta conectada e espaço do Drive */
 export async function driveAbout(token) {
   const r = await googleFetch(token, `${API}/about?fields=user(emailAddress,displayName),storageQuota(limit,usage)`);
-  if (!r.ok) throw fail(r, 'Ler a conta');
+  if (!r.ok) throw fail(r, tx('Ler a conta'));
   return json(r);
 }
 

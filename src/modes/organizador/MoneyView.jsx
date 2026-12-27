@@ -19,6 +19,7 @@ import PiggyArt from './PiggyArt.jsx';
 import { IS_TOUCH } from '../../shared/touch.js';
 import { COLORS, todayKey, uid } from './store.js';
 import { cardUsedRaw, debtsOn, installmentTxs, splitAmount, shiftMonths, adjustPix, availableOf, piggyBalance, pixUntil, piggyMoves, cardInvoices, chipBg, balanceOf, billActive, billDue, billPaidTx, cardOf, cardUsed, centsToInput, csvOfMonth, decodeSource, encodeSource, fmtBRL, inMonth, invoiceClose, invoiceDue, invoiceItems, invoiceOf, invoicePaid, invoiceTotal, invoicesDueIn, isCreditTx, monthTotals, parseMoney, spendByCat, totalBalance } from './money.js';
+import { tx as trad, getLocale } from '../../i18n/index.jsx';
 
 // foco no primeiro campo da janelinha (depois que ela aparece)
 const focusFirst = (el) => {
@@ -105,7 +106,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
   const removeTx = (t) => {
     setMoney((m) => ({ ...m, txs: m.txs.filter((v) => v.id !== t.id) }));
     setPop(null);
-    flash('Lançamento excluído.');
+    flash(trad('Lançamento excluído.'));
   };
 
   const exportCsv = () => {
@@ -125,17 +126,17 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
       <div className="og-money-main">
         <div className="og-msubtabs" role="tablist">
           <button type="button" role="tab" aria-selected={sub === 'saldos'} className={sub === 'saldos' ? 'on' : ''} onClick={() => setSub('saldos')}>
-            📒 Saldos e lançamentos
+            {trad('📒 Saldos e lançamentos')}
           </button>
           <button type="button" role="tab" aria-selected={sub === 'cartoes'} className={sub === 'cartoes' ? 'on' : ''} onClick={() => setSub('cartoes')}>
-            💳 Cartões e faturas
+            {trad('💳 Cartões e faturas')}
             {debt > 0 && <em>{fmtBRL(debt)}</em>}
           </button>
           <button type="button" role="tab" aria-selected={sub === 'bancos'} className={sub === 'bancos' ? 'on' : ''} onClick={() => setSub('bancos')}>
-            🏦 Bancos e Cofrinhos
+            {trad('🏦 Bancos e Cofrinhos')}
           </button>
           <button type="button" role="tab" aria-selected={sub === 'calendario'} className={sub === 'calendario' ? 'on' : ''} onClick={() => setSub('calendario')}>
-            📆 Calendário
+            {trad('📆 Calendário')}
           </button>
         </div>
         {sub === 'calendario' ? (
@@ -150,49 +151,49 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
         <BanksStrip money={money} setMoney={setMoney} setPop={setPop} today={today} />
 
         {/* resumo do mês */}
-        <h4 className="og-msec">Resumo de {cap(parseDateKey(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long' }))}</h4>
+        <h4 className="og-msec">{trad('Resumo de')} {cap(parseDateKey(`${ym}-01`).toLocaleDateString(getLocale(), { month: 'long' }))}</h4>
         <div className="og-mcards">
-          <Card label={ym === today.slice(0, 7) ? 'Saldo agora' : 'Saldo no fim do mês'} value={balance} tone={balance < 0 ? 'neg' : ''} icon="🏦" />
-          <Card label="Entradas" value={totals.inc} tone="pos" icon="↓" prev={prev.inc} />
-          <Card label="Saídas" value={totals.out} tone="neg" icon="↑" prev={prev.out} invert />
-          <Card label="Sobrou no mês" value={totals.net} tone={totals.net < 0 ? 'neg' : 'pos'} icon="=" />
+          <Card label={ym === today.slice(0, 7) ? trad('Saldo agora') : trad('Saldo no fim do mês')} value={balance} tone={balance < 0 ? 'neg' : ''} icon="🏦" />
+          <Card label={trad('Entradas')} value={totals.inc} tone="pos" icon="↓" prev={prev.inc} />
+          <Card label={trad('Saídas')} value={totals.out} tone="neg" icon="↑" prev={prev.out} invert />
+          <Card label={trad('Sobrou no mês')} value={totals.net} tone={totals.net < 0 ? 'neg' : 'pos'} icon="=" />
         </div>
 
-        <h4 className="og-msec">Novo lançamento</h4>
+        <h4 className="og-msec">{trad('Novo lançamento')}</h4>
         <QuickAdd
           money={money}
           ym={ym}
           onAdd={(t) => {
             if (Array.isArray(t)) {
               setMoney((m) => ({ ...m, txs: [...m.txs, ...t] }));
-              flash(`Compra parcelada em ${t.length}x lançada: cada parcela foi para a fatura do seu mês.`);
+              flash(trad('Compra parcelada em {length}x lançada: cada parcela foi para a fatura do seu mês.', { length: t.length }));
               return;
             }
             saveTx(t);
-            flash(`${t.type === 'in' ? 'Entrada' : t.type === 'out' ? 'Gasto' : 'Transferência'} de ${fmtBRL(t.amount)} lançado.`);
+            flash(trad('{v1} de {v2} lançado.', { v1: t.type === 'in' ? trad('Entrada') : t.type === 'out' ? trad('Gasto') : trad('Transferência'), v2: fmtBRL(t.amount) }));
           }}
         />
 
-        <h4 className="og-msec">Lançamentos do mês</h4>
+        <h4 className="og-msec">{trad('Lançamentos do mês')}</h4>
         <div className="og-mfilters">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Buscar lançamento…" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={trad('🔎 Buscar lançamento…')} />
           <select value={fCat} onChange={(e) => setFCat(e.target.value)}>
-            <option value="">Todas as categorias</option>
+            <option value="">{trad('Todas as categorias')}</option>
             {money.cats.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.emoji} {c.name}
+                {c.emoji} {trad(c.name)}
               </option>
             ))}
           </select>
           <select value={fAcc} onChange={(e) => setFAcc(e.target.value)}>
-            <option value="">Todas as contas</option>
+            <option value="">{trad('Todas as contas')}</option>
             {money.accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.emoji} {a.name}
+                {a.emoji} {trad(a.name)}
               </option>
             ))}
           </select>
-          <button type="button" className="og-btn" onClick={exportCsv} title="Baixa os lançamentos do mês para abrir no Excel/Planilhas">
+          <button type="button" className="og-btn" onClick={exportCsv} title={trad('Baixa os lançamentos do mês para abrir no Excel/Planilhas')}>
             ⭳ CSV
           </button>
         </div>
@@ -200,7 +201,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
         <div className="og-txlist">
           {!byDay.length && (
             <p className="og-muted og-empty">
-              {money.txs.length ? 'Nenhum lançamento neste mês (ou nos filtros).' : 'Comece lançando um gasto ou uma entrada aqui em cima. É só digitar o valor e apertar Enter.'}
+              {money.txs.length ? trad('Nenhum lançamento neste mês (ou nos filtros).') : trad('Comece lançando um gasto ou uma entrada aqui em cima. É só digitar o valor e apertar Enter.')}
             </p>
           )}
           {byDay.map((g) => {
@@ -209,7 +210,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
             return (
               <div key={g.dk} className="og-txday">
                 <div className="og-txday-head">
-                  <b>{g.dk === today ? 'Hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' })}</b>
+                  <b>{g.dk === today ? trad('Hoje') : d.toLocaleDateString(getLocale(), { weekday: 'short', day: '2-digit', month: 'short' })}</b>
                   <small className={dayNet < 0 ? 'neg' : 'pos'}>{dayNet ? fmtBRL(dayNet) : ''}</small>
                 </div>
                 {g.items.map((t) => {
@@ -223,9 +224,9 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
                       <button key={t.id} type="button" className="og-tx piggy" style={{ '--c': '#e64980' }} onClick={(e) => setPop({ kind: 'piggy', anchor: anchorOf(e), accId: t.accountId })}>
                         <span className="og-tx-ico">🐷</span>
                         <span className="og-tx-txt">
-                          <b>{t.dir === 'out' ? 'Resgate do cofrinho' : 'Guardado no cofrinho'}</b>
+                          <b>{t.dir === 'out' ? trad('Resgate do cofrinho') : trad('Guardado no cofrinho')}</b>
                           <small>
-                            {(((a || {}).piggies || []).find((pg) => pg.id === t.piggyId) || {}).name || 'Cofrinho'} · {a ? a.name : ''}
+                            {(((a || {}).piggies || []).find((pg) => pg.id === t.piggyId) || {}).name || trad('Cofrinho')} · {a ? a.name : ''}
                           </small>
                         </span>
                         <span className="og-tx-val">{t.dir === 'out' ? '↑' : '↓'} {fmtBRL(t.amount)}</span>
@@ -234,14 +235,14 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
                     <button key={t.id} type="button" className={`og-tx ${t.type}`} style={{ '--c': t.type === 'move' || t.type === 'cardpay' ? (card ? card.color : '#868e96') : c ? c.color : '#868e96' }} onClick={(e) => setPop({ kind: 'tx', anchor: anchorOf(e), tx: t })}>
                       <span className="og-tx-ico">{t.type === 'move' ? '⇄' : t.type === 'cardpay' ? '💳' : t.emoji || (c ? c.emoji : '•')}</span>
                       <span className="og-tx-txt">
-                        <b>{t.adj ? '✎ Ajuste de saldo' : t.note || (t.type === 'move' ? 'Transferência' : t.type === 'cardpay' ? 'Pagamento de fatura' : c ? c.name : 'Sem categoria')}</b>
+                        <b>{t.adj ? trad('✎ Ajuste de saldo') : t.note || (t.type === 'move' ? trad('Transferência') : t.type === 'cardpay' ? trad('Pagamento de fatura') : c ? c.name : trad('Sem categoria'))}</b>
                         <small>
                           {t.type === 'move'
                             ? `${a ? a.name : '?'} → ${to ? to.name : '?'}`
                             : t.type === 'cardpay'
-                              ? `Fatura ${card ? card.name : ''} · do ${a ? a.name : ''}`
-                              : `${c ? c.name : 'Sem categoria'} · ${card ? `💳 ${card.name}${credit ? ' (crédito)' : ' (débito)'}` : a ? a.name : ''}`}
-                          {t.billId ? ' · conta fixa' : ''}
+                              ? trad('Fatura {v1} · do {v2}', { v1: card ? card.name : '', v2: a ? a.name : '' })
+                              : `${c ? c.name : trad('Sem categoria')} · ${card ? `💳 ${card.name}${credit ? trad(' (crédito)') : trad(' (débito)')}` : a ? a.name : ''}`}
+                          {t.billId ? trad(' · conta fixa') : ''}
                         </small>
                       </span>
                       <span className="og-tx-val">{t.type === 'out' || t.type === 'cardpay' ? `− ${fmtBRL(t.amount)}` : t.type === 'in' ? `+ ${fmtBRL(t.amount)}` : fmtBRL(t.amount)}</span>
@@ -264,7 +265,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
       )}
 
       {pop && pop.kind === 'tx' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title="Editar lançamento">
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={trad('Editar lançamento')}>
           <TxEditor
             money={money}
             tx={pop.tx}
@@ -276,40 +277,40 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
             onDeleteGroup={() => {
               setMoney((m) => ({ ...m, txs: m.txs.filter((x) => !(x.inst && pop.tx.inst && x.inst.g === pop.tx.inst.g)) }));
               setPop(null);
-              flash('Todas as parcelas foram excluídas.');
+              flash(trad('Todas as parcelas foram excluídas.'));
             }}
           />
         </Pop>
       )}
       {pop && pop.kind === 'calday' && (
         <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={250} className="og-menu">
-          <div className="og-menu-title">{parseDateKey(pop.dk).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</div>
+          <div className="og-menu-title">{parseDateKey(pop.dk).toLocaleDateString(getLocale(), { weekday: 'long', day: '2-digit', month: 'long' })}</div>
           <button type="button" onClick={() => setPop({ kind: 'cardspend', anchor: pop.anchor, dk: pop.dk })} disabled={!money.cards.some((c) => c.type === 'credit')}>
-            💳 Gasto no cartão (cai na fatura)
+            {trad('💳 Gasto no cartão (cai na fatura)')}
           </button>
           <button type="button" onClick={() => setPop({ kind: 'debt', anchor: pop.anchor, isNew: true, debt: newDebt(money, pop.dk) })}>
-            📕 Dívida / conta a pagar
+            {trad('📕 Dívida / conta a pagar')}
           </button>
           <button type="button" onClick={() => setPop({ kind: 'bill', anchor: pop.anchor, isNew: true, bill: { id: uid('bill'), title: '', amount: 0, day: Number(pop.dk.slice(8)), type: 'out', catId: 'm_contas', accountId: (money.accounts[0] || {}).id, since: `${pop.dk.slice(0, 7)}-01` } })}>
-            🧾 Conta fixa (todo mês)
+            {trad('🧾 Conta fixa (todo mês)')}
           </button>
         </Pop>
       )}
       {pop && pop.kind === 'cardspend' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title="💳 Gasto no cartão">
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={trad('💳 Gasto no cartão')}>
           <CardSpendForm
             money={money}
             dk={pop.dk}
             onSave={(txs) => {
               setMoney((m) => ({ ...m, txs: [...m.txs, ...txs] }));
               setPop(null);
-              flash(txs.length > 1 ? `Parcelado em ${txs.length}x nas próximas faturas.` : 'Gasto lançado na fatura.');
+              flash(txs.length > 1 ? trad('Parcelado em {length}x nas próximas faturas.', { length: txs.length }) : trad('Gasto lançado na fatura.'));
             }}
           />
         </Pop>
       )}
       {pop && pop.kind === 'debt' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={pop.isNew ? '📕 Nova dívida / conta a pagar' : '📕 Dívida'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={pop.isNew ? trad('📕 Nova dívida / conta a pagar') : trad('📕 Dívida')}>
           <DebtEditor
             money={money}
             debt={pop.debt}
@@ -317,7 +318,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
             onSave={(list) => {
               setMoney((m) => ({ ...m, debts: pop.isNew ? [...(m.debts || []), ...list] : (m.debts || []).map((x) => (x.id === list[0].id ? { ...x, ...list[0] } : x)) }));
               setPop(null);
-              flash(list.length > 1 ? `Dívida dividida em ${list.length} meses.` : 'Dívida salva.');
+              flash(list.length > 1 ? trad('Dívida dividida em {length} meses.', { length: list.length }) : trad('Dívida salva.'));
             }}
             onDelete={() => {
               setMoney((m) => ({ ...m, txs: m.txs.filter((t) => t.id !== pop.debt.paidTxId), debts: (m.debts || []).filter((x) => x.id !== pop.debt.id) }));
@@ -330,7 +331,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
         const ac = money.accounts.find((x) => x.id === pop.accId);
         if (!ac) return null;
         return (
-          <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={`Ícone · ${ac.name}`}>
+          <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={trad('Ícone · {name}', { name: ac.name })}>
             <BankLogoPicker
               acc={ac}
               onPick={(v) => {
@@ -342,7 +343,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
         );
       })()}
       {pop && pop.kind === 'piggy' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={400} title={`🐷 Cofrinho · ${(money.accounts.find((x) => x.id === pop.accId) || {}).name || ''}`}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={400} title={trad('🐷 Cofrinho · {v1}', { v1: (money.accounts.find((x) => x.id === pop.accId) || {}).name || '' })}>
           <PiggyPanel money={money} setMoney={setMoney} accId={pop.accId} flash={flash} />
         </Pop>
       )}
@@ -354,20 +355,20 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
             <div className="og-menu-title">💳 {card.name}</div>
             {card.type === 'credit' && (
               <button type="button" onClick={() => setPop({ kind: 'invoice', anchor: pop.anchor, cardId: card.id, inv: invoiceOf(card, today) })}>
-                🧾 Ver fatura
+                {trad('🧾 Ver fatura')}
               </button>
             )}
             <button type="button" onClick={() => setPop({ kind: 'card', anchor: pop.anchor, card, isNew: false })}>
-              ✏️ Editar cartão
+              {trad('✏️ Editar cartão')}
             </button>
             <button type="button" className="danger" onClick={async () => (setPop(null), await removeCard(money, setMoney, card, flash))}>
-              🗑️ Excluir cartão
+              {trad('🗑️ Excluir cartão')}
             </button>
           </Pop>
         );
       })()}
       {pop && pop.kind === 'card' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={360} title={pop.isNew ? 'Novo cartão' : 'Editar cartão'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={360} title={pop.isNew ? trad('Novo cartão') : trad('Editar cartão')}>
           <CardEditor
             money={money}
             card={pop.card}
@@ -375,7 +376,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
             onSave={(c) => {
               setMoney((m) => ({ ...m, cards: m.cards.some((v) => v.id === c.id) ? m.cards.map((v) => (v.id === c.id ? c : v)) : [...m.cards, c] }));
               setPop(null);
-              flash(pop.isNew ? `Cartão “${c.name}” criado.` : `Cartão “${c.name}” salvo.`);
+              flash(pop.isNew ? trad('Cartão “{name}” criado.', { name: c.name }) : trad('Cartão “{name}” salvo.', { name: c.name }));
             }}
             onDelete={async () => {
               setPop(null);
@@ -385,22 +386,22 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
         </Pop>
       )}
       {pop && pop.kind === 'invoice' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={`Fatura · ${(cardOf(money, pop.cardId) || {}).name || ''}`}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={trad('Fatura · {v1}', { v1: (cardOf(money, pop.cardId) || {}).name || '' })}>
           <InvoiceView money={money} setMoney={setMoney} cardId={pop.cardId} inv={pop.inv} setInv={(inv) => setPop((pp) => ({ ...pp, inv }))} flash={flash} />
         </Pop>
       )}
       {pop && pop.kind === 'accounts' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={440} title={pop.accId ? 'Editar banco' : 'Bancos e cartões'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={440} title={pop.accId ? trad('Editar banco') : trad('Bancos e cartões')}>
           <AccountsEditor money={money} setMoney={setMoney} onlyId={pop.accId} onRemoved={() => setPop(null)} />
         </Pop>
       )}
       {pop && pop.kind === 'mcats' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={400} title="Categorias do dinheiro">
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={400} title={trad('Categorias do dinheiro')}>
           <MoneyCatsEditor money={money} setMoney={setMoney} />
         </Pop>
       )}
       {pop && pop.kind === 'bill' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={pop.isNew ? 'Nova conta fixa' : 'Editar conta fixa'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={pop.isNew ? trad('Nova conta fixa') : trad('Editar conta fixa')}>
           <BillEditor
             money={money}
             bill={pop.bill}
@@ -417,7 +418,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
         </Pop>
       )}
       {pop && pop.kind === 'goal' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={320} title={pop.isNew ? 'Nova meta' : 'Editar meta'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={320} title={pop.isNew ? trad('Nova meta') : trad('Editar meta')}>
           <GoalEditor
             goal={pop.goal}
             isNew={pop.isNew}
@@ -438,7 +439,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
 
 function payInvoice(setMoney, money, card, inv, amount, today) {
   const due = invoiceDue(card, inv);
-  const tx = { id: uid('t'), type: 'cardpay', amount, cardId: card.id, invoice: inv, accountId: card.accountId, note: `Fatura ${card.name}`, date: due < today ? due : today, at: Date.now() };
+  const tx = { id: uid('t'), type: 'cardpay', amount, cardId: card.id, invoice: inv, accountId: card.accountId, note: trad('Fatura {name}', { name: card.name }), date: due < today ? due : today, at: Date.now() };
   setMoney((m) => ({ ...m, txs: [...m.txs, tx] }));
 }
 
@@ -455,7 +456,7 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
     const same = (x) => x.id === t.id || (t.inst && x.inst && x.inst.g === t.inst.g && x.inst.i >= t.inst.i);
     setMoney((m) => ({ ...m, txs: m.txs.map((x) => (same(x) ? { ...x, date: shiftMonths(x.date, delta) } : x)) }));
     const n = t.inst ? t.inst.n - t.inst.i + 1 : 1;
-    flash(n > 1 ? `Parcelas ${t.inst.i} a ${t.inst.n} de “${(t.note || 'Compra').replace(/ \(\d+\/\d+\)$/, '')}” foram ${delta > 0 ? 'um mês para frente' : 'um mês para trás'}.` : `“${t.note || 'Compra'}” foi para a fatura ${delta > 0 ? 'seguinte' : 'anterior'}.`);
+    flash(n > 1 ? trad('Parcelas {i} a {n} de “{v3}” foram {v4}.', { i: t.inst.i, n: t.inst.n, v3: (t.note || 'Compra').replace(/ \(\d+\/\d+\)$/, ''), v4: delta > 0 ? trad('um mês para frente') : trad('um mês para trás') }) : trad('“{v1}” foi para a fatura {v2}.', { v1: t.note || trad('Compra'), v2: delta > 0 ? trad('seguinte') : trad('anterior') }));
   };
   const addHere = () => {
     const c = parseMoney(nf.amt) || 0;
@@ -466,7 +467,7 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
       setMoney((m) => ({ ...m, cards: m.cards.map((cd) => (cd.id === card.id ? { ...cd, recurring: [...(cd.recurring || []), r] } : cd)) }));
       setNf({ note: '', amt: '', catId: nf.catId, parts: 1, perPart: nf.perPart, emoji: '', rec: false });
       setAdding(false);
-      flash(`🔁 “${r.note || 'Gasto'}” vai entrar sozinho em toda fatura do ${card.name}.`);
+      flash(trad('🔁 “{v1}” vai entrar sozinho em toda fatura do {name}.', { v1: r.note || trad('Gasto'), name: card.name }));
       return;
     }
     // dia do fechamento desta fatura: a compra cai nela
@@ -475,7 +476,7 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
     setMoney((m) => ({ ...m, txs: [...m.txs, ...add] }));
     setNf({ note: '', amt: '', catId: nf.catId, parts: 1, perPart: nf.perPart, emoji: '', rec: false });
     setAdding(false);
-    flash(nf.parts > 1 ? `Parcelado em ${nf.parts}x a partir desta fatura.` : 'Gasto adicionado nesta fatura.');
+    flash(nf.parts > 1 ? trad('Parcelado em {parts}x a partir desta fatura.', { parts: nf.parts }) : trad('Gasto adicionado nesta fatura.'));
   };
   const saveEdit = (t) => {
     const c = parseMoney(ef.amt) || 0;
@@ -502,12 +503,12 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
     <div className="og-form og-invoice">
       <div className="og-inv-all">
         <span className="og-lbl">
-          Todas as faturas · {all.filter((x) => x.total).length} com valor · {fmtBRL(allTotal)}
+          {trad('Todas as faturas ·')} {all.filter((x) => x.total).length} {trad('com valor ·')} {fmtBRL(allTotal)}
         </span>
         <div className="og-inv-chips">
           {all.map((x) => (
-            <button key={x.inv} type="button" className={`og-inv-chip ${x.inv === inv ? 'on' : ''} ${x.status.toLowerCase()}`} onClick={() => setInv(x.inv)} title={`${x.status} · vence ${parseDateKey(x.due).toLocaleDateString('pt-BR')}`}>
-              <b>{cap(parseDateKey(`${x.inv}-01`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''))}/{x.inv.slice(2, 4)}</b>
+            <button key={x.inv} type="button" className={`og-inv-chip ${x.inv === inv ? 'on' : ''} ${x.status.toLowerCase()}`} onClick={() => setInv(x.inv)} title={trad('{status} · vence {v2}', { status: trad(x.status), v2: parseDateKey(x.due).toLocaleDateString(getLocale()) })}>
+              <b>{cap(parseDateKey(`${x.inv}-01`).toLocaleDateString(getLocale(), { month: 'short' }).replace('.', ''))}/{x.inv.slice(2, 4)}</b>
               <small>{fmtBRL(x.total)}</small>
               <em>{x.status === 'Paga' ? '✓' : x.status === 'Atrasada' ? '!' : x.status === 'Aberta' ? '•' : ''}</em>
             </button>
@@ -515,39 +516,39 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
         </div>
       </div>
       <div className="og-inv-nav">
-        <button type="button" onClick={() => step(-1)} aria-label="Fatura anterior">
+        <button type="button" onClick={() => step(-1)} aria-label={trad('Fatura anterior')}>
           ‹
         </button>
         <span>
-          <b>{cap(parseDateKey(`${inv}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }))}</b>
+          <b>{cap(parseDateKey(`${inv}-01`).toLocaleDateString(getLocale(), { month: 'long', year: 'numeric' }))}</b>
           <small>
-            fecha {parseDateKey(close).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · vence {parseDateKey(due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+            {trad('fecha')} {parseDateKey(close).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' })} {trad('· vence')} {parseDateKey(due).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' })}
           </small>
         </span>
-        <button type="button" onClick={() => step(1)} aria-label="Próxima fatura">
+        <button type="button" onClick={() => step(1)} aria-label={trad('Próxima fatura')}>
           ›
         </button>
       </div>
       <div className="og-inv-total">
         <b>{fmtBRL(total)}</b>
-        <em className={`og-inv-status ${status.toLowerCase()}`}>{status}</em>
+        <em className={`og-inv-status ${status.toLowerCase()}`}>{trad(status)}</em>
       </div>
-      {paid > 0 && left > 0 && <small className="og-muted">Pago {fmtBRL(paid)} · falta {fmtBRL(left)}</small>}
+      {paid > 0 && left > 0 && <small className="og-muted">{trad('Pago')} {fmtBRL(paid)} {trad('· falta')} {fmtBRL(left)}</small>}
       <div className="og-inv-details">
         <span>
-          <small>Compras</small>
+          <small>{trad('Compras')}</small>
           <b>{items.length}</b>
         </span>
         <span>
-          <small>Parcelas</small>
+          <small>{trad('Parcelas')}</small>
           <b>{items.filter((t) => t.inst).length}</b>
         </span>
         <span>
-          <small>Melhor dia</small>
-          <b>dia {(Math.min(Number(card.closeDay) || 1, 28) % 31) + 1}</b>
+          <small>{trad('Melhor dia')}</small>
+          <b>{trad('dia')} {(Math.min(Number(card.closeDay) || 1, 28) % 31) + 1}</b>
         </span>
         <span>
-          <small>Limite livre</small>
+          <small>{trad('Limite livre')}</small>
           <b>{card.limit ? fmtBRL(Math.max(0, card.limit - cardUsed(money, card))) : '—'}</b>
         </span>
       </div>
@@ -559,23 +560,23 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
               const c = money.cats.find((x) => x.id === k);
               return (
                 <span key={k} style={{ '--c': c ? c.color : '#868e96' }}>
-                  {c ? c.emoji : '•'} {c ? c.name : 'Outros'} <b>{fmtBRL(v)}</b>
+                  {c ? c.emoji : '•'} {c ? c.name : trad('Outros')} <b>{fmtBRL(v)}</b>
                 </span>
               );
             })}
         </div>
       )}
       <ul className="og-inv-items">
-        {!items.length && <li className="og-muted">Nenhuma compra nesta fatura.</li>}
+        {!items.length && <li className="og-muted">{trad('Nenhuma compra nesta fatura.')}</li>}
         {items.map((t) => {
           const c = money.cats.find((v) => v.id === t.catId);
           if (editId === t.id)
             return (
               <li key={t.id} className="og-inv-edit">
-                <input value={ef.note} onChange={(e) => setEf((x) => ({ ...x, note: e.target.value }))} placeholder="Descrição" />
+                <input value={ef.note} onChange={(e) => setEf((x) => ({ ...x, note: e.target.value }))} placeholder={trad('Descrição')} />
                 <input inputMode="decimal" value={ef.amt} onChange={(e) => setEf((x) => ({ ...x, amt: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && saveEdit(t)} />
                 <button type="button" className="og-btn primary" onClick={() => saveEdit(t)}>
-                  OK
+                  {trad('OK')}
                 </button>
                 <button type="button" className="og-x" onClick={() => setEditId(null)}>
                   ✕
@@ -589,20 +590,20 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
                 label={<span>{t.emoji || (c ? c.emoji : '•')}</span>}
                 onPick={(v) => setMoney((m) => ({ ...m, txs: m.txs.map((x) => (x.id === t.id ? { ...x, emoji: v } : x)), cards: t.recId ? m.cards.map((cd) => (cd.id === t.cardId ? { ...cd, recurring: (cd.recurring || []).map((r) => (r.id === t.recId ? { ...r, emoji: v } : r)) } : cd)) : m.cards }))}
               />
-              <button type="button" className="og-inv-desc" onClick={() => (setEditId(t.id), setEf({ note: t.note || '', amt: centsToInput(t.amount) }))} title="Clique para editar">
-                {t.note || (c ? c.name : 'Compra')}
+              <button type="button" className="og-inv-desc" onClick={() => (setEditId(t.id), setEf({ note: t.note || '', amt: centsToInput(t.amount) }))} title={trad('Clique para editar')}>
+                {t.note || (c ? c.name : trad('Compra'))}
                 <small>
-                  {parseDateKey(t.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                  {t.inst ? ` · parcela ${t.inst.i}/${t.inst.n}` : ''}
-                  {t.recId ? ' · 🔁 todo mês' : ''}
+                  {parseDateKey(t.date).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' })}
+                  {t.inst ? trad(' · parcela {i}/{n}', { i: t.inst.i, n: t.inst.n }) : ''}
+                  {t.recId ? trad(' · 🔁 todo mês') : ''}
                 </small>
               </button>
               <b>{fmtBRL(t.amount)}</b>
               <span className="og-inv-move">
-                <button type="button" onClick={() => moveTx(t, -1)} title="Mandar para a fatura anterior">
+                <button type="button" onClick={() => moveTx(t, -1)} title={trad('Mandar para a fatura anterior')}>
                   ‹
                 </button>
-                <button type="button" onClick={() => moveTx(t, 1)} title="Mandar para a próxima fatura">
+                <button type="button" onClick={() => moveTx(t, 1)} title={trad('Mandar para a próxima fatura')}>
                   ›
                 </button>
                 <button
@@ -615,7 +616,7 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
                       cards: t.recId ? m.cards.map((cd) => (cd.id === t.cardId ? { ...cd, recurring: (cd.recurring || []).map((r) => (r.id === t.recId ? { ...r, skip: [...(r.skip || []), t.recInv] } : r)) } : cd)) : m.cards
                     }))
                   }
-                  title={t.recId ? 'Excluir só deste mês (o gasto recorrente continua nos próximos)' : 'Excluir'}
+                  title={t.recId ? trad('Excluir só deste mês (o gasto recorrente continua nos próximos)') : trad('Excluir')}
                 >
                   ✕
                 </button>
@@ -626,23 +627,23 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
       </ul>
       {(card.recurring || []).length > 0 && (
         <div className="og-inv-recs">
-          <span className="og-lbl">🔁 Recorrentes deste cartão</span>
+          <span className="og-lbl">{trad('🔁 Recorrentes deste cartão')}</span>
           {(card.recurring || []).map((r) => {
             const c = money.cats.find((v) => v.id === r.catId);
             return (
               <div key={r.id} className="og-inv-recrow">
                 <span>{r.emoji || (c ? c.emoji : '🔁')}</span>
-                <b>{r.note || (c ? c.name : 'Gasto')}</b>
-                <small>desde {cap(parseDateKey(`${r.from}-01`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }))}</small>
-                <em>{fmtBRL(r.amount)}/mês</em>
+                <b>{r.note || (c ? c.name : trad('Gasto'))}</b>
+                <small>{trad('desde')} {cap(parseDateKey(`${r.from}-01`).toLocaleDateString(getLocale(), { month: 'short', year: '2-digit' }))}</small>
+                <em>{fmtBRL(r.amount)}{trad('/mês')}</em>
                 <button
                   type="button"
                   className="og-x"
-                  title="Parar de repetir (os meses que já entraram continuam)"
+                  title={trad('Parar de repetir (os meses que já entraram continuam)')}
                   onClick={async () => {
-                    if (!(await ask({ title: `Parar “${r.note || 'gasto'}”?`, message: 'Ele não entra mais nas próximas faturas. Os meses que já entraram continuam.', yes: 'Parar' }))) return;
+                    if (!(await ask({ title: trad('Parar “{v1}”?', { v1: r.note || trad('gasto') }), message: trad('Ele não entra mais nas próximas faturas. Os meses que já entraram continuam.'), yes: trad('Parar') }))) return;
                     setMoney((m) => ({ ...m, cards: m.cards.map((cd) => (cd.id === card.id ? { ...cd, recurring: (cd.recurring || []).filter((x) => x.id !== r.id) } : cd)) }));
-                    flash(`“${r.note || 'Gasto'}” não vai mais repetir.`);
+                    flash(trad('“{v1}” não vai mais repetir.', { v1: r.note || trad('Gasto') }));
                   }}
                 >
                   ✕
@@ -654,15 +655,15 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
       )}
       {adding ? (
         <div className="og-inv-add">
-          <span className="og-lbl">Novo gasto nesta fatura ({cap(parseDateKey(`${inv}-01`).toLocaleDateString('pt-BR', { month: 'long' }))})</span>
+          <span className="og-lbl">{trad('Novo gasto nesta fatura (')}{cap(parseDateKey(`${inv}-01`).toLocaleDateString(getLocale(), { month: 'long' }))})</span>
           <div className="og-row">
             <EmojiTableButton
               className="og-inv-emo pick"
               label={<span>{nf.emoji || (money.cats.find((c) => c.id === nf.catId) || {}).emoji || '🙂'}</span>}
               onPick={(v) => setNf((x) => ({ ...x, emoji: v }))}
             />
-            <input value={nf.note} onChange={(e) => setNf((x) => ({ ...x, note: e.target.value }))} placeholder="Com o quê?" autoFocus style={{ flex: 1 }} />
-            <input inputMode="decimal" value={nf.amt} onChange={(e) => setNf((x) => ({ ...x, amt: e.target.value }))} placeholder={nf.parts > 1 && nf.perPart ? 'cada parcela' : 'valor total'} style={{ width: 110 }} onKeyDown={(e) => e.key === 'Enter' && addHere()} />
+            <input value={nf.note} onChange={(e) => setNf((x) => ({ ...x, note: e.target.value }))} placeholder={trad('Com o quê?')} autoFocus style={{ flex: 1 }} />
+            <input inputMode="decimal" value={nf.amt} onChange={(e) => setNf((x) => ({ ...x, amt: e.target.value }))} placeholder={nf.parts > 1 && nf.perPart ? trad('cada parcela') : trad('valor total')} style={{ width: 110 }} onKeyDown={(e) => e.key === 'Enter' && addHere()} />
           </div>
           <div className="og-row">
             <select value={nf.catId} onChange={(e) => setNf((x) => ({ ...x, catId: e.target.value }))} style={{ flex: 1 }}>
@@ -670,14 +671,14 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
                 .filter((c) => c.type === 'out')
                 .map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.emoji} {c.name}
+                    {c.emoji} {trad(c.name)}
                   </option>
                 ))}
             </select>
-            {!nf.rec && <select value={nf.parts} onChange={(e) => setNf((x) => ({ ...x, parts: Number(e.target.value) }))} title="Parcelas">
+            {!nf.rec && <select value={nf.parts} onChange={(e) => setNf((x) => ({ ...x, parts: Number(e.target.value) }))} title={trad('Parcelas')}>
               {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
-                  {n === 1 ? 'À vista' : `${n}x`}
+                  {n === 1 ? trad('À vista') : `${n}x`}
                 </option>
               ))}
             </select>}
@@ -685,30 +686,30 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
           <label className="og-inv-rec">
             <input type="checkbox" checked={nf.rec} onChange={(e) => setNf((x) => ({ ...x, rec: e.target.checked, parts: 1 }))} />
             <span>
-              <b>🔁 Gasto recorrente</b>
-              <small>Entra sozinho nesta fatura e em todas as próximas (assinaturas, academia…)</small>
+              <b>{trad('🔁 Gasto recorrente')}</b>
+              <small>{trad('Entra sozinho nesta fatura e em todas as próximas (assinaturas, academia…)')}</small>
             </span>
           </label>
           {!nf.rec && <PartsPreview cents={parseMoney(nf.amt) || 0} parts={nf.parts} perPart={nf.perPart} onPerPart={(v) => setNf((x) => ({ ...x, perPart: v }))} firstYm={inv} />}
           <div className="og-actions">
             <span className="og-gap" />
             <button type="button" onClick={() => setAdding(false)}>
-              Cancelar
+              {trad('Cancelar')}
             </button>
             <button type="button" className="primary" onClick={addHere} disabled={!(parseMoney(nf.amt) > 0)}>
-              Adicionar
+              {trad('Adicionar')}
             </button>
           </div>
         </div>
       ) : (
         <button type="button" className="og-btn og-add-cat" onClick={() => setAdding(true)}>
-          ＋ Adicionar gasto nesta fatura
+          {trad('＋ Adicionar gasto nesta fatura')}
         </button>
       )}
       <div className="og-actions">
         {paid > 0 && (
           <button type="button" onClick={() => setMoney((m) => ({ ...m, txs: m.txs.filter((t) => !(t.type === 'cardpay' && t.cardId === card.id && t.invoice === inv)) }))}>
-            Desfazer pagamento
+            {trad('Desfazer pagamento')}
           </button>
         )}
         <span className="og-gap" />
@@ -718,10 +719,10 @@ function InvoiceView({ money, setMoney, cardId, inv, setInv, flash }) {
             className="primary"
             onClick={() => {
               payInvoice(setMoney, money, card, inv, left, today);
-              flash(`Fatura do ${card.name} paga (${fmtBRL(left)}).`);
+              flash(trad('Fatura do {name} paga ({left}).', { name: card.name, left: fmtBRL(left) }));
             }}
           >
-            Pagar {fmtBRL(left)}
+            {trad('Pagar')} {fmtBRL(left)}
           </button>
         )}
       </div>
@@ -742,7 +743,7 @@ function Card({ label, value, tone, icon, prev, invert }) {
       <b>{fmtBRL(value)}</b>
       {diff && (
         <em className={diff.good ? 'good' : 'bad'}>
-          {diff.pct > 0 ? '▲' : '▼'} {Math.abs(diff.pct)}% vs. mês passado
+          {diff.pct > 0 ? '▲' : '▼'} {Math.abs(diff.pct)}{trad('% vs. mês passado')}
         </em>
       )}
     </div>
@@ -774,11 +775,11 @@ function BalanceEdit({ value, onSave }) {
           }}
           onBlur={() => setEdit(null)}
         />
-        <small>Enter salva</small>
+        <small>{trad('Enter salva')}</small>
       </span>
     );
   return (
-    <button type="button" className={`og-bank-bal og-bal-btn ${value < 0 ? 'neg' : ''}`} onClick={() => setEdit((value < 0 ? '-' : '') + centsToInput(Math.abs(value)))} title="Clique para corrigir o saldo (ex.: o saldo do Pix no app do banco)">
+    <button type="button" className={`og-bank-bal og-bal-btn ${value < 0 ? 'neg' : ''}`} onClick={() => setEdit((value < 0 ? '-' : '') + centsToInput(Math.abs(value)))} title={trad('Clique para corrigir o saldo (ex.: o saldo do Pix no app do banco)')}>
       {fmtBRL(value)} <i>✎</i>
     </button>
   );
@@ -791,7 +792,7 @@ function BanksStrip({ money, setMoney, setPop, today }) {
   const addCard = (acc, type) =>
     setMoney((m) => ({
       ...m,
-      cards: [...m.cards, { id: uid('card'), accountId: acc.id, name: `${acc.name} ${type === 'credit' ? 'Crédito' : 'Débito'}`, type, color: acc.color, limit: 0, closeDay: 3, dueDay: 10 }]
+      cards: [...m.cards, { id: uid('card'), accountId: acc.id, name: `${trad(acc.name)} ${trad(type === 'credit' ? 'Crédito' : 'Débito')}`, type, color: acc.color, limit: 0, closeDay: 3, dueDay: 10 }]
     }));
   // arrastar o quadrado do banco para mudar a ordem (segure em qualquer parte que não seja botão/campo)
   const drag = useDragReorder((fromId, toId) =>
@@ -813,16 +814,16 @@ function BanksStrip({ money, setMoney, setPop, today }) {
         const v = balanceOf(money, acc.id, today);
         const cards = money.cards.filter((c) => c.accountId === acc.id);
         return (
-          <div key={acc.id} {...drag.item(acc.id)} className={`og-bankcard ${drag.item(acc.id).className}`} style={{ '--c': acc.color }} title="Segure e arraste para mudar a ordem">
+          <div key={acc.id} {...drag.item(acc.id)} className={`og-bankcard ${drag.item(acc.id).className}`} style={{ '--c': acc.color }} title={trad('Segure e arraste para mudar a ordem')}>
             <div className="og-bankcard-top">
               <span className="og-bank-grip" aria-hidden="true">
                 ⠿
               </span>
-              <button type="button" className="og-bank-logo-btn" onClick={(e) => setPop({ kind: 'banklogo', anchor: a(e), accId: acc.id })} title="Trocar o ícone do banco">
+              <button type="button" className="og-bank-logo-btn" onClick={(e) => setPop({ kind: 'banklogo', anchor: a(e), accId: acc.id })} title={trad('Trocar o ícone do banco')}>
                 <BankLogo acc={acc} size={34} />
               </button>
-              <input className="og-bank-name" value={acc.name} onChange={(e) => rename(acc.id, e.target.value)} maxLength={30} title="Clique para mudar o nome" aria-label="Nome do banco" />
-              <button type="button" className="og-bank-gear" onClick={(e) => setPop({ kind: 'accounts', anchor: a(e), accId: acc.id })} title="Editar banco: saldo inicial, cor e cartões">
+              <input className="og-bank-name" value={acc.name} onChange={(e) => rename(acc.id, e.target.value)} maxLength={30} title={trad('Clique para mudar o nome')} aria-label={trad('Nome do banco')} />
+              <button type="button" className="og-bank-gear" onClick={(e) => setPop({ kind: 'accounts', anchor: a(e), accId: acc.id })} title={trad('Editar banco: saldo inicial, cor e cartões')}>
                 ⚙
               </button>
             </div>
@@ -831,7 +832,7 @@ function BanksStrip({ money, setMoney, setPop, today }) {
               return (
                 <>
                   {/* Pix = dinheiro solto (igual ao app do banco); o cofrinho fica só em “Bancos e Cofrinhos” */}
-                  <small className="og-bank-lbl">Saldo atual (Pix / conta)</small>
+                  <small className="og-bank-lbl">{trad('Saldo atual (Pix / conta)')}</small>
                   <BalanceEdit value={v - saved} onSave={(c) => setMoney((m) => adjustPix(m, acc.id, c, today))} />
                 </>
               );
@@ -853,36 +854,36 @@ function BanksStrip({ money, setMoney, setPop, today }) {
                       e.stopPropagation();
                       setPop({ kind: 'cardmenu', anchor: a(e), cardId: card.id });
                     }}
-                    title={`${card.type === 'credit' ? 'Clique: ver a fatura' : 'Clique: editar'} · botão direito: editar ou excluir`}
+                    title={trad('{v1} · botão direito: editar ou excluir', { v1: card.type === 'credit' ? trad('Clique: ver a fatura') : trad('Clique: editar') })}
                   >
                     <span className="og-card-chip" />
                     <span className="og-card-txt">
                       <b>
-                        {card.name} <em>{card.type === 'credit' ? 'crédito' : 'débito'}</em>
+                        {card.name} <em>{card.type === 'credit' ? trad('crédito') : trad('débito')}</em>
                       </b>
                       {card.type === 'credit' ? (
                         <small>
-                          Fatura {fmtBRL(open)} · vence {parseDateKey(invoiceDue(card, inv)).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                          {trad('Fatura')} {fmtBRL(open)} {trad('· vence')} {parseDateKey(invoiceDue(card, inv)).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' })}
                         </small>
                       ) : (
-                        <small>Sai direto do saldo</small>
+                        <small>{trad('Sai direto do saldo')}</small>
                       )}
                       {card.type === 'credit' && card.limit > 0 && (
-                        <span className="og-bar" title={`Limite usado: ${fmtBRL(used)} de ${fmtBRL(card.limit)}`}>
+                        <span className="og-bar" title={trad('Limite usado: {used} de {v2}', { used: fmtBRL(used), v2: fmtBRL(card.limit) })}>
                           <i className="done" style={{ width: `${Math.min(100, (used / card.limit) * 100)}%` }} />
                         </span>
                       )}
-                      {card.type === 'credit' && card.limit > 0 && <small>Disponível {fmtBRL(Math.max(0, card.limit - used))}</small>}
+                      {card.type === 'credit' && card.limit > 0 && <small>{trad('Disponível')} {fmtBRL(Math.max(0, card.limit - used))}</small>}
                     </span>
                   </button>
                 );
               })}
               <div className="og-bank-add">
-                <button type="button" onClick={() => addCard(acc, 'credit')} title="Adicionar cartão de crédito a este banco">
-                  ＋ Crédito
+                <button type="button" onClick={() => addCard(acc, 'credit')} title={trad('Adicionar cartão de crédito a este banco')}>
+                  {trad('＋ Crédito')}
                 </button>
-                <button type="button" onClick={() => addCard(acc, 'debit')} title="Adicionar cartão de débito a este banco">
-                  ＋ Débito
+                <button type="button" onClick={() => addCard(acc, 'debit')} title={trad('Adicionar cartão de débito a este banco')}>
+                  {trad('＋ Débito')}
                 </button>
               </div>
             </div>
@@ -891,7 +892,7 @@ function BanksStrip({ money, setMoney, setPop, today }) {
       })}
       <button type="button" className="og-bankcard og-bankcard-new" onClick={addBank}>
         <span>＋</span>
-        Novo banco ou carteira
+        {trad('Novo banco ou carteira')}
       </button>
     </div>
   );
@@ -900,17 +901,17 @@ function BanksStrip({ money, setMoney, setPop, today }) {
 // ---------- de onde sai: banco (saldo/Pix) ou um cartão dele ----------
 function SourceSelect({ money, value, onChange, className = '' }) {
   return (
-    <select className={className} value={value || ''} onChange={(e) => onChange(e.target.value)} title="Pagou com">
+    <select className={className} value={value || ''} onChange={(e) => onChange(e.target.value)} title={trad('Pagou com')}>
       {money.accounts.map((a) => {
         const cards = money.cards.filter((c) => c.accountId === a.id);
         return (
-          <optgroup key={a.id} label={`${a.emoji} ${a.name}`}>
+          <optgroup key={a.id} label={`${a.emoji} ${trad(a.name)}`}>
             <option value={`a:${a.id}`}>
-              {a.emoji} {a.name} · saldo/Pix
+              {a.emoji} {trad(a.name)} {trad('· saldo/Pix')}
             </option>
             {cards.map((c) => (
               <option key={c.id} value={`c:${c.id}`}>
-                💳 {c.name} · {c.type === 'credit' ? 'crédito' : 'débito'}
+                💳 {trad(c.name)} · {c.type === 'credit' ? trad('crédito') : trad('débito')}
               </option>
             ))}
           </optgroup>
@@ -967,7 +968,7 @@ function QuickAdd({ money, ym, onAdd }) {
   };
   const cats = money.cats.filter((c) => c.type === type);
   const cat = money.cats.find((c) => c.id === catId);
-  const accName = (id) => (money.accounts.find((a) => a.id === id) || {}).name || '';
+  const accName = (id) => trad((money.accounts.find((a) => a.id === id) || {}).name || '');
   const yesterday = (() => {
     const d = parseDateKey(today);
     d.setDate(d.getDate() - 1);
@@ -977,18 +978,18 @@ function QuickAdd({ money, ym, onAdd }) {
   const parcelInfo = isCredit && parts > 1 && cents > 0 ? installmentTxs({ amount: cents, date, id: 'x', cardId: srcCard.id }, parts, { perPart }) : null;
   const firstInv = isCredit && date ? invoiceOf(srcCard, date) : null;
   const lastInv = parcelInfo ? invoiceOf(srcCard, parcelInfo[parcelInfo.length - 1].date) : firstInv;
-  const invName = (inv) => (inv ? parseDateKey(`${inv}-01`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '') : '');
+  const invName = (inv) => (inv ? parseDateKey(`${inv}-01`).toLocaleDateString(getLocale(), { month: 'short', year: '2-digit' }).replace('.', '') : '');
   const sentence = !cents
-    ? 'Preencha o valor para ver o resumo.'
+    ? trad('Preencha o valor para ver o resumo.')
     : type === 'out'
-      ? `Gastei ${fmtBRL(parcelInfo ? parcelInfo.reduce((a, t) => a + t.amount, 0) : cents)}${note.trim() ? ` em “${note.trim()}”` : cat ? ` com ${cat.name}` : ''}, ${srcCard ? `no cartão ${srcCard.name}${isCredit ? (parts > 1 ? ` em ${parts}x de ${fmtBRL(parcelInfo[parcelInfo.length - 1].amount)} (faturas de ${invName(firstInv)} até ${invName(lastInv)})` : ` (fatura de ${invName(firstInv)})`) : ' (débito)'}` : `do saldo do ${accName(source.slice(2))}`}.`
+      ? trad('Gastei {v1}{v2}, {v3}.', { v1: fmtBRL(parcelInfo ? parcelInfo.reduce((a, t) => a + t.amount, 0) : cents), v2: note.trim() ? trad(' em “{v1}”', { v1: note.trim() }) : cat ? trad(' com {v1}', { v1: cat.name }) : '', v3: srcCard ? trad('no cartão {v1}{v2}', { v1: srcCard.name, v2: isCredit ? (parts > 1 ? trad(' em {v1}x de {v2} (faturas de {v3} até {v4})', { v1: parts, v2: fmtBRL(parcelInfo[parcelInfo.length - 1].amount), v3: invName(firstInv), v4: invName(lastInv) }) : trad(' (fatura de {v1})', { v1: invName(firstInv) })) : trad(' (débito)') }) : trad('do saldo do {v1}', { v1: accName(source.slice(2)) }) })
       : type === 'in'
-        ? `Recebi ${fmtBRL(cents)}${note.trim() ? ` de “${note.trim()}”` : cat ? ` (${cat.name})` : ''} no ${accName(accountId)}.`
-        : `Passei ${fmtBRL(cents)} do ${accName(accountId)} para o ${accName(toAccountId)}.`;
+        ? trad('Recebi {v1}{v2} no {v3}.', { v1: fmtBRL(cents), v2: note.trim() ? trad(' de “{v1}”', { v1: note.trim() }) : cat ? ` (${trad(cat.name)})` : '', v3: accName(accountId) })
+        : trad('Passei {v1} do {v2} para o {v3}.', { v1: fmtBRL(cents), v2: accName(accountId), v3: accName(toAccountId) });
   const TYPES2 = [
-    ['out', '💸', 'Gastei', 'saiu dinheiro'],
-    ['in', '💰', 'Recebi', 'entrou dinheiro'],
-    ['move', '⇄', 'Passei entre contas', 'de um banco para outro']
+    ['out', '💸', trad('Gastei'), trad('saiu dinheiro')],
+    ['in', '💰', trad('Recebi'), trad('entrou dinheiro')],
+    ['move', '⇄', trad('Passei entre contas'), trad('de um banco para outro')]
   ];
   return (
     <div
@@ -1002,14 +1003,14 @@ function QuickAdd({ money, ym, onAdd }) {
     >
       <div className="og-q-step">
         <span className="og-q-num">1</span>
-        <b>O que aconteceu?</b>
+        <b>{trad('O que aconteceu?')}</b>
       </div>
       <div className="og-q-types">
         {TYPES2.map(([k, ic, n, d]) => (
           <button key={k} type="button" className={type === k ? 'on' : ''} onClick={() => setType(k)}>
-            <span>{ic}</span>
-            <b>{n}</b>
-            <small>{d}</small>
+            <span>{trad(ic)}</span>
+            <b>{trad(n)}</b>
+            <small>{trad(d)}</small>
           </button>
         ))}
       </div>
@@ -1018,7 +1019,7 @@ function QuickAdd({ money, ym, onAdd }) {
         <label className="og-q-field">
           <span className="og-q-step">
             <span className="og-q-num">2</span>
-            <b>Quanto?</b>
+            <b>{trad('Quanto?')}</b>
           </span>
           <span className="og-quick-amount">
             <span>R$</span>
@@ -1028,22 +1029,22 @@ function QuickAdd({ money, ym, onAdd }) {
         <label className="og-q-field grow">
           <span className="og-q-step">
             <span className="og-q-num">3</span>
-            <b>{type === 'in' ? 'De onde veio?' : type === 'move' ? 'Observação' : 'Com o quê?'}</b>
-            <small>(opcional)</small>
+            <b>{type === 'in' ? trad('De onde veio?') : type === 'move' ? trad('Observação') : trad('Com o quê?')}</b>
+            <small>{trad('(opcional)')}</small>
           </span>
-          <input className="og-q-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={type === 'in' ? 'Ex.: salário, venda, pix do João' : type === 'move' ? 'Ex.: guardar para a viagem' : 'Ex.: mercado, lanche, Uber'} maxLength={80} />
+          <input className="og-q-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={type === 'in' ? trad('Ex.: salário, venda, pix do João') : type === 'move' ? trad('Ex.: guardar para a viagem') : trad('Ex.: mercado, lanche, Uber')} maxLength={80} />
         </label>
         <div className="og-q-field">
           <span className="og-q-step">
             <span className="og-q-num">4</span>
-            <b>Quando?</b>
+            <b>{trad('Quando?')}</b>
           </span>
           <div className="og-q-when">
             <button type="button" className={date === today ? 'on' : ''} onClick={() => setDate(today)}>
-              Hoje
+              {trad('Hoje')}
             </button>
             <button type="button" className={date === yesterday ? 'on' : ''} onClick={() => setDate(yesterday)}>
-              Ontem
+              {trad('Ontem')}
             </button>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
@@ -1054,12 +1055,12 @@ function QuickAdd({ money, ym, onAdd }) {
         <>
           <div className="og-q-step">
             <span className="og-q-num">5</span>
-            <b>Categoria</b>
+            <b>{trad('Categoria')}</b>
           </div>
           <div className="og-quick-cats">
             {cats.map((c) => (
               <button key={c.id} type="button" className={catId === c.id ? 'on' : ''} style={{ '--c': c.color }} onClick={() => setCatId(c.id)}>
-                {c.emoji} {c.name}
+                {c.emoji} {trad(c.name)}
               </button>
             ))}
           </div>
@@ -1068,20 +1069,20 @@ function QuickAdd({ money, ym, onAdd }) {
 
       <div className="og-q-step">
         <span className="og-q-num">{type === 'move' ? 5 : 6}</span>
-        <b>{type === 'out' ? 'Pagou com' : type === 'in' ? 'Entrou em' : 'De qual conta para qual'}</b>
+        <b>{type === 'out' ? trad('Pagou com') : type === 'in' ? trad('Entrou em') : trad('De qual conta para qual')}</b>
       </div>
       {type === 'out' ? (
         <div className="og-q-sources">
           {money.accounts.map((a) => (
             <React.Fragment key={a.id}>
               <button type="button" className={source === `a:${a.id}` ? 'on' : ''} style={{ '--c': a.color }} onClick={() => setSource(`a:${a.id}`)}>
-                <BankLogo acc={a} size={20} /> {a.name} <small>saldo / Pix</small>
+                <BankLogo acc={a} size={20} /> {trad(a.name)} <small>{trad('saldo / Pix')}</small>
               </button>
               {money.cards
                 .filter((c) => c.accountId === a.id)
                 .map((c) => (
                   <button key={c.id} type="button" className={`card ${source === `c:${c.id}` ? 'on' : ''}`} style={{ '--c': c.color || a.color }} onClick={() => setSource(`c:${c.id}`)}>
-                    💳 {c.name} <small>{c.type === 'credit' ? 'crédito' : 'débito'}</small>
+                    💳 {trad(c.name)} <small>{c.type === 'credit' ? trad('crédito') : trad('débito')}</small>
                   </button>
                 ))}
             </React.Fragment>
@@ -1091,7 +1092,7 @@ function QuickAdd({ money, ym, onAdd }) {
         <div className="og-q-sources">
           {money.accounts.map((a) => (
             <button key={a.id} type="button" className={accountId === a.id ? 'on' : ''} style={{ '--c': a.color }} onClick={() => setAccountId(a.id)}>
-              <BankLogo acc={a} size={20} /> {a.name}
+              <BankLogo acc={a} size={20} /> {trad(a.name)}
             </button>
           ))}
         </div>
@@ -1100,7 +1101,7 @@ function QuickAdd({ money, ym, onAdd }) {
           <select value={accountId || ''} onChange={(e) => setAccountId(e.target.value)}>
             {money.accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.emoji} {a.name}
+                {a.emoji} {trad(a.name)}
               </option>
             ))}
           </select>
@@ -1108,7 +1109,7 @@ function QuickAdd({ money, ym, onAdd }) {
           <select value={toAccountId || ''} onChange={(e) => setToAccountId(e.target.value)}>
             {money.accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.emoji} {a.name}
+                {a.emoji} {trad(a.name)}
               </option>
             ))}
           </select>
@@ -1119,23 +1120,23 @@ function QuickAdd({ money, ym, onAdd }) {
         <>
           <div className="og-q-step">
             <span className="og-q-num">7</span>
-            <b>Parcelas</b>
-            <small>no crédito: cada parcela vai sozinha para a fatura do mês certo</small>
+            <b>{trad('Parcelas')}</b>
+            <small>{trad('no crédito: cada parcela vai sozinha para a fatura do mês certo')}</small>
           </div>
           <div className="og-q-parts">
             {[1, 2, 3, 4, 5, 6, 10, 12].map((n) => (
               <button key={n} type="button" className={parts === n ? 'on' : ''} onClick={() => setParts(n)}>
-                {n === 1 ? 'À vista' : `${n}x`}
+                {n === 1 ? trad('À vista') : `${n}x`}
               </button>
             ))}
-            <select value={parts} onChange={(e) => setParts(Number(e.target.value))} title="Outra quantidade">
+            <select value={parts} onChange={(e) => setParts(Number(e.target.value))} title={trad('Outra quantidade')}>
               {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
                   {n}x
                 </option>
               ))}
             </select>
-            {parcelInfo && <small className="og-q-partinfo">{parts}x de {fmtBRL(parcelInfo[parcelInfo.length - 1].amount)}</small>}
+            {parcelInfo && <small className="og-q-partinfo">{parts}{trad('x de')} {fmtBRL(parcelInfo[parcelInfo.length - 1].amount)}</small>}
           </div>
           <PartsPreview cents={cents} parts={parts} perPart={perPart} onPerPart={setPerPart} firstYm={firstInv} />
         </>
@@ -1144,7 +1145,7 @@ function QuickAdd({ money, ym, onAdd }) {
       <div className="og-q-foot">
         <p className="og-q-sentence">{sentence}</p>
         <button type="button" className="og-btn primary og-quick-go" onClick={submit} disabled={!ok}>
-          {type === 'out' ? '💸 Lançar gasto' : type === 'in' ? '💰 Lançar entrada' : '⇄ Lançar'}
+          {type === 'out' ? trad('💸 Lançar gasto') : type === 'in' ? trad('💰 Lançar entrada') : trad('⇄ Lançar')}
         </button>
       </div>
     </div>
@@ -1167,25 +1168,25 @@ function TxEditor({ money, tx, onSave, onDelete, onDeleteGroup }) {
     return (
       <div className="og-form">
         <p className="og-muted">
-          Pagamento da fatura de <b>{(cardOf(money, f.cardId) || {}).name || 'cartão'}</b>. Para desfazer, desmarque a fatura em “Faturas”.
+          {trad('Pagamento da fatura de')} <b>{(cardOf(money, f.cardId) || {}).name || trad('cartão')}</b>{trad('. Para desfazer, desmarque a fatura em “Faturas”.')}
         </p>
         <div className="og-row og-time">
           <label>
-            <span className="og-lbl">Valor (R$)</span>
+            <span className="og-lbl">{trad('Valor (R$)')}</span>
             <input inputMode="decimal" value={f.amountTxt} onChange={(e) => set({ amountTxt: e.target.value })} />
           </label>
           <label>
-            <span className="og-lbl">Dia</span>
+            <span className="og-lbl">{trad('Dia')}</span>
             <input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} />
           </label>
         </div>
         <div className="og-actions">
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir
+            {trad('Excluir')}
           </button>
           <span className="og-gap" />
           <button type="button" className="primary" onClick={save} disabled={!(cents > 0)}>
-            Salvar
+            {trad('Salvar')}
           </button>
         </div>
       </div>
@@ -1195,38 +1196,38 @@ function TxEditor({ money, tx, onSave, onDelete, onDeleteGroup }) {
       <div className="og-seg og-seg-3">
         {TYPES.map(([k, n]) => (
           <button key={k} type="button" className={f.type === k ? 'on' : ''} onClick={() => set({ type: k, catId: k === 'move' ? null : (money.cats.find((c) => c.type === k) || {}).id })}>
-            {n}
+            {trad(n)}
           </button>
         ))}
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Valor (R$)</span>
+          <span className="og-lbl">{trad('Valor (R$)')}</span>
           <input inputMode="decimal" value={f.amountTxt} onChange={(e) => set({ amountTxt: e.target.value })} ref={focusFirst} />
         </label>
         <label>
-          <span className="og-lbl">Dia</span>
+          <span className="og-lbl">{trad('Dia')}</span>
           <input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} />
         </label>
       </div>
-      <span className="og-lbl">Descrição</span>
+      <span className="og-lbl">{trad('Descrição')}</span>
       <input value={f.note || ''} onChange={(e) => set({ note: e.target.value })} maxLength={80} />
       {f.type !== 'move' && (
         <>
-          <span className="og-lbl">Categoria</span>
+          <span className="og-lbl">{trad('Categoria')}</span>
           <div className="og-cats-pick">
             {money.cats
               .filter((c) => c.type === f.type)
               .map((c) => (
                 <button key={c.id} type="button" className={f.catId === c.id ? 'on' : ''} style={{ '--c': c.color }} onClick={() => set({ catId: c.id })}>
                   <span>{c.emoji}</span>
-                  {c.name}
+                  {trad(c.name)}
                 </button>
               ))}
           </div>
         </>
       )}
-      <span className="og-lbl">{f.type === 'move' ? 'De → para' : f.type === 'out' ? 'Pagou com' : 'Conta'}</span>
+      <span className="og-lbl">{f.type === 'move' ? trad('De → para') : f.type === 'out' ? trad('Pagou com') : trad('Conta')}</span>
       <div className="og-row">
         {f.type === 'out' ? (
           <SourceSelect money={money} value={encodeSource(f)} onChange={(v) => set({ ...decodeSource(money, v) })} className="og-flex1" />
@@ -1234,7 +1235,7 @@ function TxEditor({ money, tx, onSave, onDelete, onDeleteGroup }) {
         <select value={f.accountId || ''} onChange={(e) => set({ accountId: e.target.value })} style={{ flex: 1 }}>
           {money.accounts.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.emoji} {a.name}
+              {a.emoji} {trad(a.name)}
             </option>
           ))}
         </select>
@@ -1243,7 +1244,7 @@ function TxEditor({ money, tx, onSave, onDelete, onDeleteGroup }) {
           <select value={f.toAccountId || ''} onChange={(e) => set({ toAccountId: e.target.value })} style={{ flex: 1 }}>
             {money.accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.emoji} {a.name}
+                {a.emoji} {trad(a.name)}
               </option>
             ))}
           </select>
@@ -1251,21 +1252,21 @@ function TxEditor({ money, tx, onSave, onDelete, onDeleteGroup }) {
       </div>
       {tx.inst && (
         <p className="og-muted og-card-help">
-          💳 Parcela <b>{tx.inst.i}/{tx.inst.n}</b> de uma compra parcelada. As outras parcelas estão nas faturas dos outros meses.
+          {trad('💳 Parcela')} <b>{tx.inst.i}/{tx.inst.n}</b> {trad('de uma compra parcelada. As outras parcelas estão nas faturas dos outros meses.')}
         </p>
       )}
       <div className="og-actions">
         <button type="button" className="danger" onClick={onDelete}>
-          {tx.inst ? 'Excluir esta parcela' : 'Excluir'}
+          {tx.inst ? trad('Excluir esta parcela') : trad('Excluir')}
         </button>
         {tx.inst && onDeleteGroup && (
           <button type="button" className="danger" onClick={onDeleteGroup}>
-            Excluir as {tx.inst.n} parcelas
+            {trad('Excluir as')} {tx.inst.n} {trad('parcelas')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!(cents > 0)}>
-          Salvar
+          {trad('Salvar')}
         </button>
       </div>
     </div>
@@ -1279,7 +1280,7 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
     .filter((c) => c.type === 'out' && (per[c.id] || c.limit))
     .map((c) => ({ c, v: per[c.id] || 0 }))
     .sort((a, b) => b.v - a.v);
-  if (per._) rows.push({ c: { id: '_', name: 'Sem categoria', emoji: '•', color: '#868e96' }, v: per._ });
+  if (per._) rows.push({ c: { id: '_', name: trad('Sem categoria'), emoji: '•', color: '#868e96' }, v: per._ });
   const max = Math.max(1, ...rows.map((r) => Math.max(r.v, r.c.limit || 0)));
   const totalOut = rows.reduce((s, r) => s + r.v, 0);
 
@@ -1292,10 +1293,10 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
     }
     const tx = { id: uid('t'), type: x.b.type || 'out', amount: x.b.amount, note: x.b.title, catId: x.b.catId, accountId: x.b.accountId || (money.accounts[0] || {}).id, date: x.due > today && ym === today.slice(0, 7) ? today : x.due, billId: x.b.id, billYm: ym, at: Date.now() };
     setMoney((m) => ({ ...m, txs: [...m.txs, tx] }));
-    flash(`“${x.b.title}” marcada como ${x.b.type === 'in' ? 'recebida' : 'paga'} (${fmtBRL(x.b.amount)}).`);
+    flash(trad('“{title}” marcada como {v2} ({v3}).', { title: x.b.title, v2: x.b.type === 'in' ? trad('recebida') : trad('paga'), v3: fmtBRL(x.b.amount) }));
   };
   const moveGoal = async (g, dir) => {
-    const v = await askText({ title: dir > 0 ? `Guardar em “${g.name}”` : `Tirar de “${g.name}”`, message: 'Quanto? (ex.: 50 ou 12,90)', placeholder: '0,00', yes: dir > 0 ? 'Guardar' : 'Tirar' });
+    const v = await askText({ title: dir > 0 ? trad('Guardar em “{name}”', { name: g.name }) : trad('Tirar de “{name}”', { name: g.name }), message: trad('Quanto? (ex.: 50 ou 12,90)'), placeholder: '0,00', yes: dir > 0 ? trad('Guardar') : trad('Tirar') });
     const c = parseMoney(v);
     if (!c) return;
     setMoney((m) => ({ ...m, goals: m.goals.map((x) => (x.id === g.id ? { ...x, saved: Math.max(0, (x.saved || 0) + dir * c) } : x)) }));
@@ -1308,17 +1309,17 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
       return;
     }
     payInvoice(setMoney, money, x.card, x.inv, x.left, today);
-    flash(`Fatura do ${x.card.name} paga (${fmtBRL(x.left)}).`);
+    flash(trad('Fatura do {name} paga ({v2}).', { name: x.card.name, v2: fmtBRL(x.left) }));
   };
 
   return (
     <aside className="og-side og-money-side">
       <section>
         <h3>
-          📊 Gastos por categoria <small>{fmtBRL(totalOut)}</small>
+          {trad('📊 Gastos por categoria')} <small>{fmtBRL(totalOut)}</small>
         </h3>
         {!rows.length ? (
-          <p className="og-muted">Os gastos do mês aparecem aqui, separados por categoria.</p>
+          <p className="og-muted">{trad('Os gastos do mês aparecem aqui, separados por categoria.')}</p>
         ) : (
           <div className="og-bars">
             {rows.map(({ c, v }) => {
@@ -1326,7 +1327,7 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
               return (
                 <div key={c.id} className={`og-bar-row ${over ? 'over' : ''}`} style={{ '--c': c.color }}>
                   <span className="og-bar-name">
-                    {c.emoji} {c.name}
+                    {c.emoji} {trad(c.name)}
                   </span>
                   <small>
                     {fmtBRL(v)}
@@ -1335,29 +1336,29 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
                   <span className="og-bar">
                     <i className="done" style={{ width: `${Math.min(100, (v / (c.limit || max)) * 100)}%` }} />
                   </span>
-                  {over && <em className="og-over">Passou {fmtBRL(v - c.limit)} do limite</em>}
+                  {over && <em className="og-over">{trad('Passou')} {fmtBRL(v - c.limit)} {trad('do limite')}</em>}
                 </div>
               );
             })}
           </div>
         )}
         <button type="button" className="og-link" onClick={(e) => setPop({ kind: 'mcats', anchor: a(e) })}>
-          Editar categorias e limites do mês
+          {trad('Editar categorias e limites do mês')}
         </button>
       </section>
 
       <section>
         <h3>
-          🧾 Contas fixas <small>{toPay ? `falta ${fmtBRL(toPay)}` : bills.length ? 'tudo em dia' : ''}</small>
+          {trad('🧾 Contas fixas')} <small>{toPay ? trad('falta {toPay}', { toPay: fmtBRL(toPay) }) : bills.length ? trad('tudo em dia') : ''}</small>
         </h3>
-        {!bills.length && <p className="og-muted">Aluguel, internet, assinatura, salário… cadastre uma vez e marque todo mês.</p>}
+        {!bills.length && <p className="og-muted">{trad('Aluguel, internet, assinatura, salário… cadastre uma vez e marque todo mês.')}</p>}
         <ul className="og-bills">
           {bills.map((x) => {
             const late = !x.paid && x.due < today;
             const c = money.cats.find((v) => v.id === x.b.catId);
             return (
               <li key={x.b.id} className={`${x.paid ? 'paid' : ''} ${late ? 'late' : ''}`}>
-                <button type="button" className="og-check" onClick={() => togglePaid(x)} title={x.paid ? 'Desmarcar' : x.b.type === 'in' ? 'Marcar como recebida' : 'Marcar como paga'}>
+                <button type="button" className="og-check" onClick={() => togglePaid(x)} title={x.paid ? trad('Desmarcar') : x.b.type === 'in' ? trad('Marcar como recebida') : trad('Marcar como paga')}>
                   {x.paid ? '✓' : ''}
                 </button>
                 <button type="button" className="og-bill-txt" onClick={(e) => setPop({ kind: 'bill', anchor: a(e), bill: x.b, isNew: false })}>
@@ -1365,7 +1366,7 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
                     {c ? c.emoji : '🧾'} {x.b.title}
                   </b>
                   <small>
-                    dia {parseDateKey(x.due).getDate()} {late ? '· atrasada' : ''}
+                    {trad('dia')} {parseDateKey(x.due).getDate()} {late ? trad('· atrasada') : ''}
                   </small>
                 </button>
                 <span className={`og-bill-val ${x.b.type === 'in' ? 'pos' : ''}`}>{fmtBRL(x.b.amount)}</span>
@@ -1374,13 +1375,13 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
           })}
         </ul>
         <button type="button" className="og-link" onClick={(e) => setPop({ kind: 'bill', anchor: a(e), isNew: true, bill: { id: uid('bill'), title: '', amount: 0, day: Math.min(28, new Date().getDate()), type: 'out', catId: 'm_contas', accountId: (money.accounts[0] || {}).id, since: `${ym}-01` } })}>
-          ＋ Conta fixa
+          {trad('＋ Conta fixa')}
         </button>
       </section>
 
       <section>
-        <h3>🎯 Metas</h3>
-        {!money.goals.length && <p className="og-muted">Junte para uma viagem, um curso, uma reserva… e veja quanto falta.</p>}
+        <h3>{trad('🎯 Metas')}</h3>
+        {!money.goals.length && <p className="og-muted">{trad('Junte para uma viagem, um curso, uma reserva… e veja quanto falta.')}</p>}
         <div className="og-goals-money">
           {money.goals.map((g) => {
             const pct = g.target ? Math.min(100, Math.round(((g.saved || 0) / g.target) * 100)) : 0;
@@ -1396,13 +1397,13 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
                 </span>
                 <div className="og-mgoal-foot">
                   <small>
-                    {fmtBRL(g.saved || 0)} de {fmtBRL(g.target)}
-                    {g.saved < g.target ? ` · faltam ${fmtBRL(g.target - (g.saved || 0))}` : ' · conseguiu! 🎉'}
+                    {fmtBRL(g.saved || 0)} {trad('de')} {fmtBRL(g.target)}
+                    {g.saved < g.target ? trad(' · faltam {v1}', { v1: fmtBRL(g.target - (g.saved || 0)) }) : trad(' · conseguiu! 🎉')}
                   </small>
-                  <button type="button" onClick={() => moveGoal(g, -1)} title="Tirar">
+                  <button type="button" onClick={() => moveGoal(g, -1)} title={trad('Tirar')}>
                     −
                   </button>
-                  <button type="button" onClick={() => moveGoal(g, 1)} title="Guardar">
+                  <button type="button" onClick={() => moveGoal(g, 1)} title={trad('Guardar')}>
                     ＋
                   </button>
                 </div>
@@ -1411,7 +1412,7 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
           })}
         </div>
         <button type="button" className="og-link" onClick={(e) => setPop({ kind: 'goal', anchor: a(e), isNew: true, goal: { id: uid('goal'), name: '', emoji: '🎯', target: 0, saved: 0, color: '#12b886' } })}>
-          ＋ Nova meta
+          {trad('＋ Nova meta')}
         </button>
       </section>
 
@@ -1427,7 +1428,7 @@ function AccountsEditor({ money, setMoney, onlyId, onRemoved }) {
   const remove = async (acc) => {
     if (money.accounts.length <= 1) return;
     const used = money.txs.some((t) => t.accountId === acc.id || t.toAccountId === acc.id);
-    if (used && !(await ask({ title: `Excluir “${acc.name}”?`, message: 'Os lançamentos e os cartões dele também serão apagados.', yes: 'Excluir', danger: true }))) return;
+    if (used && !(await ask({ title: trad('Excluir “{name}”?', { name: acc.name }), message: trad('Os lançamentos e os cartões dele também serão apagados.'), yes: trad('Excluir'), danger: true }))) return;
     const cardIds = money.cards.filter((c) => c.accountId === acc.id).map((c) => c.id);
     if (onRemoved && onlyId) onRemoved();
     setMoney((m) => ({
@@ -1439,7 +1440,7 @@ function AccountsEditor({ money, setMoney, onlyId, onRemoved }) {
   };
   const removeCard = async (card) => {
     const used = money.txs.some((t) => t.cardId === card.id);
-    if (used && !(await ask({ title: `Excluir o cartão “${card.name}”?`, message: 'As compras dele continuam, como se tivessem saído direto do banco. Os pagamentos de fatura dele são apagados.', yes: 'Excluir', danger: true }))) return;
+    if (used && !(await ask({ title: trad('Excluir o cartão “{name}”?', { name: card.name }), message: trad('As compras dele continuam, como se tivessem saído direto do banco. Os pagamentos de fatura dele são apagados.'), yes: trad('Excluir'), danger: true }))) return;
     setMoney((m) => ({
       ...m,
       cards: m.cards.filter((c) => c.id !== card.id),
@@ -1449,21 +1450,21 @@ function AccountsEditor({ money, setMoney, onlyId, onRemoved }) {
   const addCard = (acc, type) =>
     setMoney((m) => ({
       ...m,
-      cards: [...m.cards, { id: uid('card'), accountId: acc.id, name: `${acc.name} ${type === 'credit' ? 'Crédito' : 'Débito'}`, type, color: acc.color, limit: 0, closeDay: 3, dueDay: 10 }]
+      cards: [...m.cards, { id: uid('card'), accountId: acc.id, name: `${trad(acc.name)} ${trad(type === 'credit' ? 'Crédito' : 'Débito')}`, type, color: acc.color, limit: 0, closeDay: 3, dueDay: 10 }]
     }));
   return (
     <div className="og-cats-edit og-banks-edit">
-      <p className="og-muted">Saldo inicial = quanto tinha no banco quando começou a usar. Cartão de crédito: o gasto vai para a fatura; débito: sai na hora do saldo.</p>
+      <p className="og-muted">{trad('Saldo inicial = quanto tinha no banco quando começou a usar. Cartão de crédito: o gasto vai para a fatura; débito: sai na hora do saldo.')}</p>
       {money.accounts.filter((acc) => !onlyId || acc.id === onlyId).map((acc) => (
         <div key={acc.id} className="og-bank-edit" style={{ '--c': acc.color }}>
           <div className="og-cat-row">
             <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{acc.emoji}</span>} onPick={(v) => patch(acc.id, { emoji: v })} />
-            <input value={acc.name} onChange={(e) => patch(acc.id, { name: e.target.value })} maxLength={30} placeholder="Nome do banco" title="Nome do banco" />
-            <MoneyInput value={acc.initial || 0} onChange={(v) => patch(acc.id, { initial: v })} allowNeg title="Saldo inicial" placeholder="saldo inicial" />
-            <label className="og-swatch" style={{ background: acc.color }} title="Cor">
+            <input value={acc.name} onChange={(e) => patch(acc.id, { name: e.target.value })} maxLength={30} placeholder={trad('Nome do banco')} title={trad('Nome do banco')} />
+            <MoneyInput value={acc.initial || 0} onChange={(v) => patch(acc.id, { initial: v })} allowNeg title={trad('Saldo inicial')} placeholder={trad('saldo inicial')} />
+            <label className="og-swatch" style={{ background: acc.color }} title={trad('Cor')}>
               <input type="color" value={acc.color} onChange={(e) => patch(acc.id, { color: e.target.value })} />
             </label>
-            <button type="button" className="og-x" onClick={() => remove(acc)} disabled={money.accounts.length <= 1} aria-label="Excluir banco">
+            <button type="button" className="og-x" onClick={() => remove(acc)} disabled={money.accounts.length <= 1} aria-label={trad('Excluir banco')}>
               ✕
             </button>
           </div>
@@ -1475,25 +1476,25 @@ function AccountsEditor({ money, setMoney, onlyId, onRemoved }) {
                   <span className="og-card-ico">💳</span>
                   <input value={card.name} onChange={(e) => patchCard(card.id, { name: e.target.value })} maxLength={30} />
                   <select value={card.type} onChange={(e) => patchCard(card.id, { type: e.target.value })}>
-                    <option value="credit">Crédito</option>
-                    <option value="debit">Débito</option>
+                    <option value="credit">{trad('Crédito')}</option>
+                    <option value="debit">{trad('Débito')}</option>
                   </select>
-                  <button type="button" className="og-x" onClick={() => removeCard(card)} aria-label="Excluir cartão">
+                  <button type="button" className="og-x" onClick={() => removeCard(card)} aria-label={trad('Excluir cartão')}>
                     ✕
                   </button>
                 </div>
                 {card.type === 'credit' && (
                   <div className="og-card-fields">
                     <label>
-                      Limite
-                      <MoneyInput value={card.limit || 0} onChange={(v) => patchCard(card.id, { limit: v })} title="Limite" />
+                      {trad('Limite')}
+                      <MoneyInput value={card.limit || 0} onChange={(v) => patchCard(card.id, { limit: v })} title={trad('Limite')} />
                     </label>
                     <label>
-                      Fecha dia
+                      {trad('Fecha dia')}
                       <input type="number" min={1} max={31} value={card.closeDay} onChange={(e) => patchCard(card.id, { closeDay: Math.min(31, Math.max(1, Number(e.target.value) || 1)) })} />
                     </label>
                     <label>
-                      Vence dia
+                      {trad('Vence dia')}
                       <input type="number" min={1} max={31} value={card.dueDay} onChange={(e) => patchCard(card.id, { dueDay: Math.min(31, Math.max(1, Number(e.target.value) || 1)) })} />
                     </label>
                   </div>
@@ -1502,17 +1503,17 @@ function AccountsEditor({ money, setMoney, onlyId, onRemoved }) {
             ))}
           <div className="og-card-add">
             <button type="button" onClick={() => addCard(acc, 'credit')}>
-              ＋ Cartão de crédito
+              {trad('＋ Cartão de crédito')}
             </button>
             <button type="button" onClick={() => addCard(acc, 'debit')}>
-              ＋ Cartão de débito
+              {trad('＋ Cartão de débito')}
             </button>
           </div>
         </div>
       ))}
       {!onlyId && (
         <button type="button" className="og-btn og-add-cat" onClick={() => setMoney((m) => ({ ...m, accounts: [...m.accounts, { id: uid('a'), name: 'Novo banco', emoji: '🏦', color: COLORS[m.accounts.length % COLORS.length], initial: 0, pixSplit: true }] }))}>
-          ＋ Novo banco ou carteira
+          {trad('＋ Novo banco ou carteira')}
         </button>
       )}
     </div>
@@ -1543,37 +1544,37 @@ function MoneyCatsEditor({ money, setMoney }) {
   const patch = (id, v) => setMoney((m) => ({ ...m, cats: m.cats.map((x) => (x.id === id ? { ...x, ...v } : x)) }));
   const remove = async (c) => {
     const used = money.txs.some((t) => t.catId === c.id);
-    if (used && !(await ask({ title: `Excluir “${c.name}”?`, message: 'Os lançamentos dela continuam, só ficam sem categoria.', yes: 'Excluir', danger: true }))) return;
+    if (used && !(await ask({ title: trad('Excluir “{name}”?', { name: c.name }), message: trad('Os lançamentos dela continuam, só ficam sem categoria.'), yes: trad('Excluir'), danger: true }))) return;
     setMoney((m) => ({ ...m, cats: m.cats.filter((x) => x.id !== c.id) }));
   };
   return (
     <div className="og-cats-edit">
       <div className="og-seg">
         <button type="button" className={tab === 'out' ? 'on' : ''} onClick={() => setTab('out')}>
-          Saídas
+          {trad('Saídas')}
         </button>
         <button type="button" className={tab === 'in' ? 'on' : ''} onClick={() => setTab('in')}>
-          Entradas
+          {trad('Entradas')}
         </button>
       </div>
-      {tab === 'out' && <p className="og-muted">Limite do mês (opcional): avisa quando passar.</p>}
+      {tab === 'out' && <p className="og-muted">{trad('Limite do mês (opcional): avisa quando passar.')}</p>}
       {money.cats
         .filter((c) => c.type === tab)
         .map((c) => (
           <div key={c.id} className="og-cat-row">
             <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{c.emoji}</span>} onPick={(v) => patch(c.id, { emoji: v })} />
             <input value={c.name} onChange={(e) => patch(c.id, { name: e.target.value })} maxLength={30} />
-            {tab === 'out' && <MoneyInput value={c.limit || 0} onChange={(v) => patch(c.id, { limit: v || null })} title="Limite do mês" placeholder="limite" />}
-            <label className="og-swatch" style={{ background: c.color }} title="Cor">
+            {tab === 'out' && <MoneyInput value={c.limit || 0} onChange={(v) => patch(c.id, { limit: v || null })} title={trad('Limite do mês')} placeholder={trad('limite')} />}
+            <label className="og-swatch" style={{ background: c.color }} title={trad('Cor')}>
               <input type="color" value={c.color} onChange={(e) => patch(c.id, { color: e.target.value })} />
             </label>
-            <button type="button" className="og-x" onClick={() => remove(c)} aria-label="Excluir">
+            <button type="button" className="og-x" onClick={() => remove(c)} aria-label={trad('Excluir')}>
               ✕
             </button>
           </div>
         ))}
       <button type="button" className="og-btn og-add-cat" onClick={() => setMoney((m) => ({ ...m, cats: [...m.cats, { id: uid('m'), name: 'Nova categoria', emoji: '🏷️', color: COLORS[m.cats.length % COLORS.length], type: tab }] }))}>
-        ＋ Nova categoria
+        {trad('＋ Nova categoria')}
       </button>
     </div>
   );
@@ -1593,52 +1594,52 @@ function BillEditor({ money, bill, isNew, onSave, onDelete }) {
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}>
       <div className="og-seg">
         <button type="button" className={f.type !== 'in' ? 'on' : ''} onClick={() => set({ type: 'out', catId: 'm_contas' })}>
-          Pagar
+          {trad('Pagar')}
         </button>
         <button type="button" className={f.type === 'in' ? 'on' : ''} onClick={() => set({ type: 'in', catId: (money.cats.find((c) => c.type === 'in') || {}).id })}>
-          Receber
+          {trad('Receber')}
         </button>
       </div>
-      <span className="og-lbl">Nome</span>
-      <input value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Ex.: Aluguel, Internet, Salário" maxLength={60} ref={focusFirst} />
+      <span className="og-lbl">{trad('Nome')}</span>
+      <input value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder={trad('Ex.: Aluguel, Internet, Salário')} maxLength={60} ref={focusFirst} />
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Valor (R$)</span>
+          <span className="og-lbl">{trad('Valor (R$)')}</span>
           <input inputMode="decimal" value={f.amountTxt} onChange={(e) => set({ amountTxt: e.target.value })} placeholder="0,00" />
         </label>
         <label>
-          <span className="og-lbl">Todo dia</span>
+          <span className="og-lbl">{trad('Todo dia')}</span>
           <input type="number" min={1} max={31} value={f.day} onChange={(e) => set({ day: e.target.value })} />
         </label>
       </div>
-      <span className="og-lbl">Categoria</span>
+      <span className="og-lbl">{trad('Categoria')}</span>
       <div className="og-cats-pick">
         {money.cats
           .filter((c) => c.type === (f.type === 'in' ? 'in' : 'out'))
           .map((c) => (
             <button key={c.id} type="button" className={f.catId === c.id ? 'on' : ''} style={{ '--c': c.color }} onClick={() => set({ catId: c.id })}>
               <span>{c.emoji}</span>
-              {c.name}
+              {trad(c.name)}
             </button>
           ))}
       </div>
-      <span className="og-lbl">Conta</span>
+      <span className="og-lbl">{trad('Conta')}</span>
       <select value={f.accountId || ''} onChange={(e) => set({ accountId: e.target.value })}>
         {money.accounts.map((a) => (
           <option key={a.id} value={a.id}>
-            {a.emoji} {a.name}
+            {a.emoji} {trad(a.name)}
           </option>
         ))}
       </select>
       <div className="og-actions">
         {!isNew && (
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir
+            {trad('Excluir')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          {isNew ? 'Criar' : 'Salvar'}
+          {isNew ? trad('Criar') : trad('Salvar')}
         </button>
       </div>
     </div>
@@ -1659,15 +1660,15 @@ function GoalEditor({ goal, isNew, onSave, onDelete }) {
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), save())}>
       <div className="og-row">
         <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{f.emoji}</span>} onPick={(v) => set({ emoji: v })} />
-        <input className="og-title-in" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Ex.: Viagem, Reserva, Notebook" maxLength={40} ref={focusFirst} />
+        <input className="og-title-in" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder={trad('Ex.: Viagem, Reserva, Notebook')} maxLength={40} ref={focusFirst} />
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Quanto quer juntar</span>
+          <span className="og-lbl">{trad('Quanto quer juntar')}</span>
           <input inputMode="decimal" value={f.targetTxt} onChange={(e) => set({ targetTxt: e.target.value })} placeholder="0,00" />
         </label>
         <label>
-          <span className="og-lbl">Já tem</span>
+          <span className="og-lbl">{trad('Já tem')}</span>
           <input inputMode="decimal" value={f.savedTxt} onChange={(e) => set({ savedTxt: e.target.value })} placeholder="0,00" />
         </label>
       </div>
@@ -1679,12 +1680,12 @@ function GoalEditor({ goal, isNew, onSave, onDelete }) {
       <div className="og-actions">
         {!isNew && (
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir
+            {trad('Excluir')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          {isNew ? 'Criar' : 'Salvar'}
+          {isNew ? trad('Criar') : trad('Salvar')}
         </button>
       </div>
     </div>
@@ -1695,9 +1696,9 @@ function GoalEditor({ goal, isNew, onSave, onDelete }) {
 async function removeCard(money, setMoney, card, flash) {
   const used = money.txs.some((t) => t.cardId === card.id);
   const ok = await ask({
-    title: `Excluir o cartão “${card.name}”?`,
-    message: used ? 'As compras dele continuam, como se tivessem saído direto do banco. Os pagamentos de fatura dele são apagados.' : 'Ele ainda não tem compras.',
-    yes: 'Excluir',
+    title: trad('Excluir o cartão “{name}”?', { name: card.name }),
+    message: used ? trad('As compras dele continuam, como se tivessem saído direto do banco. Os pagamentos de fatura dele são apagados.') : trad('Ele ainda não tem compras.'),
+    yes: trad('Excluir'),
     danger: true
   });
   if (!ok) return;
@@ -1706,7 +1707,7 @@ async function removeCard(money, setMoney, card, flash) {
     cards: m.cards.filter((c) => c.id !== card.id),
     txs: m.txs.filter((t) => !(t.type === 'cardpay' && t.cardId === card.id)).map((t) => (t.cardId === card.id ? { ...t, cardId: null } : t))
   }));
-  if (flash) flash(`Cartão “${card.name}” excluído.`);
+  if (flash) flash(trad('Cartão “{name}” excluído.', { name: card.name }));
 }
 
 const CHIP_COLORS = [
@@ -1743,41 +1744,41 @@ function CardEditor({ money, card, isNew, onSave, onDelete }) {
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), save())}>
       <div className="og-card-preview" style={{ '--k': f.color || (acc ? acc.color : '#7950f2'), '--chip': chipBg(f.chip) }}>
         <span className="og-card-chip" />
-        <b>{f.name || 'Nome do cartão'}</b>
+        <b>{f.name || trad('Nome do cartão')}</b>
         <small>
-          {acc ? `${acc.emoji} ${acc.name}` : ''} · {f.type === 'credit' ? 'Crédito' : 'Débito'}
+          {acc ? `${acc.emoji} ${trad(acc.name)}` : ''} · {f.type === 'credit' ? trad('Crédito') : trad('Débito')}
         </small>
         <em>•••• {String(f.last4 || '').padStart(4, '•')}</em>
       </div>
       <div className="og-row og-time">
         <label style={{ flex: 2 }}>
-          <span className="og-lbl">Nome</span>
-          <input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Ex.: Nubank Roxinho" maxLength={30} ref={focusFirst} />
+          <span className="og-lbl">{trad('Nome')}</span>
+          <input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder={trad('Ex.: Nubank Roxinho')} maxLength={30} ref={focusFirst} />
         </label>
         <label style={{ flex: 1 }}>
-          <span className="og-lbl">Final</span>
+          <span className="og-lbl">{trad('Final')}</span>
           <input inputMode="numeric" value={f.last4} onChange={(e) => set({ last4: e.target.value.replace(/\D/g, '').slice(0, 4) })} placeholder="1234" />
         </label>
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Banco</span>
+          <span className="og-lbl">{trad('Banco')}</span>
           <select value={f.accountId || ''} onChange={(e) => set({ accountId: e.target.value })}>
             {money.accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.emoji} {a.name}
+                {a.emoji} {trad(a.name)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span className="og-lbl">Tipo</span>
+          <span className="og-lbl">{trad('Tipo')}</span>
           <div className="og-seg">
             <button type="button" className={f.type === 'credit' ? 'on' : ''} onClick={() => set({ type: 'credit' })}>
-              Crédito
+              {trad('Crédito')}
             </button>
             <button type="button" className={f.type === 'debit' ? 'on' : ''} onClick={() => set({ type: 'debit' })}>
-              Débito
+              {trad('Débito')}
             </button>
           </div>
         </label>
@@ -1786,22 +1787,22 @@ function CardEditor({ money, card, isNew, onSave, onDelete }) {
         <>
           <div className="og-row og-time">
             <label>
-              <span className="og-lbl">Fecha dia</span>
+              <span className="og-lbl">{trad('Fecha dia')}</span>
               <input type="number" min={1} max={31} value={f.closeDay} onChange={(e) => set({ closeDay: e.target.value })} />
             </label>
             <label>
-              <span className="og-lbl">Vence dia</span>
+              <span className="og-lbl">{trad('Vence dia')}</span>
               <input type="number" min={1} max={31} value={f.dueDay} onChange={(e) => set({ dueDay: e.target.value })} />
             </label>
           </div>
           <div className="og-row og-time">
             <label>
-              <span className="og-lbl">Limite total (R$)</span>
+              <span className="og-lbl">{trad('Limite total (R$)')}</span>
               <input inputMode="decimal" value={f.limitTxt} onChange={(e) => set({ limitTxt: e.target.value })} placeholder="0,00" />
             </label>
             <label>
-              <span className="og-lbl">Disponível agora (R$)</span>
-              <input inputMode="decimal" value={f.availTxt} onChange={(e) => set({ availTxt: e.target.value })} placeholder={limNow ? centsToInput(limNow) : '0,00'} title="O limite disponível que aparece agora no app do banco — o consumido é calculado sozinho" />
+              <span className="og-lbl">{trad('Disponível agora (R$)')}</span>
+              <input inputMode="decimal" value={f.availTxt} onChange={(e) => set({ availTxt: e.target.value })} placeholder={limNow ? centsToInput(limNow) : '0,00'} title={trad('O limite disponível que aparece agora no app do banco — o consumido é calculado sozinho')} />
             </label>
           </div>
           {limNow > 0 ? (
@@ -1810,11 +1811,11 @@ function CardEditor({ money, card, isNew, onSave, onDelete }) {
                 <i className="done" style={{ width: `${Math.min(100, (usedNow / limNow) * 100)}%` }} />
               </span>
               <small>
-                Consumido (calculado) <b>{fmtBRL(usedNow)}</b> de {fmtBRL(limNow)} · disponível {fmtBRL(limNow - usedNow)}. Ao pagar a fatura, o consumido diminui sozinho.
+                {trad('Consumido (calculado)')} <b>{fmtBRL(usedNow)}</b> {trad('de')} {fmtBRL(limNow)} {trad('· disponível')} {fmtBRL(limNow - usedNow)}{trad('. Ao pagar a fatura, o consumido diminui sozinho.')}
               </small>
             </div>
           ) : (
-            <small className="og-muted">Coloque o limite total para o app calcular o consumido.</small>
+            <small className="og-muted">{trad('Coloque o limite total para o app calcular o consumido.')}</small>
           )}
           {!isNew &&
             (() => {
@@ -1825,65 +1826,65 @@ function CardEditor({ money, card, isNew, onSave, onDelete }) {
               const open = cardInvoices(money, cardNow, today).filter((x) => x.left > 0);
               const last = open[0];
               const curInv = invoiceOf(cardNow, today);
-              const mName = (inv) => parseDateKey(`${inv}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase());
-              const dm = (dk) => parseDateKey(dk).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+              const mName = (inv) => parseDateKey(`${inv}-01`).toLocaleDateString(getLocale(), { month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase());
+              const dm = (dk) => parseDateKey(dk).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' });
               return (
                 <div className="og-card-payoff">
                   <span>
-                    <small>Falta para voltar ao limite total</small>
-                    <b className={used > 0 ? 'neg' : 'pos'}>{used > 0 ? fmtBRL(used) : 'Nada 🎉'}</b>
-                    <em>{lim > 0 ? (used > 0 ? `pagando isso, o limite volta a ${fmtBRL(lim)}` : `limite todo livre (${fmtBRL(lim)})`) : 'defina o limite total acima'}</em>
+                    <small>{trad('Falta para voltar ao limite total')}</small>
+                    <b className={used > 0 ? 'neg' : 'pos'}>{used > 0 ? fmtBRL(used) : trad('Nada 🎉')}</b>
+                    <em>{lim > 0 ? (used > 0 ? trad('pagando isso, o limite volta a {lim}', { lim: fmtBRL(lim) }) : trad('limite todo livre ({lim})', { lim: fmtBRL(lim) })) : trad('defina o limite total acima')}</em>
                   </span>
                   <span>
-                    <small>Fatura atual ({mName(curInv)})</small>
-                    <b>fecha {dm(invoiceClose(cardNow, curInv))}</b>
-                    <em>vence {dm(invoiceDue(cardNow, curInv))}</em>
+                    <small>{trad('Fatura atual (')}{mName(curInv)})</small>
+                    <b>{trad('fecha')} {dm(invoiceClose(cardNow, curInv))}</b>
+                    <em>{trad('vence')} {dm(invoiceDue(cardNow, curInv))}</em>
                   </span>
                   <span>
-                    <small>Termina de pagar em</small>
+                    <small>{trad('Termina de pagar em')}</small>
                     <b>{last ? mName(last.inv) : '—'}</b>
-                    <em>{last ? `última fatura: ${fmtBRL(last.left)} · vence ${dm(last.due)}${open.length > 1 ? ` · ${open.length} faturas em aberto` : ''}` : 'nenhuma fatura em aberto'}</em>
+                    <em>{last ? trad('última fatura: {v1} · vence {v2}{v3}', { v1: fmtBRL(last.left), v2: dm(last.due), v3: open.length > 1 ? trad(' · {length} faturas em aberto', { length: open.length }) : '' }) : trad('nenhuma fatura em aberto')}</em>
                   </span>
                 </div>
               );
             })()}
           <p className="og-muted og-card-help">
-            ⭐ Melhor dia para comprar: <b>dia {(day(f.closeDay) % 31) + 1}</b> (logo depois do fechamento, a compra só é paga na fatura seguinte). Compras até o dia {day(f.closeDay)} entram na fatura que vence dia {day(f.dueDay)}.
+            {trad('⭐ Melhor dia para comprar:')} <b>{trad('dia')} {(day(f.closeDay) % 31) + 1}</b> {trad('(logo depois do fechamento, a compra só é paga na fatura seguinte). Compras até o dia')} {day(f.closeDay)} {trad('entram na fatura que vence dia')} {day(f.dueDay)}.
           </p>
         </>
       ) : (
-        <p className="og-muted og-card-help">Débito: o gasto sai na hora do saldo do banco escolhido.</p>
+        <p className="og-muted og-card-help">{trad('Débito: o gasto sai na hora do saldo do banco escolhido.')}</p>
       )}
-      <span className="og-lbl">Cor do chip (ícone)</span>
+      <span className="og-lbl">{trad('Cor do chip (ícone)')}</span>
       <div className="og-colors">
         <button type="button" className={`og-color-auto ${!f.chip ? 'on' : ''}`} onClick={() => set({ chip: null })}>
-          Dourado
+          {trad('Dourado')}
         </button>
         {CHIP_COLORS.map(([c, n]) => (
-          <button key={c} type="button" className={f.chip === c ? 'on' : ''} style={{ background: chipBg(c) }} onClick={() => set({ chip: c })} aria-label={n} title={n} />
+          <button key={c} type="button" className={f.chip === c ? 'on' : ''} style={{ background: chipBg(c) }} onClick={() => set({ chip: c })} aria-label={trad(n)} title={trad(n)} />
         ))}
-        <label className="og-color-custom" title="Outra cor">
+        <label className="og-color-custom" title={trad('Outra cor')}>
           <input type="color" value={f.chip || '#f4d27a'} onChange={(e) => set({ chip: e.target.value })} />＋
         </label>
       </div>
-      <span className="og-lbl">Cor do cartão</span>
+      <span className="og-lbl">{trad('Cor do cartão')}</span>
       <div className="og-colors">
         {CARD_COLORS.map((c) => (
           <button key={c} type="button" className={f.color === c ? 'on' : ''} style={{ background: c }} onClick={() => set({ color: c })} aria-label={c} />
         ))}
-        <label className="og-color-custom" title="Outra cor">
+        <label className="og-color-custom" title={trad('Outra cor')}>
           <input type="color" value={f.color || '#7950f2'} onChange={(e) => set({ color: e.target.value })} />＋
         </label>
       </div>
       <div className="og-actions">
         {!isNew && (
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir cartão
+            {trad('Excluir cartão')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          {isNew ? 'Criar cartão' : 'Salvar'}
+          {isNew ? trad('Criar cartão') : trad('Salvar')}
         </button>
       </div>
     </div>
@@ -1905,7 +1906,7 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
   const limit = credit.reduce((t, c) => t + (c.limit || 0), 0);
   const invoices = invoicesDueIn(money, ym);
   const dueMonth = invoices.reduce((t, x) => t + x.left, 0);
-  const monthName = cap(parseDateKey(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long' }));
+  const monthName = cap(parseDateKey(`${ym}-01`).toLocaleDateString(getLocale(), { month: 'long' }));
   const newCard = (e) =>
     setPop({ kind: 'card', anchor: a(e), isNew: true, card: { id: uid('card'), accountId: (money.accounts[0] || {}).id, name: '', type: 'credit', color: '#7950f2', limit: 0, closeDay: 3, dueDay: 10, last4: '' } });
   const toggleInvoice = (x) => {
@@ -1914,7 +1915,7 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
       return;
     }
     payInvoice(setMoney, money, x.card, x.inv, x.left, today);
-    flash(`Fatura do ${x.card.name} paga (${fmtBRL(x.left)}).`);
+    flash(trad('Fatura do {name} paga ({v2}).', { name: x.card.name, v2: fmtBRL(x.left) }));
   };
   const menu = (e, card) => {
     e.preventDefault();
@@ -1923,18 +1924,18 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
   return (
     <div className="og-cards-view">
       <div className="og-mcards">
-        <Card label="Dívida nos cartões" value={debt} tone={debt ? 'neg' : ''} icon="💳" />
-        <Card label={`Faturas de ${monthName}`} value={dueMonth} tone={dueMonth ? 'neg' : 'pos'} icon="🧾" />
-        <Card label="Limite disponível" value={Math.max(0, limit - debt)} tone="pos" icon="✓" />
+        <Card label={trad('Dívida nos cartões')} value={debt} tone={debt ? 'neg' : ''} icon="💳" />
+        <Card label={trad('Faturas de {monthName}', { monthName })} value={dueMonth} tone={dueMonth ? 'neg' : 'pos'} icon="🧾" />
+        <Card label={trad('Limite disponível')} value={Math.max(0, limit - debt)} tone="pos" icon="✓" />
         <div className="og-mcard">
-          <small>Cartões</small>
+          <small>{trad('Cartões')}</small>
           <b>
-            {money.cards.length} <span className="og-mcard-sub">({credit.length} crédito)</span>
+            {money.cards.length} <span className="og-mcard-sub">({credit.length} {trad('crédito)')}</span>
           </b>
         </div>
       </div>
 
-      <h4 className="og-msec">Seus cartões · {IS_TOUCH ? 'segure' : 'botão direito'} para editar ou excluir</h4>
+      <h4 className="og-msec">{trad('Seus cartões ·')} {IS_TOUCH ? trad('segure') : trad('botão direito')} {trad('para editar ou excluir')}</h4>
       <div className="og-bigcards">
         {money.cards.map((card) => {
           const acc = money.accounts.find((x) => x.id === card.accountId);
@@ -1945,23 +1946,23 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
             <div key={card.id} className={`og-bigcard ${card.type}`} style={{ '--k': card.color || (acc ? acc.color : '#7950f2'), '--chip': chipBg(card.chip) }} onContextMenu={(e) => menu(e, card)}>
               <div className="og-bigcard-top">
                 <span className="og-card-chip" />
-                <span className="og-bigcard-type">{card.type === 'credit' ? 'Crédito' : 'Débito'}</span>
-                <button type="button" className="og-bigcard-more" onClick={(e) => menu(e, card)} aria-label="Opções do cartão">
+                <span className="og-bigcard-type">{card.type === 'credit' ? trad('Crédito') : trad('Débito')}</span>
+                <button type="button" className="og-bigcard-more" onClick={(e) => menu(e, card)} aria-label={trad('Opções do cartão')}>
                   ⋯
                 </button>
               </div>
               <b className="og-bigcard-name">{card.name}</b>
               <small className="og-bigcard-bank">
-                {acc ? `${acc.emoji} ${acc.name}` : 'Sem banco'} · •••• {card.last4 || '••••'}
+                {acc ? `${acc.emoji} ${trad(acc.name)}` : trad('Sem banco')} · •••• {card.last4 || '••••'}
               </small>
               {card.type === 'credit' ? (
                 <>
                   <div className="og-bigcard-inv">
                     <span>
-                      Fatura atual <b>{fmtBRL(open)}</b>
+                      {trad('Fatura atual')} <b>{fmtBRL(open)}</b>
                     </span>
                     <span>
-                      fecha dia {card.closeDay} · vence dia {card.dueDay}
+                      {trad('fecha dia')} {card.closeDay} {trad('· vence dia')} {card.dueDay}
                     </span>
                   </div>
                   {card.limit > 0 && (
@@ -1969,25 +1970,25 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
                       <span className="og-bar">
                         <i className="done" style={{ width: `${Math.min(100, (used / card.limit) * 100)}%` }} />
                       </span>
-                      <button type="button" className="og-bigcard-lim" onClick={(e) => setPop({ kind: 'card', anchor: a(e), card, isNew: false })} title="Clique para ditar o limite total e o consumido">
-                        Limite {fmtBRL(card.limit)} · consumido {fmtBRL(used)} · <b>livre {fmtBRL(Math.max(0, card.limit - used))}</b> ✎
+                      <button type="button" className="og-bigcard-lim" onClick={(e) => setPop({ kind: 'card', anchor: a(e), card, isNew: false })} title={trad('Clique para ditar o limite total e o consumido')}>
+                        {trad('Limite')} {fmtBRL(card.limit)} {trad('· consumido')} {fmtBRL(used)} · <b>{trad('livre')} {fmtBRL(Math.max(0, card.limit - used))}</b> ✎
                       </button>
                     </>
                   )}
                 </>
               ) : (
                 <div className="og-bigcard-inv">
-                  <span>Sai direto do saldo de {acc ? acc.name : 'banco'}</span>
+                  <span>{trad('Sai direto do saldo de')} {acc ? acc.name : trad('banco')}</span>
                 </div>
               )}
               <div className="og-bigcard-btns">
                 {card.type === 'credit' && (
                   <button type="button" onClick={(e) => setPop({ kind: 'invoice', anchor: a(e), cardId: card.id, inv })}>
-                    🧾 Fatura
+                    {trad('🧾 Fatura')}
                   </button>
                 )}
                 <button type="button" onClick={(e) => setPop({ kind: 'card', anchor: a(e), card, isNew: false })}>
-                  ✏️ Editar
+                  {trad('✏️ Editar')}
                 </button>
               </div>
             </div>
@@ -1995,46 +1996,46 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
         })}
         <button type="button" className="og-bigcard og-bigcard-new" onClick={newCard}>
           <span>＋</span>
-          Novo cartão
+          {trad('Novo cartão')}
         </button>
       </div>
 
       <div className="og-inv-monthnav">
-        <button type="button" onClick={() => setOff((o) => o - 1)} aria-label="Mês anterior">
+        <button type="button" onClick={() => setOff((o) => o - 1)} aria-label={trad('Mês anterior')}>
           ‹
         </button>
-        <b>Faturas de {monthName} {ym.slice(0, 4)}</b>
-        <button type="button" onClick={() => setOff((o) => o + 1)} aria-label="Próximo mês">
+        <b>{trad('Faturas de')} {monthName} {ym.slice(0, 4)}</b>
+        <button type="button" onClick={() => setOff((o) => o + 1)} aria-label={trad('Próximo mês')}>
           ›
         </button>
         {off !== 0 && (
           <button type="button" className="og-link" onClick={() => setOff(0)}>
-            voltar para o mês atual
+            {trad('voltar para o mês atual')}
           </button>
         )}
       </div>
       {credit.length > 0 && (
         <div className="og-inv-timeline">
           <div className="og-inv-tl-row head">
-            <span>Cartão</span>
+            <span>{trad('Cartão')}</span>
             {[-1, 0, 1, 2, 3, 4].map((n) => {
               const k = ymAt(off + n);
               return (
                 <button key={k} type="button" className={n === 0 ? 'on' : ''} onClick={() => setOff(off + n)}>
-                  {cap(parseDateKey(`${k}-01`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''))}/{k.slice(2, 4)}
+                  {cap(parseDateKey(`${k}-01`).toLocaleDateString(getLocale(), { month: 'short' }).replace('.', ''))}/{k.slice(2, 4)}
                 </button>
               );
             })}
           </div>
           {credit.map((c) => (
             <div key={c.id} className="og-inv-tl-row" style={{ '--k': c.color || '#7950f2' }}>
-              <span className="og-inv-tl-name">💳 {c.name}</span>
+              <span className="og-inv-tl-name">💳 {trad(c.name)}</span>
               {[-1, 0, 1, 2, 3, 4].map((n) => {
                 const k = ymAt(off + n);
                 const x = invoicesDueIn(money, k).find((v) => v.card.id === c.id);
                 const st = !x ? '' : x.left === 0 ? 'paga' : x.due < today ? 'atrasada' : x.close >= today ? 'aberta' : 'fechada';
                 return (
-                  <button key={k} type="button" className={`og-inv-tl-cell ${st} ${n === 0 ? 'now' : ''}`} onClick={(e) => x && setPop({ kind: 'invoice', anchor: a(e), cardId: c.id, inv: x.inv })} disabled={!x} title={x ? `Vence ${parseDateKey(x.due).toLocaleDateString('pt-BR')} · ${st}` : 'Sem fatura'}>
+                  <button key={k} type="button" className={`og-inv-tl-cell ${st} ${n === 0 ? 'now' : ''}`} onClick={(e) => x && setPop({ kind: 'invoice', anchor: a(e), cardId: c.id, inv: x.inv })} disabled={!x} title={x ? trad('Vence {v1} · {st}', { v1: parseDateKey(x.due).toLocaleDateString(getLocale()), st }) : trad('Sem fatura')}>
                     {x ? fmtBRL(x.total) : '—'}
                   </button>
                 );
@@ -2042,7 +2043,7 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
             </div>
           ))}
           <div className="og-inv-tl-row total">
-            <span>Total</span>
+            <span>{trad('Total')}</span>
             {[-1, 0, 1, 2, 3, 4].map((n) => {
               const k = ymAt(off + n);
               return <b key={k}>{fmtBRL(invoicesDueIn(money, k).reduce((t, x) => t + x.total, 0))}</b>;
@@ -2051,9 +2052,9 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
         </div>
       )}
 
-      <h4 className="og-msec">Faturas que vencem em {monthName}</h4>
+      <h4 className="og-msec">{trad('Faturas que vencem em')} {monthName}</h4>
       {!invoices.length ? (
-        <p className="og-muted">{credit.length ? 'Nenhuma fatura com valor vence neste mês.' : 'Crie um cartão de crédito para acompanhar as faturas.'}</p>
+        <p className="og-muted">{credit.length ? trad('Nenhuma fatura com valor vence neste mês.') : trad('Crie um cartão de crédito para acompanhar as faturas.')}</p>
       ) : (
         <div className="og-invlist">
           {invoices.map((x) => {
@@ -2066,13 +2067,13 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
                 <button type="button" className="og-invrow-txt" onClick={(e) => setPop({ kind: 'invoice', anchor: a(e), cardId: x.card.id, inv: x.inv })}>
                   <b>{x.card.name}</b>
                   <small>
-                    fecha {parseDateKey(x.close).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · vence {parseDateKey(x.due).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                    {trad('fecha')} {parseDateKey(x.close).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' })} {trad('· vence')} {parseDateKey(x.due).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' })}
                   </small>
                 </button>
-                <em className={`og-inv-status ${status.toLowerCase()}`}>{status}</em>
+                <em className={`og-inv-status ${status.toLowerCase()}`}>{trad(status)}</em>
                 <b className="og-invrow-val">{fmtBRL(x.total)}</b>
                 <button type="button" className={`og-btn ${paid ? '' : 'primary'}`} onClick={() => toggleInvoice(x)}>
-                  {paid ? 'Desfazer' : `Pagar ${fmtBRL(x.left)}`}
+                  {paid ? trad('Desfazer') : trad('Pagar {v1}', { v1: fmtBRL(x.left) })}
                 </button>
               </div>
             );
@@ -2082,7 +2083,7 @@ function CardsView({ money, setMoney, ym: baseYm, today, setPop, flash, onCalend
 
       {onCalendar && (
         <button type="button" className="og-btn og-add-cat" onClick={onCalendar}>
-          📆 Ver o calendário grande das faturas e dívidas
+          {trad('📆 Ver o calendário grande das faturas e dívidas')}
         </button>
       )}
     </div>
@@ -2105,7 +2106,7 @@ function InvoiceCalendar({ money, ym, today, onOpen }) {
     <div className="og-invcal">
       <div className="og-invcal-head">
         {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (
-          <span key={d}>{d}</span>
+          <span key={d}>{trad(d)}</span>
         ))}
       </div>
       <div className="og-invcal-grid">
@@ -2125,34 +2126,34 @@ function InvoiceCalendar({ money, ym, today, onOpen }) {
             <div key={dk} className={`og-invcal-cell ${dk === today ? 'today' : ''}`}>
               <b>{Number(dk.slice(8))}</b>
               {due.map((x) => (
-                <button key={x.card.id} type="button" className={`og-invcal-chip due ${x.left === 0 ? 'paid' : dk < today ? 'late' : ''}`} style={{ '--k': x.card.color || '#7950f2' }} onClick={(e) => onOpen(x.card.id, x.inv, e)} title="Vencimento da fatura">
+                <button key={x.card.id} type="button" className={`og-invcal-chip due ${x.left === 0 ? 'paid' : dk < today ? 'late' : ''}`} style={{ '--k': x.card.color || '#7950f2' }} onClick={(e) => onOpen(x.card.id, x.inv, e)} title={trad('Vencimento da fatura')}>
                   💳 {x.card.name} <em>{fmtBRL(x.total)}</em>
                 </button>
               ))}
               {plainDue.map((c) => (
-                <span key={`d${c.id}`} className="og-invcal-chip due" style={{ '--k': c.color || '#7950f2' }} title="Vencimento da fatura (sem compras ainda)">
-                  💳 vence {c.name}
+                <span key={`d${c.id}`} className="og-invcal-chip due" style={{ '--k': c.color || '#7950f2' }} title={trad('Vencimento da fatura (sem compras ainda)')}>
+                  {trad('💳 vence')} {trad(c.name)}
                 </span>
               ))}
               {closes.map((c) => (
-                <span key={c.id} className="og-invcal-chip close" style={{ '--k': c.color || '#7950f2' }} title="Fechamento da fatura">
-                  🔒 fecha {c.name}
+                <span key={c.id} className="og-invcal-chip close" style={{ '--k': c.color || '#7950f2' }} title={trad('Fechamento da fatura')}>
+                  {trad('🔒 fecha')} {trad(c.name)}
                 </span>
               ))}
               {best.map((c) => (
-                <span key={c.id} className="og-invcal-chip best" style={{ '--k': c.color || '#7950f2' }} title="Melhor dia para comprar">
-                  ⭐ melhor dia {c.name}
+                <span key={c.id} className="og-invcal-chip best" style={{ '--k': c.color || '#7950f2' }} title={trad('Melhor dia para comprar')}>
+                  {trad('⭐ melhor dia')} {trad(c.name)}
                 </span>
               ))}
-              {buys > 0 && <small className="og-invcal-buys">compras {fmtBRL(buys)}</small>}
+              {buys > 0 && <small className="og-invcal-buys">{trad('compras')} {fmtBRL(buys)}</small>}
             </div>
           );
         })}
       </div>
       <div className="og-ch-legend">
-        <span>💳 vencimento</span>
-        <span>🔒 fechamento</span>
-        <span>⭐ melhor dia para comprar</span>
+        <span>{trad('💳 vencimento')}</span>
+        <span>{trad('🔒 fechamento')}</span>
+        <span>{trad('⭐ melhor dia para comprar')}</span>
       </div>
     </div>
   );
@@ -2197,27 +2198,27 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
       ...m,
       txs: [
         ...m.txs,
-        { id: uid('t'), type: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: `Ajuste do cofrinho: ${pg.name}`, catId: null, accountId: accId, date: today, at: Date.now(), adj: true },
+        { id: uid('t'), type: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: trad('Ajuste do cofrinho: {name}', { name: pg.name }), catId: null, accountId: accId, date: today, at: Date.now(), adj: true },
         { id: uid('t'), type: 'piggy', dir: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: pg.name, accountId: accId, piggyId: pg.id, date: today, at: Date.now(), adj: true, from: pv, to: nv }
       ]
     }));
-    flash(`“${pg.name}” agora tem ${fmtBRL(nv)}.`);
+    flash(trad('“{name}” agora tem {nv}.', { name: pg.name, nv: fmtBRL(nv) }));
   };
   const cents = parseMoney(amt) || 0;
   const doAct = () => {
     if (!act || cents <= 0) return;
     const pg = piggies.find((x) => x.id === act.id);
     const pv = own(act.id);
-    if (act.mode === 'out' && cents > pv) return flash(`No cofrinho “${pg.name}” só tem ${fmtBRL(pv)}.`);
-    if (act.mode === 'in' && cents > avail) return flash(`No Pix do ${acc.name} tem ${fmtBRL(avail)}.`);
+    if (act.mode === 'out' && cents > pv) return flash(trad('No cofrinho “{name}” só tem {pv}.', { name: pg.name, pv: fmtBRL(pv) }));
+    if (act.mode === 'in' && cents > avail) return flash(trad('No Pix do {name} tem {avail}.', { name: acc.name, avail: fmtBRL(avail) }));
     const base = { at: Date.now(), date: today, accountId: accId, piggyId: act.id };
     setMoney((m) => {
       const add = [];
-      if (act.mode === 'rend') add.push({ ...base, id: uid('t'), type: 'in', amount: cents, catId: 'm_rend', note: `Rendeu: ${pg.name}`, piggyRend: true });
+      if (act.mode === 'rend') add.push({ ...base, id: uid('t'), type: 'in', amount: cents, catId: 'm_rend', note: trad('Rendeu: {name}', { name: pg.name }), piggyRend: true });
       add.push({ ...base, id: uid('t'), type: 'piggy', dir: act.mode === 'out' ? 'out' : 'in', amount: cents, note: pg.name, ...(act.mode === 'rend' ? { rend: true } : {}) });
       return { ...m, txs: [...m.txs, ...add] };
     });
-    flash(act.mode === 'out' ? `Tirado ${fmtBRL(cents)} de “${pg.name}”.` : act.mode === 'rend' ? `“${pg.name}” rendeu ${fmtBRL(cents)}.` : `Guardado ${fmtBRL(cents)} em “${pg.name}”.`);
+    flash(act.mode === 'out' ? trad('Tirado {cents} de “{name}”.', { cents: fmtBRL(cents), name: pg.name }) : act.mode === 'rend' ? trad('“{name}” rendeu {cents}.', { name: pg.name, cents: fmtBRL(cents) }) : trad('Guardado {cents} em “{name}”.', { cents: fmtBRL(cents), name: pg.name }));
     setAct(null);
     setAmt('');
   };
@@ -2227,13 +2228,13 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
     let item = { ...edit, name, target: parseMoney(edit.targetTxt) || 0 };
     delete item.targetTxt;
     const prev = piggies.find((x) => x.id === item.id);
-    if (!prev) item = withLog(item, item.parentId ? `Criado dentro de “${(piggies.find((x) => x.id === item.parentId) || {}).name || ''}”` : 'Cofrinho criado');
+    if (!prev) item = withLog(item, item.parentId ? trad('Criado dentro de “{v1}”', { v1: (piggies.find((x) => x.id === item.parentId) || {}).name || '' }) : trad('Cofrinho criado'));
     else {
       const ch = [];
-      if (prev.name !== item.name) ch.push(`Renomeou: “${prev.name}” → “${item.name}”`);
-      if ((prev.target || 0) !== item.target) ch.push(item.target ? `Meta: ${prev.target ? fmtBRL(prev.target) : 'sem meta'} → ${fmtBRL(item.target)}` : 'Tirou a meta');
-      if ((prev.emoji || '🐷') !== (item.emoji || '🐷')) ch.push(`Trocou o emoji: ${prev.emoji || '🐷'} → ${item.emoji || '🐷'}`);
-      if ((prev.color || '') !== (item.color || '')) ch.push('Trocou a cor');
+      if (prev.name !== item.name) ch.push(trad('Renomeou: “{v1}” → “{v2}”', { v1: prev.name, v2: item.name }));
+      if ((prev.target || 0) !== item.target) ch.push(item.target ? trad('Meta: {v1} → {v2}', { v1: prev.target ? fmtBRL(prev.target) : trad('sem meta'), v2: fmtBRL(item.target) }) : trad('Tirou a meta'));
+      if ((prev.emoji || '🐷') !== (item.emoji || '🐷')) ch.push(trad('Trocou o emoji: {v1} → {v2}', { v1: prev.emoji || '🐷', v2: item.emoji || '🐷' }));
+      if ((prev.color || '') !== (item.color || '')) ch.push(trad('Trocou a cor'));
       if (ch.length) item = withLog(item, ...ch);
     }
     setPiggies((l) => (l.some((x) => x.id === item.id) ? l.map((x) => (x.id === item.id ? item : x)) : [...l, item]));
@@ -2243,7 +2244,7 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
   const removePiggy = async (pg) => {
     const pv = own(pg.id);
     const kids = kidsOf(pg.id).length;
-    if (!(await ask({ title: `Excluir o cofrinho “${pg.name}”?`, message: `${pv ? `Os ${fmtBRL(pv)} guardados nele voltam para o Pix do ${acc.name}.` : 'Ele está vazio.'}${kids ? ` Os ${kids} cofrinhos de dentro ficam soltos.` : ''}`, yes: 'Excluir', danger: true }))) return;
+    if (!(await ask({ title: trad('Excluir o cofrinho “{name}”?', { name: pg.name }), message: `${pv ? trad('Os {v1} guardados nele voltam para o Pix do {v2}.', { v1: fmtBRL(pv), v2: acc.name }) : trad('Ele está vazio.')}${kids ? trad(' Os {v1} cofrinhos de dentro ficam soltos.', { v1: kids }) : ''}`, yes: trad('Excluir'), danger: true }))) return;
     setMoney((m) => ({
       ...m,
       txs: m.txs.filter((t) => !(t.type === 'piggy' && t.piggyId === pg.id)),
@@ -2257,16 +2258,16 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
   };
   const movesOf = (id) => money.txs.filter((t) => t.type === 'piggy' && t.accountId === accId && t.piggyId === id).sort((x, y) => y.date.localeCompare(x.date) || (y.at || 0) - (x.at || 0));
   const kindOf = (t) => (t.log ? 'log' : t.adj ? 'adj' : t.dir === 'out' ? 'out' : t.rend ? 'rend' : 'in');
-  const KIND = { in: ['＋', 'Guardou'], out: ['−', 'Tirou'], rend: ['📈', 'Rendeu'], adj: ['✎', 'Ajustou o valor'], log: ['📝', 'Alteração'] };
+  const KIND = { in: ['＋', trad('Guardou')], out: ['−', trad('Tirou')], rend: ['📈', trad('Rendeu')], adj: ['✎', trad('Ajustou o valor')], log: ['📝', trad('Alteração')] };
   const FILTERS = { all: () => true, in: (t) => !t.log && t.dir !== 'out', out: (t) => !t.log && t.dir === 'out', edit: (t) => t.log || t.adj };
 
   const actBar = (pg, pv) =>
     act && act.id === pg.id ? (
       <div className="og-piggy-act">
-        <span>{act.mode === 'out' ? '− Tirar' : act.mode === 'rend' ? '📈 Rendeu' : '＋ Guardar'}</span>
+        <span>{act.mode === 'out' ? trad('− Tirar') : act.mode === 'rend' ? trad('📈 Rendeu') : trad('＋ Guardar')}</span>
         <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="0,00" autoFocus onKeyDown={(e) => e.key === 'Enter' && doAct()} />
         <button type="button" className="og-btn primary" onClick={doAct} disabled={cents <= 0}>
-          OK
+          {trad('OK')}
         </button>
         <button type="button" className="og-btn" onClick={() => (setAct(null), setAmt(''))}>
           ✕
@@ -2275,13 +2276,13 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
     ) : (
       <div className="og-piggy-btns">
         <button type="button" onClick={() => setAct({ id: pg.id, mode: 'in' })}>
-          ＋ Guardar
+          {trad('＋ Guardar')}
         </button>
         <button type="button" onClick={() => setAct({ id: pg.id, mode: 'out' })} disabled={pv <= 0}>
-          − Tirar
+          {trad('− Tirar')}
         </button>
-        <button type="button" className={open === pg.id ? 'on' : ''} onClick={() => setOpen(open === pg.id ? null : pg.id)} title="Tudo o que entrou, saiu ou mudou neste cofrinho">
-          📜 Histórico
+        <button type="button" className={open === pg.id ? 'on' : ''} onClick={() => setOpen(open === pg.id ? null : pg.id)} title={trad('Tudo o que entrou, saiu ou mudou neste cofrinho')}>
+          {trad('📜 Histórico')}
         </button>
       </div>
     );
@@ -2300,35 +2301,35 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
     return (
       <div key={pg.id} className={`og-piggy-row ${depth ? 'sub' : ''} ${isOpen ? 'open' : ''}`} style={{ '--pc': pg.color || '#e64980' }}>
         {!depth && (
-          <div className="og-piggy-hero" title={pg.target ? `${pct}% da meta` : 'Sem meta: defina uma no ✎ para ver o porquinho enchendo'}>
+          <div className="og-piggy-hero" title={pg.target ? trad('{pct}% da meta', { pct }) : trad('Sem meta: defina uma no ✎ para ver o porquinho enchendo')}>
             <PiggyArt pct={pg.target ? tv / pg.target : tv > 0 ? 0.12 : 0} color={pg.color || '#e64980'} size={92} label={pg.target > 0} />
             <span>
               <b>{fmtBRL(tv)}</b>
-              <small>{pg.target ? `meta ${fmtBRL(pg.target)} · faltam ${fmtBRL(Math.max(0, pg.target - tv))}` : 'sem meta'}</small>
+              <small>{pg.target ? trad('meta {v1} · faltam {v2}', { v1: fmtBRL(pg.target), v2: fmtBRL(Math.max(0, pg.target - tv)) }) : trad('sem meta')}</small>
             </span>
           </div>
         )}
         <div className="og-piggy-top">
           <EmojiTableButton className="og-piggy-emo" label={<span>{pg.emoji || '🐷'}</span>} onPick={(v) => v !== pg.emoji && setPiggies((l) => l.map((x) => (x.id === pg.id ? { ...withLog(x, `Trocou o emoji: ${pg.emoji || '🐷'} → ${v}`), emoji: v } : x)))} />
-          <button type="button" className="og-piggy-name" onClick={() => setOpen(isOpen ? null : pg.id)} title={isOpen ? 'Fechar detalhes' : 'Ver dinheiro, meta e movimentação'}>
+          <button type="button" className="og-piggy-name" onClick={() => setOpen(isOpen ? null : pg.id)} title={isOpen ? trad('Fechar detalhes') : trad('Ver dinheiro, meta e movimentação')}>
             <b>
               {pg.name} <i>{isOpen ? '▴' : '▾'}</i>
             </b>
             <small>
               {fmtBRL(tv)}
-              {kids.length ? ` (${kids.length} dentro)` : ''}
-              {pg.target ? ` de ${fmtBRL(pg.target)} · ${pct}%${tv >= pg.target ? ' 🎉' : ''}` : ''}
+              {kids.length ? trad(' ({length} dentro)', { length: kids.length }) : ''}
+              {pg.target ? trad(' de {v1} · {pct}%{v3}', { v1: fmtBRL(pg.target), pct, v3: tv >= pg.target ? ' 🎉' : '' }) : ''}
             </small>
           </button>
           {!depth && (
-            <button type="button" className="og-x" onClick={() => newPiggy(pg.id)} title="Criar um cofrinho dentro deste">
+            <button type="button" className="og-x" onClick={() => newPiggy(pg.id)} title={trad('Criar um cofrinho dentro deste')}>
               ＋
             </button>
           )}
-          <button type="button" className="og-x" onClick={() => setEdit({ ...pg, targetTxt: centsToInput(pg.target || 0) })} title="Editar nome, meta e cor">
+          <button type="button" className="og-x" onClick={() => setEdit({ ...pg, targetTxt: centsToInput(pg.target || 0) })} title={trad('Editar nome, meta e cor')}>
             ✎
           </button>
-          <button type="button" className="og-x" onClick={() => removePiggy(pg)} title="Excluir">
+          <button type="button" className="og-x" onClick={() => removePiggy(pg)} title={trad('Excluir')}>
             ✕
           </button>
         </div>
@@ -2342,43 +2343,43 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
           <div className="og-piggy-detail">
             <div className="og-piggy-dnums">
               <span className="og-piggy-cur">
-                <small>Dinheiro atual</small>
+                <small>{trad('Dinheiro atual')}</small>
                 {valEdit && valEdit.id === pg.id ? (
                   <span className="og-piggy-valedit">
                     <input inputMode="decimal" value={valEdit.txt} autoFocus onChange={(e) => setValEdit({ id: pg.id, txt: e.target.value })} onKeyDown={(e) => (e.key === 'Enter' ? saveValue() : e.key === 'Escape' && setValEdit(null))} />
                     <button type="button" className="og-btn primary" onClick={saveValue}>
-                      OK
+                      {trad('OK')}
                     </button>
                   </span>
                 ) : (
-                  <button type="button" className="og-piggy-valbtn" onClick={() => setValEdit({ id: pg.id, txt: centsToInput(pv) })} title={kids.length ? 'Editar o dinheiro guardado só neste cofrinho (sem os de dentro)' : 'Editar o dinheiro atual'}>
+                  <button type="button" className="og-piggy-valbtn" onClick={() => setValEdit({ id: pg.id, txt: centsToInput(pv) })} title={kids.length ? trad('Editar o dinheiro guardado só neste cofrinho (sem os de dentro)') : trad('Editar o dinheiro atual')}>
                     {fmtBRL(tv)} <i>✎</i>
                   </button>
                 )}
-                {kids.length > 0 && <em>só nele: {fmtBRL(pv)}</em>}
+                {kids.length > 0 && <em>{trad('só nele:')} {fmtBRL(pv)}</em>}
               </span>
               <span>
-                <small>Meta</small>
+                <small>{trad('Meta')}</small>
                 <b>{pg.target ? fmtBRL(pg.target) : '—'}</b>
-                <em>{pg.target ? (tv >= pg.target ? 'meta batida 🎉' : `falta ${fmtBRL(pg.target - tv)}`) : 'sem meta (✎ para pôr)'}</em>
+                <em>{pg.target ? (tv >= pg.target ? trad('meta batida 🎉') : trad('falta {v1}', { v1: fmtBRL(pg.target - tv) })) : trad('sem meta (✎ para pôr)')}</em>
               </span>
               <span>
-                <small>Guardou</small>
+                <small>{trad('Guardou')}</small>
                 <b className="pos">{fmtBRL(sum('in'))}</b>
               </span>
               <span>
-                <small>Tirou</small>
+                <small>{trad('Tirou')}</small>
                 <b className="neg">{fmtBRL(sum('out'))}</b>
               </span>
               {sum('rend') > 0 && (
                 <span>
-                  <small>Rendeu</small>
+                  <small>{trad('Rendeu')}</small>
                   <b className="pos">{fmtBRL(sum('rend'))}</b>
                 </span>
               )}
               {adjSum !== 0 && (
                 <span>
-                  <small>Ajustes</small>
+                  <small>{trad('Ajustes')}</small>
                   <b className={adjSum < 0 ? 'neg' : 'pos'}>
                     {adjSum < 0 ? '−' : '+'} {fmtBRL(Math.abs(adjSum))}
                   </b>
@@ -2386,9 +2387,9 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
               )}
             </div>
             <div className="og-piggy-histhead">
-              <b>📜 Histórico</b>
-              <button type="button" className="og-link" onClick={() => setAct({ id: pg.id, mode: 'rend' })} title="Rendimento: entra como renda no banco e fica guardado aqui">
-                📈 registrar rendimento
+              <b>{trad('📜 Histórico')}</b>
+              <button type="button" className="og-link" onClick={() => setAct({ id: pg.id, mode: 'rend' })} title={trad('Rendimento: entra como renda no banco e fica guardado aqui')}>
+                {trad('📈 registrar rendimento')}
               </button>
             </div>
             <div className="og-piggy-filter">
@@ -2396,24 +2397,24 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
                 ['all', 'Tudo'],
                 ['in', 'Entrou'],
                 ['out', 'Saiu'],
-                ['edit', 'Alterações']
+                ['edit', trad('Alterações')]
               ].map(([k, n]) => (
                 <button key={k} type="button" className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>
-                  {n}
+                  {trad(n)}
                 </button>
               ))}
             </div>
-            {!shown.length && <p className="og-muted">Nada{filter === 'all' ? ' por aqui ainda' : ' desse tipo'}.</p>}
+            {!shown.length && <p className="og-muted">{trad('Nada')}{filter === 'all' ? trad(' por aqui ainda') : trad(' desse tipo')}.</p>}
             <ul className="og-piggy-hist">
               {shown.map((t) => {
                 const k = kindOf(t);
-                const when = parseDateKey(t.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+                const when = parseDateKey(t.date).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit', year: '2-digit' });
                 if (k === 'log')
                   return (
                     <li key={t.id} className="log">
                       <span>{when}</span>
                       <span>
-                        {KIND.log[0]} {t.text}
+                        {trad(KIND.log[0])} {t.text}
                       </span>
                     </li>
                   );
@@ -2422,13 +2423,13 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
                   <li key={t.id} className={k}>
                     <span>{when}</span>
                     <span>
-                      {KIND[k][0]} {KIND[k][1]}
+                      {trad(KIND[k][0])} {trad(KIND[k][1])}
                       {k === 'adj' && t.to != null && <small> ({fmtBRL(t.from)} → {fmtBRL(t.to)})</small>}
                     </span>
                     <b className={neg ? 'neg' : 'pos'}>
                       {neg ? '−' : '+'} {fmtBRL(t.amount)}
                     </b>
-                    <button type="button" className="og-x" title="Desfazer este movimento" onClick={() => setMoney((m) => ({ ...m, txs: m.txs.filter((x) => x.id !== t.id && !(k === 'rend' && x.piggyRend && x.piggyId === t.piggyId && x.at === t.at)) }))}>
+                    <button type="button" className="og-x" title={trad('Desfazer este movimento')} onClick={() => setMoney((m) => ({ ...m, txs: m.txs.filter((x) => x.id !== t.id && !(k === 'rend' && x.piggyRend && x.piggyId === t.piggyId && x.at === t.at)) }))}>
                       ✕
                     </button>
                   </li>
@@ -2447,30 +2448,30 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
     <div className="og-form og-piggy">
       <div className="og-piggy-sum">
         <span>
-          <small>Guardado</small>
+          <small>{trad('Guardado')}</small>
           <b>{fmtBRL(saved)}</b>
         </span>
         <span>
-          <small>Pix / conta</small>
+          <small>{trad('Pix / conta')}</small>
           <b className={avail < 0 ? 'neg' : ''}>{fmtBRL(avail)}</b>
         </span>
         <span>
-          <small>Total no banco</small>
+          <small>{trad('Total no banco')}</small>
           <b>{fmtBRL(saved + avail)}</b>
         </span>
       </div>
-      {!piggies.length && !edit && <p className="og-muted">Crie cofrinhos para separar o dinheiro guardado (reserva, viagem, presente…). Dá para ter cofrinhos dentro de cofrinhos. O cofrinho fica separado do Pix: ✎ no valor dele não muda o Pix; “Guardar” e “Tirar” passam dinheiro entre os dois.</p>}
+      {!piggies.length && !edit && <p className="og-muted">{trad('Crie cofrinhos para separar o dinheiro guardado (reserva, viagem, presente…). Dá para ter cofrinhos dentro de cofrinhos. O cofrinho fica separado do Pix: ✎ no valor dele não muda o Pix; “Guardar” e “Tirar” passam dinheiro entre os dois.')}</p>}
       {top.map((pg) => row(pg))}
       {edit ? (
         <div className="og-piggy-edit">
-          {edit.parentId && <small className="og-muted">Dentro de “{(piggies.find((x) => x.id === edit.parentId) || {}).name}”</small>}
+          {edit.parentId && <small className="og-muted">{trad('Dentro de “')}{(piggies.find((x) => x.id === edit.parentId) || {}).name}”</small>}
           <div className="og-row">
             <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{edit.emoji || '🐷'}</span>} onPick={(v) => setEdit((x) => ({ ...x, emoji: v }))} />
-            <input className="og-title-in" value={edit.name} onChange={(e) => setEdit((x) => ({ ...x, name: e.target.value }))} placeholder={edit.parentId ? 'Ex.: Passagem, Hotel' : 'Ex.: Reserva, Viagem, Presente'} maxLength={30} autoFocus onKeyDown={(e) => e.key === 'Enter' && savePiggy()} />
+            <input className="og-title-in" value={edit.name} onChange={(e) => setEdit((x) => ({ ...x, name: e.target.value }))} placeholder={edit.parentId ? trad('Ex.: Passagem, Hotel') : trad('Ex.: Reserva, Viagem, Presente')} maxLength={30} autoFocus onKeyDown={(e) => e.key === 'Enter' && savePiggy()} />
           </div>
           <div className="og-row og-time">
             <label>
-              <span className="og-lbl">Meta (opcional)</span>
+              <span className="og-lbl">{trad('Meta (opcional)')}</span>
               <input inputMode="decimal" value={edit.targetTxt} onChange={(e) => setEdit((x) => ({ ...x, targetTxt: e.target.value }))} placeholder="0,00" />
             </label>
           </div>
@@ -2482,16 +2483,16 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
           <div className="og-actions">
             <span className="og-gap" />
             <button type="button" onClick={() => setEdit(null)}>
-              Cancelar
+              {trad('Cancelar')}
             </button>
             <button type="button" className="primary" onClick={savePiggy} disabled={!(edit.name || '').trim()}>
-              Salvar
+              {trad('Salvar')}
             </button>
           </div>
         </div>
       ) : (
         <button type="button" className="og-btn og-add-cat" onClick={() => newPiggy(null)}>
-          ＋ Novo cofrinho
+          {trad('＋ Novo cofrinho')}
         </button>
       )}
     </div>
@@ -2550,15 +2551,15 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
   return (
     <div className="og-banks-view">
       <nav className="og-banks-nav" {...bankDrag.container}>
-        <small className="og-banks-hint">⠿ segure e arraste para mudar a ordem</small>
+        <small className="og-banks-hint">{trad('⠿ segure e arraste para mudar a ordem')}</small>
         {money.accounts.map((x) => (
           <div key={x.id} role="button" tabIndex={0} {...bankDrag.item(x.id)} className={`og-banks-item ${x.id === acc.id ? 'on' : ''} ${bankDrag.item(x.id).className}`} style={{ '--c': colorOfBank(x) }} onClick={() => setSel(x.id)} onKeyDown={(e) => e.key === 'Enter' && setSel(x.id)}>
             <BankLogo acc={x} size={30} />
             <span className="og-banks-nav-txt">
-              <b>{x.name}</b>
+              <b>{trad(x.name)}</b>
               <small>{fmtBRL(balanceOf(money, x.id, today))}</small>
             </span>
-            {piggyBalance(money, x.id) > 0 && <em title="Guardado no cofrinho">🐷</em>}
+            {piggyBalance(money, x.id) > 0 && <em title={trad('Guardado no cofrinho')}>🐷</em>}
           </div>
         ))}
         <button
@@ -2570,63 +2571,63 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
             setSel(id);
           }}
         >
-          ＋ Novo banco
+          {trad('＋ Novo banco')}
         </button>
       </nav>
 
       <div className="og-bank-page" style={{ '--c': colorOfBank(acc) }}>
         <header className="og-bank-page-head">
-          <button type="button" className="og-bank-page-logo" onClick={(e) => setPop({ kind: 'banklogo', anchor: a(e), accId: acc.id })} title="Trocar o ícone do banco">
+          <button type="button" className="og-bank-page-logo" onClick={(e) => setPop({ kind: 'banklogo', anchor: a(e), accId: acc.id })} title={trad('Trocar o ícone do banco')}>
             <BankLogo acc={acc} size={46} />
           </button>
-          <input className="og-bank-page-name" value={acc.name} onChange={(e) => rename(e.target.value)} maxLength={30} title="Clique para mudar o nome" />
+          <input className="og-bank-page-name" value={acc.name} onChange={(e) => rename(e.target.value)} maxLength={30} title={trad('Clique para mudar o nome')} />
           <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'accounts', anchor: a(e), accId: acc.id })}>
-            ⚙ Editar banco e cartões
+            {trad('⚙ Editar banco e cartões')}
           </button>
         </header>
 
         <div className="og-bank-page-nums">
           <div className="og-bank-page-big">
-            <small>Saldo atual (Pix / conta) · {IS_TOUCH ? 'toque' : 'clique'} para corrigir</small>
-            <BalanceEdit value={bal - saved} onSave={(c) => (setMoney((m) => adjustPix(m, acc.id, c, today)), flash('Saldo do Pix corrigido.'))} />
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="og-bank-spark" aria-label="Saldo nos últimos 30 dias">
+            <small>{trad('Saldo atual (Pix / conta) ·')} {IS_TOUCH ? trad('toque') : trad('clique')} {trad('para corrigir')}</small>
+            <BalanceEdit value={bal - saved} onSave={(c) => (setMoney((m) => adjustPix(m, acc.id, c, today)), flash(trad('Saldo do Pix corrigido.')))} />
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="og-bank-spark" aria-label={trad('Saldo nos últimos 30 dias')}>
               <polyline points={pts} fill="none" />
             </svg>
-            <small className="og-muted">últimos 30 dias</small>
+            <small className="og-muted">{trad('últimos 30 dias')}</small>
           </div>
           <div className="og-bank-page-stat">
-            <small>Total no banco (Pix + 🐷)</small>
+            <small>{trad('Total no banco (Pix + 🐷)')}</small>
             <b className={bal < 0 ? 'neg' : ''}>{fmtBRL(bal)}</b>
           </div>
           <div className="og-bank-page-stat pig">
-            <small>🐷 Guardado</small>
+            <small>{trad('🐷 Guardado')}</small>
             <b>{fmtBRL(saved)}</b>
           </div>
           <div className="og-bank-page-stat">
-            <small>Entrou no mês</small>
+            <small>{trad('Entrou no mês')}</small>
             <b className="pos">{fmtBRL(monthIn)}</b>
           </div>
           <div className="og-bank-page-stat">
-            <small>Saiu no mês</small>
+            <small>{trad('Saiu no mês')}</small>
             <b className="neg">{fmtBRL(monthOut)}</b>
           </div>
           <div className="og-bank-page-stat">
-            <small>Dívida nos cartões</small>
+            <small>{trad('Dívida nos cartões')}</small>
             <b className={cardDebt ? 'neg' : ''}>{fmtBRL(cardDebt)}</b>
           </div>
         </div>
 
         <div className="og-bank-page-grid">
           <section className="og-bank-box og-bank-box-pig">
-            <h4>🐷 Cofrinhos</h4>
+            <h4>{trad('🐷 Cofrinhos')}</h4>
             <PiggyPanel money={money} setMoney={setMoney} accId={acc.id} flash={flash} />
           </section>
 
           <div className="og-bank-col">
             <section className="og-bank-box">
-              <h4>💳 Cartões deste banco</h4>
-              {!cards.length && <p className="og-muted">Nenhum cartão. Adicione em “⚙ Editar banco e cartões”.</p>}
-              {cards.length > 1 && <small className="og-banks-hint">⠿ segure e arraste os cartões para mudar a ordem</small>}
+              <h4>{trad('💳 Cartões deste banco')}</h4>
+              {!cards.length && <p className="og-muted">{trad('Nenhum cartão. Adicione em “⚙ Editar banco e cartões”.')}</p>}
+              {cards.length > 1 && <small className="og-banks-hint">{trad('⠿ segure e arraste os cartões para mudar a ordem')}</small>}
               <div className="og-bank-cards-list" {...cardDrag.container}>
               {cards.map((card) => {
                 const inv = invoiceOf(card, today);
@@ -2647,9 +2648,9 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
                     <span className="og-card-chip" />
                     <span className="og-card-txt">
                       <b>
-                        {card.name} <em>{card.type === 'credit' ? 'crédito' : 'débito'}</em>
+                        {card.name} <em>{card.type === 'credit' ? trad('crédito') : trad('débito')}</em>
                       </b>
-                      <small>{card.type === 'credit' ? `Fatura ${fmtBRL(open)} · vence ${parseDateKey(invoiceDue(card, inv)).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : 'Sai direto do saldo'}</small>
+                      <small>{card.type === 'credit' ? trad('Fatura {open} · vence {v2}', { open: fmtBRL(open), v2: parseDateKey(invoiceDue(card, inv)).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' }) }) : trad('Sai direto do saldo')}</small>
                     </span>
                   </div>
                   <span className="og-card-grip" aria-hidden="true">⠿</span>
@@ -2659,14 +2660,14 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
               </div>
             </section>
             <section className="og-bank-box">
-              <h4>🧾 Contas fixas deste banco</h4>
-              {!bills.length && <p className="og-muted">Nenhuma conta fixa ligada a este banco.</p>}
+              <h4>{trad('🧾 Contas fixas deste banco')}</h4>
+              {!bills.length && <p className="og-muted">{trad('Nenhuma conta fixa ligada a este banco.')}</p>}
               {bills.map((b) => {
                 const paid = billPaidTx(money, b, ym);
                 return (
                   <div key={b.id} className={`og-bank-line ${paid ? 'done' : ''}`}>
                     <span>
-                      {paid ? '✓' : '○'} {b.title} <small>dia {b.day}</small>
+                      {paid ? '✓' : '○'} {b.title} <small>{trad('dia')} {b.day}</small>
                     </span>
                     <b className={b.type === 'in' ? 'pos' : ''}>{fmtBRL(b.amount)}</b>
                   </div>
@@ -2674,8 +2675,8 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
               })}
             </section>
             <section className="og-bank-box">
-              <h4>🕘 Últimos lançamentos</h4>
-              {!recent.length && <p className="og-muted">Nada lançado neste banco ainda.</p>}
+              <h4>{trad('🕘 Últimos lançamentos')}</h4>
+              {!recent.length && <p className="og-muted">{trad('Nada lançado neste banco ainda.')}</p>}
               {recent.map((t) => {
                 const c = money.cats.find((x) => x.id === t.catId);
                 const credit = isCreditTx(money, t);
@@ -2683,8 +2684,8 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
                 return (
                   <div key={t.id} className="og-bank-line">
                     <span>
-                      <small>{parseDateKey(t.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small>{' '}
-                      {t.type === 'piggy' ? `🐷 ${t.dir === 'out' ? 'Resgate' : 'Guardado'}` : t.adj ? '✎ Ajuste de saldo' : t.note || (c ? `${c.emoji} ${c.name}` : t.type === 'move' ? 'Transferência' : 'Lançamento')}
+                      <small>{parseDateKey(t.date).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' })}</small>{' '}
+                      {t.type === 'piggy' ? `🐷 ${trad(t.dir === 'out' ? 'Resgate' : 'Guardado')}` : t.adj ? trad('✎ Ajuste de saldo') : t.note || (c ? `${c.emoji} ${trad(c.name)}` : t.type === 'move' ? trad('Transferência') : trad('Lançamento'))}
                     </span>
                     <b className={sign === '+' ? 'pos' : sign === '−' ? 'neg' : ''}>
                       {sign} {fmtBRL(t.amount)}
@@ -2726,11 +2727,11 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
   const credit = money.cards.filter((c) => c.type === 'credit');
   const dues = invoicesDueIn(money, ym);
   const a = (e) => ({ x: e.clientX, y: e.clientY });
-  const title = cap(parseDateKey(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
+  const title = cap(parseDateKey(`${ym}-01`).toLocaleDateString(getLocale(), { month: 'long', year: 'numeric' }));
 
   // tudo o que vence no mês (para o resumo e a lista ao lado)
   const items = [];
-  dues.forEach((x) => items.push({ k: `i${x.card.id}${x.inv}`, date: x.due, kind: 'inv', title: `Fatura ${x.card.name}`, amount: x.total, left: x.left, color: x.card.color || '#7950f2', x }));
+  dues.forEach((x) => items.push({ k: `i${x.card.id}${x.inv}`, date: x.due, kind: 'inv', title: trad('Fatura {name}', { name: x.card.name }), amount: x.total, left: x.left, color: x.card.color || '#7950f2', x }));
   money.bills.filter((b) => billActive(b, ym)).forEach((b) => {
     const paid = billPaidTx(money, b, ym);
     items.push({ k: `b${b.id}`, date: billDue(b, ym), kind: 'bill', title: b.title, amount: b.amount, left: paid ? 0 : b.amount, income: b.type === 'in', b, color: '#fab005' });
@@ -2757,7 +2758,7 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
   const toggleInv = (x) => {
     if (x.left === 0) return setMoney((mm) => ({ ...mm, txs: mm.txs.filter((t) => !(t.type === 'cardpay' && t.cardId === x.card.id && t.invoice === x.inv)) }));
     payInvoice(setMoney, money, x.card, x.inv, x.left, today);
-    flash(`Fatura do ${x.card.name} paga (${fmtBRL(x.left)}).`);
+    flash(trad('Fatura do {name} paga ({v2}).', { name: x.card.name, v2: fmtBRL(x.left) }));
   };
   const toggleItem = (i) => (i.kind === 'inv' ? toggleInv(i.x) : i.kind === 'bill' ? toggleBill(i.b) : payDebt(i.d));
   const openItem = (i, e) => (i.kind === 'inv' ? setPop({ kind: 'invoice', anchor: a(e), cardId: i.x.card.id, inv: i.x.inv }) : i.kind === 'bill' ? setPop({ kind: 'bill', anchor: a(e), bill: i.b, isNew: false }) : setPop({ kind: 'debt', anchor: a(e), debt: i.d, isNew: false }));
@@ -2766,24 +2767,24 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
     <div className="og-mcal-wrap">
       <div className="og-mcal-main">
         <div className="og-inv-monthnav">
-          <button type="button" onClick={() => setOff((o) => o - 1)} aria-label="Mês anterior">
+          <button type="button" onClick={() => setOff((o) => o - 1)} aria-label={trad('Mês anterior')}>
             ‹
           </button>
           <b>{title}</b>
-          <button type="button" onClick={() => setOff((o) => o + 1)} aria-label="Próximo mês">
+          <button type="button" onClick={() => setOff((o) => o + 1)} aria-label={trad('Próximo mês')}>
             ›
           </button>
           {off !== 0 && (
             <button type="button" className="og-link" onClick={() => setOff(0)}>
-              voltar para hoje
+              {trad('voltar para hoje')}
             </button>
           )}
           <span className="og-gap" />
-          <small className="og-muted">{IS_TOUCH ? 'Toque' : 'Clique'} num dia para lançar</small>
+          <small className="og-muted">{IS_TOUCH ? trad('Toque') : trad('Clique')} {trad('num dia para lançar')}</small>
         </div>
         <div className="og-mcal-head">
           {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => (
-            <span key={d}>{d}</span>
+            <span key={d}>{trad(d)}</span>
           ))}
         </div>
         <div className="og-mcal-grid">
@@ -2797,7 +2798,7 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
               <div key={dk} role="button" tabIndex={0} className={`og-mcal-cell ${dk === today ? 'today' : ''} ${dk < today ? 'past' : ''} ${wk ? 'wkend' : ''}`} onClick={(e) => setPop({ kind: 'calday', anchor: a(e), dk })}>
                 <div className="og-mcal-day">
                   <b>{Number(dk.slice(8))}</b>
-                  {buys > 0 && <small title="Compras no crédito neste dia">💳 {fmtBRL(buys)}</small>}
+                  {buys > 0 && <small title={trad('Compras no crédito neste dia')}>💳 {fmtBRL(buys)}</small>}
                 </div>
                 {dayItems.map((x) => {
                   const done = x.left === 0;
@@ -2812,7 +2813,7 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
                         e.stopPropagation();
                         openItem(x, e);
                       }}
-                      title={`${x.title} · ${fmtBRL(x.amount)}${done ? ' · pago' : late ? ' · atrasado' : ''}`}
+                      title={`${x.title} · ${fmtBRL(x.amount)}${done ? trad(' · pago') : late ? trad(' · atrasado') : ''}`}
                     >
                       <span className="og-mcal-ico">{x.kind === 'inv' ? '💳' : x.kind === 'bill' ? '🧾' : '📕'}</span>
                       <span className="og-mcal-txt">{x.title}</span>
@@ -2822,7 +2823,7 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
                 })}
                 {closes.map((c) => (
                   <span key={c.id} className="og-mcal-close" style={{ '--k': c.color || '#7950f2' }}>
-                    🔒 fecha {c.name}
+                    {trad('🔒 fecha')} {trad(c.name)}
                   </span>
                 ))}
               </div>
@@ -2830,25 +2831,25 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
           })}
         </div>
         <div className="og-ch-legend">
-          <span>💳 fatura</span>
-          <span>🧾 conta fixa</span>
-          <span>📕 dívida / conta a pagar</span>
-          <span>🔒 fechamento</span>
+          <span>{trad('💳 fatura')}</span>
+          <span>{trad('🧾 conta fixa')}</span>
+          <span>{trad('📕 dívida / conta a pagar')}</span>
+          <span>{trad('🔒 fechamento')}</span>
         </div>
       </div>
 
       <aside className="og-side og-mcal-side">
         <section>
           <h3>
-            Resumo de {cap(parseDateKey(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long' }))}
+            {trad('Resumo de')} {cap(parseDateKey(`${ym}-01`).toLocaleDateString(getLocale(), { month: 'long' }))}
           </h3>
           <div className="og-mcal-sum">
             <span>
-              <small>Comprometido</small>
+              <small>{trad('Comprometido')}</small>
               <b>{fmtBRL(totalOut)}</b>
             </span>
             <span>
-              <small>Falta pagar</small>
+              <small>{trad('Falta pagar')}</small>
               <b className={leftOut ? 'neg' : 'pos'}>{fmtBRL(leftOut)}</b>
             </span>
           </div>
@@ -2856,10 +2857,10 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
             {[
               ['💳 Faturas', sum('inv'), '#7950f2'],
               ['🧾 Contas fixas', sum('bill'), '#fab005'],
-              ['📕 Dívidas', sum('debt'), '#f06464']
+              [trad('📕 Dívidas'), sum('debt'), '#f06464']
             ].map(([n, v, c]) => (
               <div key={n} className="og-bar-row" style={{ '--c': c }}>
-                <span className="og-bar-name">{n}</span>
+                <span className="og-bar-name">{trad(n)}</span>
                 <small>{fmtBRL(v)}</small>
                 <span className="og-bar">
                   <i className="done" style={{ width: `${totalOut ? (v / totalOut) * 100 : 0}%` }} />
@@ -2869,15 +2870,15 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
           </div>
         </section>
         <section>
-          <h3>Vencimentos do mês</h3>
-          {!items.length && <p className="og-muted">Nada vence neste mês.</p>}
+          <h3>{trad('Vencimentos do mês')}</h3>
+          {!items.length && <p className="og-muted">{trad('Nada vence neste mês.')}</p>}
           <ul className="og-bills">
             {items.map((x) => {
               const done = x.left === 0;
               const late = !done && x.date < today;
               return (
                 <li key={x.k} className={`${done ? 'paid' : ''} ${late ? 'late' : ''}`}>
-                  <button type="button" className="og-check" onClick={() => toggleItem(x)} title={done ? 'Desmarcar' : x.income ? 'Marcar como recebido' : 'Marcar como pago'}>
+                  <button type="button" className="og-check" onClick={() => toggleItem(x)} title={done ? trad('Desmarcar') : x.income ? trad('Marcar como recebido') : trad('Marcar como pago')}>
                     {done ? '✓' : ''}
                   </button>
                   <button type="button" className="og-bill-txt" onClick={(e) => openItem(x, e)}>
@@ -2885,8 +2886,8 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
                       {x.kind === 'inv' ? '💳' : x.kind === 'bill' ? '🧾' : '📕'} {x.title}
                     </b>
                     <small>
-                      dia {Number(x.date.slice(8))}
-                      {late ? ' · atrasado' : ''}
+                      {trad('dia')} {Number(x.date.slice(8))}
+                      {late ? trad(' · atrasado') : ''}
                       {x.kind === 'debt' && x.d.who ? ` · ${x.d.who}` : ''}
                     </small>
                   </button>
@@ -2897,13 +2898,13 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
           </ul>
         </section>
         <section>
-          <h3>Lançar</h3>
+          <h3>{trad('Lançar')}</h3>
           <div className="og-mcal-quick">
-            <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'cardspend', anchor: a(e), dk: ym === today.slice(0, 7) ? today : `${ym}-01` })} disabled={!credit.length} title={credit.length ? '' : 'Crie um cartão de crédito primeiro'}>
-              💳 Gasto no cartão
+            <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'cardspend', anchor: a(e), dk: ym === today.slice(0, 7) ? today : `${ym}-01` })} disabled={!credit.length} title={credit.length ? '' : trad('Crie um cartão de crédito primeiro')}>
+              {trad('💳 Gasto no cartão')}
             </button>
             <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'debt', anchor: a(e), isNew: true, debt: newDebt(money, ym === today.slice(0, 7) ? today : `${ym}-10`) })}>
-              📕 Dívida / conta a pagar
+              {trad('📕 Dívida / conta a pagar')}
             </button>
           </div>
         </section>
@@ -2931,56 +2932,56 @@ function DebtEditor({ money, debt, isNew, onSave, onDelete }) {
   };
   return (
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), save())}>
-      <span className="og-lbl">O que é</span>
-      <input value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="Ex.: empréstimo, boleto da escola, conserto" maxLength={60} ref={focusFirst} />
+      <span className="og-lbl">{trad('O que é')}</span>
+      <input value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder={trad('Ex.: empréstimo, boleto da escola, conserto')} maxLength={60} ref={focusFirst} />
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">{isNew && f.parts > 1 ? 'Valor total (R$)' : 'Valor (R$)'}</span>
+          <span className="og-lbl">{isNew && f.parts > 1 ? trad('Valor total (R$)') : trad('Valor (R$)')}</span>
           <input inputMode="decimal" value={f.amountTxt} onChange={(e) => set({ amountTxt: e.target.value })} placeholder="0,00" />
         </label>
         <label>
-          <span className="og-lbl">{isNew && f.parts > 1 ? '1º vencimento' : 'Vence em'}</span>
+          <span className="og-lbl">{isNew && f.parts > 1 ? trad('1º vencimento') : trad('Vence em')}</span>
           <input type="date" value={f.due} onChange={(e) => set({ due: e.target.value })} />
         </label>
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Para quem (opcional)</span>
-          <input value={f.who || ''} onChange={(e) => set({ who: e.target.value })} placeholder="Ex.: João, Banco X" maxLength={40} />
+          <span className="og-lbl">{trad('Para quem (opcional)')}</span>
+          <input value={f.who || ''} onChange={(e) => set({ who: e.target.value })} placeholder={trad('Ex.: João, Banco X')} maxLength={40} />
         </label>
         {isNew && (
           <label>
-            <span className="og-lbl">Dividir em</span>
+            <span className="og-lbl">{trad('Dividir em')}</span>
             <select value={f.parts} onChange={(e) => set({ parts: Number(e.target.value) })}>
               {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
-                  {n === 1 ? 'Uma vez' : `${n} meses`}
+                  {n === 1 ? trad('Uma vez') : trad('{n} meses', { n })}
                 </option>
               ))}
             </select>
           </label>
         )}
       </div>
-      {isNew && f.parts > 1 && cents > 0 && <p className="og-muted og-card-help">{f.parts}x de {fmtBRL(Math.floor(cents / f.parts))}, uma por mês a partir do 1º vencimento.</p>}
+      {isNew && f.parts > 1 && cents > 0 && <p className="og-muted og-card-help">{f.parts}{trad('x de')} {fmtBRL(Math.floor(cents / f.parts))}{trad(', uma por mês a partir do 1º vencimento.')}</p>}
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Sai da conta</span>
+          <span className="og-lbl">{trad('Sai da conta')}</span>
           <select value={f.accountId || ''} onChange={(e) => set({ accountId: e.target.value })}>
             {money.accounts.map((x) => (
               <option key={x.id} value={x.id}>
-                {x.emoji} {x.name}
+                {x.emoji} {trad(x.name)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span className="og-lbl">Categoria</span>
+          <span className="og-lbl">{trad('Categoria')}</span>
           <select value={f.catId || ''} onChange={(e) => set({ catId: e.target.value })}>
             {money.cats
               .filter((c) => c.type === 'out')
               .map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.emoji} {c.name}
+                  {c.emoji} {trad(c.name)}
                 </option>
               ))}
           </select>
@@ -2989,12 +2990,12 @@ function DebtEditor({ money, debt, isNew, onSave, onDelete }) {
       <div className="og-actions">
         {!isNew && (
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir
+            {trad('Excluir')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          {isNew ? 'Lançar' : 'Salvar'}
+          {isNew ? trad('Lançar') : trad('Salvar')}
         </button>
       </div>
     </div>
@@ -3006,26 +3007,26 @@ function PartsPreview({ cents, parts, perPart, onPerPart, firstYm }) {
   if (!(parts > 1)) return null;
   const amounts = perPart ? Array.from({ length: parts }, () => cents) : splitAmount(cents, parts);
   const total = amounts.reduce((a, b) => a + b, 0);
-  const mName = (ym) => parseDateKey(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
+  const mName = (ym) => parseDateKey(`${ym}-01`).toLocaleDateString(getLocale(), { month: 'short', year: '2-digit' }).replace('.', '');
   const lastYm = firstYm ? shiftMonths(`${firstYm}-01`, parts - 1).slice(0, 7) : null;
   const diff = amounts[0] !== amounts[amounts.length - 1];
   return (
     <div className="og-parts-prev">
       <div className="og-seg">
         <button type="button" className={!perPart ? 'on' : ''} onClick={() => onPerPart(false)}>
-          Valor total
+          {trad('Valor total')}
         </button>
         <button type="button" className={perPart ? 'on' : ''} onClick={() => onPerPart(true)}>
-          Valor de cada parcela
+          {trad('Valor de cada parcela')}
         </button>
       </div>
       {cents > 0 && (
         <small>
           <b>
-            {parts}x de {fmtBRL(amounts[amounts.length - 1])}
+            {parts}{trad('x de')} {fmtBRL(amounts[amounts.length - 1])}
           </b>
-          {diff ? ` (as primeiras ${fmtBRL(amounts[0])})` : ''} · total {fmtBRL(total)}
-          {firstYm ? ` · faturas de ${mName(firstYm)} até ${mName(lastYm)}` : ''}
+          {diff ? trad(' (as primeiras {v1})', { v1: fmtBRL(amounts[0]) }) : ''} {trad('· total')} {fmtBRL(total)}
+          {firstYm ? trad(' · faturas de {firstYm} até {lastYm}', { firstYm: mName(firstYm), lastYm: mName(lastYm) }) : ''}
         </small>
       )}
     </div>
@@ -3048,58 +3049,58 @@ function CardSpendForm({ money, dk, onSave }) {
   const inv = card && f.date ? invoiceOf(card, f.date) : null;
   return (
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), save())}>
-      <span className="og-lbl">Cartão</span>
+      <span className="og-lbl">{trad('Cartão')}</span>
       <div className="og-q-sources">
         {credit.map((c) => (
           <button key={c.id} type="button" className={`card ${f.cardId === c.id ? 'on' : ''}`} style={{ '--c': c.color || '#7950f2' }} onClick={() => set({ cardId: c.id })}>
-            💳 {c.name}
+            💳 {trad(c.name)}
           </button>
         ))}
       </div>
       <div className="og-row og-time">
         <label style={{ flex: 2 }}>
-          <span className="og-lbl">Com o quê?</span>
-          <input value={f.note} onChange={(e) => set({ note: e.target.value })} placeholder="Ex.: mercado, roupa" ref={focusFirst} />
+          <span className="og-lbl">{trad('Com o quê?')}</span>
+          <input value={f.note} onChange={(e) => set({ note: e.target.value })} placeholder={trad('Ex.: mercado, roupa')} ref={focusFirst} />
         </label>
         <label>
-          <span className="og-lbl">{f.parts > 1 ? (f.perPart ? 'Valor de cada parcela' : 'Valor total') : 'Valor (R$)'}</span>
+          <span className="og-lbl">{f.parts > 1 ? (f.perPart ? trad('Valor de cada parcela') : trad('Valor total')) : trad('Valor (R$)')}</span>
           <input inputMode="decimal" value={f.amt} onChange={(e) => set({ amt: e.target.value })} placeholder="0,00" />
         </label>
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Dia da compra</span>
+          <span className="og-lbl">{trad('Dia da compra')}</span>
           <input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} />
         </label>
         <label>
-          <span className="og-lbl">Parcelas</span>
+          <span className="og-lbl">{trad('Parcelas')}</span>
           <select value={f.parts} onChange={(e) => set({ parts: Number(e.target.value) })}>
             {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>
-                {n === 1 ? 'À vista' : `${n}x`}
+                {n === 1 ? trad('À vista') : `${n}x`}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span className="og-lbl">Categoria</span>
+          <span className="og-lbl">{trad('Categoria')}</span>
           <select value={f.catId} onChange={(e) => set({ catId: e.target.value })}>
             {money.cats
               .filter((c) => c.type === 'out')
               .map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.emoji} {c.name}
+                  {c.emoji} {trad(c.name)}
                 </option>
               ))}
           </select>
         </label>
       </div>
       <PartsPreview cents={cents} parts={f.parts} perPart={f.perPart} onPerPart={(v) => set({ perPart: v })} firstYm={inv} />
-      {inv && <p className="og-muted og-card-help">Cai na fatura de {parseDateKey(`${inv}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}{f.parts > 1 ? ` e nas ${f.parts - 1} seguintes` : ''}.</p>}
+      {inv && <p className="og-muted og-card-help">{trad('Cai na fatura de')} {parseDateKey(`${inv}-01`).toLocaleDateString(getLocale(), { month: 'long', year: 'numeric' })}{f.parts > 1 ? trad(' e nas {v1} seguintes', { v1: f.parts - 1 }) : ''}.</p>}
       <div className="og-actions">
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          Lançar
+          {trad('Lançar')}
         </button>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NOTE_TYPES } from "../lib/constants";
 import { htmlToPlainIfSimple, plainToHtml } from "../lib/html";
+import { tx } from '../../../i18n/index.jsx';
 
 /** Formulário simples de nota (criar / editar no painel ou nota rápida). */
 export default function NoteForm({ initial, onOpenFull, onSave, onCancel, submitLabel, titlePlaceholder, autoFocusTitle = false }) {
@@ -21,19 +22,19 @@ export default function NoteForm({ initial, onOpenFull, onSave, onCancel, submit
   return (
     <form className="record-form" onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
       <label>
-        Tipo
+        {tx('Tipo')}
         <select value={type} onChange={(e) => setType(e.target.value)}>
           {NOTE_TYPES.map((t) => (
-            <option key={t}>{t}</option>
+            <option key={t}>{tx(t)}</option>
           ))}
         </select>
       </label>
 
       <label>
-        Título
+        {tx('Título')}
         <input
           type="text"
-          placeholder={titlePlaceholder || "Ex.: Ler livro sobre [foco]"}
+          placeholder={titlePlaceholder || tx("Ex.: Ler livro sobre [foco]")}
           value={title}
           autoFocus={autoFocusTitle || !initial}
           onChange={(e) => setTitle(e.target.value)}
@@ -42,18 +43,18 @@ export default function NoteForm({ initial, onOpenFull, onSave, onCancel, submit
 
       {richContent ? (
         <div className="rich-notice">
-          Esta nota tem formatação/imagens. Edite o conteúdo na janela da nota.
+          {tx('Esta nota tem formatação/imagens. Edite o conteúdo na janela da nota.')}
           {onOpenFull && (
             <button type="button" className="btn small" onClick={onOpenFull}>
-              Abrir editor completo
+              {tx('Abrir editor completo')}
             </button>
           )}
         </div>
       ) : (
         <label>
-          Anotação
+          {tx('Anotação')}
           <textarea
-            placeholder="Use [palavra] para conectar com notas de outros galhos..."
+            placeholder={tx('Use [palavra] para conectar com notas de outros galhos...')}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -65,10 +66,10 @@ export default function NoteForm({ initial, onOpenFull, onSave, onCancel, submit
 
       <div className="form-buttons">
         <button type="button" className="cancel-button" onClick={onCancel}>
-          Cancelar
+          {tx('Cancelar')}
         </button>
         <button type="submit" className="save-button" disabled={!canSave}>
-          {submitLabel || (initial ? "Salvar alterações" : "Salvar")}
+          {submitLabel || (initial ? tx("Salvar alterações") : tx("Salvar"))}
         </button>
       </div>
     </form>

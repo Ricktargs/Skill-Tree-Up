@@ -11,6 +11,7 @@ import { profileKey, readProfileRaw } from '../../atualizacao2_0/ProfileStorage.
 import { getActiveProfileId, useActiveProfileId } from '../../shared/activeProfile.js';
 import { closeInMemory, hasKey, onKeyAdded, openWithKeys, settle, toMemory, toStorage } from '../../shared/noteCrypto.js';
 import { noteLockerAll, onLocksChange, onLockUpgrade } from '../../shared/locks.js';
+import { tx } from '../../i18n/index.jsx';
 
 export const STORAGE_KEY = 'neuronios-v1';
 export const THEME_KEY = 'eu-sou-arvore-theme'; // mesmo tema da Árvore
@@ -426,7 +427,7 @@ const actions = {
     const asNeuron = fields.isNeuron !== false;
     const note = {
       id: uid(),
-      title: (fields.title || '').trim() || (asNeuron ? 'Novo neurônio' : 'Nova nota'),
+      title: (fields.title || '').trim() || (asNeuron ? tx('Novo neurônio') : tx('Nova nota')),
       tags: fields.tags || [],
       content: fields.content || '',
       // Cada neurônio novo nasce com uma cor aleatória da paleta
@@ -495,7 +496,7 @@ const actions = {
     const now = nowIso();
     const page = {
       id: `pg_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-      title: (fields.title || '').trim() || 'Nova página',
+      title: (fields.title || '').trim() || tx('Nova página'),
       content: fields.content || '',
       createdAt: now,
       updatedAt: now
@@ -566,7 +567,7 @@ const actions = {
     const now = nowIso();
     const neuron = {
       id: uid(),
-      title: page.title || 'Nova página',
+      title: page.title || tx('Nova página'),
       tags: [],
       content: page.content || '',
       pages: Object.fromEntries([...moved].map((pid) => [pid, owner.pages[pid]])),
@@ -611,7 +612,7 @@ const actions = {
     const now = nowIso();
     const mirror = {
       id: uid(),
-      title: page.title || 'Página sem título',
+      title: page.title || tx('Página sem título'),
       tags: [],
       content: '',
       links: [noteId],
@@ -678,7 +679,7 @@ const actions = {
     const now = nowIso();
     const hub = {
       id: uid(),
-      title: folder.name || 'Pasta',
+      title: folder.name || tx('Pasta'),
       tags: [],
       content: `<p>Neurônio da pasta <b>${escapeHtml(folder.name || 'Pasta')}</b>. As notas dela:</p><ul class="nr-hub-list"></ul><p><br></p>`,
       color: randomColor(),

@@ -4,6 +4,7 @@ import { portalRoot } from "../lib/portal";
 import { useArvore, useUi } from "../state/contexts";
 import { noteToHtml, linkifyTags, stripHtml, escapeHtml, recordHasTag, recordLabel } from "../lib/html";
 import { getEffectiveBranchId, getItemName } from "../lib/folders";
+import { tx } from '../../../i18n/index.jsx';
 
 /**
  * Mostra o conteúdo de uma nota com as [tags] clicáveis.
@@ -90,10 +91,10 @@ function RichText({ text, recordId, plain = false, className = "", as: Tag = "di
             onMouseLeave={scheduleHide}
           >
             <div className="tag-popover-header">
-              Outras notas com <strong>[{popover.word}]</strong> ({related.length})
+              {tx('Outras notas com')} <strong>[{popover.word}]</strong> ({related.length})
             </div>
             {related.length === 0 ? (
-              <div className="tag-popover-empty">Nenhuma outra nota conectada.</div>
+              <div className="tag-popover-empty">{tx('Nenhuma outra nota conectada.')}</div>
             ) : (
               <ul className="tag-popover-list">
                 {related.map((rel) => (
@@ -106,8 +107,8 @@ function RichText({ text, recordId, plain = false, className = "", as: Tag = "di
                         setPopover(null);
                       }}
                     >
-                      <span className="badge">{getItemName(data.tree, data.foldersMap, getEffectiveBranchId(data.tree, data.foldersMap, rel))}</span>
-                      <span className="ellipsis">{recordLabel(rel, 40)}</span>
+                      <span className="badge">{tx(getItemName(data.tree, data.foldersMap, getEffectiveBranchId(data.tree, data.foldersMap, rel)))}</span>
+                      <span className="ellipsis">{tx(recordLabel(rel, 40))}</span>
                     </button>
                   </li>
                 ))}

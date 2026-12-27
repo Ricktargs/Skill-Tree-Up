@@ -8,7 +8,7 @@
 // No celular nada disso aparece: lá a tela inicial (MobileHub) cuida.
 // =========================================================
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { tx } from '../i18n/index.jsx';
+import { weekLetters, tx } from '../i18n/index.jsx';
 import { useActiveProfileId } from './activeProfile.js';
 import { openOrganizadorAt } from './organizadorPanel.js';
 import { sfx } from '../modes/arvore/lib/sound.js';
@@ -18,7 +18,6 @@ import { announceSide, useSideExclusive } from './DeskSidePanels.jsx';
 import { TOOL_PATHS } from './ToolIcon.jsx';
 import './topLeftCalendar.css';
 
-const WD_LETTER = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const WD_FULL = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 // as abas do Organizador (mesmos ids de Organizador.jsx)
@@ -169,7 +168,7 @@ export default function TopLeftCalendar() {
         <div className="tl-cal-grid" role="grid">
           {Array.from({ length: 7 }, (_, i) => (i + weekStart) % 7).map((d, i) => (
             <span key={`w${i}`} className={`tl-cal-wd ${d === 0 || d === 6 ? 'is-weekend' : ''}`} title={tx(WD_FULL[d])}>
-              {tx(WD_LETTER[d])}
+              {weekLetters()[d]}
             </span>
           ))}
           {shown.map((dk) => {

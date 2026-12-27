@@ -6,6 +6,7 @@
 // =========================================================
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { tx } from '../../i18n/index.jsx';
 
 const KEY = 'np-text-zoom';
 const MIN = 0.6;
@@ -69,10 +70,10 @@ export default function useTextZoom() {
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setShown(false), 700);
       }}
-      title="Clique para voltar para 100%"
+      title={tx('Clique para voltar para 100%')}
     >
       <b>{Math.round(zoom * 100)}%</b>
-      <span>{zoom === 1 ? 'tamanho normal' : 'clique para redefinir'}</span>
+      <span>{zoom === 1 ? tx('tamanho normal') : tx('clique para redefinir')}</span>
     </button>,
     document.body
   ) : null;

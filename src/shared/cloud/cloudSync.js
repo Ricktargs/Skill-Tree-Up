@@ -27,6 +27,7 @@ import { decideBlocks, decideUnit, isCounterField, isFreshDevice, isIdListValue 
 import { MEDIA_DEL_KEY, RECOVER_KEY } from '../rescue.js';
 import { isLogKey } from '../logMerge.js';
 import { driveAbout, driveDelete, driveList, driveMeta, driveRead, driveWrite, gunzip, gzip } from './drive.js';
+import { tx } from '../../i18n/index.jsx';
 
 const STATE = 'orbe-state.json.gz';
 const SNAP = 'orbe-snap-';
@@ -429,7 +430,7 @@ async function applyIncoming(token, byName, remote, incoming, local) {
       if (id.startsWith('mb:')) {
         const key = id.slice(3);
         const db = await openDb('orbe-media', { files: null });
-        if (!db) throw new Error('banco fechado');
+        if (!db) throw new Error(tx('banco fechado'));
         let value = null;
         if (R && !R.d) {
           const f = byName.get(BLOB + key);
@@ -475,7 +476,7 @@ const txDone = (db, store, fn) =>
     const t = db.transaction(store, 'readwrite');
     fn(t.objectStore(store));
     t.oncomplete = () => res();
-    t.onerror = t.onabort = () => rej(t.error || new Error('não gravou'));
+    t.onerror = t.onabort = () => rej(t.error || new Error(tx('não gravou')));
   }).finally(() => db.close());
 
 // ---------- cópia do dia na nuvem ----------
@@ -786,16 +787,16 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
       setStatus({ state: 'idle', busy: false, lastSync: Date.now(), pending: held, retry, error: '', remoteAt: remote.at || 0, remoteDev: remote.dev || '' });
       return { incoming: incoming.length, outgoing: outgoing.length, applied: doApply && incoming.length > notApplied.size, retry };
     }
-    throw new Error('A nuvem mudou várias vezes seguidas. Tente de novo.');
+    throw new Error(tx('A nuvem mudou várias vezes seguidas. Tente de novo.'));
   } catch (e) {
     if (e && e.status === 401) {
       // chave vencida ou acesso tirado: pede o login de novo (no PC renova sozinho)
       localStorage.removeItem('orbe-cloud-token');
-      setStatus({ state: cloudPlatform() === 'desktop' ? 'error' : 'needs-click', busy: false, error: 'O Google pediu para entrar de novo.' });
+      setStatus({ state: cloudPlatform() === 'desktop' ? 'error' : 'needs-click', busy: false, error: tx('O Google pediu para entrar de novo.') });
       throw e;
     }
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-    setStatus({ state: 'error', busy: false, error: offline ? 'Sem internet agora. Tudo fica guardado aqui e sobe quando voltar.' : e.message || String(e) });
+    setStatus({ state: 'error', busy: false, error: offline ? tx('Sem internet agora. Tudo fica guardado aqui e sobe quando voltar.') : e.message || String(e) });
     throw e;
   }
 }
@@ -940,7 +941,7 @@ export async function cloudDisconnect() {
 /** Volta tudo (este aparelho e a nuvem) para a cópia de um dia */
 export async function restoreCloudSnapshot(id) {
   const token = await cloudToken({ interactive: true });
-  if (!token) throw new Error('Conecte de novo ao Google.');
+  if (!token) throw new Error(tx('Conecte de novo ao Google.'));
   const snap = JSON.parse(await gunzip(await driveRead(token, id)));
   await measureClock(token, new Map((await driveList(token)).map((f) => [f.name, f])));
   const now = serverNow();
@@ -958,7 +959,7 @@ export async function restoreCloudSnapshot(id) {
 /** Apaga TUDO o que o app guardou na nuvem (este aparelho continua com os dados) e desconecta */
 export async function cloudWipeRemote() {
   const token = await cloudToken({ interactive: true });
-  if (!token) throw new Error('Conecte de novo ao Google.');
+  if (!token) throw new Error(tx('Conecte de novo ao Google.'));
   const files = await driveList(token);
   for (const f of files) await driveDelete(token, f.id);
   await cloudDisconnect();

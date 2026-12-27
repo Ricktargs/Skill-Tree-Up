@@ -41,6 +41,7 @@ import { installWindowManager } from '../shared/windowManager.js';
 installWindowManager();
 import SafeBoundary from '../shared/SafeBoundary.jsx';
 import { LanguageProvider } from '../atualizacao2_0/UpIdioma.jsx';
+import { tx } from '../i18n/index.jsx';
 import { useActiveProfileId } from '../shared/activeProfile.js';
 import { DOCK_KIND, dockBack, startDockWatch } from '../shared/dockWindows.js';
 import { setNotesPanelOpen, useNotesPanelOpen } from '../shared/notesPanel.js';
@@ -99,7 +100,7 @@ export default function DockApp() {
       : { notes: notesOpen, kanban: kanbanOpen, quadro: quadroOpen, organizador: organizadorOpen, rotinas: rotinasOpen }[DOCK_KIND];
   const NAMES = { notes: 'Notas', kanban: 'Kanban', quadro: 'Quadro Digital', organizador: 'Organizador', tasks: 'Tarefas', flash: 'Flashcards', rotinas: 'Rotinas' };
   useEffect(() => {
-    if (!isNote) document.title = `${NAMES[DOCK_KIND]} · ORBE-G`;
+    if (!isNote) document.title = `${tx(NAMES[DOCK_KIND])} · ORBE-G`;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
   }, [isNote]);
   // o ✕ de dentro da janela (fechar as Notas / o Kanban) = voltar para o programa

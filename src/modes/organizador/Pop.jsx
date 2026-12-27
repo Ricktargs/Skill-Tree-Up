@@ -1,6 +1,7 @@
 // Balão preso na tela (editores e menus do Organizador).
 // Fecha ao clicar fora ou no Esc (o Esc fecha só ele, não a janela).
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { tx } from '../../i18n/index.jsx';
 
 export default function Pop({ anchor, onClose, children, width = 300, className = '', title }) {
   const ref = useRef(null);
@@ -53,7 +54,7 @@ export default function Pop({ anchor, onClose, children, width = 300, className 
       {title && (
         <div className="og-pop-head">
           <b>{title}</b>
-          <button type="button" className="og-x" onClick={onClose} aria-label="Fechar">
+          <button type="button" className="og-x" onClick={onClose} aria-label={tx('Fechar')}>
             ✕
           </button>
         </div>

@@ -11,6 +11,7 @@ import { FEELINGS, NOTE_TYPES, typeKey } from "../lib/constants";
 import { getEffectiveBranchId, getItemName } from "../lib/folders";
 import { noteToHtml, sanitizeHtml, stripHtml, recordLabel, downscaleImage, readFileAsDataUrl } from "../lib/html";
 import { sfx } from "../lib/sound";
+import { tx } from '../../../i18n/index.jsx';
 
 function formatDate(value, withTime = false) {
   const d = new Date(value);
@@ -25,7 +26,7 @@ export default function NoteWindow({ record, ...windowProps }) {
   const { data } = useArvore();
   const branchName = getItemName(data.tree, data.foldersMap, getEffectiveBranchId(data.tree, data.foldersMap, record));
   return (
-    <FloatingWindow {...windowProps} title={`Nota · ${branchName}`} icon="📝" className="note-window" width={720} height={560} minWidth={360} minHeight={320}>
+    <FloatingWindow {...windowProps} title={tx('Nota · {branchName}', { branchName: tx(branchName) })} icon="📝" className="note-window" width={720} height={560} minWidth={360} minHeight={320}>
       <NoteBody record={record} />
     </FloatingWindow>
   );
@@ -208,7 +209,7 @@ function NoteBody({ record }) {
       if (position === "float-right") Object.assign(img.style, { display: "inline-block", float: "right", margin: "0 0 12px 12px" });
       if (position === "free") {
         Object.assign(img.style, { display: "inline-block", position: "relative", cursor: "move" });
-        img.title = "Arraste para posicionar livremente";
+        img.title = tx('Arraste para posicionar livremente');
       }
     });
 
@@ -216,8 +217,8 @@ function NoteBody({ record }) {
 
   const customResize = async () => {
     const value = await askText({
-      title: "Largura da imagem",
-      message: "Exemplos: 300px, 50%",
+      title: tx("Largura da imagem"),
+      message: tx("Exemplos: 300px, 50%"),
       value: selectedImg?.style.width || "100%",
     });
     if (value && /^\d+(\.\d+)?(px|%|vw|em|rem)$/.test(value.trim())) resizeImage(value.trim());
@@ -261,7 +262,7 @@ function NoteBody({ record }) {
 
   const cancel = async () => {
     const changed = editorRef.current && editorRef.current.innerHTML !== noteToHtml(record.text || "");
-    if ((changed || title !== (record.title || "")) && !(await ask({ title: "Descartar as alterações?", yes: "Descartar", no: "Continuar editando", danger: true }))) return;
+    if ((changed || title !== (record.title || "")) && !(await ask({ title: tx("Descartar as alterações?"), yes: tx("Descartar"), no: tx("Continuar editando"), danger: true }))) return;
     setTitle(record.title || "");
     setType(record.type || "Ideia");
     setCharCount(stripHtml(record.text || "").length);
@@ -270,7 +271,7 @@ function NoteBody({ record }) {
   };
 
   const remove = async () => {
-    if (!(await ask({ title: "Excluir a nota?", message: `"${recordLabel(record)}"\n(Ctrl+Z desfaz)`, yes: "Excluir", danger: true }))) return;
+    if (!(await ask({ title: tx("Excluir a nota?"), message: tx('"{record}"\n(Ctrl+Z desfaz)', { record: tx(recordLabel(record)) }), yes: tx("Excluir"), danger: true }))) return;
     sfx.play("delete");
     commit((d) => ({ ...d, records: d.records.filter((r) => r.id !== record.id) }));
   };
@@ -296,14 +297,14 @@ function NoteBody({ record }) {
           <>
             <select className="type-select" value={type} onChange={(e) => setType(e.target.value)}>
               {NOTE_TYPES.map((t) => (
-                <option key={t}>{t}</option>
+                <option key={t}>{tx(t)}</option>
               ))}
             </select>
-            <input className="title-input" type="text" value={title} placeholder="Título da nota..." onChange={(e) => setTitle(e.target.value)} />
+            <input className="title-input" type="text" value={title} placeholder={tx('Título da nota...')} onChange={(e) => setTitle(e.target.value)} />
           </>
         ) : (
           <>
-            <div className="type-pill" data-type={typeKey(record.type)}>{record.type || "Anotação"}</div>
+            <div className="type-pill" data-type={typeKey(record.type)}>{record.type || tx("Anotação")}</div>
             {record.title && <RichText as="h2" text={record.title} recordId={record.id} />}
           </>
         )}
@@ -315,68 +316,68 @@ function NoteBody({ record }) {
           <div className="toolbar" onMouseDown={(e) => e.target.closest("button") && noFocus(e)}>
             {selectedImg ? (
               <>
-                <button type="button" className="tool" onClick={() => setEditingImgSrc(selectedImg.src)}>✏️ Desenhar / Cortar</button>
+                <button type="button" className="tool" onClick={() => setEditingImgSrc(selectedImg.src)}>{tx('✏️ Desenhar / Cortar')}</button>
                 <span className="toolbar-sep" />
-                <button type="button" className="tool" onClick={() => alignImage("left")} title="Esquerda">⬅️</button>
-                <button type="button" className="tool" onClick={() => alignImage("center")} title="Centro">🎯</button>
-                <button type="button" className="tool" onClick={() => alignImage("right")} title="Direita">➡️</button>
+                <button type="button" className="tool" onClick={() => alignImage("left")} title={tx('Esquerda')}>⬅️</button>
+                <button type="button" className="tool" onClick={() => alignImage("center")} title={tx('Centro')}>🎯</button>
+                <button type="button" className="tool" onClick={() => alignImage("right")} title={tx('Direita')}>➡️</button>
                 <span className="toolbar-sep" />
                 <button type="button" className="tool" onClick={() => resizeImage("100%")}>100%</button>
                 <button type="button" className="tool" onClick={() => resizeImage("50%")}>50%</button>
                 <span className="toolbar-sep" />
-                <button type="button" className="tool danger" onClick={removeImage}>❌ Remover</button>
-                <button type="button" className="tool push-right" onClick={() => setSelectedImg(null)}>✔️ Texto</button>
+                <button type="button" className="tool danger" onClick={removeImage}>{tx('❌ Remover')}</button>
+                <button type="button" className="tool push-right" onClick={() => setSelectedImg(null)}>{tx('✔️ Texto')}</button>
               </>
             ) : (
               <>
-                <button type="button" className="tool" onClick={() => exec("bold")} title="Negrito (Ctrl+B)"><b>B</b></button>
-                <button type="button" className="tool" onClick={() => exec("italic")} title="Itálico (Ctrl+I)"><i>I</i></button>
-                <button type="button" className="tool" onClick={() => exec("underline")} title="Sublinhado (Ctrl+U)"><u>U</u></button>
-                <button type="button" className="tool" onClick={() => exec("strikeThrough")} title="Tachado"><s>S</s></button>
+                <button type="button" className="tool" onClick={() => exec("bold")} title={tx('Negrito (Ctrl+B)')}><b>B</b></button>
+                <button type="button" className="tool" onClick={() => exec("italic")} title={tx('Itálico (Ctrl+I)')}><i>I</i></button>
+                <button type="button" className="tool" onClick={() => exec("underline")} title={tx('Sublinhado (Ctrl+U)')}><u>U</u></button>
+                <button type="button" className="tool" onClick={() => exec("strikeThrough")} title={tx('Tachado')}><s>S</s></button>
                 <span className="toolbar-sep" />
-                <button type="button" className="tool" onClick={() => changeFontSize(-2)} title="Diminuir fonte">A-</button>
-                <button type="button" className="tool" onClick={() => changeFontSize(2)} title="Aumentar fonte">A+</button>
+                <button type="button" className="tool" onClick={() => changeFontSize(-2)} title={tx('Diminuir fonte')}>A-</button>
+                <button type="button" className="tool" onClick={() => changeFontSize(2)} title={tx('Aumentar fonte')}>A+</button>
                 <select
                   className="tool"
                   defaultValue=""
-                  title="Fonte"
+                  title={tx('Fonte')}
                   onChange={(e) => {
                     exec("fontName", e.target.value || "Arial, sans-serif");
                     e.target.value = "";
                   }}
                 >
-                  <option value="">🔤 Fonte</option>
-                  <option value="Arial">Arial</option>
-                  <option value="Times New Roman">Times New Roman</option>
-                  <option value="Courier New">Courier New</option>
-                  <option value="Georgia">Georgia</option>
-                  <option value="Verdana">Verdana</option>
+                  <option value="">{tx('🔤 Fonte')}</option>
+                  <option value="Arial">{tx('Arial')}</option>
+                  <option value="Times New Roman">{tx('Times New Roman')}</option>
+                  <option value="Courier New">{tx('Courier New')}</option>
+                  <option value="Georgia">{tx('Georgia')}</option>
+                  <option value="Verdana">{tx('Verdana')}</option>
                 </select>
                 <select
                   className="tool"
                   defaultValue=""
-                  title="Alinhamento"
+                  title={tx('Alinhamento')}
                   onChange={(e) => {
                     if (e.target.value) exec(e.target.value);
                     e.target.value = "";
                   }}
                 >
-                  <option value="">📐 Alinhar</option>
-                  <option value="justifyLeft">⬅️ Esquerda</option>
-                  <option value="justifyCenter">🎯 Centro</option>
-                  <option value="justifyRight">➡️ Direita</option>
-                  <option value="justifyFull">↔️ Justificado</option>
+                  <option value="">{tx('📐 Alinhar')}</option>
+                  <option value="justifyLeft">{tx('⬅️ Esquerda')}</option>
+                  <option value="justifyCenter">{tx('🎯 Centro')}</option>
+                  <option value="justifyRight">{tx('➡️ Direita')}</option>
+                  <option value="justifyFull">{tx('↔️ Justificado')}</option>
                 </select>
-                <button type="button" className="tool" onClick={() => exec("insertUnorderedList")} title="Lista">• Lista</button>
+                <button type="button" className="tool" onClick={() => exec("insertUnorderedList")} title={tx('Lista')}>{tx('• Lista')}</button>
                 <span className="toolbar-sep" />
-                <button type="button" className="tool" onClick={editorUndo} title="Desfazer (Ctrl+Z)">↶</button>
-                <button type="button" className="tool" onClick={editorRedo} title="Refazer (Ctrl+Y)">↷</button>
+                <button type="button" className="tool" onClick={editorUndo} title={tx('Desfazer (Ctrl+Z)')}>↶</button>
+                <button type="button" className="tool" onClick={editorRedo} title={tx('Refazer (Ctrl+Y)')}>↷</button>
                 <span className="toolbar-sep" />
-                <button type="button" className="tool btn-primary" onClick={() => fileRef.current?.click()} title="Inserir imagem (também dá para colar ou arrastar)">
-                  📷 Imagem
+                <button type="button" className="tool btn-primary" onClick={() => fileRef.current?.click()} title={tx('Inserir imagem (também dá para colar ou arrastar)')}>
+                  {tx('📷 Imagem')}
                 </button>
-                <ColorPicker label="Cor" icon="🎨" keepFocus onPick={(c) => exec("foreColor", c)} title="Cor do texto" />
-                <ColorPicker label="Realce" icon="🖌️" keepFocus onPick={(c) => exec("hiliteColor", c)} title="Cor de realce" />
+                <ColorPicker label={tx('Cor')} icon="🎨" keepFocus onPick={(c) => exec("foreColor", c)} title={tx('Cor do texto')} />
+                <ColorPicker label={tx('Realce')} icon="🖌️" keepFocus onPick={(c) => exec("hiliteColor", c)} title={tx('Cor de realce')} />
               </>
             )}
           </div>
@@ -442,30 +443,30 @@ function NoteBody({ record }) {
           />
         </div>
       ) : (
-        <div className="note-content" onDoubleClick={() => setIsEditing(true)} title="Clique duas vezes para editar">
-          {record.text ? <RichText text={record.text} recordId={record.id} /> : <span className="muted">Nota sem conteúdo…</span>}
+        <div className="note-content" onDoubleClick={() => setIsEditing(true)} title={tx('Clique duas vezes para editar')}>
+          {record.text ? <RichText text={record.text} recordId={record.id} /> : <span className="muted">{tx('Nota sem conteúdo…')}</span>}
         </div>
       )}
 
       <div className="note-meta">
         <div className="row wrap small muted">
-          <span title={`Horário: ${formatDate(record.date, true)}`}>
-            Criado em: <strong>{formatDate(record.date)}</strong>
+          <span title={tx('Horário: {v1}', { v1: formatDate(record.date, true) })}>
+            {tx('Criado em:')} <strong>{formatDate(record.date)}</strong>
           </span>
           {record.updatedAt && (
-            <span title={`Horário: ${formatDate(record.updatedAt, true)}`}>
-              • Editado em: <strong>{formatDate(record.updatedAt)}</strong>
+            <span title={tx('Horário: {v1}', { v1: formatDate(record.updatedAt, true) })}>
+              {tx('• Editado em:')} <strong>{formatDate(record.updatedAt)}</strong>
             </span>
           )}
           <span>
-            • Caracteres: <strong>{charCount}</strong>
+            {tx('• Caracteres:')} <strong>{charCount}</strong>
           </span>
         </div>
 
         <div className="menu-anchor row small" ref={feelingRef}>
-          <span className="muted">sentindo:</span>
+          <span className="muted">{tx('sentindo:')}</span>
           <button type="button" className={`feeling-button ${feeling ? "set" : ""}`} onClick={() => setFeelingOpen((v) => !v)}>
-            {feelingObj ? `${feelingObj.emoji} ${feelingObj.label}` : feeling || <span className="muted">+ selecionar</span>}
+            {feelingObj ? `${feelingObj.emoji} ${feelingObj.label}` : feeling || <span className="muted">{tx('+ selecionar')}</span>}
           </button>
           {feelingOpen && (
             <div className="menu feeling-grid up">
@@ -473,7 +474,7 @@ function NoteBody({ record }) {
                 <button
                   key={f.emoji}
                   type="button"
-                  title={f.label}
+                  title={tx(f.label)}
                   className={feeling === f.emoji ? "active" : ""}
                   onClick={() => {
                     updateRecord({ feeling: feeling === f.emoji ? "" : f.emoji });
@@ -491,13 +492,13 @@ function NoteBody({ record }) {
       <div className="form-buttons">
         {isEditing ? (
           <>
-            <button type="button" className="cancel-button" onClick={cancel}>✖️ Cancelar</button>
-            <button type="button" className="save-button primary" onClick={save} title="Ctrl+S">💾 Salvar</button>
+            <button type="button" className="cancel-button" onClick={cancel}>{tx('✖️ Cancelar')}</button>
+            <button type="button" className="save-button primary" onClick={save} title={tx('Ctrl+S')}>{tx('💾 Salvar')}</button>
           </>
         ) : (
           <>
-            <button type="button" className="cancel-button" onClick={() => setIsEditing(true)}>✏️ Editar</button>
-            <button type="button" className="cancel-button" onClick={remove}>🗑️ Excluir</button>
+            <button type="button" className="cancel-button" onClick={() => setIsEditing(true)}>{tx('✏️ Editar')}</button>
+            <button type="button" className="cancel-button" onClick={remove}>{tx('🗑️ Excluir')}</button>
           </>
         )}
       </div>
@@ -506,7 +507,7 @@ function NoteBody({ record }) {
         createPortal(
           <div className="menu img-context-menu" style={{ left: ctxMenu.x, top: ctxMenu.y }}>
             <div className="submenu-anchor" onMouseEnter={() => setCtxMenu((m) => ({ ...m, sub: "size" }))}>
-              <button type="button" className="strong">📐 Tamanho ▸</button>
+              <button type="button" className="strong">{tx('📐 Tamanho ▸')}</button>
               {ctxMenu.sub === "size" && (
                 <div className="menu submenu">
                   <button type="button" onClick={() => resizeImage("100%")}>🔍 100%</button>
@@ -514,31 +515,31 @@ function NoteBody({ record }) {
                   <button type="button" onClick={() => resizeImage("50%")}>📐 50%</button>
                   <button type="button" onClick={() => resizeImage("25%")}>🔎 25%</button>
                   <hr />
-                  <button type="button" onClick={customResize}>✏️ Personalizado…</button>
+                  <button type="button" onClick={customResize}>{tx('✏️ Personalizado…')}</button>
                 </div>
               )}
             </div>
             <div className="submenu-anchor" onMouseEnter={() => setCtxMenu((m) => ({ ...m, sub: "move" }))}>
-              <button type="button" className="strong">✋ Posição ▸</button>
+              <button type="button" className="strong">{tx('✋ Posição ▸')}</button>
               {ctxMenu.sub === "move" && (
                 <div className="menu submenu">
-                  <button type="button" onClick={() => alignImage("center")}>🎯 Centralizar</button>
-                  <button type="button" onClick={() => alignImage("left")}>⬅️ Esquerda</button>
-                  <button type="button" onClick={() => alignImage("right")}>➡️ Direita</button>
+                  <button type="button" onClick={() => alignImage("center")}>{tx('🎯 Centralizar')}</button>
+                  <button type="button" onClick={() => alignImage("left")}>{tx('⬅️ Esquerda')}</button>
+                  <button type="button" onClick={() => alignImage("right")}>{tx('➡️ Direita')}</button>
                   <hr />
-                  <button type="button" onClick={() => alignImage("float-left")}>📄 Texto à direita</button>
-                  <button type="button" onClick={() => alignImage("float-right")}>📄 Texto à esquerda</button>
+                  <button type="button" onClick={() => alignImage("float-left")}>{tx('📄 Texto à direita')}</button>
+                  <button type="button" onClick={() => alignImage("float-right")}>{tx('📄 Texto à esquerda')}</button>
                   <hr />
-                  <button type="button" onClick={() => alignImage("free")}>✋ Livre (arrastar)</button>
+                  <button type="button" onClick={() => alignImage("free")}>{tx('✋ Livre (arrastar)')}</button>
                 </div>
               )}
             </div>
             <button type="button" className="strong" onMouseEnter={() => setCtxMenu((m) => ({ ...m, sub: null }))} onClick={() => { setEditingImgSrc(selectedImg?.src); setCtxMenu(null); }}>
-              ✏️ Desenhar / Cortar
+              {tx('✏️ Desenhar / Cortar')}
             </button>
             <hr />
             <button type="button" className="danger strong" onMouseEnter={() => setCtxMenu((m) => ({ ...m, sub: null }))} onClick={removeImage}>
-              ❌ Excluir imagem
+              {tx('❌ Excluir imagem')}
             </button>
           </div>,
           portalRoot()

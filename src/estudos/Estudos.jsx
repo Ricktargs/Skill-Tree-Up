@@ -8,7 +8,7 @@ import AppIcon from '../shared/AppIcon.jsx';
 import { useAppData } from '../shared/appBridge.js';
 import { getActiveProfileId } from '../shared/activeProfile.js';
 import { createHabit, habitList, markHabit, missionKey, triggerHabits } from '../modes/organizador/habits.js';
-import { getLanguage } from '../i18n/index.jsx';
+import { tx, getLanguage, getLocale } from '../i18n/index.jsx';
 import './estudos.css';
 import {
   KINDS,
@@ -58,14 +58,14 @@ const giveXp = (xp, title, skillId) => {
     /* sem XP */
   }
 };
-const brDate = (t) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const brDate = (t) => new Date(t).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' });
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
 function SkillSelect({ value, onChange }) {
   const skills = useMemo(() => skillsList(), []);
   return (
     <select className="est-input" value={value || ''} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Sem habilidade</option>
+      <option value="">{tx('Sem habilidade')}</option>
       {skills.map((s) => (
         <option key={s.id} value={s.id}>
           {s.title}
@@ -81,10 +81,10 @@ const STEPS = [1, 2, 3, 4, 5, 10, 20, 50];
 /** Capa do livro; sem capa: fundo preto com o nome do livro */
 function Cover({ b, big = false }) {
   const [broken, setBroken] = useState(false);
-  if (b.cover && !broken) return <img className={`est-cover ${big ? 'big' : ''}`} src={b.cover} alt={`Capa de ${b.title}`} onError={() => setBroken(true)} draggable={false} />;
+  if (b.cover && !broken) return <img className={`est-cover ${big ? 'big' : ''}`} src={b.cover} alt={tx('Capa de {title}', { title: b.title })} onError={() => setBroken(true)} draggable={false} />;
   return (
-    <div className={`est-cover none ${big ? 'big' : ''}`} aria-label={`Sem capa: ${b.title}`}>
-      <span>{b.title || 'Sem título'}</span>
+    <div className={`est-cover none ${big ? 'big' : ''}`} aria-label={tx('Sem capa: {title}', { title: b.title })}>
+      <span>{b.title || tx('Sem título')}</span>
       {b.author && <small>{b.author}</small>}
     </div>
   );
@@ -108,22 +108,22 @@ function GenrePick({ genres, value, onChange }) {
   const hidden = list.length - shown.length;
   return (
     <div className="est-genres-pick">
-      <span className="est-total">Gêneros</span>
+      <span className="est-total">{tx('Gêneros')}</span>
       <div className="est-chips">
         {shown.map((g) => (
           <button key={g} type="button" className={`est-chip small ${has(g) ? 'on' : ''}`} onClick={() => onChange(has(g) ? value.filter((x) => x.toLowerCase() !== g.toLowerCase()) : [...value, g])}>
-            {g}
+            {tx(g)}
           </button>
         ))}
         {(hidden > 0 || all) && (
-          <button type="button" className="est-chip small est-more" onClick={() => setAll((v) => !v)} title={all ? 'Mostrar menos' : 'Mostrar todos os gêneros'}>
+          <button type="button" className="est-chip small est-more" onClick={() => setAll((v) => !v)} title={all ? tx('Mostrar menos') : tx('Mostrar todos os gêneros')}>
             {all ? '−' : `+${hidden}`}
           </button>
         )}
         {all && (
           <input
             className="est-input est-genre-new"
-            placeholder="+ Criar gênero (Enter)"
+            placeholder={tx('+ Criar gênero (Enter)')}
             value={novo}
             onChange={(e) => setNovo(e.target.value)}
             onKeyDown={(e) => {
@@ -177,7 +177,7 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
     setTyped(false);
     setFound([]);
     set({ title: r.title, author: r.author || f.author, total: r.pages ? String(r.pages) : f.total, olKey: r.source === 'ol' ? r.key : '', publisher: r.publisher || f.publisher, year: r.year ? String(r.year) : f.year, cover: r.coverId ? coverUrl(r.coverId, 'L') : r.cover || '' });
-    setBusy('Buscando capa, editora, gêneros e descrição…');
+    setBusy(tx('Buscando capa, editora, gêneros e descrição…'));
     let info = null;
     try {
       info = await bookDetails(r);
@@ -204,7 +204,7 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
   };
   const upload = async (file) => {
     if (!file) return;
-    setBusy('Preparando a capa…');
+    setBusy(tx('Preparando a capa…'));
     try {
       const cover = await shrinkImage(file);
       set({ cover, autoColor: await dominantColor(cover) });
@@ -216,11 +216,11 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
   // 🌐 traduz a descrição para a língua do programa
   const translate = async () => {
     const lang = getLanguage() || 'pt';
-    setTrMsg('Traduzindo…');
+    setTrMsg(tx('Traduzindo…'));
     try {
       const r = await translateText(f.description, lang);
       if (!r.text || r.from === lang.split('-')[0]) {
-        setTrMsg('Já está nessa língua');
+        setTrMsg(tx('Já está nessa língua'));
         setTimeout(() => setTrMsg(''), 2500);
         return;
       }
@@ -228,7 +228,7 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
       set({ description: r.text });
       setTrMsg('');
     } catch {
-      setTrMsg('Sem internet para traduzir agora');
+      setTrMsg(tx('Sem internet para traduzir agora'));
       setTimeout(() => setTrMsg(''), 3000);
     }
   };
@@ -240,7 +240,7 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
       <div className="est-chips">
         {KINDS.map((k) => (
           <button key={k.id} type="button" className={`est-chip est-kind ${f.kind === k.id ? 'on' : ''}`} onClick={() => set({ kind: k.id })}>
-            <AppIcon name={k.ic} size={18} /> {k.name}
+            <AppIcon name={k.ic} size={18} /> {tx(k.name)}
           </button>
         ))}
       </div>
@@ -250,22 +250,22 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
             <Cover b={f} big />
           </div>
           <button type="button" className="est-btn ghost small est-with-ic" onClick={() => fileRef.current && fileRef.current.click()}>
-            <AppIcon name="camera" size={18} /> Enviar capa
+            <AppIcon name="camera" size={18} /> {tx('Enviar capa')}
           </button>
           {f.cover && (
             <button type="button" className="est-link" onClick={() => set({ cover: '', autoColor: '' })}>
-              Tirar capa
+              {tx('Tirar capa')}
             </button>
           )}
           <div className="est-color-row">
-            <label className="est-color" title="Cor do contorno do livro" style={{ '--c': border || '#6b7280' }}>
+            <label className="est-color" title={tx('Cor do contorno do livro')} style={{ '--c': border || '#6b7280' }}>
               <input type="color" value={border || '#6b7280'} onChange={(e) => set({ color: e.target.value })} />
             </label>
-            <span>Contorno</span>
+            <span>{tx('Contorno')}</span>
           </div>
           {f.color && f.autoColor && f.color !== f.autoColor && (
             <button type="button" className="est-link" onClick={() => set({ color: '' })}>
-              Usar cor da capa
+              {tx('Usar cor da capa')}
             </button>
           )}
           <div className="est-form-links">
@@ -278,7 +278,7 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
             <input
               className="est-input"
               autoFocus
-              placeholder={f.kind === 'artigo' ? 'Título do artigo' : 'Título (busca a capa e o autor sozinho)'}
+              placeholder={f.kind === 'artigo' ? tx('Título do artigo') : tx('Título (busca a capa e o autor sozinho)')}
               value={f.title}
               onChange={(e) => {
                 setTyped(true);
@@ -287,7 +287,7 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
             />
             {(searching || found.length > 0) && (
               <div className="est-found">
-                {searching && !found.length && <div className="est-found-msg">Procurando…</div>}
+                {searching && !found.length && <div className="est-found-msg">{tx('Procurando…')}</div>}
                 {found.map((r) => (
                   <button key={r.key + r.title} type="button" className="est-found-item" onClick={() => pick(r)}>
                     {r.coverId || r.thumb ? (
@@ -300,35 +300,35 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
                     <span>
                       <b>{r.title}</b>
                       <small>
-                        {[r.author, r.year, r.publisher, r.pages ? `${r.pages} págs.` : ''].filter(Boolean).join(' · ')}
+                        {[r.author, r.year, r.publisher, r.pages ? tx('{v1} págs.', { v1: r.pages }) : ''].filter(Boolean).join(' · ')}
                       </small>
                     </span>
                   </button>
                 ))}
                 <button type="button" className="est-found-msg est-link" onClick={() => setFound([])}>
-                  Nenhum destes: continuar digitando
+                  {tx('Nenhum destes: continuar digitando')}
                 </button>
               </div>
             )}
           </div>
-          <input className="est-input" placeholder={f.kind === 'quadrinho' ? 'Autor / desenhista' : 'Autor'} value={f.author || ''} onChange={(e) => set({ author: e.target.value })} />
+          <input className="est-input" placeholder={f.kind === 'quadrinho' ? tx('Autor / desenhista') : tx('Autor')} value={f.author || ''} onChange={(e) => set({ author: e.target.value })} />
           <div className="est-row2">
             <label className="est-total">
-              Editora
-              <input className="est-input" placeholder={f.kind === 'artigo' ? 'Revista / site' : 'Ex.: Paz e Terra'} value={f.publisher || ''} onChange={(e) => set({ publisher: e.target.value })} />
+              {tx('Editora')}
+              <input className="est-input" placeholder={f.kind === 'artigo' ? tx('Revista / site') : tx('Ex.: Paz e Terra')} value={f.publisher || ''} onChange={(e) => set({ publisher: e.target.value })} />
             </label>
             <label className="est-total est-year">
-              Ano
+              {tx('Ano')}
               <input className="est-input" type="number" min="0" max="2100" placeholder="1968" value={f.year || ''} onChange={(e) => set({ year: e.target.value })} />
             </label>
           </div>
           <div className="est-row2">
             <label className="est-total">
-              Total de páginas
+              {tx('Total de páginas')}
               <input className="est-input" type="number" min="1" placeholder="300" value={f.total} onChange={(e) => set({ total: e.target.value })} />
             </label>
             <label className="est-total">
-              Habilidade
+              {tx('Habilidade')}
               <SkillSelect value={f.skillId} onChange={(v) => set({ skillId: v })} />
             </label>
           </div>
@@ -337,7 +337,7 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
             <textarea
               className="est-input est-area est-desc-area"
               rows={7}
-              placeholder="Descrição (opcional)"
+              placeholder={tx('Descrição (opcional)')}
               value={f.description || ''}
               onChange={(e) => {
                 setOrig(null);
@@ -357,11 +357,11 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
                       setOrig(null);
                     }}
                   >
-                    <AppIcon name="globe" size={16} /> Ver original
+                    <AppIcon name="globe" size={16} /> {tx('Ver original')}
                   </button>
                 ) : (
                   <button type="button" className="est-link est-with-ic" onClick={translate}>
-                    <AppIcon name="globe" size={16} /> Traduzir
+                    <AppIcon name="globe" size={16} /> {tx('Traduzir')}
                   </button>
                 )}
               </div>
@@ -372,10 +372,10 @@ function BookForm({ initial, genres = [], onSave, onCancel }) {
       </div>
       <div className="est-form-btns">
         <button type="button" className="est-btn ghost" onClick={onCancel}>
-          Cancelar
+          {tx('Cancelar')}
         </button>
         <button type="button" className="est-btn" disabled={!ok} onClick={save}>
-          Salvar
+          {tx('Salvar')}
         </button>
       </div>
     </div>
@@ -406,7 +406,7 @@ function MarkPill({ b, onChange }) {
   const habit = b.habitId ? habits.find((h) => h.id === b.habitId) : null;
   const mission = b.missionKey ? missions.find((m) => missionKey(m) === b.missionKey) : null;
   const missionName = mission ? mission.title || mission.text : b.missionLabel || '';
-  const habitName = habit ? `${emoText(habit.emoji, '📝')} ${habit.name}` : b.habitId ? 'Hábito apagado' : '';
+  const habitName = habit ? `${emoText(habit.emoji, '📝')} ${habit.name}` : b.habitId ? tx('Hábito apagado') : '';
   const count = (missionName ? 1 : 0) + (habitName ? 1 : 0);
   useLayoutEffect(() => {
     if (!open) return undefined;
@@ -443,18 +443,18 @@ function MarkPill({ b, onChange }) {
         type="button"
         className={`est-pill ${count ? 'has' : ''} ${open ? 'on' : ''}`}
         onClick={() => setOpen((v) => !v)}
-        title={count ? [missionName && `🎯 ${missionName}`, habitName && `📝 ${habitName}`].filter(Boolean).join(' · ') : 'Ao ler (avançar páginas), concluir uma missão do dia e/ou marcar um hábito'}
+        title={count ? [missionName && `🎯 ${missionName}`, habitName && `📝 ${habitName}`].filter(Boolean).join(' · ') : tx('Ao ler (avançar páginas), concluir uma missão do dia e/ou marcar um hábito')}
       >
         <AppIcon name="chain" size={15} />
-        <span className="est-pill-txt">Marcar{count ? ` · ${count}` : ''}</span>
+        <span className="est-pill-txt">{tx('Marcar')}{count ? ` · ${count}` : ''}</span>
       </button>
       {open &&
         createPortal(
-          <div ref={popRef} className="est-pop" style={pos ? { position: 'fixed', ...pos } : { visibility: 'hidden' }} role="dialog" aria-label="Marcar ao ler">
-            <div className="est-pop-title">Ao ler este livro, marcar:</div>
+          <div ref={popRef} className="est-pop" style={pos ? { position: 'fixed', ...pos } : { visibility: 'hidden' }} role="dialog" aria-label={tx('Marcar ao ler')}>
+            <div className="est-pop-title">{tx('Ao ler este livro, marcar:')}</div>
             <div className="est-pop-list">
-              <div className="est-pop-sec">🎯 Missão do dia</div>
-              <PopItem on={!b.missionKey} icon="—" label="Nenhuma" onClick={() => choose({ missionKey: null, missionLabel: null })} />
+              <div className="est-pop-sec">{tx('🎯 Missão do dia')}</div>
+              <PopItem on={!b.missionKey} icon="—" label={tx('Nenhuma')} onClick={() => choose({ missionKey: null, missionLabel: null })} />
               {missions.map((m) => (
                 <PopItem
                   key={m.id}
@@ -465,8 +465,8 @@ function MarkPill({ b, onChange }) {
                   onClick={() => choose({ missionKey: missionKey(m), missionLabel: m.title || m.text })}
                 />
               ))}
-              <div className="est-pop-sec">📝 Hábito</div>
-              <PopItem on={!b.habitId} icon="—" label="Nenhum" onClick={() => choose({ habitId: null })} />
+              <div className="est-pop-sec">{tx('📝 Hábito')}</div>
+              <PopItem on={!b.habitId} icon="—" label={tx('Nenhum')} onClick={() => choose({ habitId: null })} />
               <button
                 type="button"
                 className="est-pop-item est-pop-new"
@@ -474,11 +474,11 @@ function MarkPill({ b, onChange }) {
               >
                 <span className="est-pop-ic">＋</span>
                 <span>
-                  Criar hábito <b>“Ler {(b.title || 'livro').slice(0, 30)}”</b>
+                  {tx('Criar hábito')} <b>{tx('“Ler')} {(b.title || 'livro').slice(0, 30)}”</b>
                 </span>
               </button>
               {habits.map((h) => (
-                <PopItem key={h.id} on={b.habitId === h.id} icon={<Emo value={h.emoji} fallback="📝" />} label={h.name} sub={h.parentId ? 'sub-hábito' : ''} onClick={() => choose({ habitId: h.id })} />
+                <PopItem key={h.id} on={b.habitId === h.id} icon={<Emo value={h.emoji} fallback="📝" />} label={h.name} sub={h.parentId ? tx('sub-hábito') : ''} onClick={() => choose({ habitId: h.id })} />
               ))}
             </div>
           </div>,
@@ -498,7 +498,7 @@ function BookLinks({ b, save }) {
     <div className="est-links">
       <MarkPill b={b} onChange={save} />
       {missionName && <span className="est-link-chip">🎯 {missionName}</span>}
-      {b.habitId && <span className="est-link-chip">{habit ? <><Emo value={habit.emoji} fallback="📝" /> {habit.name}</> : 'Hábito apagado'}</span>}
+      {b.habitId && <span className="est-link-chip">{habit ? <><Emo value={habit.emoji} fallback="📝" /> {habit.name}</> : tx('Hábito apagado')}</span>}
     </div>
   );
 }
@@ -533,7 +533,7 @@ function BookCard({ b, onEdit, onQuote, demo = false }) {
       // 🔗 leu hoje: conclui a missão e marca o hábito ligados
       const m = b.missionKey ? missions.find((x) => missionKey(x) === b.missionKey && !x.completed) : null;
       try {
-        triggerHabits(getActiveProfileId(), 'book', { bookId: b.id, event: 'read', label: `📖 Leu ${b.title}` });
+        triggerHabits(getActiveProfileId(), 'book', { bookId: b.id, event: 'read', label: tx('📖 Leu {title}', { title: b.title }) });
         if (m && bridgeActions.completeMission) bridgeActions.completeMission(m.id);
         if (b.habitId) markHabit(getActiveProfileId(), b.habitId, `📖 ${b.title}`);
       } catch {
@@ -542,7 +542,7 @@ function BookCard({ b, onEdit, onQuote, demo = false }) {
     }
     if (finishedNow) {
       try {
-        triggerHabits(getActiveProfileId(), 'book', { bookId: b.id, event: 'finish', label: `📖 Terminou: ${b.title}` });
+        triggerHabits(getActiveProfileId(), 'book', { bookId: b.id, event: 'finish', label: tx('📖 Terminou: {title}', { title: b.title }) });
       } catch {
         /* segue */
       }
@@ -551,7 +551,7 @@ function BookCard({ b, onEdit, onQuote, demo = false }) {
       giveXp(40, `${k.icon} Terminou: ${b.title}`, b.skillId);
     } else if (book.done > (b.done || 0)) {
       play('tick');
-      reward({ tickets: 1, reason: `${k.icon} Avançou em ${b.title}`, key: `est:${b.id}:${dayKey()}` });
+      reward({ tickets: 1, reason: tx('{v1} Avançou em {v2}', { v1: k.icon, v2: b.title }), key: `est:${b.id}:${dayKey()}` });
     } else play('tick');
   };
   return (
@@ -564,22 +564,22 @@ function BookCard({ b, onEdit, onQuote, demo = false }) {
         <div className="est-book-top">
           <b className="est-book-title">{b.title}</b>
           {demo ? (
-            <span className="est-demo-tag">Exemplo</span>
+            <span className="est-demo-tag">{tx('Exemplo')}</span>
           ) : (
             <div className="est-book-acts">
-              <label className="est-ic est-color-ic" title="Cor do contorno" style={{ '--c': border || '#6b7280' }}>
+              <label className="est-ic est-color-ic" title={tx('Cor do contorno')} style={{ '--c': border || '#6b7280' }}>
                 <input type="color" value={border || '#6b7280'} onChange={(e) => save({ color: e.target.value })} />
               </label>
-              <button type="button" className="est-ic" title="Guardar uma citação deste livro" onClick={onQuote}>
+              <button type="button" className="est-ic" title={tx('Guardar uma citação deste livro')} onClick={onQuote}>
                 <AppIcon name="knot" size={20} />
               </button>
-              <button type="button" className="est-ic" title="Editar" onClick={onEdit}>
+              <button type="button" className="est-ic" title={tx('Editar')} onClick={onEdit}>
                 <AppIcon name="pencil" size={20} />
               </button>
               <button
                 type="button"
                 className="est-ic"
-                title="Apagar (Ctrl+Z desfaz)"
+                title={tx('Apagar (Ctrl+Z desfaz)')}
                 onClick={() => {
                   play('remove');
                   updateEstudos((d) => ({ ...d, books: d.books.filter((x) => x.id !== b.id) }));
@@ -596,7 +596,7 @@ function BookCard({ b, onEdit, onQuote, demo = false }) {
         {(b.genres || []).length > 0 && (
           <div className="est-book-genres">
             {b.genres.map((g) => (
-              <span key={g}>{g}</span>
+              <span key={g}>{tx(g)}</span>
             ))}
           </div>
         )}
@@ -604,7 +604,7 @@ function BookCard({ b, onEdit, onQuote, demo = false }) {
           <i style={{ width: `${pct}%` }} />
         </div>
         <div className="est-book-prog">
-          <button type="button" className="est-step" onClick={() => commit((b.done || 0) - step)} disabled={!b.done} title={`Voltar ${step}`}>
+          <button type="button" className="est-step" onClick={() => commit((b.done || 0) - step)} disabled={!b.done} title={tx('Voltar {step}', { step })}>
             −{step > 1 ? step : ''}
           </button>
           <input
@@ -617,16 +617,16 @@ function BookCard({ b, onEdit, onQuote, demo = false }) {
             onChange={(e) => setDraft(e.target.value)}
             onBlur={(e) => commit(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            aria-label="Páginas lidas"
+            aria-label={tx('Páginas lidas')}
           />
-          <button type="button" className="est-step plus" onClick={() => commit((b.done || 0) + step)} disabled={done} title={`Avançar ${step}`}>
+          <button type="button" className="est-step plus" onClick={() => commit((b.done || 0) + step)} disabled={done} title={tx('Avançar {step}', { step })}>
             +{step > 1 ? step : ''}
           </button>
           <span className="est-of">
-            / {b.total} {k.unit} · <b>{pct}%</b>
+            / {b.total} {tx(k.unit)} · <b>{pct}%</b>
           </span>
-          <label className="est-stepper" title="Quantas páginas cada clique passa">
-            de
+          <label className="est-stepper" title={tx('Quantas páginas cada clique passa')}>
+            {tx('de')}
             <select value={step} disabled={demo} onChange={(e) => save({ step: Number(e.target.value) })}>
               {STEPS.map((n) => (
                 <option key={n} value={n}>
@@ -634,15 +634,15 @@ function BookCard({ b, onEdit, onQuote, demo = false }) {
                 </option>
               ))}
             </select>
-            em {step}
+            {tx('em')} {step}
           </label>
         </div>
         <div className="est-pace">
           {done
-            ? `Concluído em ${b.finishedAt ? new Date(b.finishedAt).toLocaleDateString('pt-BR') : ''} 🎉`
+            ? tx('Concluído em {v1} 🎉', { v1: b.finishedAt ? new Date(b.finishedAt).toLocaleDateString(getLocale()) : '' })
             : pace
-              ? `≈ ${pace.perDay >= 10 ? Math.round(pace.perDay) : pace.perDay.toFixed(1).replace('.', ',')} ${k.unit}/dia · termina em ${plural(pace.daysLeft, 'dia', 'dias')} (${brDate(pace.finishAt)})`
-              : 'Avance um pouco para ver quando termina no seu ritmo'}
+              ? tx('≈ {v1} {unit}/dia · termina em {v3} ({v4})', { v1: pace.perDay >= 10 ? Math.round(pace.perDay) : pace.perDay.toFixed(1).replace('.', ','), unit: k.unit, v3: plural(pace.daysLeft, 'dia', 'dias'), v4: brDate(pace.finishAt) })
+              : tx('Avance um pouco para ver quando termina no seu ritmo')}
         </div>
         {!demo && <BookLinks b={b} save={save} />}
       </div>
@@ -695,25 +695,25 @@ function Biblioteca({ data, onQuote }) {
     <>
       {data.books.length > 0 && (
         <div className="est-bar-top">
-          <input className="est-input est-search" placeholder="Buscar nos livros…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && q && (e.stopPropagation(), setQ(''))} />
+          <input className="est-input est-search" placeholder={tx('Buscar nos livros…')} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && q && (e.stopPropagation(), setQ(''))} />
         </div>
       )}
       <div className="est-bar-top">
         <div className="est-seg">
           <button type="button" className={show === 'todos' ? 'on' : ''} onClick={() => setShow('todos')}>
-            Todos <small>{data.books.length}</small>
+            {tx('Todos')} <small>{data.books.length}</small>
           </button>
           <button type="button" className={show === 'lendo' ? 'on' : ''} onClick={() => setShow('lendo')}>
-            Em andamento <small>{reading.length}</small>
+            {tx('Em andamento')} <small>{reading.length}</small>
           </button>
           <button type="button" className={show === 'fim' ? 'on' : ''} onClick={() => setShow('fim')}>
-            Concluídos <small>{finished.length}</small>
+            {tx('Concluídos')} <small>{finished.length}</small>
           </button>
         </div>
         <select
           className="est-sort"
           value={sort}
-          title="Ordenar"
+          title={tx('Ordenar')}
           onChange={(e) => {
             setSort(e.target.value);
             try {
@@ -725,29 +725,29 @@ function Biblioteca({ data, onQuote }) {
         >
           {SORTS.map(([id, name]) => (
             <option key={id} value={id}>
-              {name}
+              {tx(name)}
             </option>
           ))}
         </select>
         {!adding && (
           <button type="button" className="est-btn" onClick={() => setAdding(true)}>
-            + Adicionar
+            {tx('+ Adicionar')}
           </button>
         )}
       </div>
       {used.length > 0 && (
-        <div className="est-chips est-genre-filter" role="group" aria-label="Filtrar por gênero">
+        <div className="est-chips est-genre-filter" role="group" aria-label={tx('Filtrar por gênero')}>
           <button type="button" className={`est-chip small ${genre.length ? '' : 'on'}`} onClick={() => setGenre([])}>
-            Todos os gêneros
+            {tx('Todos os gêneros')}
           </button>
           {shownGenres.map((g) => (
             <button key={g} type="button" className={`est-chip small ${genre.includes(g) ? 'on' : ''}`} onClick={() => setGenre((v) => (v.includes(g) ? v.filter((x) => x !== g) : [...v, g]))}>
-              {g} <small>{gCount(g)}</small>
+              {tx(g)} <small>{gCount(g)}</small>
             </button>
           ))}
           {used.length > GENRES_SHOWN && (
-            <button type="button" className="est-chip small est-genre-more" onClick={() => setAllG((v) => !v)} aria-expanded={allG} title={allG ? 'Mostrar menos gêneros' : 'Mostrar todos os gêneros'}>
-              {allG ? 'Menos ▴' : `+${hiddenCount} ▾`}
+            <button type="button" className="est-chip small est-genre-more" onClick={() => setAllG((v) => !v)} aria-expanded={allG} title={allG ? tx('Mostrar menos gêneros') : tx('Mostrar todos os gêneros')}>
+              {allG ? tx('Menos ▴') : `+${hiddenCount} ▾`}
             </button>
           )}
         </div>
@@ -764,18 +764,18 @@ function Biblioteca({ data, onQuote }) {
           }}
         />
       )}
-      {list.length === 0 && !adding && data.books.length > 0 && <p className="est-hint est-center">{words.length ? 'Nenhum livro encontrado.' : 'Nenhum livro com esse filtro.'}</p>}
+      {list.length === 0 && !adding && data.books.length > 0 && <p className="est-hint est-center">{words.length ? tx('Nenhum livro encontrado.') : tx('Nenhum livro com esse filtro.')}</p>}
       {list.length === 0 && !adding && !data.books.length && (
         <div className="est-empty">
           {show !== 'fim' ? (
             <>
-              <p>Adicione um livro, quadrinho ou artigo. Ao digitar o título, a capa, o autor e a descrição vêm sozinhos da internet. Veja como fica:</p>
+              <p>{tx('Adicione um livro, quadrinho ou artigo. Ao digitar o título, a capa, o autor e a descrição vêm sozinhos da internet. Veja como fica:')}</p>
               <div className="est-demo">
                 <BookCard b={DEMO_BOOK} demo />
               </div>
             </>
           ) : (
-            <p>Nada concluído ainda. Termine um e ele aparece aqui como troféu 🏆</p>
+            <p>{tx('Nada concluído ainda. Termine um e ele aparece aqui como troféu 🏆')}</p>
           )}
         </div>
       )}
@@ -808,25 +808,25 @@ function QuoteForm({ books, bookId, onSave, onCancel }) {
   const ok = f.text.trim();
   return (
     <div className="est-form">
-      <textarea className="est-input est-area" autoFocus rows={3} placeholder="A frase ou o trecho que marcou você…" value={f.text} onChange={(e) => set({ text: e.target.value })} />
+      <textarea className="est-input est-area" autoFocus rows={3} placeholder={tx('A frase ou o trecho que marcou você…')} value={f.text} onChange={(e) => set({ text: e.target.value })} />
       <div className="est-row2">
         <select className="est-input" value={f.bookId} onChange={(e) => set({ bookId: e.target.value })}>
-          <option value="">Outra fonte…</option>
+          <option value="">{tx('Outra fonte…')}</option>
           {books.map((b) => (
             <option key={b.id} value={b.id}>
               {kindOf(b.kind).icon} {b.title}
             </option>
           ))}
         </select>
-        {f.bookId ? null : <input className="est-input" placeholder="Fonte (livro, aula, pessoa…)" value={f.source} onChange={(e) => set({ source: e.target.value })} />}
-        <input className="est-input est-page" placeholder="Página" value={f.page} onChange={(e) => set({ page: e.target.value })} />
+        {f.bookId ? null : <input className="est-input" placeholder={tx('Fonte (livro, aula, pessoa…)')} value={f.source} onChange={(e) => set({ source: e.target.value })} />}
+        <input className="est-input est-page" placeholder={tx('Página')} value={f.page} onChange={(e) => set({ page: e.target.value })} />
       </div>
       <div className="est-form-btns">
         <button type="button" className="est-btn ghost" onClick={onCancel}>
-          Cancelar
+          {tx('Cancelar')}
         </button>
         <button type="button" className="est-btn" disabled={!ok} onClick={() => onSave({ ...f, text: f.text.trim(), source: f.bookId ? '' : f.source.trim(), page: f.page.trim() })}>
-          Guardar
+          {tx('Guardar')}
         </button>
       </div>
     </div>
@@ -846,19 +846,19 @@ function Destaques({ data, quoteFor, clearQuoteFor }) {
     <>
       {today && !adding && (
         <figure className="est-today">
-          <small>Citação do dia</small>
+          <small>{tx('Citação do dia')}</small>
           <blockquote>{today.text}</blockquote>
           {sourceLabel(today, data.books) && <figcaption>— {sourceLabel(today, data.books)}</figcaption>}
         </figure>
       )}
       <div className="est-bar-top">
-        <input className="est-input est-search" placeholder="Buscar nas citações…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button type="button" className={`est-chip ${onlyFav ? 'on' : ''}`} onClick={() => setOnlyFav((v) => !v)} title="Só os favoritos">
+        <input className="est-input est-search" placeholder={tx('Buscar nas citações…')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="button" className={`est-chip ${onlyFav ? 'on' : ''}`} onClick={() => setOnlyFav((v) => !v)} title={tx('Só os favoritos')}>
           ⭐
         </button>
         {!adding && (
           <button type="button" className="est-btn" onClick={() => setAdding(true)}>
-            + Citação
+            {tx('+ Citação')}
           </button>
         )}
       </div>
@@ -880,13 +880,13 @@ function Destaques({ data, quoteFor, clearQuoteFor }) {
       )}
       {data.quotes.length === 0 && !adding && (
         <div className="est-empty">
-          <p>Guarde frases e trechos marcantes de livros, quadrinhos e artigos. Uma delas aparece aqui como citação do dia. Veja como fica:</p>
+          <p>{tx('Guarde frases e trechos marcantes de livros, quadrinhos e artigos. Uma delas aparece aqui como citação do dia. Veja como fica:')}</p>
           <div className="est-demo">
             <div className="est-quote">
-              <p>“Só se vê bem com o coração. O essencial é invisível aos olhos.”</p>
+              <p>{tx('“Só se vê bem com o coração. O essencial é invisível aos olhos.”')}</p>
               <div className="est-quote-foot">
-                <span>O Pequeno Príncipe · p. 72</span>
-                <span className="est-demo-tag">Exemplo</span>
+                <span>{tx('O Pequeno Príncipe · p. 72')}</span>
+                <span className="est-demo-tag">{tx('Exemplo')}</span>
               </div>
             </div>
           </div>
@@ -897,11 +897,11 @@ function Destaques({ data, quoteFor, clearQuoteFor }) {
           <div key={x.id} className="est-quote">
             <p>“{x.text}”</p>
             <div className="est-quote-foot">
-              <span>{sourceLabel(x, data.books) || 'Sem fonte'} · {new Date(x.at).toLocaleDateString('pt-BR')}</span>
+              <span>{sourceLabel(x, data.books) || tx('Sem fonte')} · {new Date(x.at).toLocaleDateString(getLocale())}</span>
               <button
                 type="button"
                 className={`est-ic ${x.fav ? 'fav' : ''}`}
-                title={x.fav ? 'Tirar dos favoritos' : 'Favoritar (aparece mais como citação do dia)'}
+                title={x.fav ? tx('Tirar dos favoritos') : tx('Favoritar (aparece mais como citação do dia)')}
                 onClick={() => updateEstudos((d) => ({ ...d, quotes: d.quotes.map((y) => (y.id === x.id ? { ...y, fav: !y.fav } : y)) }))}
               >
                 {x.fav ? '⭐' : '☆'}
@@ -909,7 +909,7 @@ function Destaques({ data, quoteFor, clearQuoteFor }) {
               <button
                 type="button"
                 className="est-ic"
-                title="Copiar"
+                title={tx('Copiar')}
                 onClick={() => {
                   try {
                     navigator.clipboard.writeText(`“${x.text}”${sourceLabel(x, data.books) ? ` — ${sourceLabel(x, data.books)}` : ''}`);
@@ -924,7 +924,7 @@ function Destaques({ data, quoteFor, clearQuoteFor }) {
               <button
                 type="button"
                 className="est-ic"
-                title="Apagar (Ctrl+Z desfaz)"
+                title={tx('Apagar (Ctrl+Z desfaz)')}
                 onClick={() => {
                   play('remove');
                   updateEstudos((d) => ({ ...d, quotes: d.quotes.filter((y) => y.id !== x.id) }));
@@ -935,7 +935,7 @@ function Destaques({ data, quoteFor, clearQuoteFor }) {
             </div>
           </div>
         ))}
-        {data.quotes.length > 0 && list.length === 0 && <p className="est-hint">Nenhuma citação encontrada.</p>}
+        {data.quotes.length > 0 && list.length === 0 && <p className="est-hint">{tx('Nenhuma citação encontrada.')}</p>}
       </div>
     </>
   );
@@ -964,9 +964,9 @@ function EstudosWindow() {
   const reading = data.books.filter((b) => !isFinished(b)).length;
   return (
     <div className="est-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setEstudosOpen(false)}>
-      <div className="est-window" role="dialog" aria-label="Biblioteca">
+      <div className="est-window" role="dialog" aria-label={tx('Biblioteca')}>
         <header className="est-top">
-          <span className="est-title">📚 Biblioteca</span>
+          <span className="est-title">{tx('📚 Biblioteca')}</span>
           <nav className="est-tabs">
             {TABS.map(([id, name]) => (
               <button
@@ -979,13 +979,13 @@ function EstudosWindow() {
                   setEstudosOpen(true, id);
                 }}
               >
-                {name}
+                {tx(name)}
                 {id === 'biblioteca' && reading > 0 && <small>{reading}</small>}
                 {id === 'destaques' && data.quotes.length > 0 && <small>{data.quotes.length}</small>}
               </button>
             ))}
           </nav>
-          <button type="button" className="est-close nr-window-close" onClick={() => setEstudosOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
+          <button type="button" className="est-close nr-window-close" onClick={() => setEstudosOpen(false)} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
             ✕
           </button>
         </header>

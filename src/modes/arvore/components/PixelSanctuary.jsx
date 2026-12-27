@@ -246,8 +246,8 @@ function signSpotNear(p, level, tiles) {
   if (!SIGN_SPOTS.has(key)) SIGN_SPOTS.set(
       key,
       out
-        ? { id: `sign:${key}`, where: p.where, x: x - 1.5 * FT, y: y + 2.4 * FT, up: 46, label: "Sair", act: "leaveTop" }
-        : { id: `sign:${key}`, where: p.where, x, y, up: 46, label: "Ver níveis", act: "levelSign" }
+        ? { id: `sign:${key}`, where: p.where, x: x - 1.5 * FT, y: y + 2.4 * FT, up: 46, label: tx("Sair"), act: "leaveTop" }
+        : { id: `sign:${key}`, where: p.where, x, y, up: 46, label: tx("Ver níveis"), act: "levelSign" }
     );
   return SIGN_SPOTS.get(key);
 }
@@ -500,16 +500,16 @@ export function spotsFor(kind, data) {
   });
   // caminho para a vila: na placa do lado esquerdo da horta; mais para lá, a mina e a madeireira
   const works = [
-        { id: "mine", where: "out", x: mineX(kind), y: GROUND, w: 30, label: "Entrar na mina", act: "toMine" },
-        { id: "mill", where: "out", x: millX(kind), y: GROUND, w: 30, label: "Entrar na madeireira", act: "toWoods" }
+        { id: "mine", where: "out", x: mineX(kind), y: GROUND, w: 30, label: tx("Entrar na mina"), act: "toMine" },
+        { id: "mill", where: "out", x: millX(kind), y: GROUND, w: 30, label: tx("Entrar na madeireira"), act: "toWoods" }
   ];
   return [
     ...list,
-    { id: "toVillage", where: "out", x: villageSignX(kind) - 2, y: GROUND, up: 112, w: 40, label: "Ir para a vila", act: "toVillage" },
+    { id: "toVillage", where: "out", x: villageSignX(kind) - 2, y: GROUND, up: 112, w: 40, label: tx("Ir para a vila"), act: "toVillage" },
     ...works,
     ...groveTrees(kind).filter((q) => FRUIT_OF[q.type]).map((q) => ({ id: `arvore:${q.id}`, where: "out", x: q.x, y: GROUND, w: 40, label: FRUITS[FRUIT_OF[q.type]].pick, act: "fruit", tree: q })),
-    ...BENCHES[kind].map((x) => ({ id: `banco${x}`, where: "out", x, y: GROUND, w: 34, label: "Sentar no banco", act: "sit" })),
-    { id: "applePole", where: "out", x: POLE_X + 6, y: GROUND, w: 36, label: "Pegar a vara de colher mangas e flores", act: "pole" },
+    ...BENCHES[kind].map((x) => ({ id: `banco${x}`, where: "out", x, y: GROUND, w: 34, label: tx("Sentar no banco"), act: "sit" })),
+    { id: "applePole", where: "out", x: POLE_X + 6, y: GROUND, w: 36, label: tx("Pegar a vara de colher mangas e flores"), act: "pole" },
     ...TOWN_TREES.map((q) => ({ id: `arvore:${q.id}`, where: "village", x: q.x, y: GROUND, w: 36, label: FRUITS[FRUIT_OF[q.type]].pick, act: "fruit", tree: q })),
     ...VILLAGE_SPOTS,
     ...CANOPY_SPOTS
@@ -1225,7 +1225,7 @@ export default function PixelSanctuary({ prefs }) {
         return;
       }
       if (toolId === "dung") {
-        const res = idx < 0 ? { msg: "Use o esterco numa planta que está crescendo" } : updateGarden((g) => dungAt(g, { tile: idx }));
+        const res = idx < 0 ? { msg: tx("Use o esterco numa planta que está crescendo") } : updateGarden((g) => dungAt(g, { tile: idx }));
         if (!res.ok) return say(tx(res.msg));
         const q = tileOfIndex(idx);
         dungFx.current(["grab", (q.c + 0.5) * FT, (q.r + 0.6) * FT]);
@@ -1314,7 +1314,7 @@ export default function PixelSanctuary({ prefs }) {
       const res = updateGarden((g) => mineOre(g, i, now));
       if (res.ok) {
         sfx.play("crack");
-        sayItem([minedItem(res.type), `+1 ${tx(itemInfo(minedItem(res.type)).name)}`], ...extraOf(minedItem(res.type), perks.doubleOre, "em dobro"), ...extraOf(minedItem(res.type)), ...extraOf("raw:ametista", perks.gem, "sorte"));
+        sayItem([minedItem(res.type), `+1 ${tx(itemInfo(minedItem(res.type)).name)}`], ...extraOf(minedItem(res.type), perks.doubleOre, tx('em dobro')), ...extraOf(minedItem(res.type)), ...extraOf("raw:ametista", perks.gem, "sorte"));
       } else if (res.msg) say(tx(res.msg));
       return;
     }
@@ -1860,7 +1860,7 @@ export default function PixelSanctuary({ prefs }) {
         case "alchemist":
           if (alchemist.current?.mode !== "sell") {
             // ainda está no caldeirão ou correndo para a bancada
-            setBubble({ npc: ALCHEMIST.id, text: "Já vou, já vou!", until: Date.now() + 1200 });
+            setBubble({ npc: ALCHEMIST.id, text: tx("Já vou, já vou!"), until: Date.now() + 1200 });
             break;
           }
           sfx.play("open");
@@ -1904,12 +1904,12 @@ export default function PixelSanctuary({ prefs }) {
             if (!g.orbs || !g.orbs.casa) {
               updateGarden((g2) => giveOrb(g2, "casa"));
               sfx.play("magic");
-              setBubble({ npc: n.id, text: "Tome, jovem: o Orbe Casateleportador! Já coloquei no seu anel. Aperte 6 para voltar para casa.", until: Date.now() + 5200 });
+              setBubble({ npc: n.id, text: tx("Tome, jovem: o Orbe Casateleportador! Já coloquei no seu anel. Aperte 6 para voltar para casa."), until: Date.now() + 5200 });
               sayItem(["orb:casa", tx("Você ganhou o Orbe Casateleportador!")]);
               break;
             }
             if (Math.random() < 0.4) {
-              setBubble({ npc: n.id, text: "Os outros dois orbes ainda dormem... volte no futuro.", until: Date.now() + 3800 });
+              setBubble({ npc: n.id, text: tx("Os outros dois orbes ainda dormem... volte no futuro."), until: Date.now() + 3800 });
               break;
             }
           }
@@ -4190,7 +4190,7 @@ export default function PixelSanctuary({ prefs }) {
           playAction(tEl, "chop");
           sfx.play("rustle");
         } else if (did === "alert") sfx.play("pop");
-        else if (did === "ready") setBubble({ npc: ALCHEMIST.id, text: "Visita! Seja bem-vindo à minha oca!", until: Date.now() + 2600 });
+        else if (did === "ready") setBubble({ npc: ALCHEMIST.id, text: tx("Visita! Seja bem-vindo à minha oca!"), until: Date.now() + 2600 });
         let slide = 0;
         if (potion.mode === "sell") {
           const s = potion.stroll || (potion.stroll = { x: 0, dir: -1, wait: 3, turn: 3, to: 0 });
@@ -4354,8 +4354,8 @@ export default function PixelSanctuary({ prefs }) {
       if (pr && s) pr.style.transform = `translate(${((s.x + ox) * v.s).toFixed(1)}px, ${((s.y - (s.up || 66) + top) * v.s).toFixed(1)}px)`;
     };
 
-    const rubiSpot = { id: "rubi", where: "mine", x: 0, y: 0, up: 62, label: `Falar com a ${RUBI.name}`, act: "rubi" };
-    const minerSpot = { id: "npc:tiao", where: "mine", x: 0, y: 0, up: 62, label: `Conversar com ${MINER.name}`, act: "talk", npc: MINER };
+    const rubiSpot = { id: "rubi", where: "mine", x: 0, y: 0, up: 62, label: tx('Falar com a {name}', { name: tx(RUBI.name) }), act: "rubi" };
+    const minerSpot = { id: "npc:tiao", where: "mine", x: 0, y: 0, up: 62, label: tx('Conversar com {name}', { name: tx(MINER.name) }), act: "talk", npc: MINER };
     const topSpotNear = (p) => {
       const lv = artRef.current.levels[p.where];
       if (p.where === "mine" && !p.busy) {
@@ -4375,7 +4375,7 @@ export default function PixelSanctuary({ prefs }) {
       return fruitSpotNear(p, lv, gardenRef.current, true) || signSpotNear(p, lv, gardenRef.current.tiles) || fruitSpotNear(p, lv, gardenRef.current, false);
     };
     // morador perto (para conversar com o 1)
-    const npcSpots = Object.fromEntries(NPCS.map((n) => [n.id, { id: `npc:${n.id}`, where: "village", x: 0, y: n.y ?? GROUND, w: 30, label: `Conversar com ${n.name}`, act: "talk", npc: n }]));
+    const npcSpots = Object.fromEntries(NPCS.map((n) => [n.id, { id: `npc:${n.id}`, where: "village", x: 0, y: n.y ?? GROUND, w: 30, label: tx('Conversar com {name}', { name: tx(n.name) }), act: "talk", npc: n }]));
     const mageSpot = { ...npcSpots.nilson, where: "mage", x: MAGE_SPOT.x, y: MAGE_SPOT.y };
     const npcSpotNear = (p) => {
       if (p.where === "mage") return nightRef.current && Math.abs(p.x - MAGE_SPOT.x) < 24 && Math.abs(p.y - MAGE_SPOT.y) < 6 ? mageSpot : null;
@@ -5759,7 +5759,7 @@ function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, w
                 {(info.kind === "ore" || info.kind === "wood" || info.kind === "sapling") && (
                   <small>
                     {info.kind === "sapling" ? `${tx("Plante num toco da madeireira (muda na mão + Num3): vira a árvore dela em 3 dias, em 4 fases")}. ` : ""}
-                    {tx("Vale")} <Coin /> {info.kind === "ore" ? info.ore.sell : WOODS[String(slot.id).slice(5)].sell} {tx("na lojinha da vila")}
+                    {tx("Vale")} <Coin /> {info.kind === "ore" ? info.ore.sell : tx(WOODS[String(slot.id).slice(5)].sell)} {tx("na lojinha da vila")}
                   </small>
                 )}
                 {(info.kind === "food" || info.kind === "flower") && (
@@ -5779,7 +5779,7 @@ function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, w
                 {info.kind === "seed" && (
                   <>
                     <small>
-                      {tx("Cresce em")} {Math.round(info.crop.grow / 60000)} min {tx("com a terra molhada")} {tx("(seca, no dobro do tempo)")}.
+                      {tx("Cresce em")} {Math.round(info.crop.grow / 60000)} {tx('min')} {tx("com a terra molhada")} {tx("(seca, no dobro do tempo)")}.
                     </small>
                     <button
                       type="button"
@@ -5977,7 +5977,7 @@ function RefineRows({ garden, run, thanks }) {
         <span className="pw-shop-name">
           <b>{tx(itemInfo(`raw:${id}`).name)}</b>
           <small>
-            {tx("Você tem")} {have} · <Coin /> {cost} {tx("cada")} · {tx("vira")} <ItemIcon id={`ore:${id}`} fallback={ORES[id].icon} className="pw-coin-img" /> {tx(ORES[id].name).toLowerCase()}
+            {tx("Você tem")} {have} · <Coin /> {tx(cost)} {tx("cada")} · {tx("vira")} <ItemIcon id={`ore:${id}`} fallback={ORES[id].icon} className="pw-coin-img" /> {tx(ORES[id].name).toLowerCase()}
           </small>
         </span>
         <span className="pw-shop-act">
@@ -5997,11 +5997,11 @@ function RefineRows({ garden, run, thanks }) {
 const usedIn = (test) => RECIPE_IDS.filter((id) => test(RECIPES[id])).map((id) => tx(RECIPES[id].name).toLowerCase()).join(", ");
 const canAreaText = (lv) => (lv === CANS.length - 1 ? tx("rega o canteiro inteiro") : `${tx("rega")} ${CANS[lv].area.join(" × ")}`);
 const JOSE_TABS = [["mochila", "pack:1", "Mochila"], ["regador", "can:1", "Regador"], ["livros", "craft:capa", "Materiais"], ["corantes", "dye:azul", "Corantes"]];
-const joseGood = (id, it, note, thanks) => ({ id, it, note, buy: (g, n) => buyFromJose(g, id, n), thanks });
+const joseGood = (id, it, note, thanks) => ({ id, it, get note() { return typeof note === "function" ? note() : tx(note); }, buy: (g, n) => buyFromJose(g, id, n), get thanks() { return tx(thanks); } });
 const CRAFT_GOODS = CRAFT_IDS.map((id) => joseGood(`craft:${id}`, CRAFTS[id], { capa: "couro costurado à mão", papel: "vai no saquinho de bombas", tinteiro: "com a pena junto", polvora: "vai no saquinho de bombas" }[id], id === "polvora" ? "Longe do fogo, viu? Isso aí é bravo, sô!" : "Capricha na letra, uai!"));
 const DYE_GOODS = DYE_IDS.map((id) => {
   const used = RECIPE_IDS.filter((r) => RECIPES[r].dyes.includes(id)).map((r) => (r === BOMB.id ? "bombas" : r === "flutuacao" ? "flutuação" : r === "forca" ? "força" : r === "regeneracao" ? "regeneração" : r));
-  return joseGood(`dye:${id}`, DYES[id], used.length ? `usado em: ${used.join(", ")}` : "tinta para couro e pano", "Cor que não desbota, sô!");
+  return joseGood(`dye:${id}`, DYES[id], used.length ? () => tx('usado em: {v1}', { v1: used.map((u) => tx(u)).join(", ") }) : 'tinta para couro e pano', 'Cor que não desbota, sô!');
 });
 function PackPanel({ garden, update, onClose }) {
   useLanguage();
@@ -6030,7 +6030,7 @@ function PackPanel({ garden, update, onClose }) {
             <span className="pw-cell"><ItemIcon id={`can:${lv}`} fallback={null} /></span>
             <span className="pw-shop-name">
               <b>{tx(q.name)}</b>
-              <small>{tx("Nível")} {lv} · {q.water} {tx("de água")} · {canAreaText(lv)}{lv > can && <> · <Coin /> {q.coins}</>}</small>
+              <small>{tx("Nível")} {lv} · {tx(q.water)} {tx("de água")} · {canAreaText(lv)}{lv > can && <> · <Coin /> {tx(q.coins)}</>}</small>
             </span>
             {lv === can && <em>{tx("É o seu")}</em>}
             {lv > can && (
@@ -6045,7 +6045,7 @@ function PackPanel({ garden, update, onClose }) {
             <span className="pw-cell"><ItemIcon id={`pack:${lv}`} fallback={null} /></span>
             <span className="pw-shop-name">
               <b>{tx(q.name)}</b>
-              <small>{tx("Nível")} {lv} · {packSize(lv)} {tx("espaços")}{lv > now && <> · <Coin /> {q.coins}</>}</small>
+              <small>{tx("Nível")} {lv} · {packSize(lv)} {tx("espaços")}{lv > now && <> · <Coin /> {tx(q.coins)}</>}</small>
             </span>
             {lv === now && <em>{tx("É a sua")}</em>}
             {lv > now && (
@@ -6126,7 +6126,7 @@ function RubiPanel({ garden, update, onClose }) {
                 pickArt(i),
                 `${tx("Picareta")} ${tx(q.name).toLowerCase()}`,
                 <>
-                  <Coin /> {q.coins} · {tx("quebra com")} {q.hits} {tx("golpes")} ({tx("a sua")}: {PICK_LEVELS[lv].hits})
+                  <Coin /> {tx(q.coins)} · {tx("quebra com")} {tx(q.hits)} {tx("golpes")} ({tx("a sua")}: {tx(PICK_LEVELS[lv].hits)})
                 </>,
                 bt(tx(lv === i ? "É a sua" : lv > i ? "Já tem melhor" : "Comprar"), lv >= i || garden.coins < q.coins, () => run((g) => buyPick(g, i), `${tx("É sua! Agora cada minério quebra com")} ${q.hits} ${tx("golpes")}.`, "crack")),
                 lv < i && garden.coins < q.coins
@@ -6200,7 +6200,7 @@ function TicketPanel({ garden, update, onClose }) {
     const cost = n * COINS_PER_DIAMOND;
     const r = update((g) => ((g.coins || 0) < cost ? { g, ok: false } : { g: { ...g, coins: (g.coins || 0) - cost }, ok: true }));
     if (!r.ok) return setMsg(tx("Croac... faltam moedas."));
-    window.dispatchEvent(new CustomEvent("orbe-exchange-diamonds", { detail: { n, reason: `${cost} moedas do Santuário (com o Alberto)` } }));
+    window.dispatchEvent(new CustomEvent("orbe-exchange-diamonds", { detail: { n, reason: tx('{v1} moedas do Santuário (com o Alberto)', { v1: cost }) } }));
     sfx.play("coin");
     setMsg(`+💎 ${n}! ${tx("Croac! Brilha que é uma beleza!")}`);
   };
@@ -6297,8 +6297,8 @@ function GoodsRows({ list, garden, run }) {
   ));
 }
 // Traceiro, o Alquimista: vende ametistas
-const WEED_GOODS = WEED_IDS.map((w) => ({ id: `crop:${w}`, it: { ...itemInfo(`crop:${w}`), price: weedPrice(w) }, note: "mato da horta", buy: (g, n) => buyWeed(g, w, n), thanks: "Colhido hoje cedo, ainda com orvalho!" }));
-const POTION_GOODS = POTION_IDS.map((id) => ({ id: `potion:${id}`, it: POTIONS[id], note: POTIONS[id].heal ? POTIONS[id].note : `${POTIONS[id].note} · 3 estrelas, 10 min`, buy: (g, n) => buyPotion(g, id, n), thanks: "Saiu agora do caldeirão. Um gole só, hein!" }));
+const WEED_GOODS = WEED_IDS.map((w) => ({ id: `crop:${w}`, it: { ...itemInfo(`crop:${w}`), price: weedPrice(w) }, get note() { return tx("mato da horta"); }, buy: (g, n) => buyWeed(g, w, n), thanks: "Colhido hoje cedo, ainda com orvalho!" }));
+const POTION_GOODS = POTION_IDS.map((id) => ({ id: `potion:${id}`, it: POTIONS[id], get note() { return POTIONS[id].heal ? tx(POTIONS[id].note) : tx('{note} · 3 estrelas, 10 min', { note: tx(POTIONS[id].note) }); }, buy: (g, n) => buyPotion(g, id, n), thanks: "Saiu agora do caldeirão. Um gole só, hein!" }));
 // poções que estão fazendo efeito, com o tempo que falta
 function PotionTimers({ fx, onChange }) {
   const [now, setNow] = useState(() => Date.now());
@@ -6438,7 +6438,7 @@ function SmeltPanel({ garden, update, onClose }) {
       </div>
       <span className="pw-cap">{tx("Arraste para pôr ou tirar · botão direito leva 1")}</span>
       <div className={`pw-work-row pw-work-bag ${drag.over === "bag" ? "over" : ""}`} data-drop="bag">
-        {bag.map(([id, n]) => <ItemSlot key={id} id={id} n={n} title={id === "ore:carvao" ? undefined : `${tx(itemInfo(id).name)} · ${MELT_MS[id.slice(4)] / 60000} min`} {...grab({ from: "bag", id })} />)}
+        {bag.map(([id, n]) => <ItemSlot key={id} id={id} n={n} title={id === "ore:carvao" ? undefined : tx('{v1} · {v2} min', { v1: tx(itemInfo(id).name), v2: MELT_MS[id.slice(4)] / 60000 })} {...grab({ from: "bag", id })} />)}
         {Array.from({ length: Math.max(0, 8 - bag.length) }, (_, i) => <span key={i} className="pw-cell" />)}
       </div>
       {drag.ghostEl}
@@ -6551,7 +6551,7 @@ function BrewPanel({ garden, update, level, onClose }) {
           <b>{tx(P.name)}</b>
           <small>{tx(P.note)}</small>
           <span className="pw-brew-odds">
-            {[3, 2, 1].map((n) => <span key={n}>{bomb ? <span className="pw-stars">× {n}</span> : <Stars n={n} />} <b>{pc(odds[n])}</b> <small>{P.heal || bomb ? "" : `${STAR_MS[n] / 60000} min`}</small></span>)}
+            {[3, 2, 1].map((n) => <span key={n}>{bomb ? <span className="pw-stars">× {n}</span> : <Stars n={n} />} <b>{pc(odds[n])}</b> <small>{P.heal || bomb ? "" : tx('{v1} min', { v1: STAR_MS[n] / 60000 })}</small></span>)}
             <span>{tx("Errar")} <b>{pc(odds.fail)}</b></span>
           </span>
           <button type="button" className="pw-bt go" disabled={!canBrew(garden, pick)} onClick={brew}>{tx("Preparar")}</button>
@@ -6580,7 +6580,7 @@ function BooksPanel({ garden, onClose }) {
                   <span className="pw-recipe-art"><ItemIcon id={recipeItem(id)} fallback={P.icon} /></span>
                   <div>
                     <b>{tx(P.name)}</b>
-                    <small>{made[id] ? <>{tx("Seu melhor")}: {id === BOMB.id ? `${made[id]} de uma vez` : <Stars n={made[id]} />}</> : tx("Ainda não feita")}</small>
+                    <small>{made[id] ? <>{tx("Seu melhor")}: {id === BOMB.id ? tx('{v1} de uma vez', { v1: made[id] }) : <Stars n={made[id]} />}</> : tx("Ainda não feita")}</small>
                     <small>{tx(P.note)}</small>
                     <ul>
                       {brewNeeds(garden, id).map(([item, n, have]) => {
@@ -6712,7 +6712,7 @@ function ShopPanel({ garden, update, onClose }) {
                       {tx(f.name)} <span className="pw-rarity" style={{ color: f.color }}>● {tx(f.rarity)}</span>
                     </b>
                     <small>
-                      {tx("Você tem")} {have} · <Coin /> {f.sell} {tx("cada")}
+                      {tx("Você tem")} {have} · <Coin /> {tx(f.sell)} {tx("cada")}
                     </small>
                   </span>
                   <span className="pw-shop-act">
@@ -6740,7 +6740,7 @@ function ShopPanel({ garden, update, onClose }) {
                   <span className="pw-shop-name">
                     <b>{tx(c.name)}</b>
                     <small>
-                      {tx("Você tem")} {have} · <Coin /> {c.sell} {tx("cada")}
+                      {tx("Você tem")} {have} · <Coin /> {tx(c.sell)} {tx("cada")}
                     </small>
                   </span>
                   <span className="pw-shop-act">
@@ -6765,7 +6765,7 @@ function ShopPanel({ garden, update, onClose }) {
                     {tx("Semente de")} {tx(c.name).toLowerCase()}
                   </b>
                   <small>
-                    <Coin /> {c.seed} · {Math.round(c.grow / 60000)} min · {tx("vende por")} <Coin /> {c.sell}{c.drop ? ` (${c.drop.join("-")} ${tx("por colheita")})` : ""} · {tx("você tem")} {seeds}
+                    <Coin /> {tx(c.seed)} · {Math.round(c.grow / 60000)} {tx('min ·')} {tx("vende por")} <Coin /> {tx(c.sell)}{c.drop ? ` (${c.drop.join("-")} ${tx("por colheita")})` : ""} · {tx("você tem")} {seeds}
                   </small>
                 </span>
                 <span className="pw-shop-act">

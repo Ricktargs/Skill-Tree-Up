@@ -4,6 +4,7 @@ import { useArvore } from "../state/contexts";
 import { BRANCH_POINTS, pointsForType, ROOT_ID } from "../lib/constants";
 import { generateId } from "../lib/ids";
 import { recordLabel } from "../lib/html";
+import { tx } from '../../../i18n/index.jsx';
 
 const PER_PAGE = 8;
 
@@ -18,7 +19,7 @@ export default function PointsWidget() {
   const items = pointsLog.slice((current - 1) * PER_PAGE, current * PER_PAGE);
 
   const rebuild = async () => {
-    if (!(await ask({ title: "Recriar o histórico de pontos?", message: "Ele é recalculado com base em tudo que existe na árvore hoje.", yes: "Recriar" }))) return;
+    if (!(await ask({ title: tx("Recriar o histórico de pontos?"), message: tx("Ele é recalculado com base em tudo que existe na árvore hoje."), yes: tx("Recriar") }))) return;
     const log = [];
     let total = 0;
     const now = new Date().toLocaleString("pt-BR");
@@ -52,16 +53,16 @@ export default function PointsWidget() {
         <div className="points-panel">
           <div className="points-header">
             <div>
-              <div className="section-title">Evolução</div>
-              <div className="points-total">{points} <span>pontos</span></div>
+              <div className="section-title">{tx('Evolução')}</div>
+              <div className="points-total">{points} <span>{tx('pontos')}</span></div>
             </div>
-            <button type="button" className="link-button" onClick={rebuild} title="Recalcular o histórico a partir dos dados atuais">
-              🔄 Sincronizar
+            <button type="button" className="link-button" onClick={rebuild} title={tx('Recalcular o histórico a partir dos dados atuais')}>
+              {tx('🔄 Sincronizar')}
             </button>
           </div>
           <div className="points-list">
             {items.length === 0 ? (
-              <span className="muted small">Nenhum registro ainda.</span>
+              <span className="muted small">{tx('Nenhum registro ainda.')}</span>
             ) : (
               items.map((item) => (
                 <div key={item.id} className="points-item">
@@ -71,7 +72,7 @@ export default function PointsWidget() {
                   </div>
                   <div className="row space-between muted tiny">
                     <span>{item.data}</span>
-                    <span>Total: {item.total} pts</span>
+                    <span>{tx('Total:')} {item.total} {tx('pts')}</span>
                   </div>
                 </div>
               ))
@@ -86,9 +87,9 @@ export default function PointsWidget() {
           )}
         </div>
       )}
-      <button type="button" className="points-pill" onClick={() => setOpen((v) => !v)} title="Ver evolução">
+      <button type="button" className="points-pill" onClick={() => setOpen((v) => !v)} title={tx('Ver evolução')}>
         <span>🌱</span>
-        <strong>{points} pts</strong>
+        <strong>{points} {tx('pts')}</strong>
       </button>
     </div>
   );

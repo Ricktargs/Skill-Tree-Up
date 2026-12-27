@@ -7,6 +7,7 @@ import { IMPORT_ACCEPT, createImported, readImportFile } from './io/importers.js
 import { folderPaths } from './Presets.jsx';
 import { saveBlobFile } from '../../shared/saveFile.js';
 import { sfx } from '../arvore/lib/sound.js';
+import { tx } from '../../i18n/index.jsx';
 
 // =========================================================
 // IMPORTAR / EXPORTAR NOTAS (janela do ✏️)
@@ -131,15 +132,15 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
     setMsg(null);
     try {
       const { blob, fileName } = await exportNotes(store, scope, { ...s, title: docTitle, mode: multi ? s.mode : 'single' });
-      const ok = await saveBlobFile(fileName, blob, { title: 'Exportar notas', question: 'Onde salvar as notas?' });
+      const ok = await saveBlobFile(fileName, blob, { title: tx('Exportar notas'), question: tx('Onde salvar as notas?') });
       if (ok) {
         sfx.play('grow');
-        setMsg({ kind: 'ok', text: `Pronto: ${fileName} (${Math.max(1, Math.round(blob.size / 1024))} KB)` });
+        setMsg({ kind: 'ok', text: tx('Pronto: {fileName} ({v2} KB)', { fileName, v2: Math.max(1, Math.round(blob.size / 1024)) }) });
       }
     } catch (err) {
       console.error(err);
       sfx.play('error');
-      setMsg({ kind: 'err', text: `Não deu para exportar: ${(err && err.message) || err}` });
+      setMsg({ kind: 'err', text: tx('Não deu para exportar: {v1}', { v1: (err && err.message) || err }) });
     } finally {
       setBusy(false);
     }
@@ -180,7 +181,7 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
     if (!preview || !preview.notes.length) return;
     const created = createImported(store, preview.notes, { baseFolderId: dest || null, asNeuron: s.imp.asNeuron });
     sfx.play('grow');
-    setMsg({ kind: 'ok', text: `${created.length} nota(s) importada(s).` });
+    setMsg({ kind: 'ok', text: tx('{length} nota(s) importada(s).', { length: created.length }) });
     setFiles([]);
     setPreview(null);
     if (created[0] && onOpenNote) onOpenNote(created[0].id);
@@ -204,17 +205,17 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
 
   return createPortal(
     <div className="nt-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="nt-window" role="dialog" aria-label="Importar e exportar notas">
+      <div className="nt-window" role="dialog" aria-label={tx('Importar e exportar notas')}>
         <header className="nt-head">
           <div className="nt-tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === 'export'} className={tab === 'export' ? 'on' : ''} onClick={() => setTab('export')}>
-              ⤓ Exportar
+              {tx('⤓ Exportar')}
             </button>
             <button type="button" role="tab" aria-selected={tab === 'import'} className={tab === 'import' ? 'on' : ''} onClick={() => setTab('import')}>
-              ⤒ Importar
+              {tx('⤒ Importar')}
             </button>
           </div>
-          <button type="button" className="nr-window-close" onClick={onClose} aria-label="Fechar" title="Fechar (Esc)">
+          <button type="button" className="nr-window-close" onClick={onClose} aria-label={tx('Fechar')} title={tx('Fechar (Esc)')}>
             ✕
           </button>
         </header>
@@ -222,11 +223,11 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
         {tab === 'export' ? (
           <div className="nt-body">
             <section>
-              <h4>O que exportar</h4>
+              <h4>{tx('O que exportar')}</h4>
               <Seg
                 value={scopeKind}
                 onChange={setScopeKind}
-                options={[...(openPage ? [['page', `📄 Só esta página (${openPage.title || 'Página'})`]] : []), ...(noteId ? [['note', '📝 Esta nota']] : []), ...(paths.length ? [['folder', '📁 Uma pasta']] : []), ['all', '🗂 Todas as notas']]}
+                options={[...(openPage ? [['page', tx('📄 Só esta página ({v1})', { v1: openPage.title || tx('Página') })]] : []), ...(noteId ? [['note', '📝 Esta nota']] : []), ...(paths.length ? [['folder', '📁 Uma pasta']] : []), ['all', '🗂 Todas as notas']]}
               />
               {scopeKind === 'folder' && (
                 <div className="nt-row">
@@ -238,24 +239,24 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                     ))}
                   </select>
                   <Check checked={withSub} onChange={setWithSub}>
-                    com as subpastas
+                    {tx('com as subpastas')}
                   </Check>
                 </div>
               )}
               <p className="nt-count">
-                {nNotes} nota(s){nFolders ? ` em ${nFolders} pasta(s)` : ''}
-                {!nNotes && ' — nada para exportar aqui'}
+                {nNotes} {tx('nota(s)')}{nFolders ? tx(' em {nFolders} pasta(s)', { nFolders }) : ''}
+                {!nNotes && tx(' — nada para exportar aqui')}
               </p>
             </section>
 
             <section>
-              <h4>Formato</h4>
+              <h4>{tx('Formato')}</h4>
               <div className="nt-formats">
                 {FORMAT_CARDS.map(([id, ico, label, desc]) => (
                   <button key={id} type="button" className={`nt-format ${s.format === id ? 'on' : ''}`} onClick={() => set({ format: id })}>
-                    <span className="nt-format-ico">{ico}</span>
-                    <b>{label}</b>
-                    <small>{desc}</small>
+                    <span className="nt-format-ico">{tx(ico)}</span>
+                    <b>{tx(label)}</b>
+                    <small>{tx(desc)}</small>
                   </button>
                 ))}
               </div>
@@ -263,7 +264,7 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
 
             {multi && (
               <section>
-                <h4>Organização</h4>
+                <h4>{tx('Organização')}</h4>
                 <Seg
                   value={s.mode}
                   onChange={(v) => set({ mode: v })}
@@ -276,39 +277,39 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
             )}
 
             <section className="nt-grid">
-              <Field label="Título">
+              <Field label={tx('Título')}>
                 <input className="nt-input" value={title} placeholder={tree.title} onChange={(e) => setTitle(e.target.value)} />
               </Field>
-              <Field label="Autor">
-                <input className="nt-input" value={s.author} placeholder="(opcional)" onChange={(e) => set({ author: e.target.value })} />
+              <Field label={tx('Autor')}>
+                <input className="nt-input" value={s.author} placeholder={tx('(opcional)')} onChange={(e) => set({ author: e.target.value })} />
               </Field>
             </section>
 
             <section>
-              <h4>Conteúdo</h4>
+              <h4>{tx('Conteúdo')}</h4>
               <div className="nt-checks">
                 {multi && s.mode === 'single' && (
                   <Check checked={s.toc} onChange={(v) => set({ toc: v })}>
-                    Sumário
+                    {tx('Sumário')}
                   </Check>
                 )}
-                <Check checked={s.pages} onChange={(v) => set({ pages: v })} hint="Páginas criadas com +Pag dentro das notas">
-                  Páginas (+Pag)
+                <Check checked={s.pages} onChange={(v) => set({ pages: v })} hint={tx('Páginas criadas com +Pag dentro das notas')}>
+                  {tx('Páginas (+Pag)')}
                 </Check>
                 {s.format !== 'txt' && (
                   <Check checked={s.images} onChange={(v) => set({ images: v })}>
-                    Imagens
+                    {tx('Imagens')}
                   </Check>
                 )}
                 <Check checked={s.meta} onChange={(v) => set({ meta: v })}>
-                  Tags e datas
+                  {tx('Tags e datas')}
                 </Check>
-                <Check checked={s.emoji} onChange={(v) => set({ emoji: v })} hint={s.format === 'pdf' ? 'No PDF os emojis não aparecem (a fonte do PDF não tem)' : undefined}>
-                  Emoji no título
+                <Check checked={s.emoji} onChange={(v) => set({ emoji: v })} hint={s.format === 'pdf' ? tx('No PDF os emojis não aparecem (a fonte do PDF não tem)') : undefined}>
+                  {tx('Emoji no título')}
                 </Check>
                 {(s.format === 'pdf' || s.format === 'docx') && multi && s.mode === 'single' && (
                   <Check checked={s.pageBreak} onChange={(v) => set({ pageBreak: v })}>
-                    Cada nota numa página nova
+                    {tx('Cada nota numa página nova')}
                   </Check>
                 )}
               </div>
@@ -316,16 +317,16 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
 
             {(s.format === 'pdf' || s.format === 'docx') && (
               <section className="nt-grid">
-                <Field label="Papel">
+                <Field label={tx('Papel')}>
                   <Seg value={s[s.format].size} onChange={(v) => setF(s.format, { size: v })} options={sizeOpts} />
                 </Field>
-                <Field label="Orientação">
+                <Field label={tx('Orientação')}>
                   <Seg value={s[s.format].orient} onChange={(v) => setF(s.format, { orient: v })} options={orientOpts} />
                 </Field>
-                <Field label="Margens">
+                <Field label={tx('Margens')}>
                   <Seg value={s[s.format].margin} onChange={(v) => setF(s.format, { margin: v })} options={marginOpts} />
                 </Field>
-                <Field label="Fonte">
+                <Field label={tx('Fonte')}>
                   <select className="nt-select" value={s[s.format].font} onChange={(e) => setF(s.format, { font: e.target.value })}>
                     {s.format === 'pdf'
                       ? [
@@ -333,34 +334,34 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                           ['times', 'Times (com serifa)']
                         ].map(([v, l]) => (
                           <option key={v} value={v}>
-                            {l}
+                            {tx(l)}
                           </option>
                         ))
                       : ['Calibri', 'Arial', 'Georgia', 'Times New Roman', 'Cambria', 'Verdana'].map((v) => (
                           <option key={v} value={v}>
-                            {v}
+                            {tx(v)}
                           </option>
                         ))}
                   </select>
                 </Field>
-                <Field label={`Tamanho da letra: ${s[s.format].fontSize} pt`}>
+                <Field label={tx('Tamanho da letra: {fontSize} pt', { fontSize: s[s.format].fontSize })}>
                   <input type="range" min="9" max="14" value={s[s.format].fontSize} onChange={(e) => setF(s.format, { fontSize: +e.target.value })} />
                 </Field>
                 <div className="nt-checks">
                   {multi && s.mode === 'single' && (
                     <Check checked={s[s.format].cover} onChange={(v) => setF(s.format, { cover: v })}>
-                      Capa
+                      {tx('Capa')}
                     </Check>
                   )}
                   <Check checked={s[s.format].pageNumbers} onChange={(v) => setF(s.format, { pageNumbers: v })}>
-                    Número das páginas
+                    {tx('Número das páginas')}
                   </Check>
                 </div>
               </section>
             )}
             {s.format === 'epub' && (
               <section className="nt-grid">
-                <Field label="Capa">
+                <Field label={tx('Capa')}>
                   <Seg
                     value={s.epub.cover}
                     onChange={(v) => setF('epub', { cover: v })}
@@ -371,7 +372,7 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                   />
                 </Field>
                 {s.epub.cover !== 'none' && (
-                  <Field label="Cor da capa">
+                  <Field label={tx('Cor da capa')}>
                     <Seg
                       value={s.epub.theme}
                       onChange={(v) => setF('epub', { theme: v })}
@@ -383,7 +384,7 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                     />
                   </Field>
                 )}
-                <Field label="Letra">
+                <Field label={tx('Letra')}>
                   <Seg
                     value={s.epub.font}
                     onChange={(v) => setF('epub', { font: v })}
@@ -397,7 +398,7 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
             )}
             {s.format === 'html' && (
               <section className="nt-grid">
-                <Field label="Tema">
+                <Field label={tx('Tema')}>
                   <Seg
                     value={s.html.theme}
                     onChange={(v) => setF('html', { theme: v })}
@@ -408,7 +409,7 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                     ]}
                   />
                 </Field>
-                <Field label="Letra">
+                <Field label={tx('Letra')}>
                   <Seg
                     value={s.html.font}
                     onChange={(v) => setF('html', { font: v })}
@@ -418,7 +419,7 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                     ]}
                   />
                 </Field>
-                <Field label="Largura do texto">
+                <Field label={tx('Largura do texto')}>
                   <Seg
                     value={s.html.width}
                     onChange={(v) => setF('html', { width: v })}
@@ -433,7 +434,7 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
             )}
             {s.format === 'txt' && (
               <section className="nt-grid">
-                <Field label="Quebrar linhas">
+                <Field label={tx('Quebrar linhas')}>
                   <Seg
                     value={+s.txt.wrap}
                     onChange={(v) => setF('txt', { wrap: v })}
@@ -445,7 +446,7 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                     ]}
                   />
                 </Field>
-                <Field label="Fim de linha">
+                <Field label={tx('Fim de linha')}>
                   <Seg
                     value={s.txt.lineEnd}
                     onChange={(v) => setF('txt', { lineEnd: v })}
@@ -456,8 +457,8 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                   />
                 </Field>
                 <div className="nt-checks">
-                  <Check checked={s.txt.bom} onChange={(v) => setF('txt', { bom: v })} hint="Garante que os acentos aparecem certos em programas antigos">
-                    Acentos certos em qualquer programa (UTF-8 com BOM)
+                  <Check checked={s.txt.bom} onChange={(v) => setF('txt', { bom: v })} hint={tx('Garante que os acentos aparecem certos em programas antigos')}>
+                    {tx('Acentos certos em qualquer programa (UTF-8 com BOM)')}
                   </Check>
                 </div>
               </section>
@@ -483,8 +484,8 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                 tabIndex={0}
               >
                 <div className="nt-drop-ico">⤒</div>
-                <b>Arraste arquivos aqui ou clique para escolher</b>
-                <small>TXT · Markdown · HTML · Word (DOCX) · EPUB · ZIP com pastas</small>
+                <b>{tx('Arraste arquivos aqui ou clique para escolher')}</b>
+                <small>{tx('TXT · Markdown · HTML · Word (DOCX) · EPUB · ZIP com pastas')}</small>
                 {files.length > 0 && <small className="nt-files">{files.map((f) => f.name).join(' · ')}</small>}
               </div>
               <input
@@ -501,9 +502,9 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
             </section>
 
             <section className="nt-grid">
-              <Field label="Colocar em">
+              <Field label={tx('Colocar em')}>
                 <select className="nt-select" value={dest} onChange={(e) => setDest(e.target.value)}>
-                  <option value="">Sem pasta (raiz)</option>
+                  <option value="">{tx('Sem pasta (raiz)')}</option>
                   {paths.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.label}
@@ -512,28 +513,28 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                 </select>
               </Field>
               <div className="nt-checks">
-                <Check checked={s.imp.split} onChange={(v) => setImp({ split: v })} hint="Word, HTML e Markdown: cada Título 1 começa uma nota nova">
-                  Dividir em várias notas pelos Títulos 1
+                <Check checked={s.imp.split} onChange={(v) => setImp({ split: v })} hint={tx('Word, HTML e Markdown: cada Título 1 começa uma nota nova')}>
+                  {tx('Dividir em várias notas pelos Títulos 1')}
                 </Check>
                 <Check checked={s.imp.folderPerFile} onChange={(v) => setImp({ folderPerFile: v })}>
-                  Uma pasta com o nome de cada arquivo
+                  {tx('Uma pasta com o nome de cada arquivo')}
                 </Check>
                 <Check checked={s.imp.asNeuron} onChange={(v) => setImp({ asNeuron: v })}>
-                  Já como neurônio (aparece no mapa)
+                  {tx('Já como neurônio (aparece no mapa)')}
                 </Check>
               </div>
             </section>
 
             {preview && (
               <section>
-                <h4>Vai criar {preview.notes.length} nota(s)</h4>
+                <h4>{tx('Vai criar')} {preview.notes.length} {tx('nota(s)')}</h4>
                 <ul className="nt-preview">
                   {preview.notes.slice(0, 200).map((n, i) => (
                     <li key={i}>
                       {(n.folderPath || []).length > 0 && <span className="nt-path">📁 {n.folderPath.join(' / ')} /</span>} {n.emoji || '📝'} {n.title}
                     </li>
                   ))}
-                  {preview.notes.length > 200 && <li>… e mais {preview.notes.length - 200}</li>}
+                  {preview.notes.length > 200 && <li>{tx('… e mais')} {preview.notes.length - 200}</li>}
                 </ul>
                 {preview.errors.length > 0 && (
                   <div className="nt-msg err">
@@ -555,14 +556,14 @@ export default function NotesTransfer({ store, noteId, pageId = null, folderId, 
                 {outName}
               </span>
               <button type="button" className="nt-go" onClick={doExport} disabled={busy || !nNotes}>
-                {busy ? 'Gerando…' : `⤓ Exportar ${fmt.label.split(' ')[0]}`}
+                {busy ? tx('Gerando…') : tx('⤓ Exportar {v1}', { v1: tx(fmt.label.split(' ')[0]) })}
               </button>
             </>
           ) : (
             <>
-              <span className="nt-out">{busy ? 'Lendo os arquivos…' : files.length ? `${files.length} arquivo(s)` : ''}</span>
+              <span className="nt-out">{busy ? tx('Lendo os arquivos…') : files.length ? tx('{length} arquivo(s)', { length: files.length }) : ''}</span>
               <button type="button" className="nt-go" onClick={doImport} disabled={busy || !preview || !preview.notes.length}>
-                ⤒ Importar {preview && preview.notes.length ? `${preview.notes.length} nota(s)` : ''}
+                {tx('⤒ Importar')} {preview && preview.notes.length ? tx('{length} nota(s)', { length: preview.notes.length }) : ''}
               </button>
             </>
           )}

@@ -8,6 +8,7 @@
 // =========================================================
 import React, { useEffect, useState } from 'react';
 import './popout.css';
+import { tx } from '../i18n/index.jsx';
 
 const api = () => (window.orbeDesktop && window.orbeDesktop.popout) || null;
 
@@ -82,16 +83,16 @@ export default function PopoutApp() {
             ⏰
           </span>
           <div className="pp-ring-text">
-            <b>{data.ringText || 'Acabou!'}</b>
+            <b>{data.ringText || tx('Acabou!')}</b>
             <span>
               {data.emoji} {data.title}
             </span>
           </div>
           <button type="button" className="pp-btn ghost-btn" onClick={() => act('snooze')}>
-            +5 min
+            {tx('+5 min')}
           </button>
           <button type="button" className="pp-btn primary" onClick={() => act('stop')}>
-            Parar
+            {tx('Parar')}
           </button>
         </div>
       ) : (
@@ -100,7 +101,7 @@ export default function PopoutApp() {
             <span className="pp-title">
               {data.emoji} {data.title}
             </span>
-            <button type="button" className="pp-mini ghost" title="Voltar para dentro do programa" onClick={() => act('back')}>
+            <button type="button" className="pp-mini ghost" title={tx('Voltar para dentro do programa')} onClick={() => act('back')}>
               ↩
             </button>
           </div>
@@ -109,15 +110,15 @@ export default function PopoutApp() {
             {data.kind !== 'alarm' && (
               <div className="pp-controls">
                 {running ? (
-                  <button type="button" className="pp-mini" title="Pausar" onClick={() => act('pause')}>
+                  <button type="button" className="pp-mini" title={tx('Pausar')} onClick={() => act('pause')}>
                     ⏸
                   </button>
                 ) : (
-                  <button type="button" className="pp-mini play" title="Iniciar" onClick={() => act('play')}>
+                  <button type="button" className="pp-mini play" title={tx('Iniciar')} onClick={() => act('play')}>
                     ▶
                   </button>
                 )}
-                <button type="button" className="pp-mini" title="Reiniciar" onClick={() => act('reset')}>
+                <button type="button" className="pp-mini" title={tx('Reiniciar')} onClick={() => act('reset')}>
                   ↺
                 </button>
               </div>

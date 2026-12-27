@@ -19,6 +19,7 @@ import { registerModeActions } from '../../shared/modeBridge.js';
 // mesmos sons do Santuário (respeitam "Efeitos sonoros" nas Configurações)
 import { sfx } from '../arvore/lib/sound.js';
 import { noteLockerAll, relockScope, useLocks } from '../../shared/locks.js';
+import { tx } from '../../i18n/index.jsx';
 
 const isTyping = (el) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
@@ -99,11 +100,11 @@ function TagScroller({ children }) {
   };
   return (
     <div ref={wrapRef} className={`nr-tags-row ${edge.left ? 'can-left' : ''} ${edge.right ? 'can-right' : ''}`}>
-      <button type="button" className="nr-tags-arrow left" onClick={() => nudge(-1)} aria-label="Tags anteriores" tabIndex={edge.left ? 0 : -1}>
+      <button type="button" className="nr-tags-arrow left" onClick={() => nudge(-1)} aria-label={tx('Tags anteriores')} tabIndex={edge.left ? 0 : -1}>
         ‹
       </button>
       {children}
-      <button type="button" className="nr-tags-arrow right" onClick={() => nudge(1)} aria-label="Mais tags" tabIndex={edge.right ? 0 : -1}>
+      <button type="button" className="nr-tags-arrow right" onClick={() => nudge(1)} aria-label={tx('Mais tags')} tabIndex={edge.right ? 0 : -1}>
         ›
       </button>
     </div>
@@ -254,7 +255,7 @@ export default function Neuronios() {
       store.deleteNote(note.id);
       sfx.play('delete');
       closeTab(note.id);
-      setToast({ text: `“${note.title}” excluído`, note, id: Date.now() });
+      setToast({ text: tx('“{title}” excluído', { title: note.title }), note, id: Date.now() });
     },
     [store, closeTab]
   );
@@ -269,7 +270,7 @@ export default function Neuronios() {
       sfx.play('delete');
       list.forEach((n) => closeTab(n.id));
       setToast({
-        text: list.length === 1 ? `“${list[0].title}” excluído` : `${list.length} neurônios excluídos`,
+        text: list.length === 1 ? tx('“{title}” excluído', { title: list[0].title }) : tx('{length} neurônios excluídos', { length: list.length }),
         notes: list,
         id: Date.now()
       });
@@ -345,7 +346,7 @@ export default function Neuronios() {
       return {
         id: n.id,
         // nota que não é neurônio (só aparece no "Mostrar notas"): marquinha 📝 no nome
-        label: `${showNotes && !isNeuron(n) ? '📝 ' : ''}${locked ? '🔒' : n.title || 'Sem título'}`,
+        label: `${showNotes && !isNeuron(n) ? '📝 ' : ''}${locked ? '🔒' : n.title || tx('Sem título')}`,
         color: glowColor(base, t),
         glow: glowSize(t),
         x: n.x,
@@ -429,10 +430,10 @@ export default function Neuronios() {
           <div className="top-left" />
 
           <div className="top-center">
-            <h1>NEURÔNIOS</h1>
+            <h1>{tx('NEURÔNIOS')}</h1>
             <div className="nr-stats">
-              {showNotes ? `${allNotesCount} ${allNotesCount === 1 ? 'nota' : 'notas'} no total · ` : ''}
-              {notes.filter(isNeuron).length} {notes.filter(isNeuron).length === 1 ? 'neurônio' : 'neurônios'} · {links.length} {links.length === 1 ? 'ligação' : 'ligações'}
+              {showNotes ? tx('{allNotesCount} {v2} no total · ', { allNotesCount, v2: allNotesCount === 1 ? tx('nota') : tx('notas') }) : ''}
+              {notes.filter(isNeuron).length} {notes.filter(isNeuron).length === 1 ? tx('neurônio') : tx('neurônios')} · {links.length} {links.length === 1 ? tx('ligação') : tx('ligações')}
             </div>
           </div>
 
@@ -445,16 +446,16 @@ export default function Neuronios() {
             className="nr-map-float"
             style={mapWin.style ? { ...mapWin.style, height: 'auto' } : undefined}
             role="dialog"
-            aria-label="Mapa dos neurônios"
+            aria-label={tx('Mapa dos neurônios')}
           >
             <div
               className="nr-map-float-bar"
               onPointerDown={(e) => mapWin.start(e, 'move', mapRef.current)}
               onDoubleClick={() => mapWin.reset()}
-              title="Arraste para mover · duplo clique volta ao lugar"
+              title={tx('Arraste para mover · duplo clique volta ao lugar')}
             >
-              <span>🧠 Mapa dos neurônios</span>
-              <button type="button" className="nr-map-float-x" onClick={() => setMapOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
+              <span>{tx('🧠 Mapa dos neurônios')}</span>
+              <button type="button" className="nr-map-float-x" onClick={() => setMapOpen(false)} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
                 ✕
               </button>
             </div>
@@ -467,8 +468,8 @@ export default function Neuronios() {
                 ].map(([k, label, hint]) => {
                   const [min, max, stepV] = FORCE_LIMITS[k];
                   return (
-                    <label key={k} className="nr-force" title={hint}>
-                      <span>{label}</span>
+                    <label key={k} className="nr-force" title={tx(hint)}>
+                      <span>{tx(label)}</span>
                       <input
                         type="range"
                         min={min}
@@ -491,18 +492,18 @@ export default function Neuronios() {
                     setForces({ ...DEFAULT_FORCES });
                   }}
                 >
-                  ↺ Restaurar padrão
+                  {tx('↺ Restaurar padrão')}
                 </button>
               </div>
             <p className="nr-map-float-tip">
-              <kbd>Shift</kbd>+<kbd>N</kbd> novo neurônio · dois cliques no mapa também criam
+              <kbd>Shift</kbd>+<kbd>N</kbd> {tx('novo neurônio · dois cliques no mapa também criam')}
               <br />
-              <kbd>V</kbd> faz variar os neurônios (rearruma o mapa)
+              <kbd>V</kbd> {tx('faz variar os neurônios (rearruma o mapa)')}
             </p>
           </div>
         )}
 
-        {store.saveError && <div className="storage-warning">⚠️ O navegador recusou salvar (espaço cheio). Exporte um backup no ⚙️.</div>}
+        {store.saveError && <div className="storage-warning">{tx('⚠️ O navegador recusou salvar (espaço cheio). Exporte um backup no ⚙️.')}</div>}
 
         {/* Busca + filtro de tags */}
         <div className="nr-filters">
@@ -526,14 +527,14 @@ export default function Neuronios() {
               sfx.play('tick');
               setShowNotes((v) => !v);
             }}
-            title={showNotes ? 'Voltar a mostrar só os neurônios' : 'Ver todas as notas no mapa, como se fossem neurônios (só para ver: nada muda nelas)'}
+            title={showNotes ? tx('Voltar a mostrar só os neurônios') : tx('Ver todas as notas no mapa, como se fossem neurônios (só para ver: nada muda nelas)')}
           >
-            {showNotes ? `${allNotesCount} ${allNotesCount === 1 ? 'nota' : 'notas'} · Esconder` : 'Mostrar notas'}
+            {showNotes ? tx('{allNotesCount} {v2} · Esconder', { allNotesCount, v2: allNotesCount === 1 ? tx('nota') : tx('notas') }) : tx('Mostrar notas')}
           </button>
           </div>
           <TagScroller>
-          <div className="nr-tag-filter" role="group" aria-label="Filtrar por tags">
-            {mapTags.length === 0 && <span className="muted small">Sem tags ainda</span>}
+          <div className="nr-tag-filter" role="group" aria-label={tx('Filtrar por tags')}>
+            {mapTags.length === 0 && <span className="muted small">{tx('Sem tags ainda')}</span>}
             {mapTags.map(({ tag, count }) => (
               <button
                 key={tag}
@@ -545,7 +546,7 @@ export default function Neuronios() {
                   e.preventDefault();
                   setTagPick({ tag, x: e.clientX, y: e.clientY });
                 }}
-                title="Clique para filtrar · botão direito para mudar a cor"
+                title={tx('Clique para filtrar · botão direito para mudar a cor')}
               >
                 #{tag} <small>{count}</small>
               </button>
@@ -553,13 +554,13 @@ export default function Neuronios() {
           </div>
           </TagScroller>
           {selectedTags.length > 1 && (
-            <button type="button" className="btn small" onClick={() => setView({ matchAll: !matchAll })} title="Como combinar as tags">
-              {matchAll ? 'Todas as tags' : 'Qualquer tag'}
+            <button type="button" className="btn small" onClick={() => setView({ matchAll: !matchAll })} title={tx('Como combinar as tags')}>
+              {matchAll ? tx('Todas as tags') : tx('Qualquer tag')}
             </button>
           )}
           {selectedTags.length > 0 && (
             <button type="button" className="btn small dashed" onClick={() => setView({ tags: [] })}>
-              Limpar filtro
+              {tx('Limpar filtro')}
             </button>
           )}
         </div>
@@ -588,7 +589,7 @@ export default function Neuronios() {
             />
           )}
 
-          {showEditor && !narrow && !editorWin.floating && <div className="nr-resizer" onPointerDown={startResize} title="Arraste para redimensionar" />}
+          {showEditor && !narrow && !editorWin.floating && <div className="nr-resizer" onPointerDown={startResize} title={tx('Arraste para redimensionar')} />}
 
           {showEditor && (
             <EditorPane
@@ -608,7 +609,7 @@ export default function Neuronios() {
 
         {graph.nodes.length === 0 && !showEditor && (
           <div className="nr-empty-map">
-            {notes.length === 0 ? 'Nenhum neurônio ainda. Aperte Shift+N ou dê dois cliques no mapa.' : 'Nenhum neurônio com esse filtro.'}
+            {notes.length === 0 ? tx('Nenhum neurônio ainda. Aperte Shift+N ou dê dois cliques no mapa.') : tx('Nenhum neurônio com esse filtro.')}
           </div>
         )}
 
@@ -616,7 +617,7 @@ export default function Neuronios() {
           <ColorPicker
             x={tagPick.x}
             y={tagPick.y}
-            title={`Cor da tag #${tagPick.tag}`}
+            title={tx('Cor da tag #{tag}', { tag: tagPick.tag })}
             value={tagColor(tagPick.tag)}
             onPick={(c) => {
               sfx.play('tick');
@@ -627,7 +628,7 @@ export default function Neuronios() {
               store.setTagColor(tagPick.tag, null);
               setTagPick(null);
             }}
-            resetLabel="Cor automática"
+            resetLabel={tx('Cor automática')}
             onClose={() => setTagPick(null)}
           />
         )}
@@ -645,7 +646,7 @@ export default function Neuronios() {
                   setToast(null);
                 }}
               >
-                Desfazer
+                {tx('Desfazer')}
               </button>
             )}
             {toast.note && (
@@ -659,7 +660,7 @@ export default function Neuronios() {
                   setToast(null);
                 }}
               >
-                Desfazer
+                {tx('Desfazer')}
               </button>
             )}
           </div>

@@ -4,6 +4,7 @@
 // =========================================================
 import React from 'react';
 import './NoteIcon.css';
+import { tx } from '../../i18n/index.jsx';
 
 export default function NoteIcon({ note, fallback = '📄' }) {
   if (note && note.icon) return <img className="note-icon-img" src={note.icon} alt="" draggable={false} />;
@@ -19,7 +20,7 @@ export async function fileToIcon(file, size = 96) {
     const img = await new Promise((resolve, reject) => {
       const i = new Image();
       i.onload = () => resolve(i);
-      i.onerror = () => reject(new Error('Não deu para abrir essa imagem.'));
+      i.onerror = () => reject(new Error(tx('Não deu para abrir essa imagem.')));
       i.src = url;
     });
     const w = img.naturalWidth || size;

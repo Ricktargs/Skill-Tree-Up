@@ -17,6 +17,7 @@ import { setVideogameKeyHandler } from '../../../shared/videogamePanel.js';
 import { openDictionary } from '../../../shared/spell/DictionaryWindow.jsx';
 import { ask } from '../../../shared/Dialog.jsx';
 import { THEMES, brDay, dayKey, dayNumber, plain, prevDayKey, seeded, shuffled, themeOfDay, untilNextDay } from './wordlists.js';
+import { tx } from '../../../i18n/index.jsx';
 
 const play = (n) => {
   try {
@@ -207,7 +208,7 @@ export default function CacaPalavras({ onExit }) {
         lastDay: today,
         history: [entry, ...(save.history || [])].slice(0, 400)
       };
-      if (!save.hintUsed) reward({ tickets: PRIZE, reason: `🔎 Caça-palavras: ${puzzle.theme.name}`, key: `caca-${today}` });
+      if (!save.hintUsed) reward({ tickets: PRIZE, reason: `🔎 ${tx('Caça-palavras')}: ${tx(puzzle.theme.name)}`, key: `caca-${today}` });
       play('coin');
     } else play('open');
     persist(next);
@@ -220,9 +221,9 @@ export default function CacaPalavras({ onExit }) {
     if (!practice && !save.hintUsed) {
       const ok = await ask({
         icon: '💡',
-        title: 'Usar uma dica?',
-        message: `No caça-palavras do dia, quem usa dica não ganha os ${PRIZE} 🎟️ de hoje. As dicas seguintes de hoje ficam liberadas.`,
-        yes: 'Usar a dica'
+        title: tx('Usar uma dica?'),
+        message: tx('No caça-palavras do dia, quem usa dica não ganha os {PRIZE} 🎟️ de hoje. As dicas seguintes de hoje ficam liberadas.', { PRIZE }),
+        yes: tx('Usar a dica')
       });
       if (!ok) return;
       persist({ ...save, hintUsed: true });
@@ -296,32 +297,32 @@ export default function CacaPalavras({ onExit }) {
     <div className="pw-game cp">
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={onExit}>
-          ← Jogos
+          {tx('← Jogos')}
         </button>
         <b className="pw-hud-title">
-          🔎 Caça-palavras · {puzzle.theme.icon} {puzzle.theme.name} {practice && <em className="pw-tag">treino</em>}
+          {tx('🔎 Caça-palavras ·')} {puzzle.theme.icon} {tx(puzzle.theme.name)} {practice && <em className="pw-tag">{tx('treino')}</em>}
         </b>
         <span className="pw-hud-stats">
-          <span title="Tempo">⏱ {fmtTime(elapsed)}</span>
-          <span title="Palavras achadas">
+          <span title={tx('Tempo')}>⏱ {fmtTime(elapsed)}</span>
+          <span title={tx('Palavras achadas')}>
             ✅ {state.found.length}/{puzzle.words.length}
           </span>
-          {!practice && <span title="Dias seguidos completando">🔥 {save.streak || 0}</span>}
+          {!practice && <span title={tx('Dias seguidos completando')}>🔥 {save.streak || 0}</span>}
         </span>
         <div className="pw-hud-btns">
-          <button type="button" className="pw-chip" onClick={giveHint} disabled={state.done} title={practice ? 'Mostra a primeira letra de uma palavra' : `Mostra a primeira letra de uma palavra (no do dia, perde os ${PRIZE} 🎟️)`}>
-            💡 Dica
+          <button type="button" className="pw-chip" onClick={giveHint} disabled={state.done} title={practice ? tx('Mostra a primeira letra de uma palavra') : tx('Mostra a primeira letra de uma palavra (no do dia, perde os {PRIZE} 🎟️)', { PRIZE })}>
+            {tx('💡 Dica')}
           </button>
           <button type="button" className="pw-chip" onClick={() => (play('tick'), setShowHist(true))}>
-            📜 Histórico
+            {tx('📜 Histórico')}
           </button>
           {practice ? (
             <button type="button" className="pw-chip" onClick={() => (play('tick'), setPractice(null))}>
-              📅 Do dia
+              {tx('📅 Do dia')}
             </button>
           ) : (
-            <button type="button" className="pw-chip" onClick={newPractice} title="Outros temas (não vale tickets)">
-              🎲 Treinar
+            <button type="button" className="pw-chip" onClick={newPractice} title={tx('Outros temas (não vale tickets)')}>
+              {tx('🎲 Treinar')}
             </button>
           )}
         </div>
@@ -348,7 +349,7 @@ export default function CacaPalavras({ onExit }) {
               <li key={w.key} className={i >= 0 ? 'done' : ''} style={i >= 0 ? { '--fc': COLORS[i % COLORS.length] } : undefined}>
                 <span>{w.show}</span>
                 {i >= 0 && (
-                  <button type="button" className="cp-dict" onClick={() => openDictionary(w.show)} title={`Dicionário: ${w.show}`}>
+                  <button type="button" className="cp-dict" onClick={() => openDictionary(w.show)} title={tx('Dicionário: {show}', { show: w.show })}>
                     📖
                   </button>
                 )}
@@ -360,50 +361,50 @@ export default function CacaPalavras({ onExit }) {
       {state.done && (
         <div className="pv-end">
           <p>
-            🎉 Achou todas em <b>{fmtTime(state.ms)}</b>!{' '}
-            {practice ? '(treino)' : save.hintUsed ? '(com dica: sem tickets)' : `🎟️ +${PRIZE}`}
-            {!practice && save.best ? ` · recorde ${fmtTime(save.best)}` : ''}
+            {tx('🎉 Achou todas em')} <b>{fmtTime(state.ms)}</b>!{' '}
+            {practice ? tx('(treino)') : save.hintUsed ? tx('(com dica: sem tickets)') : `🎟️ +${PRIZE}`}
+            {!practice && save.best ? tx(' · recorde {v1}', { v1: fmtTime(save.best) }) : ''}
           </p>
           <div className="pv-end-btns">
             <button type="button" className="vg-btn primary" onClick={newPractice}>
-              🎲 {practice ? 'Outro caça-palavras' : 'Treinar com outro tema'}
+              🎲 {practice ? tx('Outro caça-palavras') : tx('Treinar com outro tema')}
             </button>
           </div>
-          {!practice && <small className="pv-next">Novo caça-palavras do dia em {untilNextDay()} (vira junto com as Missões)</small>}
+          {!practice && <small className="pv-next">{tx('Novo caça-palavras do dia em')} {untilNextDay()} {tx('(vira junto com as Missões)')}</small>}
         </div>
       )}
-      <p className="pw-foot">Grátis · do dia: achando todas sem dica, 🎟️ +{PRIZE} · treino à vontade (sem tickets) · 📖 nas palavras achadas abre o dicionário.</p>
+      <p className="pw-foot">{tx('Grátis · do dia: achando todas sem dica, 🎟️ +')}{PRIZE} {tx('· treino à vontade (sem tickets) · 📖 nas palavras achadas abre o dicionário.')}</p>
 
       {showHist && (
         <div className="pw-modal" onPointerDown={(e) => e.target === e.currentTarget && setShowHist(false)}>
           <div className="pw-modal-box">
             <header>
-              <b>📜 Histórico do Caça-palavras</b>
+              <b>{tx('📜 Histórico do Caça-palavras')}</b>
               <button type="button" className="pw-chip" onClick={() => setShowHist(false)}>
                 ✕
               </button>
             </header>
             <div className="pw-hist-stats">
               <span>
-                <b>{hist.length}</b> completados
+                <b>{hist.length}</b> {tx('completados')}
               </span>
               <span>
-                <b>{hist.filter((h) => !h.hint).length}</b> sem dica
+                <b>{hist.filter((h) => !h.hint).length}</b> {tx('sem dica')}
               </span>
               <span>
-                <b>{save.best ? fmtTime(save.best) : '—'}</b> recorde do dia
+                <b>{save.best ? fmtTime(save.best) : '—'}</b> {tx('recorde do dia')}
               </span>
             </div>
             {hist.length === 0 ? (
-              <p className="pw-sub">Nenhum completado ainda.</p>
+              <p className="pw-sub">{tx('Nenhum completado ainda.')}</p>
             ) : (
               <ul className="pw-hist">
                 {hist.map((h, i) => (
                   <li key={i} className="won">
                     <span className="pw-hist-day">{brDay(h.day)}</span>
-                    <span className={`pw-tag ${h.mode === 'treino' ? '' : 'day'}`}>{h.mode === 'treino' ? 'treino' : 'do dia'}</span>
+                    <span className={`pw-tag ${h.mode === 'treino' ? '' : 'day'}`}>{h.mode === 'treino' ? tx('treino') : tx('do dia')}</span>
                     <b className="pw-hist-word">
-                      {h.icon} {h.theme}
+                      {h.icon} {tx(h.theme)}
                     </b>
                     <span>
                       ⏱ {fmtTime(h.ms)} {h.hint ? '· 💡' : ''}

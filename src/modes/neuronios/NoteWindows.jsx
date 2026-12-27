@@ -16,6 +16,7 @@ import { openNoteInPanel } from '../../shared/notesPanel.js';
 import { noteLocker, useLocks } from '../../shared/locks.js';
 import { sfx } from '../arvore/lib/sound.js';
 import { canDock, dockOut } from '../../shared/dockWindows.js';
+import { tx } from '../../i18n/index.jsx';
 
 function NoteWindow({ win, store, dark }) {
   const note = store.byId.get(win.id);
@@ -71,18 +72,18 @@ function NoteWindow({ win, store, dark }) {
       data-key={win.key}
       style={{ left: win.left, top: win.top, width: win.width, height: win.height }}
       role="dialog"
-      aria-label={note ? note.title || 'Nota' : 'Nota'}
+      aria-label={note ? note.title || tx('Nota') : tx('Nota')}
     >
       <div className="nw-head" onPointerDown={(e) => drag(e, 'move')}>
         <span className="nw-title">
-          {note && !locked && <NoteIcon note={note} />} {note ? (locked ? '🔒 Nota bloqueada' : note.title || 'Sem título') : 'Nota apagada'}
+          {note && !locked && <NoteIcon note={note} />} {note ? (locked ? tx('🔒 Nota bloqueada') : note.title || tx('Sem título')) : tx('Nota apagada')}
         </span>
         {note && canDock() && (
           <button
             type="button"
             className="nw-btn"
-            title="Soltar no desktop (ou arraste a barra para fora do programa)"
-            aria-label="Soltar no desktop"
+            title={tx('Soltar no desktop (ou arraste a barra para fora do programa)')}
+            aria-label={tx('Soltar no desktop')}
             onClick={() => {
               sfx.play('open');
               dockOut(`note-${note.id}`, { x: window.screenX + win.left, y: window.screenY + win.top, width: win.width, height: win.height });
@@ -97,7 +98,7 @@ function NoteWindow({ win, store, dark }) {
           <button
             type="button"
             className="nw-btn"
-            title="Abrir no editor de notas"
+            title={tx('Abrir no editor de notas')}
             onClick={() => {
               sfx.play('open');
               openNoteInPanel(note.id);
@@ -107,15 +108,15 @@ function NoteWindow({ win, store, dark }) {
             ↗
           </button>
         )}
-        <button type="button" className="nw-btn" title="Fechar esta janela" aria-label="Fechar" onClick={close}>
+        <button type="button" className="nw-btn" data-tk="Fechar" title={tx('Fechar esta janela')} aria-label={tx('Fechar')} onClick={close}>
           ✕
         </button>
       </div>
       <div className="nw-body">
         {!note ? (
-          <p className="nw-empty">Esta nota não existe mais.</p>
+          <p className="nw-empty">{tx('Esta nota não existe mais.')}</p>
         ) : locked ? (
-          <p className="nw-empty">Esta nota tem senha. Abra no editor de notas (↗) para desbloquear.</p>
+          <p className="nw-empty">{tx('Esta nota tem senha. Abra no editor de notas (↗) para desbloquear.')}</p>
         ) : (
           <NeuronEditor
             key={note.id}

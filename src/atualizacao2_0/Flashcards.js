@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteMedia } from '../shared/mediaStore.js';
 import { useProfileStoredState } from './ProfileStorage.js';
+import { tx } from '../i18n/index.jsx';
 import { gameNow } from '../shared/gameDay.js';
 
 // =========================================================
@@ -108,7 +109,7 @@ export const intervalLabel = (days) => {
     return `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
   }
   if (days < 7) return `${days} d`;
-  if (days < 30) return `${Math.round(days / 7)} sem`;
+  if (days < 30) return tx('{v1} sem', { v1: Math.round(days / 7) });
   if (days < 365) return `${Math.round(days / 30)} m`;
   return `${(days / 365).toFixed(1)} a`;
 };
@@ -367,7 +368,7 @@ export function useFlashcards(profileId, { onReward, onStudied } = {}) {
   const addDeck = (fields = {}) => {
     const deck = {
       id: uid('deck'),
-      name: (fields.name || '').trim() || 'Novo deck',
+      name: (fields.name || '').trim() || tx('Novo deck'),
       emoji: fields.emoji || '🎴',
       skillId: fields.skillId || null,
       moduleId: fields.moduleId || null,

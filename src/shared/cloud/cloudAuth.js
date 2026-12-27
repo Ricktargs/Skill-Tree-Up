@@ -7,6 +7,7 @@
 // • App do celular (APK): ainda não (precisa de um login nativo) — use o site.
 // =========================================================
 import { GOOGLE_DESKTOP_CLIENT_ID, GOOGLE_DESKTOP_CLIENT_SECRET, GOOGLE_SCOPE, GOOGLE_WEB_CLIENT_ID } from './googleConfig.js';
+import { tx } from '../../i18n/index.jsx';
 
 const ACC_KEY = 'orbe-cloud-v1'; // { connected, email, name }
 const TOKEN_KEY = 'orbe-cloud-token'; // site: { t, exp }
@@ -90,7 +91,7 @@ const loadGis = () => {
     s.onload = () => (window.google && window.google.accounts ? resolve(window.google.accounts.oauth2) : reject(new Error('gis')));
     s.onerror = () => {
       gisPromise = null;
-      reject(new Error('Sem internet para falar com o Google.'));
+      reject(new Error(tx('Sem internet para falar com o Google.')));
     };
     document.head.appendChild(s);
   });
@@ -117,7 +118,7 @@ const ensureTokenClient = async () => {
     error_callback: (e) => {
       const w = tokenWaiter;
       tokenWaiter = null;
-      if (w) w.reject(new Error(e && e.type === 'popup_closed' ? 'Login cancelado.' : e && e.type === 'popup_failed_to_open' ? 'O navegador bloqueou a janelinha do Google. Permita pop-ups para este site.' : 'Não deu para entrar no Google.'));
+      if (w) w.reject(new Error(e && e.type === 'popup_closed' ? tx('Login cancelado.') : e && e.type === 'popup_failed_to_open' ? tx('O navegador bloqueou a janelinha do Google. Permita pop-ups para este site.') : tx('Não deu para entrar no Google.')));
     }
   });
   return tokenClient;
@@ -177,7 +178,7 @@ const webRequest = (prompt) =>
   new Promise((resolve, reject) => {
     if (!tokenClient) {
       ensureTokenClient().catch(() => {});
-      return reject(new Error('Carregando o Google… toque de novo.'));
+      return reject(new Error(tx('Carregando o Google… toque de novo.')));
     }
     tokenWaiter = { resolve, reject };
     const acc = cloudAccount();
@@ -189,18 +190,18 @@ const webRequest = (prompt) =>
 export async function cloudSignIn() {
   const d = desktopCloud();
   if (d) {
-    if (!GOOGLE_DESKTOP_CLIENT_SECRET) throw new Error('A nuvem no app de PC chega na próxima atualização. Por enquanto, conecte pelo site (orbeskill.vercel.app).');
+    if (!GOOGLE_DESKTOP_CLIENT_SECRET) throw new Error(tx('A nuvem no app de PC chega na próxima atualização. Por enquanto, conecte pelo site (orbeskill.vercel.app).'));
     const r = await d.signIn({ clientId: GOOGLE_DESKTOP_CLIENT_ID, clientSecret: GOOGLE_DESKTOP_CLIENT_SECRET, scope: GOOGLE_SCOPE });
     if (!r || !r.ok) throw new Error((r && r.error) || 'Não deu para entrar no Google.');
     return r.token;
   }
-  if (!cloudSupported()) throw new Error('Este app do celular está desatualizado: atualize para usar a nuvem.');
+  if (!cloudSupported()) throw new Error(tx('Este app do celular está desatualizado: atualize para usar a nuvem.'));
   if (cloudPlatform() === 'android') {
     try {
       const r = await androidAuth().authorize({ interactive: true, scope: GOOGLE_SCOPE });
       return saveAndroidToken(r.accessToken);
     } catch (e) {
-      throw new Error(/cancel/i.test(String(e && (e.code || e.message))) ? 'Login cancelado.' : `Não deu para entrar no Google. ${(e && e.message) || ''}`.trim());
+      throw new Error(/cancel/i.test(String(e && (e.code || e.message))) ? tx('Login cancelado.') : tx('Não deu para entrar no Google. {v1}', { v1: (e && e.message) || '' }).trim());
     }
   }
   if (serverOk && codeClient) {

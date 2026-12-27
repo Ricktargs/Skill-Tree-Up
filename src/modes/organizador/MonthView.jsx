@@ -12,6 +12,7 @@ import { bridgeActions, useAppData } from '../../shared/appBridge.js';
 import { askText } from '../../shared/Dialog.jsx';
 import { openRoutine, routinesOn, useRotinas } from '../../rotinas/rotinasStore.js';
 import Emo from '../../shared/Emo.jsx';
+import { tx, getLocale } from '../../i18n/index.jsx';
 
 export default function MonthView({ data, update, tasks, cursor, sel, setSel, onEditEvent, onEditBlock, onOpenTasks, onGoWeek, isMobile }) {
   const rotinas = useRotinas().data; // ⏱️ as Rotinas aparecem no mês
@@ -79,7 +80,7 @@ export default function MonthView({ data, update, tasks, cursor, sel, setSel, on
       <div className="og-month-main">
         <div className="og-mhead">
           {Array.from({ length: 7 }, (_, i) => (
-            <span key={i}>{WD_SHORT[(i + p.weekStart) % 7]}</span>
+            <span key={i}>{tx(WD_SHORT[(i + p.weekStart) % 7])}</span>
           ))}
         </div>
         <div className="og-mgrid">
@@ -106,7 +107,7 @@ export default function MonthView({ data, update, tasks, cursor, sel, setSel, on
                 <div className="og-mday">
                   <b>{d.getDate()}</b>
                   {mins > 0 && (
-                    <span className="og-mdots" title={`${fmtDur(mins)} planejados`}>
+                    <span className="og-mdots" title={tx('{mins} planejados', { mins: fmtDur(mins) })}>
                       {cats.map((c) => (
                         <i key={c} style={{ background: c }} />
                       ))}
@@ -127,16 +128,16 @@ export default function MonthView({ data, update, tasks, cursor, sel, setSel, on
                         openRoutine(x.x.r.id);
                       }}
                       onDoubleClick={(e) => e.stopPropagation()}
-                      title={`Rotina: ${x.x.r.name} · ${x.x.r.start}–${x.x.r.end}`}
+                      title={tx('Rotina: {name} · {start}–{end}', { name: x.x.r.name, start: x.x.r.start, end: x.x.r.end })}
                     >
                       <Emo value={x.x.r.emoji} /> <em>{x.x.r.start}</em> {x.x.r.name}
                     </button>
                   ) : x.k === 'i' ? (
-                    <span key={`${x.iv.card.id}_${x.iv.inv}`} className={`og-chip bill invoice ${x.iv.left === 0 ? 'done' : ''}`} title={`Fatura ${x.iv.card.name} · ${fmtBRL(x.iv.total)} (pague na aba 💰 Dinheiro)`}>
+                    <span key={`${x.iv.card.id}_${x.iv.inv}`} className={`og-chip bill invoice ${x.iv.left === 0 ? 'done' : ''}`} title={tx('Fatura {name} · {v2} (pague na aba 💰 Dinheiro)', { name: x.iv.card.name, v2: fmtBRL(x.iv.total) })}>
                       💳 {x.iv.card.name} <em>{fmtBRL(x.iv.total)}</em>
                     </span>
                   ) : x.k === 'b' ? (
-                    <span key={x.b.bill.id} className={`og-chip bill ${x.b.paid ? 'done' : ''} ${x.b.bill.type === 'in' ? 'in' : ''}`} title={`Conta fixa · ${fmtBRL(x.b.bill.amount)} (marque na aba 💰 Dinheiro)`}>
+                    <span key={x.b.bill.id} className={`og-chip bill ${x.b.paid ? 'done' : ''} ${x.b.bill.type === 'in' ? 'in' : ''}`} title={tx('Conta fixa · {v1} (marque na aba 💰 Dinheiro)', { v1: fmtBRL(x.b.bill.amount) })}>
                       {x.b.paid ? '✓' : '🧾'} {x.b.bill.title} <em>{fmtBRL(x.b.bill.amount)}</em>
                     </span>
                   ) : x.k === 'e' ? (
@@ -160,7 +161,7 @@ export default function MonthView({ data, update, tasks, cursor, sel, setSel, on
                     <TaskChip key={x.t.id} t={x.t} dk={dk} />
                   )
                 )}
-                {list.length > MAX && <small className="og-more-n">+{list.length - MAX} mais</small>}
+                {list.length > MAX && <small className="og-more-n">+{list.length - MAX} {tx('mais')}</small>}
               </div>
             );
           })}
@@ -186,16 +187,16 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
   const rts = routinesOn(rotinas.routines, dk);
   const today = todayKey();
   const diff = daysBetween(today, dk);
-  const rel = diff === 0 ? 'Hoje' : diff === 1 ? 'Amanhã' : diff === -1 ? 'Ontem' : null;
+  const rel = diff === 0 ? tx('Hoje') : diff === 1 ? tx('Amanhã') : diff === -1 ? tx('Ontem') : null;
   const isToday = diff === 0;
   const dayBills = [
-    ...invoicesOn(data.money, dk).map((iv) => ({ bill: { id: `${iv.card.id}_${iv.inv}`, title: `Fatura ${iv.card.name}`, amount: iv.total, type: 'out' }, paid: iv.left === 0 })),
+    ...invoicesOn(data.money, dk).map((iv) => ({ bill: { id: `${iv.card.id}_${iv.inv}`, title: tx('Fatura {name}', { name: iv.card.name }), amount: iv.total, type: 'out' }, paid: iv.left === 0 })),
     ...billsOn(data.money, dk),
     ...debtsOn(data.money, dk).map((d) => ({ bill: { id: d.id, title: `📕 ${d.title}`, amount: d.amount, type: 'out' }, paid: Boolean(d.paidTxId) }))
   ];
   const empty = !rts.length && !evs.length && !tks.length && !bl.length && !dayBills.length && !(isToday && missions.length);
   const newTask = async () => {
-    const title = await askText({ title: 'Nova tarefa', message: `Vai para as Tarefas com a data de ${parseDateKey(dk).toLocaleDateString('pt-BR')}.`, placeholder: 'Nome da tarefa', yes: 'Criar' });
+    const title = await askText({ title: tx('Nova tarefa'), message: tx('Vai para as Tarefas com a data de {v1}.', { v1: parseDateKey(dk).toLocaleDateString(getLocale()) }), placeholder: tx('Nome da tarefa'), yes: tx('Criar') });
     if (title && title.trim() && bridgeActions.addTask) bridgeActions.addTask(title.trim(), { dueDate: dk });
   };
   return (
@@ -206,30 +207,30 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
       </h3>
       <div className="og-agenda-btns">
         <button type="button" onClick={(e) => newEvent(dk, e)}>
-          ＋ Evento
+          {tx('＋ Evento')}
         </button>
         {bridgeActions.addTask && (
           <button type="button" onClick={newTask}>
-            ＋ Tarefa
+            {tx('＋ Tarefa')}
           </button>
         )}
         <button type="button" onClick={() => onGoWeek(dk)}>
-          Semana →
+          {tx('Semana →')}
         </button>
       </div>
-      {empty && <p className="og-muted">Nada marcado. Dê dois cliques num dia para criar um evento.</p>}
+      {empty && <p className="og-muted">{tx('Nada marcado. Dê dois cliques num dia para criar um evento.')}</p>}
       {evs.length > 0 && (
         <section>
-          <h4>Eventos</h4>
+          <h4>{tx('Eventos')}</h4>
           {evs.map((ev) => (
             <button key={ev.id} type="button" className="og-ag-row" style={{ '--c': colorOf(data, ev) }} onClick={(e) => onEditEvent({ draft: ev, isNew: false }, { x: e.clientX, y: e.clientY })}>
               <span className="og-ag-emo">{ev.emoji || (catOf(data, ev.catId) || {}).emoji || '📌'}</span>
               <span className="og-ag-txt">
                 <b>{ev.title}</b>
                 <small>
-                  {ev.time || 'Dia todo'}
-                  {ev.repeat && ev.repeat !== 'none' ? ` · ${{ weekly: 'toda semana', monthly: 'todo mês', yearly: 'todo ano' }[ev.repeat]}` : ''}
-                  {ev.end ? ` · até ${parseDateKey(ev.end).toLocaleDateString('pt-BR')}` : ''}
+                  {ev.time || tx('Dia todo')}
+                  {ev.repeat && ev.repeat !== 'none' ? ` · ${{ weekly: tx('toda semana'), monthly: tx('todo mês'), yearly: tx('todo ano') }[ev.repeat]}` : ''}
+                  {ev.end ? tx(' · até {v1}', { v1: parseDateKey(ev.end).toLocaleDateString(getLocale()) }) : ''}
                 </small>
               </span>
             </button>
@@ -238,14 +239,14 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
       )}
       {dayBills.length > 0 && (
         <section>
-          <h4>Contas fixas</h4>
+          <h4>{tx('Contas fixas')}</h4>
           {dayBills.map((x) => (
             <span key={x.bill.id} className={`og-ag-row bill ${x.paid ? 'done' : ''}`}>
               <span className="og-ag-emo">{x.paid ? '✓' : '🧾'}</span>
               <span className="og-ag-txt">
                 <b>{x.bill.title}</b>
                 <small>
-                  {fmtBRL(x.bill.amount)} · {x.paid ? (x.bill.type === 'in' ? 'recebida' : 'paga') : x.bill.type === 'in' ? 'a receber' : 'a pagar'}
+                  {fmtBRL(x.bill.amount)} · {x.paid ? (x.bill.type === 'in' ? tx('recebida') : tx('paga')) : x.bill.type === 'in' ? tx('a receber') : tx('a pagar')}
                 </small>
               </span>
             </span>
@@ -254,7 +255,7 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
       )}
       {tks.length > 0 && (
         <section>
-          <h4>Tarefas</h4>
+          <h4>{tx('Tarefas')}</h4>
           {tks.map((t) => (
             <TaskChip key={t.id} t={t} dk={dk} row />
           ))}
@@ -263,7 +264,7 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
       {isToday && missions.length > 0 && (
         <section>
           <h4>
-            Missões do dia · {missions.filter((m) => m.completed).length}/{missions.length}
+            {tx('Missões do dia ·')} {missions.filter((m) => m.completed).length}/{missions.length}
           </h4>
           {missions.map((m) => (
             <span key={m.id} className={`og-ag-row og-task-row mission ${m.completed ? 'done' : ''}`}>
@@ -272,7 +273,7 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
                 className="og-tcheck"
                 disabled={m.completed}
                 onClick={() => bridgeActions.completeMission && bridgeActions.completeMission(m.id)}
-                title={m.completed ? 'Concluída' : `Concluir (+${m.rewardDiamonds || 1} 💎)`}
+                title={m.completed ? tx('Concluída') : tx('Concluir (+{v1} 💎)', { v1: m.rewardDiamonds || 1 })}
               >
                 {m.completed ? '☑' : '☐'}
               </button>
@@ -290,16 +291,16 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
       )}
       {rts.length > 0 && (
         <section>
-          <h4>Rotinas</h4>
+          <h4>{tx('Rotinas')}</h4>
           {rts.map(({ r }) => (
-            <button key={r.id} type="button" className="og-ag-row" style={{ '--c': r.color }} onClick={() => openRoutine(r.id)} title="Abrir nas Rotinas">
+            <button key={r.id} type="button" className="og-ag-row" style={{ '--c': r.color }} onClick={() => openRoutine(r.id)} title={tx('Abrir nas Rotinas')}>
               <span className="og-ag-emo">
                 <Emo value={r.emoji} />
               </span>
               <span className="og-ag-txt">
                 <b>{r.name}</b>
                 <small>
-                  {r.start}–{r.end} · {(r.items || []).length} item(ns)
+                  {r.start}–{r.end} · {(r.items || []).length} {tx('item(ns)')}
                 </small>
               </span>
             </button>
@@ -308,7 +309,7 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
       )}
       {bl.length > 0 && (
         <section>
-          <h4>Rotina do dia · {fmtDur(bl.reduce((s, b) => s + b.end - b.start, 0))}</h4>
+          <h4>{tx('Rotina do dia ·')} {fmtDur(bl.reduce((s, b) => s + b.end - b.start, 0))}</h4>
           {bl.map((b) => {
             const cat = catOf(data, b.catId);
             const done = Boolean((b.done || {})[dk]);
@@ -319,7 +320,7 @@ export function DayAgenda({ data, tasks, dk, onEditEvent, onEditBlock, onOpenTas
                   <b>{b.title}</b>
                   <small>
                     {fmtMin(b.start)}–{fmtMin(b.end)}
-                    {done ? ' · feito ✓' : ''}
+                    {done ? tx(' · feito ✓') : ''}
                   </small>
                 </span>
               </button>
@@ -366,13 +367,13 @@ export function YearView({ data, tasks, cursor, onOpenMonth, onDayMenu }) {
         const count = Object.keys(totals).filter((k) => k.startsWith(ym)).reduce((s, k) => s + totals[k].ev.length + totals[k].bills + totals[k].tk, 0);
         return (
           <div key={ym} className={`og-ymonth ${today.startsWith(ym) ? 'now' : ''}`}>
-            <button type="button" className="og-ymonth-head" onClick={() => onOpenMonth(ms)} title="Abrir este mês">
-              <b>{['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][mi]}</b>
+            <button type="button" className="og-ymonth-head" onClick={() => onOpenMonth(ms)} title={tx('Abrir este mês')}>
+              <b>{tx(['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][mi])}</b>
               {count > 0 && <small>{count}</small>}
             </button>
             <div className="og-ymonth-wd">
               {Array.from({ length: 7 }, (_, i) => (
-                <span key={i}>{WD_SHORT[(i + p.weekStart) % 7].charAt(0)}</span>
+                <span key={i}>{tx(WD_SHORT[(i + p.weekStart) % 7]).charAt(0)}</span>
               ))}
             </div>
             <div className="og-ymonth-grid">

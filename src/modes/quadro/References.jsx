@@ -16,6 +16,7 @@ import { useNeuronios } from '../neuronios/store.js';
 import { useUiTheme } from '../../shared/uiTheme.js';
 import { newRefItemId, removeQuadroRef, updateQuadroRef, useQuadroRefs } from '../../shared/quadroRefs.js';
 import './quadro.css';
+import { tx } from '../../i18n/index.jsx';
 
 const isImg = (f) => Boolean(f) && (/^image\//.test(f.type || '') || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(f.name || ''));
 const fileToImage = (file) =>
@@ -24,7 +25,7 @@ const fileToImage = (file) =>
     reader.onerror = () => reject(reader.error);
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error('imagem inválida'));
+      img.onerror = () => reject(new Error(tx('imagem inválida')));
       img.onload = () => {
         const k = Math.min(1, 1600 / Math.max(img.width, img.height));
         const c = document.createElement('canvas');
@@ -309,7 +310,7 @@ function RefWindow({ r, nstore, dark, layerHost }) {
 
       {!items.length && (
         <button type="button" className="qd-ref-empty" onClick={() => pickFiles()}>
-          <Ic n="image" size={15} /><span>Solte imagens aqui, cole com Ctrl+V ou clique para escolher</span>
+          <Ic n="image" size={15} /><span>{tx('Solte imagens aqui, cole com Ctrl+V ou clique para escolher')}</span>
         </button>
       )}
       <input
@@ -331,19 +332,19 @@ function RefWindow({ r, nstore, dark, layerHost }) {
         <div className="qd-ref-menu" style={{ left: Math.max(4, Math.min(menu.x, r.w - 196)), top: Math.max(4, Math.min(menu.y, r.h - 190)) }} onPointerDown={(e) => e.stopPropagation()}>
           {menu.it && menu.it.type === 'image' && (
             <button type="button" onClick={() => (setMenu(null), pickFiles(menu.it.id))}>
-              <Ic n="refresh" size={15} /> Trocar esta imagem
+              <Ic n="refresh" size={15} /> {tx('Trocar esta imagem')}
             </button>
           )}
           <button type="button" onClick={() => (setMenu(null), pickFiles())}>
-            <Ic n="image" size={15} /> Pôr imagens
+            <Ic n="image" size={15} /> {tx('Pôr imagens')}
           </button>
           {menu.it && (
             <>
               <button type="button" onClick={() => (setMenu(null), setItems((l) => [...l.filter((i) => i.id !== menu.it.id), l.find((i) => i.id === menu.it.id)]))}>
-                ⤒ Trazer para a frente
+                {tx('⤒ Trazer para a frente')}
               </button>
               <button type="button" onClick={() => (setMenu(null), setItems((l) => [l.find((i) => i.id === menu.it.id), ...l.filter((i) => i.id !== menu.it.id)]))}>
-                ⤓ Mandar para trás
+                {tx('⤓ Mandar para trás')}
               </button>
               <button
                 type="button"
@@ -354,13 +355,13 @@ function RefWindow({ r, nstore, dark, layerHost }) {
                   setSel(null);
                 }}
               >
-                <Ic n="trash" size={15} /> Tirar da referência
+                <Ic n="trash" size={15} /> {tx('Tirar da referência')}
               </button>
             </>
           )}
           {!menu.it && items.length > 0 && (
             <button type="button" onClick={() => (setMenu(null), set({ view: null }))}>
-              ⤢ Encaixar tudo
+              {tx('⤢ Encaixar tudo')}
             </button>
           )}
         </div>
@@ -368,20 +369,20 @@ function RefWindow({ r, nstore, dark, layerHost }) {
 
       <div className="qd-ref-btns">
         {selItem && selItem.type === 'image' && (
-          <button type="button" title="Trocar a imagem escolhida" onClick={() => pickFiles(selItem.id)}>
+          <button type="button" title={tx('Trocar a imagem escolhida')} onClick={() => pickFiles(selItem.id)}>
             <Ic n="refresh" size={15} />
           </button>
         )}
-        <button type="button" title="Pôr imagens (ou solte do PC / Ctrl+V com o mouse em cima)" onClick={() => pickFiles()}>
+        <button type="button" title={tx('Pôr imagens (ou solte do PC / Ctrl+V com o mouse em cima)')} onClick={() => pickFiles()}>
           <Ic n="image" size={15} />
         </button>
-        <button type="button" title="Encaixar tudo" onClick={() => set({ view: null })}>
+        <button type="button" title={tx('Encaixar tudo')} onClick={() => set({ view: null })}>
           ⤢
         </button>
-        <button type="button" title="Minimizar (some até você clicar em R no Quadro Digital)" onClick={() => set({ hidden: true })}>
+        <button type="button" title={tx('Minimizar (some até você clicar em R no Quadro Digital)')} onClick={() => set({ hidden: true })}>
           –
         </button>
-        <button type="button" title="Fechar a referência (apaga)" onClick={() => removeQuadroRef(r.id)}>
+        <button type="button" title={tx('Fechar a referência (apaga)')} onClick={() => removeQuadroRef(r.id)}>
           <Ic n="x" size={15} />
         </button>
       </div>

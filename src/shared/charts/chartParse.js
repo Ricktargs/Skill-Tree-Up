@@ -5,6 +5,7 @@
 //   tabelas (colunas separadas por tab) · "A 10, B 20, C 30"
 // =========================================================
 import { colorFor, newChart } from './chartCore.js';
+import { tx } from '../../i18n/index.jsx';
 
 const NUM = /(?:(R\$|US\$|€|£|\$)\s*)?([-−]?(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d+)?)(?:\s?(mil|milhão|milhões|bilhão|bilhões)(?![\p{L}]))?(?:\s?(%|kg|km|cm|reais|horas|hora|hrs|hs|h|minutos|min|pts|pontos|g|m|l)(?![\p{L}\d]))?/giu;
 const SCALE = { mil: 1e3, milhão: 1e6, milhões: 1e6, bilhão: 1e9, bilhões: 1e9 };
@@ -101,7 +102,7 @@ export function parseRows(text) {
   const rows = [];
   let title = '';
   read.forEach((r, i) => {
-    if (r) rows.push({ ...r, label: r.label || `Item ${rows.length + 1}` });
+    if (r) rows.push({ ...r, label: r.label || tx('Item {v1}', { v1: rows.length + 1 }) });
     else if (!rows.length) {
       // linha sem número antes dos dados: é o título (cabeçalho de tabela não conta)
       if (!lines[i].includes('\t')) title = tidy(noBullet(lines[i]));
@@ -124,9 +125,9 @@ export function parseRows(text) {
 /** um bloco (linhas + imagem, sem linha em branco no meio) → um item */
 function readBlock({ lines, img }, i) {
   const texts = lines.map((l) => noBullet(l.replace(/\t/g, ' · '))).filter(Boolean);
-  if (!texts.length) return { label: `Item ${i + 1}`, value: 1, detail: '', prefix: '', suffix: '', img, empty: true };
+  if (!texts.length) return { label: tx('Item {v1}', { v1: i + 1 }), value: 1, detail: '', prefix: '', suffix: '', img, empty: true };
   const first = readLine(texts[0]);
-  if (first) return { ...first, label: first.label || `Item ${i + 1}`, detail: [first.detail, ...texts.slice(1)].filter(Boolean).join('\n'), img };
+  if (first) return { ...first, label: first.label || tx('Item {v1}', { v1: i + 1 }), detail: [first.detail, ...texts.slice(1)].filter(Boolean).join('\n'), img };
   // nome na 1ª linha; o valor é o primeiro número das outras
   const rest = texts.slice(1);
   const k = rest.findIndex((t) => numbersIn(t).length);

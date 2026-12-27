@@ -142,7 +142,7 @@ function RoutineFloat({ r, pos, playSound, temp = false }) {
       kind: 'timer',
       emoji: emoText(r.emoji),
       // pagando atraso: conta o que falta pagar
-      title: payAt ? `${r.name} · pagando` : r.name,
+      title: payAt ? tx('{name} · pagando', { name: r.name }) : r.name,
       state: payAt || st.status === 'running' ? 'running' : 'paused',
       endAt: payAt ? payAt + debt.left * 60000 : st.status === 'running' ? st.end : null,
       remaining: payAt || st.status === 'running' ? null : Math.max(0, Math.round(left / 1000)),

@@ -7,6 +7,7 @@
 // vai no backup). O desenho é um SVG; dele saem o PNG e o PDF.
 // =========================================================
 import { readProfileValue, writeProfileValue } from '../atualizacao2_0/ProfileStorage.js';
+import { tx, getLocale } from '../i18n/index.jsx';
 import { getActiveProfileId } from '../shared/activeProfile.js';
 
 export const CERT_KEY = 'orbe-certificados-v1';
@@ -66,7 +67,7 @@ const parseBr = (s) => {
   return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
 };
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-export const longDate = (d) => (d ? `${d.getDate()} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}` : '—');
+export const longDate = (d) => (d ? d.toLocaleDateString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '—');
 export const shortDate = (d) => (d ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : '—');
 
 /** Quando a habilidade nasceu (o id guarda a hora em que foi criada). */
@@ -129,30 +130,30 @@ export function resolveCert(skill, { profile = {}, xpHistory = [], flashDecks = 
   const start = parseIso(c.startDate) || skillStart(skill) || skillFirstXp(skill, xpHistory);
   const end = parseIso(c.endDate) || (c.issuedAt ? new Date(c.issuedAt) : null) || skillEnd(skill, xpHistory) || (st.level >= st.max ? new Date() : null);
   const skillName = c.skillName || skill.title || skill.name || 'Habilidade';
-  const name = c.name || profile.fullName || 'Seu nome completo';
+  const name = c.name || profile.fullName || tx('Seu nome completo');
   const vars = {
     nome: name,
     habilidade: skillName,
     nivel: String(st.level),
     max: String(st.max),
     inicio: longDate(start),
-    fim: end ? longDate(end) : 'hoje',
+    fim: end ? longDate(end) : tx('hoje'),
     horas: c.hours || '',
     // ", de 3 de março de 2026 a 8 de dezembro de 2026" (some quando não há datas)
-    periodo: start && end ? `, de ${longDate(start)} a ${longDate(end)}` : start ? `, desde ${longDate(start)}` : end ? `, em ${longDate(end)}` : ''
+    periodo: start && end ? tx(', de {v1} a {v2}', { v1: longDate(start), v2: longDate(end) }) : start ? tx(', desde {v1}', { v1: longDate(start) }) : end ? tx(', em {v1}', { v1: longDate(end) }) : ''
   };
-  const text = String(c.text || DEFAULT_TEXT).replace(/\{(\w+)\}/g, (all, k) => (k in vars ? vars[k] : all));
+  const text = String(tx(c.text || DEFAULT_TEXT)).replace(/\{(\w+)\}/g, (all, k) => (k in vars ? vars[k] : all));
   const stats = [];
-  if (st.level) stats.push(`${st.level} ${st.level === 1 ? 'nível' : 'níveis'}`);
-  if (st.tasks) stats.push(`${st.tasks} ${st.tasks === 1 ? 'tarefa' : 'tarefas'}`);
-  if (st.missions) stats.push(`${st.missions} ${st.missions === 1 ? 'missão' : 'missões'}`);
-  if (st.cards) stats.push(`${st.cards} ${st.cards === 1 ? 'carta' : 'cartas'} de estudo`);
-  if (c.hours) stats.push(/\d\s*$/.test(c.hours) ? `${c.hours} h dedicadas` : c.hours);
+  if (st.level) stats.push(`${st.level} ${st.level === 1 ? tx('nível') : tx('níveis')}`);
+  if (st.tasks) stats.push(`${st.tasks} ${st.tasks === 1 ? tx('tarefa') : tx('tarefas')}`);
+  if (st.missions) stats.push(`${st.missions} ${st.missions === 1 ? tx('missão') : tx('missões')}`);
+  if (st.cards) stats.push(tx('{v1} {v2} de estudo', { v1: st.cards, v2: st.cards === 1 ? tx('carta') : tx('cartas') }));
+  if (c.hours) stats.push(/\d\s*$/.test(c.hours) ? tx('{v1} h dedicadas', { v1: c.hours }) : c.hours);
   return {
     template: TEMPLATES.some((t) => t.id === c.template) ? c.template : 'classic',
     orient: c.orient === 'portrait' ? 'portrait' : 'landscape',
     accent: c.accent || skill.color || '#3b82f6',
-    title: c.title || 'Certificado de Conclusão',
+    title: tx(c.title || 'Certificado de Conclusão'),
     name,
     skillName,
     emoji: c.emoji || skill.emoji || '🎓',
@@ -162,7 +163,7 @@ export function resolveCert(skill, { profile = {}, xpHistory = [], flashDecks = 
     stats,
     code: c.code || (preview ? 'ORBE-PRÉVIA' : makeCode(skill)),
     signer: c.signer || profile.signer || name,
-    signerRole: c.signerRole || profile.signerRole || 'ORBE-G · Reino do Conhecimento',
+    signerRole: c.signerRole || profile.signerRole || tx('ORBE-G · Reino do Conhecimento'),
     show: c.show,
     draft: preview && !c.issuedAt
   };
@@ -235,7 +236,7 @@ function centered(cert, W, H, pal) {
   const tSize = fit(cert.title.toUpperCase(), pal.titleFamily, 700, portrait ? 40 : 44, inner - 40, 14, pal.spacing || 0);
   out += textEl(cx, y, cert.title.toUpperCase(), { size: tSize, family: pal.titleFamily, weight: 700, fill: pal.title, spacing: pal.spacing });
   y += portrait ? 90 : 56;
-  out += textEl(cx, y, 'Certificamos que', { size: 19, family: pal.bodyFamily, fill: pal.muted, italic: true });
+  out += textEl(cx, y, tx('Certificamos que'), { size: 19, family: pal.bodyFamily, fill: pal.muted, italic: true });
   y += portrait ? 100 : 66;
   const nSize = fit(cert.name, pal.nameFamily, 700, portrait ? 52 : 56, inner, 22);
   out += textEl(cx, y, cert.name, { size: nSize, family: pal.nameFamily, weight: 700, fill: pal.name, italic: pal.nameItalic });
@@ -261,7 +262,7 @@ function footer(cert, W, H, pal, { left = 120, right = W - 120, base = H - 120, 
     const lx = left + colW / 2;
     out += textEl(lx, base - 12, cert.end ? longDate(cert.end) : longDate(new Date()), { size: 17, family: pal.bodyFamily, fill: pal.body });
     out += `<line x1="${left}" x2="${left + colW}" y1="${base}" y2="${base}" stroke="${pal.line}" stroke-width="1.2"/>`;
-    out += textEl(lx, base + 22, cert.start ? `Início: ${shortDate(cert.start)}` : 'Data de conclusão', { size: 13, family: SANS, fill: pal.muted });
+    out += textEl(lx, base + 22, cert.start ? tx('Início: {v1}', { v1: shortDate(cert.start) }) : tx('Data de conclusão'), { size: 13, family: SANS, fill: pal.muted });
   }
   if (cert.show.signature) {
     const rx = right - colW / 2;
@@ -269,7 +270,7 @@ function footer(cert, W, H, pal, { left = 120, right = W - 120, base = H - 120, 
     out += `<line x1="${right - colW}" x2="${right}" y1="${base}" y2="${base}" stroke="${pal.line}" stroke-width="1.2"/>`;
     out += textEl(rx, base + 22, cert.signerRole, { size: fit(cert.signerRole, SANS, 400, 13, colW, 10), family: SANS, fill: pal.muted });
   }
-  if (cert.show.code) out += textEl(codeX, H - (portrait ? 62 : 52), `Registro ${cert.code}`, { size: 12, family: 'Consolas, monospace', fill: pal.muted, spacing: 1 });
+  if (cert.show.code) out += textEl(codeX, H - (portrait ? 62 : 52), tx('Registro {v1}', { v1: cert.code }), { size: 12, family: 'Consolas, monospace', fill: pal.muted, spacing: 1 });
   return out;
 }
 
@@ -288,7 +289,7 @@ function seal(cx, cy, r, color, emoji, kind) {
 }
 
 function draftMark(W, H) {
-  return `<g opacity="0.1" transform="rotate(-24 ${W / 2} ${H / 2})">${textEl(W / 2, H / 2 + 40, 'PRÉVIA · EM ANDAMENTO', { size: Math.round(Math.min(W, H) / 13), family: SANS, weight: 900, fill: '#000' })}</g>`;
+  return `<g opacity="0.1" transform="rotate(-24 ${W / 2} ${H / 2})">${textEl(W / 2, H / 2 + 40, tx('PRÉVIA · EM ANDAMENTO'), { size: Math.round(Math.min(W, H) / 13), family: SANS, weight: 900, fill: '#000' })}</g>`;
 }
 
 export function renderCertSvg(cert) {
@@ -306,7 +307,7 @@ export function renderCertSvg(cert) {
     const ex = portrait ? W / 2 : band / 2;
     const ey = portrait ? 140 : H / 2 - 30;
     body += textEl(ex, ey, cert.emoji, { size: portrait ? 90 : 110, family: SANS });
-    body += textEl(ex, ey + (portrait ? 72 : 96), 'CERTIFICADO', { size: 22, family: SANS, weight: 800, fill: '#ffffff', spacing: 5 });
+    body += textEl(ex, ey + (portrait ? 72 : 96), tx('CERTIFICADO'), { size: 22, family: SANS, weight: 800, fill: '#ffffff', spacing: 5 });
     const x0 = portrait ? 80 : band + 70;
     const maxW = W - x0 - 70;
     let y = portrait ? top + 110 : 170;
@@ -314,7 +315,7 @@ export function renderCertSvg(cert) {
     y += 30;
     body += `<rect x="${x0}" y="${y}" width="70" height="5" rx="2.5" fill="${A}"/>`;
     y += 66;
-    body += textEl(x0, y, 'Este certificado é concedido a', { size: 17, family: SANS, fill: '#6b7280', anchor: 'start' });
+    body += textEl(x0, y, tx('Este certificado é concedido a'), { size: 17, family: SANS, fill: '#6b7280', anchor: 'start' });
     y += 60;
     body += textEl(x0, y, cert.name, { size: fit(cert.name, SANS, 800, 50, maxW, 22), family: SANS, weight: 800, fill: mix(A, '#000000', 0.25), anchor: 'start' });
     y += 54;
@@ -351,7 +352,7 @@ export function renderCertSvg(cert) {
       [W - 60, H - 60]
     ].forEach(([x, y]) => (body += textEl(x, y + 9, '❦', { size: 26, family: SERIF, fill: '#6b3f1d' })));
     const pal = { emoji: true, titleFamily: SERIF, bodyFamily: SERIF, nameFamily: SERIF, nameItalic: true, title: '#5a2e0e', name: '#3b1d08', body: '#4a2c14', muted: '#7a5532', line: '#7a5532', accentText: '#6b3f1d', sign: '#3b1d08', spacing: 4 };
-    body += centered({ ...cert, title: cert.title === 'Certificado de Conclusão' ? 'Pergaminho de Maestria' : cert.title }, W, H, pal);
+    body += centered({ ...cert, title: cert.title === tx('Certificado de Conclusão') ? tx('Pergaminho de Maestria') : cert.title }, W, H, pal);
     body += footer(cert, W, H, pal);
     if (cert.show.seal) body += seal(W / 2, H - 150, 46, '#9b1c1c', cert.emoji, 'wax');
   } else if (cert.template === 'minimal') {

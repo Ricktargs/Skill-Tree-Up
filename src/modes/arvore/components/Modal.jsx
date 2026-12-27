@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { portalRoot } from "../lib/portal";
+import { tx } from '../../../i18n/index.jsx';
 
 /**
  * Modal centralizado. Só fecha ao clicar no fundo se o clique
@@ -27,7 +28,7 @@ export default function Modal({ title, icon, onClose, width = 440, className = "
               {icon && <span className="modal-icon" aria-hidden="true">{icon}</span>}
               {title}
             </h3>
-            <button type="button" className="icon-button" onClick={onClose} aria-label="Fechar">
+            <button type="button" className="icon-button" onClick={onClose} aria-label={tx('Fechar')}>
               ×
             </button>
           </div>

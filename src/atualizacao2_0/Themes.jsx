@@ -244,7 +244,7 @@ export function ThemeModal({
                 }}
               >
                 <span aria-hidden="true">{icon}</span> {tx(name)}
-                {n > 0 && <em>{n}</em>}
+                {n > 0 && <em>{tx(n)}</em>}
               </button>
             ))}
           </div>

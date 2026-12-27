@@ -65,7 +65,7 @@ export default function CalendarAgenda({ data, tasks, today, weekStart, onClose 
   const d = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0);
   const monthDays = Array.from({ length: d.getDate() }, (_, i) => `${today.slice(0, 8)}${String(i + 1).padStart(2, '0')}`);
   const monthRows = monthDays.map((dk) => [dk, dayItems(data, tasks, dk, true)]).filter(([, its]) => its.length);
-  const wd = (dk) => WD_SHORT[new Date(Number(dk.slice(0, 4)), Number(dk.slice(5, 7)) - 1, Number(dk.slice(8))).getDay()];
+  const wd = (dk) => tx(WD_SHORT[new Date(Number(dk.slice(0, 4)), Number(dk.slice(5, 7)) - 1, Number(dk.slice(8))).getDay()]);
 
   return (
     <aside ref={ref} className="tl-agenda" aria-label={tx('Agenda')}>
@@ -94,7 +94,7 @@ export default function CalendarAgenda({ data, tasks, today, weekStart, onClose 
             return (
               <button key={dk} type="button" className={`ag-day ${dk === today ? 'is-today' : ''}`} onClick={() => go(dk)}>
                 <b>
-                  {tx(wd(dk))} <span>{Number(dk.slice(8))}</span>
+                  {wd(dk)} <span>{Number(dk.slice(8))}</span>
                 </b>
                 <span className="ag-day-items">
                   {its.length ? its.slice(0, 2).map((it) => <Row key={it.key} it={it} />) : <span className="ag-none">—</span>}

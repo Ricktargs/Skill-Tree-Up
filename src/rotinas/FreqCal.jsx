@@ -5,7 +5,7 @@
 // (e dali mesmo dá para justificar uma falta ou um atraso).
 // =========================================================
 import React, { useMemo, useState } from 'react';
-import { tx } from '../i18n/index.jsx';
+import { getLocale, tx } from '../i18n/index.jsx';
 import Emo from '../shared/Emo.jsx';
 import RtIcon from './RtIcon.jsx';
 import { JUST_REASONS, countDays, dayStatus, indexLog, reasonOf } from './faltas.js';
@@ -130,7 +130,7 @@ export default function FreqCal({ routines, log, click = () => {} }) {
       </p>
       {sel && (
         <div className="rt-freq-day">
-          <b>{new Date(`${sel}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: '2-digit', month: 'long' })}</b>
+          <b>{new Date(`${sel}T12:00`).toLocaleDateString(getLocale(), { weekday: 'long', day: '2-digit', month: 'long' })}</b>
           {!dayRows.length && <p>{tx('Nenhuma rotina neste dia.')}</p>}
           {dayRows.map(({ r, s }) => (
             <div key={r.id}>

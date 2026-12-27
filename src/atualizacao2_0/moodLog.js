@@ -10,6 +10,7 @@
 import { readProfileValue, writeProfileValue } from './ProfileStorage.js';
 import { getActiveProfileId } from '../shared/activeProfile.js';
 import { dailyStats, dayKey } from '../shared/activity.js';
+import { tx } from '../i18n/index.jsx';
 import { gameNow } from '../shared/gameDay.js';
 
 export const MOOD_LOG_KEY = 'orbe-mood-log-v1';
@@ -84,9 +85,9 @@ export function moodInsights(byDay = moodByDay(), stats = dailyStats()) {
   const days = Object.keys(byDay);
   if (days.length < 4) return [];
   const metrics = [
-    ['focus', 'minutos de foco'],
-    ['tasks', 'tarefas'],
-    ['flash', 'cartas estudadas']
+    ['focus', tx('minutos de foco')],
+    ['tasks', tx('tarefas')],
+    ['flash', tx('cartas estudadas')]
   ];
   const avg = (list, f) => list.reduce((n, k) => n + ((stats[k] && stats[k][f]) || 0), 0) / (list.length || 1);
   const groups = new Map();
@@ -111,10 +112,10 @@ export function moodInsights(byDay = moodByDay(), stats = dailyStats()) {
     if (!best) return;
     const text =
       best.r >= 1.3
-        ? `Nos dias ${g.name || 'assim'} você faz ${fmtX(best.r)} mais ${best.label}`
+        ? tx('Nos dias {v1} você faz {v2} mais {v3}', { v1: tx(g.name || 'assim'), v2: fmtX(best.r), v3: best.label })
         : best.mine === 0
-          ? `Nos dias ${g.name || 'assim'} quase não aparecem ${best.label}`
-          : `Nos dias ${g.name || 'assim'} você faz ${fmtX(1 / best.r)} menos ${best.label}`;
+          ? tx('Nos dias {v1} quase não aparecem {v2}', { v1: tx(g.name || 'assim'), v2: best.label })
+          : tx('Nos dias {v1} você faz {v2} menos {v3}', { v1: tx(g.name || 'assim'), v2: fmtX(1 / best.r), v3: best.label });
     out.push({ e: g.e, text, score: best.score, up: best.r >= 1.3 });
   });
   // dia da semana em que um humor aparece mais
@@ -135,7 +136,7 @@ export function moodInsights(byDay = moodByDay(), stats = dailyStats()) {
   });
   if (wdBest) {
     const g = groups.get(wdBest.e);
-    out.push({ e: wdBest.e, text: `${g.name || 'Esse humor'} aparece mais às ${WEEKDAYS[wdBest.wd]}`, score: 0.5 });
+    out.push({ e: wdBest.e, text: tx('{v1} aparece mais às {v2}', { v1: tx(g.name || 'Esse humor'), v2: tx(WEEKDAYS[wdBest.wd]) }), score: 0.5 });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 4);
 }

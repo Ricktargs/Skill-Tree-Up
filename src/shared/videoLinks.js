@@ -6,6 +6,7 @@
 // =========================================================
 import { ask } from './Dialog.jsx';
 import { openLink } from './desktop.js';
+import { tx } from '../i18n/index.jsx';
 import { isNativeApp } from './saveFile.js';
 
 const VIDEO_HOSTS =
@@ -183,7 +184,7 @@ export function decorateYouTube(root) {
       thumb.style.backgroundImage = `url("https://i.ytimg.com/vi/${id}/mqdefault.jpg")`;
       title = document.createElement('span');
       title.className = 'nr-yt-title';
-      title.textContent = titleCache[id] || url || 'Vídeo do YouTube';
+      title.textContent = titleCache[id] || url || tx('Vídeo do YouTube');
       a.append(thumb, title);
     }
     if (!titleCache[id] || title.textContent !== titleCache[id]) {
@@ -199,10 +200,10 @@ export function decorateYouTube(root) {
 export async function askOpenVideo(url) {
   const ok = await ask({
     icon: '🎬',
-    title: 'Abrir o vídeo no navegador?',
+    title: tx('Abrir o vídeo no navegador?'),
     message: url,
-    yes: 'Abrir no navegador',
-    no: 'Cancelar'
+    yes: tx('Abrir no navegador'),
+    no: tx('Cancelar')
   });
   if (!ok) return;
   // App de Android: o navegador do celular abre o link (sai do app)

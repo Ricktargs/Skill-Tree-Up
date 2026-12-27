@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sfx } from '../arvore/lib/sound.js';
 import { DEFAULT_FORCES } from './forces.js';
+import { tx } from '../../i18n/index.jsx';
 
 // =========================================================
 // MAPA DE NEURÔNIOS — grafo com forças (estilo Obsidian)
@@ -623,7 +624,7 @@ export default function Graph({ nodes, links, activeId, openIds, onOpen, onCreat
       </svg>
       {selected.size > 0 && (
         <div className="nr-select-hint">
-          {selected.size === 1 ? '1 neurônio selecionado' : `${selected.size} neurônios selecionados`} · <kbd>Delete</kbd> exclui · <kbd>Esc</kbd> limpa
+          {selected.size === 1 ? tx('1 neurônio selecionado') : tx('{size} neurônios selecionados', { size: selected.size })} · <kbd>Delete</kbd> {tx('exclui ·')} <kbd>Esc</kbd> {tx('limpa')}
         </div>
       )}
 

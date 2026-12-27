@@ -234,7 +234,7 @@ export default function CharSheet({ here = false, hero, me, nameOf, kind, model,
             {stats.map(([label, value]) => (
               <div key={label}>
                 <dt>{tx(label)}</dt>
-                <dd>{value}</dd>
+                <dd>{tx(value)}</dd>
               </div>
             ))}
           </dl>

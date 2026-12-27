@@ -38,6 +38,7 @@ import { rotinasSheetInner } from '../../rotinas/sheetHtml.js';
 import { openRotinasSheet, useRotinas } from '../../rotinas/rotinasStore.js';
 import Ic, { iconPath } from './QdIcon.jsx';
 import { choose } from '../../shared/Dialog.jsx';
+import { tx as trad } from '../../i18n/index.jsx';
 
 export const keyFor = (pid) => `orbe-quadro-v1__${pid || 'default'}`;
 const uid = () => `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -170,7 +171,7 @@ const drawnChart = (it) => {
 const LAYER_NAMES = { pen: 'Desenho', rect: 'Forma', ellipse: 'Elipse', arrow: 'Seta', text: 'Texto', sticky: 'Notinha', image: 'Imagem', kanban: 'Kanban', link: 'Ligação', chart: 'Gráfico', rotinas: 'Planilha de Rotinas' };
 const layerName = (it) => {
   if (it.name) return it.name;
-  if (it.type === 'pen' && it.hl) return 'Marcador';
+  if (it.type === 'pen' && it.hl) return trad('Marcador');
   if (it.type === 'rect' && it.kind) {
     const sh = SHAPES.find((x) => x[0] === it.kind);
     if (sh) return sh[2];
@@ -717,16 +718,16 @@ function LayersPanel({ items, selected, onClose, onPick, onPatch, onMove, onLaye
   const rows = [...items].reverse();
   const has = selected.length > 0;
   return (
-    <div className="qd-ui qd-layers" role="dialog" aria-label="Camadas" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
+    <div className="qd-ui qd-layers" role="dialog" aria-label={trad('Camadas')} onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
       <div className="qd-layers-head">
-        <b>Camadas</b>
+        <b>{trad('Camadas')}</b>
         <small>{items.length}</small>
-        <button type="button" className="qd-layers-x" title="Fechar" aria-label="Fechar camadas" onClick={onClose}>
+        <button type="button" className="qd-layers-x" title={trad('Fechar')} aria-label={trad('Fechar camadas')} onClick={onClose}>
           ×
         </button>
       </div>
       <ol className="qd-layers-list" onDragOver={(e) => e.preventDefault()}>
-        {rows.length === 0 && <li className="qd-layers-empty">O quadro está vazio. Desenhe algo e ele aparece aqui.</li>}
+        {rows.length === 0 && <li className="qd-layers-empty">{trad('O quadro está vazio. Desenhe algo e ele aparece aqui.')}</li>}
         {rows.map((it) => {
           const on = selected.includes(it.id);
           const cls = ['qd-layer', on ? 'on' : '', it.hidden ? 'off' : '', drag === it.id ? 'dragging' : '', drop && drop.id === it.id ? (drop.above ? 'drop-above' : 'drop-below') : ''].join(' ');
@@ -768,8 +769,8 @@ function LayersPanel({ items, selected, onClose, onPick, onPatch, onMove, onLaye
               <button
                 type="button"
                 className={`qd-layer-eye ${it.hidden ? 'off' : ''}`}
-                title={it.hidden ? 'Mostrar' : 'Esconder'}
-                aria-label={it.hidden ? 'Mostrar' : 'Esconder'}
+                title={it.hidden ? trad('Mostrar') : trad('Esconder')}
+                aria-label={it.hidden ? trad('Mostrar') : trad('Esconder')}
                 onClick={(e) => {
                   e.stopPropagation();
                   onPatch(it.id, { hidden: !it.hidden });
@@ -805,15 +806,15 @@ function LayersPanel({ items, selected, onClose, onPick, onPatch, onMove, onLaye
                   }}
                 />
               ) : (
-                <span className="qd-layer-name" title="Duas vezes para renomear" onDoubleClick={(e) => (e.stopPropagation(), setRenaming(it.id))}>
-                  {layerName(it)}
+                <span className="qd-layer-name" title={trad('Duas vezes para renomear')} onDoubleClick={(e) => (e.stopPropagation(), setRenaming(it.id))}>
+                  {trad(layerName(it))}
                 </span>
               )}
               <button
                 type="button"
                 className={`qd-layer-lock ${it.locked ? 'on' : ''}`}
-                title={it.locked ? 'Destravar' : 'Travar (não mexe pelo quadro)'}
-                aria-label={it.locked ? 'Destravar' : 'Travar'}
+                title={it.locked ? trad('Destravar') : trad('Travar (não mexe pelo quadro)')}
+                aria-label={it.locked ? trad('Destravar') : trad('Travar')}
                 onClick={(e) => {
                   e.stopPropagation();
                   onPatch(it.id, { locked: !it.locked });
@@ -829,13 +830,13 @@ function LayersPanel({ items, selected, onClose, onPick, onPatch, onMove, onLaye
         })}
       </ol>
       <div className="qd-layers-foot">
-        <button type="button" disabled={!has} title="Trazer para a frente de tudo" onClick={() => onLayer('front')}><Ic n="toFront" size={16} /></button>
-        <button type="button" disabled={!has} title="Avançar uma camada" onClick={() => onLayer('up')}><Ic n="up" size={16} /></button>
-        <button type="button" disabled={!has} title="Recuar uma camada" onClick={() => onLayer('down')}><Ic n="down" size={16} /></button>
-        <button type="button" disabled={!has} title="Mandar para trás de tudo" onClick={() => onLayer('back')}><Ic n="toBack" size={16} /></button>
+        <button type="button" disabled={!has} title={trad('Trazer para a frente de tudo')} onClick={() => onLayer('front')}><Ic n="toFront" size={16} /></button>
+        <button type="button" disabled={!has} title={trad('Avançar uma camada')} onClick={() => onLayer('up')}><Ic n="up" size={16} /></button>
+        <button type="button" disabled={!has} title={trad('Recuar uma camada')} onClick={() => onLayer('down')}><Ic n="down" size={16} /></button>
+        <button type="button" disabled={!has} title={trad('Mandar para trás de tudo')} onClick={() => onLayer('back')}><Ic n="toBack" size={16} /></button>
         <span />
-        <button type="button" disabled={!has} title="Duplicar" onClick={onDuplicate}><Ic n="copy" size={16} /></button>
-        <button type="button" disabled={!has} title="Apagar" onClick={onDelete}><Ic n="trash" size={16} /></button>
+        <button type="button" disabled={!has} title={trad('Duplicar')} onClick={onDuplicate}><Ic n="copy" size={16} /></button>
+        <button type="button" disabled={!has} title={trad('Apagar')} onClick={onDelete}><Ic n="trash" size={16} /></button>
       </div>
     </div>
   );
@@ -872,17 +873,17 @@ function KanbanItem({ it, nstore, dark, selected, layerHost, onStartMove, onStar
       style={{ left: it.x, top: it.y, width: it.w, height: it.h }}
       data-embed={it.id}
     >
-      <div className="qd-embed-head qd-kb-label" onPointerDown={(e) => e.button !== 2 && onStartMove(e)} title="Arraste para mover · botão direito: camada">
+      <div className="qd-embed-head qd-kb-label" onPointerDown={(e) => e.button !== 2 && onStartMove(e)} title={trad('Arraste para mover · botão direito: camada')}>
         <span className="qd-embed-k">K</span>
-        <span className="qd-embed-name">{board ? board.title || 'Quadro' : 'Quadro do Kanban apagado'}</span>
+        <span className="qd-embed-name">{board ? board.title || trad('Quadro') : trad('Quadro do Kanban apagado')}</span>
       </div>
-      <div className="qd-kb-body" onPointerDownCapture={dragScroll} title="Shift + rodinha ou Shift + arrastar: rolar o Kanban">
+      <div className="qd-kb-body" onPointerDownCapture={dragScroll} title={trad('Shift + rodinha ou Shift + arrastar: rolar o Kanban')}>
         {board ? (
           <KbLayerHost.Provider value={layerHost}>
             <KanbanBoard board={board} store={nstore} index={boards.indexOf(board)} total={boards.length} boardFolders={nstore.boardFolders || []} />
           </KbLayerHost.Provider>
         ) : (
-          <p className="qd-embed-empty">Este quadro não existe mais no Kanban.</p>
+          <p className="qd-embed-empty">{trad('Este quadro não existe mais no Kanban.')}</p>
         )}
       </div>
       {selected && <span className="qd-embed-grip" onPointerDown={onStartResize} aria-hidden="true" />}
@@ -1029,13 +1030,13 @@ export default function QuadroDigital() {
   };
   const renameQuadro = async (id) => {
     const cur = boardList.find((b) => b.id === id);
-    const name = await askText({ title: 'Nome do quadro', value: cur ? cur.name : '', yes: 'Salvar' });
+    const name = await askText({ title: trad('Nome do quadro'), value: cur ? cur.name : '', yes: trad('Salvar') });
     if (name == null || !String(name).trim()) return;
     setBoardList((l) => l.map((b) => (b.id === id ? { ...b, name: String(name).trim().slice(0, 60) } : b)));
   };
   const deleteQuadro = async (id) => {
     const cur = boardList.find((b) => b.id === id);
-    const ok = await ask({ title: `Apagar “${cur ? cur.name : 'quadro'}”?`, message: 'Tudo o que está nele sai junto. Os quadros do Kanban que estavam nele continuam no Kanban. Dá para voltar com Ctrl+Z enquanto o Quadro Digital estiver aberto.', yes: 'Apagar', danger: true });
+    const ok = await ask({ title: trad('Apagar “{v1}”?', { v1: cur ? cur.name : trad('quadro') }), message: trad('Tudo o que está nele sai junto. Os quadros do Kanban que estavam nele continuam no Kanban. Dá para voltar com Ctrl+Z enquanto o Quadro Digital estiver aberto.'), yes: trad('Apagar'), danger: true });
     if (!ok) return;
     sfx.play('delete');
     const d = syncCurrent();
@@ -1932,7 +1933,7 @@ export default function QuadroDigital() {
     const DEF = ['Ideias', 'Esboços', 'Em andamento', 'Concluídos'];
     const COLORS = ['#4f7cff', '#a3734f', '#d4508a', '#3f9d5d'];
     const kid = (p) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const b = { id: kid('kb'), title: `Quadro ${(nstore.boards || []).length + 1}`, layout: 'board', groups: DEF.map((name, i) => ({ id: kid('kg'), name, color: COLORS[i] })), cards: [] };
+    const b = { id: kid('kb'), title: trad('Quadro {v1}', { v1: (nstore.boards || []).length + 1 }), layout: 'board', groups: DEF.map((name, i) => ({ id: kid('kg'), name, color: COLORS[i] })), cards: [] };
     nstore.setBoards((bs) => [...bs, b]);
     addKanban(b.id);
   };
@@ -2050,7 +2051,7 @@ export default function QuadroDigital() {
       className={`qd-root qd-win-${isMobile ? 'phone' : winView} ${winStyle ? 'qd-floating' : ''} ${dark ? 'qd-dark' : 'qd-light'}`}
       style={winStyle}
       role="dialog"
-      aria-label="Quadro Digital"
+      aria-label={trad('Quadro Digital')}
     >
       <div
         ref={rootRef}
@@ -2147,7 +2148,7 @@ export default function QuadroDigital() {
             )}
             {selBox && sel.length === 1 && LINKABLE.includes(sel[0].type) && !editing && !linking && (
               <g data-handle="link" className="qd-link-btn" transform={`translate(${selBox.x2 + 22 / view.z} ${(selBox.y1 + selBox.y2) / 2}) scale(${1 / view.z})`}>
-                <title>Ligar com uma linha a outro item (clique aqui e depois no outro)</title>
+                <title>{trad('Ligar com uma linha a outro item (clique aqui e depois no outro)')}</title>
                 <circle data-handle="link" r="11" />
                 <path data-handle="link" d={iconPath('link')} transform="scale(0.6) translate(-12 -12)" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               </g>
@@ -2169,20 +2170,20 @@ export default function QuadroDigital() {
                 const a = sel[0];
                 const r = 6 / view.z;
                 const hs = [
-                  ['a1', a.x1, a.y1, 'Começo: arraste para mudar'],
-                  ['a2', a.x2, a.y2, 'Ponta: arraste para mudar o destino']
+                  ['a1', a.x1, a.y1, trad('Começo: arraste para mudar')],
+                  ['a2', a.x2, a.y2, trad('Ponta: arraste para mudar o destino')]
                 ];
                 if (a.shape === 'curve') {
                   const [qx, qy] = curveControl(a);
-                  hs.push(['ac', (a.x1 + a.x2) / 4 + qx / 2, (a.y1 + a.y2) / 4 + qy / 2, 'Arraste para curvar para qualquer lado']);
+                  hs.push(['ac', (a.x1 + a.x2) / 4 + qx / 2, (a.y1 + a.y2) / 4 + qy / 2, trad('Arraste para curvar para qualquer lado')]);
                 }
                 if (a.shape === 'elbow') {
                   const pts = elbowPoints(a);
-                  if (pts.length === 4) hs.push(['ae', (pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2, 'Arraste para mudar por onde a seta passa']);
+                  if (pts.length === 4) hs.push(['ae', (pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2, trad('Arraste para mudar por onde a seta passa')]);
                 }
                 return hs.map(([h, x, y, title]) => (
                   <circle key={h} data-handle={h} className={`qd-handle qd-ahandle ${h === 'ac' || h === 'ae' ? 'mid' : ''}`} cx={x} cy={y} r={r} strokeWidth={1.5 / view.z}>
-                    <title>{title}</title>
+                    <title>{trad(title)}</title>
                   </circle>
                 ));
               })()}
@@ -2205,8 +2206,8 @@ export default function QuadroDigital() {
         </svg>
         {items.length === 0 && !draft && (
           <div className="qd-empty">
-            <b>Quadro Digital</b>
-            <span>{IS_TOUCH ? 'Escolha uma ferramenta na barra de baixo e comece. Toque duas vezes para escrever. Arraste com a mão para andar e use dois dedos para o zoom.' : 'Escolha uma ferramenta na barra e comece. Duplo clique escreve. Arraste o vazio para andar, rodinha para zoom.'}</span>
+            <b>{trad('Quadro Digital')}</b>
+            <span>{IS_TOUCH ? trad('Escolha uma ferramenta na barra de baixo e comece. Toque duas vezes para escrever. Arraste com a mão para andar e use dois dedos para o zoom.') : trad('Escolha uma ferramenta na barra e comece. Duplo clique escreve. Arraste o vazio para andar, rodinha para zoom.')}</span>
           </div>
         )}
       </div>
@@ -2215,18 +2216,18 @@ export default function QuadroDigital() {
 
       {ctx && selected.length > 0 && (
         <div className="qd-ui qd-ctx" style={{ left: Math.min(ctx.x, window.innerWidth - 230), top: Math.min(ctx.y, window.innerHeight - 290) }} onContextMenu={(e) => e.preventDefault()}>
-          <small>Camada</small>
+          <small>{trad('Camada')}</small>
           <button type="button" onClick={() => (layer('front'), setCtx(null))}>
-            <Ic n="toFront" size={15} /> Trazer para a frente
+            <Ic n="toFront" size={15} /> {trad('Trazer para a frente')}
           </button>
           <button type="button" onClick={() => (layer('up'), setCtx(null))}>
-            <Ic n="up" size={15} /> Avançar uma camada
+            <Ic n="up" size={15} /> {trad('Avançar uma camada')}
           </button>
           <button type="button" onClick={() => (layer('down'), setCtx(null))}>
-            <Ic n="down" size={15} /> Recuar uma camada
+            <Ic n="down" size={15} /> {trad('Recuar uma camada')}
           </button>
           <button type="button" onClick={() => (layer('back'), setCtx(null))}>
-            <Ic n="toBack" size={15} /> Mandar para trás de tudo
+            <Ic n="toBack" size={15} /> {trad('Mandar para trás de tudo')}
           </button>
           <span className="qd-ctx-sep" />
           {(() => {
@@ -2235,10 +2236,10 @@ export default function QuadroDigital() {
               return (
                 <>
                   <button type="button" onClick={() => (commit(itemsRef.current.map((i) => (i.id === one.id ? { ...i, mode: one.mode === 'month' ? 'week' : 'month' } : i))), setCtx(null))}>
-                    {one.mode === 'month' ? 'Ver a semana' : 'Ver o mês'}
+                    {one.mode === 'month' ? trad('Ver a semana') : trad('Ver o mês')}
                   </button>
                   <button type="button" onClick={() => (openRotinasSheet(one.mode), setCtx(null))}>
-                    Abrir nas Rotinas
+                    {trad('Abrir nas Rotinas')}
                   </button>
                   <span className="qd-ctx-sep" />
                 </>
@@ -2247,7 +2248,7 @@ export default function QuadroDigital() {
               return (
                 <>
                   <button type="button" onClick={() => (setChartEdit({ id: one.id, model: one.chart }), setCtx(null))}>
-                    <Ic n="columns" size={15} /> Editar gráfico
+                    <Ic n="columns" size={15} /> {trad('Editar gráfico')}
                   </button>
                   <span className="qd-ctx-sep" />
                 </>
@@ -2257,14 +2258,14 @@ export default function QuadroDigital() {
             return (
               <>
                 <button type="button" onClick={() => (setLinking({ from: one.id, x: b.x + b.w, y: b.y + b.h / 2 }), setCtx(null))}>
-                  <Ic n="link" size={15} /> Ligar a outro item
+                  <Ic n="link" size={15} /> {trad('Ligar a outro item')}
                 </button>
                 <button type="button" onClick={() => (commit(itemsRef.current.map((i) => (i.id === one.id ? { ...i, round: !i.round } : i))), setCtx(null))}>
-                  <Ic n="corner" size={15} /> {one.round ? 'Tirar o corte redondo' : 'Corte redondo'}
+                  <Ic n="corner" size={15} /> {one.round ? trad('Tirar o corte redondo') : trad('Corte redondo')}
                 </button>
                 {one.type === 'image' && (
                   <button type="button" onClick={() => (setStudio({ id: one.id, src: one.src }), setCtx(null))}>
-                    <Ic n="cut" size={15} /> Cortar imagem
+                    <Ic n="cut" size={15} /> {trad('Cortar imagem')}
                   </button>
                 )}
                 <span className="qd-ctx-sep" />
@@ -2272,11 +2273,11 @@ export default function QuadroDigital() {
             );
           })()}
           <button type="button" onClick={() => (pinReference(), setCtx(null))}>
-            <Ic n="pin" size={15} /> Nova referência com isto
+            <Ic n="pin" size={15} /> {trad('Nova referência com isto')}
           </button>
           {allRefs.map((rf, i) => (
             <button key={rf.id} type="button" onClick={() => (sendToRef(rf.id), setCtx(null))}>
-              <Ic n="send" size={15} /> Mandar para a referência {i + 1}
+              <Ic n="send" size={15} /> {trad('Mandar para a referência')} {i + 1}
             </button>
           ))}
           {(() => {
@@ -2293,22 +2294,22 @@ export default function QuadroDigital() {
                   setTimeout(() => window.dispatchEvent(new CustomEvent('kb-focus-board', { detail: { id: board.id, folderId: board.folderId || null } })), 300);
                 }}
               >
-                <Ic n="open" size={15} /> Abrir no Kanban
+                <Ic n="open" size={15} /> {trad('Abrir no Kanban')}
               </button>
             );
           })()}
           <button type="button" onClick={() => (duplicateSelected(), setCtx(null))}>
-            <Ic n="copy" size={15} /> Duplicar
+            <Ic n="copy" size={15} /> {trad('Duplicar')}
           </button>
           <button type="button" className="danger" onClick={() => (removeSelected(), setCtx(null))}>
-            <Ic n="trash" size={15} /> Apagar
+            <Ic n="trash" size={15} /> {trad('Apagar')}
           </button>
         </div>
       )}
 
       {linking && (
         <div className="qd-ui qd-link-bar">
-          <Ic n="link" size={15} /> Clique na outra imagem ou notinha para ligar <small>(Esc cancela)</small>
+          <Ic n="link" size={15} /> {trad('Clique na outra imagem ou notinha para ligar')} <small>{trad('(Esc cancela)')}</small>
         </div>
       )}
       {/* a mesma barrinha do gráfico nas notas: com o mouse em cima ou ele selecionado */}
@@ -2424,12 +2425,12 @@ export default function QuadroDigital() {
         />
       )}
 
-      {xform && <div className="qd-ui qd-link-bar qd-xform-bar">Transformar · arraste para mover · cantos aumentam/diminuem · Enter ou Ctrl+T termina</div>}
+      {xform && <div className="qd-ui qd-link-bar qd-xform-bar">{trad('Transformar · arraste para mover · cantos aumentam/diminuem · Enter ou Ctrl+T termina')}</div>}
       {/* ---------- camadas: botão no meio da lateral direita + painel igual aos editores de desenho ---------- */}
       {!layersOpen && (
-        <button type="button" className="qd-ui qd-layers-btn" title="Camadas: o que fica na frente de quê" aria-label="Camadas" onClick={() => setLayersOpen(true)}>
+        <button type="button" className="qd-ui qd-layers-btn" title={trad('Camadas: o que fica na frente de quê')} aria-label={trad('Camadas')} onClick={() => setLayersOpen(true)}>
           <span aria-hidden="true"><Ic n="layers" /></span>
-          <small>Camadas</small>
+          <small>{trad('Camadas')}</small>
         </button>
       )}
       {layersOpen && (
@@ -2464,21 +2465,21 @@ export default function QuadroDigital() {
       )}
 
       {/* ---------- barra de ferramentas ---------- */}
-      <div className="qd-ui qd-toolbar" role="toolbar" aria-label="Ferramentas">
+      <div className="qd-ui qd-toolbar" role="toolbar" aria-label={trad('Ferramentas')}>
         {TOOLS.map(([id, icon, label]) => (
-          <button key={id} type="button" className={`qd-tool ${tool === id ? 'on' : ''}`} title={label} aria-label={label} onClick={() => setTool(id)}>
+          <button key={id} type="button" className={`qd-tool ${tool === id ? 'on' : ''}`} title={trad(label)} aria-label={trad(label)} onClick={() => setTool(id)}>
             <Ic n={icon} />
           </button>
         ))}
         <span className="qd-sep" />
-        <button type="button" className="qd-tool" title="Imagem do PC (ou Ctrl+V / arrastar para o quadro)" aria-label="Imagem" onClick={() => fileRef.current && fileRef.current.click()}>
+        <button type="button" className="qd-tool" title={trad('Imagem do PC (ou Ctrl+V / arrastar para o quadro)')} aria-label={trad('Imagem')} onClick={() => fileRef.current && fileRef.current.click()}>
           <Ic n="image" />
         </button>
         <button
           type="button"
           className="qd-tool"
-          title="Gráfico (pizza, colunas ou barras) · duplo clique no gráfico para editar"
-          aria-label="Gráfico"
+          title={trad('Gráfico (pizza, colunas ou barras) · duplo clique no gráfico para editar')}
+          aria-label={trad('Gráfico')}
           onClick={() => {
             sfx.play('open');
             setChartEdit({ id: null, model: null });
@@ -2489,15 +2490,15 @@ export default function QuadroDigital() {
         <button
           type="button"
           className="qd-tool"
-          title="Planilha de Rotinas (semana ou mês) · duplo clique nela abre as Rotinas"
-          aria-label="Planilha de Rotinas"
+          title={trad('Planilha de Rotinas (semana ou mês) · duplo clique nela abre as Rotinas')}
+          aria-label={trad('Planilha de Rotinas')}
           onClick={async () => {
             const mode = await choose({
-              title: 'Planilha de Rotinas',
-              message: 'Ela fica no quadro e se atualiza sozinha com as suas rotinas.',
+              title: trad('Planilha de Rotinas'),
+              message: trad('Ela fica no quadro e se atualiza sozinha com as suas rotinas.'),
               options: [
-                { value: 'week', label: 'Semana', hint: 'horários × dias da semana' },
-                { value: 'month', label: 'Mês', hint: 'o calendário do mês' }
+                { value: 'week', label: trad('Semana'), hint: trad('horários × dias da semana') },
+                { value: 'month', label: trad('Mês'), hint: trad('o calendário do mês') }
               ]
             });
             if (!mode) return;
@@ -2517,8 +2518,8 @@ export default function QuadroDigital() {
         <button
           type="button"
           className="qd-tool qd-k"
-          title="R · Referência: um quadrinho seu por cima de todo o programa (mesmo com o Quadro fechado). Com algo selecionado, vai uma cópia; sem nada, abre vazio para pôr imagens"
-          aria-label="Referência"
+          title={trad('R · Referência: um quadrinho seu por cima de todo o programa (mesmo com o Quadro fechado). Com algo selecionado, vai uma cópia; sem nada, abre vazio para pôr imagens')}
+          aria-label={trad('Referência')}
           onClick={pinReference}
         >
           <Ic n="pin" />
@@ -2526,8 +2527,8 @@ export default function QuadroDigital() {
         <button
           type="button"
           className="qd-tool"
-          title="Notas (abre o editor de notas por cima do quadro)"
-          aria-label="Notas"
+          title={trad('Notas (abre o editor de notas por cima do quadro)')}
+          aria-label={trad('Notas')}
           onClick={() => {
             setNotesPanelOpen(true);
             raiseWindow('.np-panel');
@@ -2537,19 +2538,19 @@ export default function QuadroDigital() {
           <Ic n="note" />
         </button>
         <div className="qd-k-wrap">
-          <button type="button" className={`qd-tool qd-k ${kanbanMenu ? 'on' : ''}`} title="Kanban dentro do quadro (o mesmo do Kanban, muda nos dois)" aria-label="Kanban" onClick={() => setKanbanMenu((v) => !v)}>
+          <button type="button" className={`qd-tool qd-k ${kanbanMenu ? 'on' : ''}`} title={trad('Kanban dentro do quadro (o mesmo do Kanban, muda nos dois)')} aria-label={trad('Kanban')} onClick={() => setKanbanMenu((v) => !v)}>
             <Ic n="board" />
           </button>
           {kanbanMenu && (
             <div className="qd-pop qd-k-menu">
-              <small>Pôr um quadro do Kanban aqui</small>
+              <small>{trad('Pôr um quadro do Kanban aqui')}</small>
               {(nstore.boards || []).map((b) => (
                 <button key={b.id} type="button" onClick={() => addKanban(b.id)}>
-                  <span className="qd-embed-k">K</span> {b.title || 'Quadro'}
+                  <span className="qd-embed-k">K</span> {b.title || trad('Quadro')}
                 </button>
               ))}
               <button type="button" className="qd-pop-new" onClick={newKanbanHere}>
-                <Ic n="plus" size={15} /> Novo quadro do Kanban
+                <Ic n="plus" size={15} /> {trad('Novo quadro do Kanban')}
               </button>
             </div>
           )}
@@ -2573,9 +2574,9 @@ export default function QuadroDigital() {
           {showStyle && (
             <div className="qd-opt">
               {INKS.map((c) => (
-                <button key={c} type="button" className={`qd-swatch ${selColor === c ? 'on' : ''}`} style={{ '--sw': colorOf(c) }} title={c === 'ink' ? 'Tinta' : c} onClick={() => setSelColor(c)} />
+                <button key={c} type="button" className={`qd-swatch ${selColor === c ? 'on' : ''}`} style={{ '--sw': colorOf(c) }} title={c === 'ink' ? trad('Tinta') : c} onClick={() => setSelColor(c)} />
               ))}
-              <label className={`qd-swatch qd-swatch-any ${!INKS.includes(selColor) ? 'on' : ''}`} title="Qualquer cor" style={{ '--sw': !INKS.includes(selColor) ? selColor : 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+              <label className={`qd-swatch qd-swatch-any ${!INKS.includes(selColor) ? 'on' : ''}`} title={trad('Qualquer cor')} style={{ '--sw': !INKS.includes(selColor) ? selColor : 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
                 <input type="color" value={/^#/.test(selColor) ? selColor : '#888888'} onChange={(e) => setSelColor(e.target.value)} />
               </label>
             </div>
@@ -2586,7 +2587,7 @@ export default function QuadroDigital() {
               {MARKS.map((c) => (
                 <button key={c} type="button" className={`qd-swatch ${markColor === c ? 'on' : ''}`} style={{ '--sw': c }} title={c} onClick={() => setMarkOpt({ color: c })} />
               ))}
-              <label className={`qd-swatch qd-swatch-any ${!MARKS.includes(markColor) ? 'on' : ''}`} title="Qualquer cor" style={{ '--sw': !MARKS.includes(markColor) ? markColor : 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+              <label className={`qd-swatch qd-swatch-any ${!MARKS.includes(markColor) ? 'on' : ''}`} title={trad('Qualquer cor')} style={{ '--sw': !MARKS.includes(markColor) ? markColor : 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
                 <input type="color" value={markColor} onChange={(e) => setMarkOpt({ color: e.target.value })} />
               </label>
             </div>
@@ -2594,8 +2595,8 @@ export default function QuadroDigital() {
           {showMark && <span className="qd-sep" />}
           {showMark && (
             <div className="qd-pen-opts">
-              <label title="Grossura do marcador">
-                <span>Grossura</span>
+              <label title={trad('Grossura do marcador')}>
+                <span>{trad('Grossura')}</span>
                 <input type="range" min="6" max="60" value={markSize} onChange={(e) => setMarkOpt({ size: Number(e.target.value) })} />
                 <b>{markSize}</b>
               </label>
@@ -2604,17 +2605,17 @@ export default function QuadroDigital() {
           {showMark && <span className="qd-sep" />}
           {showMark && (
             <div className="qd-opt">
-              <button type="button" className={`qd-chip ${!mark.line ? 'on' : ''}`} title="Livre: segue a mão" onClick={() => setMark((m) => ({ ...m, line: false }))}>
-                <Ic n="hand2" size={15} /> Livre
+              <button type="button" className={`qd-chip ${!mark.line ? 'on' : ''}`} title={trad('Livre: segue a mão')} onClick={() => setMark((m) => ({ ...m, line: false }))}>
+                <Ic n="hand2" size={15} /> {trad('Livre')}
               </button>
-              <button type="button" className={`qd-chip ${mark.line ? 'on' : ''}`} title="Linha reta (segure Shift para deixar deitada)" onClick={() => setMark((m) => ({ ...m, line: true }))}>
-                <Ic n="line" size={15} /> Reta
+              <button type="button" className={`qd-chip ${mark.line ? 'on' : ''}`} title={trad('Linha reta (segure Shift para deixar deitada)')} onClick={() => setMark((m) => ({ ...m, line: true }))}>
+                <Ic n="line" size={15} /> {trad('Reta')}
               </button>
-              <button type="button" className={`qd-chip ${markTip !== 'square' ? 'on' : ''}`} title="Ponta redonda" onClick={() => setMarkOpt({ tip: 'round' })}>
-                <Ic n="tipRound" size={15} /> Redonda
+              <button type="button" className={`qd-chip ${markTip !== 'square' ? 'on' : ''}`} title={trad('Ponta redonda')} onClick={() => setMarkOpt({ tip: 'round' })}>
+                <Ic n="tipRound" size={15} /> {trad('Redonda')}
               </button>
-              <button type="button" className={`qd-chip ${markTip === 'square' ? 'on' : ''}`} title="Ponta quadrada (como marca-texto de verdade)" onClick={() => setMarkOpt({ tip: 'square' })}>
-                <Ic n="tipSquare" size={15} /> Quadrada
+              <button type="button" className={`qd-chip ${markTip === 'square' ? 'on' : ''}`} title={trad('Ponta quadrada (como marca-texto de verdade)')} onClick={() => setMarkOpt({ tip: 'square' })}>
+                <Ic n="tipSquare" size={15} /> {trad('Quadrada')}
               </button>
             </div>
           )}
@@ -2625,7 +2626,7 @@ export default function QuadroDigital() {
                 key={id}
                 type="button"
                 className={`qd-tool small ${(arrowSel ? sel[0].shape || 'straight' : arrowShape) === id ? 'on' : ''}`}
-                title={`${label}${id !== 'straight' ? ' · as setas do teclado viram a direção' : ''}`}
+                title={`${trad(label)}${id !== 'straight' ? trad(' · as setas do teclado viram a direção') : ''}`}
                 onClick={() => {
                   setArrowShape(id);
                   if (arrowSel) commit(items.map((i) => (selected.includes(i.id) ? { ...i, shape: id } : i)));
@@ -2647,7 +2648,7 @@ export default function QuadroDigital() {
                 key={dir}
                 type="button"
                 className={`qd-tool small ${sel[0].shape === 'curve' && sel[0].bend === dir && sel[0].cdx == null ? 'on' : ''}`}
-                title={`${label} (curva: para onde ela entorta · ângulo: para onde ela sai)`}
+                title={trad('{label} (curva: para onde ela entorta · ângulo: para onde ela sai)', { label: trad(label) })}
                 onClick={() => commit(items.map((i) => (selected.includes(i.id) && i.type === 'arrow' && i.shape !== 'straight' && i.shape ? arrowDir(i, dir) : i)))}
               >
                 <Ic n={icon} />
@@ -2657,7 +2658,7 @@ export default function QuadroDigital() {
             <button
               type="button"
               className="qd-tool small"
-              title="Inverter: troca o começo pela ponta"
+              title={trad('Inverter: troca o começo pela ponta')}
               onClick={() =>
                 commit(
                   items.map((i) => {
@@ -2679,7 +2680,7 @@ export default function QuadroDigital() {
                 key={id}
                 type="button"
                 className={`qd-tool small ${(arrowSel ? sel[0].head || 'end' : arrowHead) === id ? 'on' : ''}`}
-                title={label}
+                title={trad(label)}
                 onClick={() => {
                   setArrowHead(id);
                   if (arrowSel) commit(items.map((i) => (selected.includes(i.id) ? { ...i, head: id === 'end' ? undefined : id } : i)));
@@ -2695,7 +2696,7 @@ export default function QuadroDigital() {
                 key={id}
                 type="button"
                 className={`qd-tool small ${penKindNow === id ? 'on' : ''}`}
-                title={label}
+                title={trad(label)}
                 onClick={() => {
                   setPen((p) => ({ ...p, kind: id }));
                   if (penSel) commit(items.map((i) => (selected.includes(i.id) ? { ...i, kind: id === 'pen' ? undefined : id } : i)));
@@ -2707,8 +2708,8 @@ export default function QuadroDigital() {
           {showPen && <span className="qd-sep" />}
           {showPen && (
             <div className="qd-pen-opts">
-              <label title="Grossura do traço">
-                <span>Grossura</span>
+              <label title={trad('Grossura do traço')}>
+                <span>{trad('Grossura')}</span>
                 <input
                   type="range"
                   min="1"
@@ -2722,18 +2723,18 @@ export default function QuadroDigital() {
                 />
                 <b>{penSel ? sel[0].size || pen.size : pen.size}</b>
               </label>
-              <label title="Deixa o traço mais suave (bom para mesa digitalizadora e para escrever bonito)">
-                <span>Estabilizador</span>
+              <label title={trad('Deixa o traço mais suave (bom para mesa digitalizadora e para escrever bonito)')}>
+                <span>{trad('Estabilizador')}</span>
                 <input type="range" min="0" max="10" value={pen.stab} onChange={(e) => setPen((p) => ({ ...p, stab: Number(e.target.value) }))} />
                 <b>{pen.stab}</b>
               </label>
               <button
                 type="button"
                 className={`qd-chip ${pen.pressure ? 'on' : ''}`}
-                title="Com caneta digital, o traço engrossa e afina conforme a força"
+                title={trad('Com caneta digital, o traço engrossa e afina conforme a força')}
                 onClick={() => setPen((p) => ({ ...p, pressure: !p.pressure }))}
               >
-                <Ic n="pressure" size={15} /> Pressão {pen.pressure ? 'ligada' : 'desligada'}
+                <Ic n="pressure" size={15} /> {trad('Pressão')} {pen.pressure ? trad('ligada') : trad('desligada')}
               </button>
             </div>
           )}
@@ -2741,8 +2742,8 @@ export default function QuadroDigital() {
           {showStroke && !showPen && <span className="qd-sep" />}
           {showStroke && !showPen && (
             <div className="qd-pen-opts">
-              <label title="Grossura da linha">
-                <span>Grossura</span>
+              <label title={trad('Grossura da linha')}>
+                <span>{trad('Grossura')}</span>
                 <input
                   type="range"
                   min="1"
@@ -2768,7 +2769,7 @@ export default function QuadroDigital() {
                   key={id}
                   type="button"
                   className={`qd-tool small ${now === id ? 'on' : ''}`}
-                  title={label}
+                  title={trad(label)}
                   onClick={() => {
                     if (id === 'ellipse') setTool((t) => (t === 'rect' ? 'ellipse' : t));
                     else {
@@ -2791,18 +2792,18 @@ export default function QuadroDigital() {
             })}
           {showShapeFill && <span className="qd-sep" />}
           {showShapeFill && (
-            <div className="qd-opt" title="Preenchimento">
+            <div className="qd-opt" title={trad('Preenchimento')}>
               {FILLS.map((c) => (
                 <button
                   key={c || 'none'}
                   type="button"
                   className={`qd-swatch sticky ${c ? '' : 'qd-swatch-none'} ${(shapeSel ? shapeSel.fill || null : shapeFill) === c ? 'on' : ''}`}
                   style={{ '--sw': c || 'transparent' }}
-                  title={c ? 'Preencher com esta cor' : 'Sem preenchimento'}
+                  title={c ? trad('Preencher com esta cor') : trad('Sem preenchimento')}
                   onClick={() => setShapeFillAll(c)}
                 />
               ))}
-              <label className="qd-swatch sticky qd-swatch-any" title="Preencher com qualquer cor" style={{ '--sw': 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+              <label className="qd-swatch sticky qd-swatch-any" title={trad('Preencher com qualquer cor')} style={{ '--sw': 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
                 <input type="color" onChange={(e) => setShapeFillAll(e.target.value)} />
               </label>
             </div>
@@ -2816,14 +2817,14 @@ export default function QuadroDigital() {
                   type="button"
                   className={`qd-swatch sticky ${(stickySel ? stickySel.fill : stickyColor) === c ? 'on' : ''}`}
                   style={{ '--sw': c }}
-                  title="Cor da notinha"
+                  title={trad('Cor da notinha')}
                   onClick={() => setStickyFill(c)}
                 />
               ))}
-              <label className="qd-swatch sticky qd-swatch-any" title="Notinha de qualquer cor" style={{ '--sw': 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+              <label className="qd-swatch sticky qd-swatch-any" title={trad('Notinha de qualquer cor')} style={{ '--sw': 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
                 <input type="color" onChange={(e) => setStickyFill(e.target.value)} />
               </label>
-              <label className="qd-mini-color" title="Cor da letra da notinha">
+              <label className="qd-mini-color" title={trad('Cor da letra da notinha')}>
                 <span style={{ color: (stickySel && stickySel.tc) || '#1e1e1e' }}>A</span>
                 <input type="color" value={(stickySel && stickySel.tc) || '#1e1e1e'} onChange={(e) => stickySel && commit(items.map((i) => (selected.includes(i.id) && i.type === 'sticky' ? { ...i, tc: e.target.value } : i)))} />
               </label>
@@ -2833,8 +2834,8 @@ export default function QuadroDigital() {
           {showFont && <span className="qd-sep" />}
           {showFont && (
             <div className="qd-pen-opts">
-              <label title="Tamanho da letra">
-                <span>Letra</span>
+              <label title={trad('Tamanho da letra')}>
+                <span>{trad('Letra')}</span>
                 <input
                   type="range"
                   min="8"
@@ -2856,11 +2857,11 @@ export default function QuadroDigital() {
                   setFont(e.target.value);
                   if (fontSel) commit(items.map((i) => (selected.includes(i.id) && (i.type === 'text' || i.type === 'sticky') ? { ...i, font: e.target.value } : i)));
                 }}
-                title="Fonte"
+                title={trad('Fonte')}
               >
                 {FONTS.map(([id, name, family]) => (
                   <option key={id} value={id} style={{ fontFamily: family }}>
-                    {name}
+                    {trad(name)}
                   </option>
                 ))}
               </select>
@@ -2869,10 +2870,10 @@ export default function QuadroDigital() {
           {sel.length > 0 && (
             <>
               <span className="qd-sep" />
-              <button type="button" className="qd-tool small" title="Duplicar (Ctrl+D)" onClick={duplicateSelected}>
+              <button type="button" className="qd-tool small" title={trad('Duplicar (Ctrl+D)')} onClick={duplicateSelected}>
                 <Ic n="copy" />
               </button>
-              <button type="button" className="qd-tool small danger" title="Apagar (Delete)" onClick={removeSelected}>
+              <button type="button" className="qd-tool small danger" title={trad('Apagar (Delete)')} onClick={removeSelected}>
                 <Ic n="trash" />
               </button>
             </>
@@ -2882,28 +2883,28 @@ export default function QuadroDigital() {
 
       {/* canto de cima: título, fundo, dia/noite, fechar */}
       <div className="qd-ui qd-title" onPointerDown={(e) => startWinDrag(e, 'move')}>
-        <button type="button" className="qd-title-btn" onClick={() => setBoardsMenu((v) => !v)} title="Seus quadros">
-          <span className="qd-title-name">{(boardList.find((b) => b.id === activeId) || {}).name || 'Quadro'}</span>
+        <button type="button" className="qd-title-btn" onClick={() => setBoardsMenu((v) => !v)} title={trad('Seus quadros')}>
+          <span className="qd-title-name">{(boardList.find((b) => b.id === activeId) || {}).name || trad('Quadro')}</span>
           <span className="qd-caret"><Ic n="chevDown" size={13} /></span>
         </button>
         {boardsMenu && (
           <div className="qd-pop qd-boards">
-            <small>Quadro Digital · seus quadros</small>
+            <small>{trad('Quadro Digital · seus quadros')}</small>
             {boardList.map((b) => (
               <div key={b.id} className={`qd-board-row ${b.id === activeId ? 'on' : ''}`}>
                 <button type="button" className="qd-board-open" onClick={() => openBoard(b.id)} onDoubleClick={() => renameQuadro(b.id)}>
                   {b.name}
                 </button>
-                <button type="button" className="qd-board-act" title="Renomear" onClick={() => renameQuadro(b.id)}>
+                <button type="button" className="qd-board-act" title={trad('Renomear')} onClick={() => renameQuadro(b.id)}>
                   <Ic n="pen" />
                 </button>
-                <button type="button" className="qd-board-act danger" title="Apagar este quadro" onClick={() => deleteQuadro(b.id)}>
+                <button type="button" className="qd-board-act danger" title={trad('Apagar este quadro')} onClick={() => deleteQuadro(b.id)}>
                   <Ic n="trash" />
                 </button>
               </div>
             ))}
             <button type="button" className="qd-pop-new" onClick={newQuadro}>
-              <Ic n="plus" size={15} /> Novo quadro
+              <Ic n="plus" size={15} /> {trad('Novo quadro')}
             </button>
           </div>
         )}
@@ -2916,12 +2917,12 @@ export default function QuadroDigital() {
               sfx.play('tick');
               win.changeView(m);
             }}
-            fullLabel="Tela cheia"
+            fullLabel={trad('Tela cheia')}
             dockKind="quadro"
           />
         )}
         <div className="qd-bg-wrap">
-          <button type="button" className="qd-tool" title="Fundo do quadro" aria-label="Fundo do quadro" onClick={() => setBgMenu((v) => !v)}>
+          <button type="button" className="qd-tool" title={trad('Fundo do quadro')} aria-label={trad('Fundo do quadro')} onClick={() => setBgMenu((v) => !v)}>
             <Ic n="dots" />
           </button>
           {bgMenu && (
@@ -2937,7 +2938,7 @@ export default function QuadroDigital() {
                   }}
                 >
                   <span className={`qd-bg-prev qd-bg-${id}`} />
-                  {name}
+                  {trad(name)}
                 </button>
               ))}
               <button
@@ -2946,26 +2947,26 @@ export default function QuadroDigital() {
                 onClick={async () => {
                   setBgMenu(false);
                   if (!itemsRef.current.length) return;
-                  const ok = await ask({ title: 'Limpar o quadro?', message: 'Tudo o que está nele sai (dá para desfazer com Ctrl+Z).', yes: 'Limpar', danger: true });
+                  const ok = await ask({ title: trad('Limpar o quadro?'), message: trad('Tudo o que está nele sai (dá para desfazer com Ctrl+Z).'), yes: trad('Limpar'), danger: true });
                   if (ok) {
                     commit([]);
                     setSelected([]);
                   }
                 }}
               >
-                <Ic n="broom" size={15} /> Limpar o quadro
+                <Ic n="broom" size={15} /> {trad('Limpar o quadro')}
               </button>
             </div>
           )}
         </div>
-        <button type="button" className="qd-tool" title={dark ? 'Modo diurno' : 'Modo noturno'} onClick={toggleDark}>
+        <button type="button" className="qd-tool" title={dark ? trad('Modo diurno') : trad('Modo noturno')} onClick={toggleDark}>
           <Ic n={dark ? 'sun' : 'moon'} />
         </button>
         <button
           type="button"
           className="qd-tool"
-          title="Fechar (Esc)"
-          aria-label="Fechar"
+          title={trad('Fechar (Esc)')}
+          aria-label={trad('Fechar')}
           onClick={() => {
             sfx.play('tick');
             setQuadroOpen(false);
@@ -2976,27 +2977,27 @@ export default function QuadroDigital() {
       </div>
       {!isMobile && winView !== 'full' && (
         <>
-          <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title="Arraste para mudar o tamanho" aria-hidden="true" />
-          <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title="Arraste para mudar o tamanho" aria-hidden="true" />
+          <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title={trad('Arraste para mudar o tamanho')} aria-hidden="true" />
+          <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title={trad('Arraste para mudar o tamanho')} aria-hidden="true" />
         </>
       )}
 
       {/* canto de baixo: desfazer e zoom */}
       <div className="qd-ui qd-bottom">
-        <button type="button" className="qd-tool small" title="Desfazer (Ctrl+Z)" onClick={undo}>
+        <button type="button" className="qd-tool small" title={trad('Desfazer (Ctrl+Z)')} onClick={undo}>
           <Ic n="undo" />
         </button>
-        <button type="button" className="qd-tool small" title="Refazer (Ctrl+Y)" onClick={redo}>
+        <button type="button" className="qd-tool small" title={trad('Refazer (Ctrl+Y)')} onClick={redo}>
           <Ic n="redo" />
         </button>
         <span className="qd-sep" />
-        <button type="button" className="qd-tool small" title="Diminuir (-)" onClick={() => zoomCenter(1 / 1.2)}>
+        <button type="button" className="qd-tool small" title={trad('Diminuir (-)')} onClick={() => zoomCenter(1 / 1.2)}>
           <Ic n="minus" />
         </button>
-        <button type="button" className="qd-zoom" title="Ver tudo (0)" onClick={fitAll}>
+        <button type="button" className="qd-zoom" title={trad('Ver tudo (0)')} onClick={fitAll}>
           {Math.round(view.z * 100)}%
         </button>
-        <button type="button" className="qd-tool small" title="Aumentar (+)" onClick={() => zoomCenter(1.2)}>
+        <button type="button" className="qd-tool small" title={trad('Aumentar (+)')} onClick={() => zoomCenter(1.2)}>
           +
         </button>
       </div>

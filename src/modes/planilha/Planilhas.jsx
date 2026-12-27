@@ -22,15 +22,22 @@ import { ask, askText } from '../../shared/Dialog.jsx';
 import { sfx } from '../arvore/lib/sound.js';
 import { FUNCTION_LIST, addr, colName, formatValue, makeEvaluator, parseAddr, parseInput, remapFormula, shiftFormula } from './formulas.js';
 import { NUMBER_FORMATS, PALETTE, PREVIEW_ROWS, RULE_OPS, STYLE_PRESETS, TEMPLATES, ruleMatches } from './presets.js';
+import { tx } from '../../i18n/index.jsx';
 
 const keyFor = (pid) => `orbe-planilhas-v1__${pid || 'default'}`;
 const uid = (p) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const DEF_W = 100;
 const ROW_H = 25;
 const newSheet = (name = 'Página1', extra = {}) => ({ id: uid('sh'), name, rows: 100, cols: 26, cells: {}, colW: {}, rules: [], ...extra });
+// o modelo pronto nasce no idioma atual: textos das células e as palavras dentro das fórmulas ("Aprovado")
+const localize = (made) => ({
+  ...made,
+  cells: Object.fromEntries(Object.entries(made.cells || {}).map(([k, c]) => [k, c && typeof c.v === 'string' ? { ...c, v: c.v.startsWith('=') ? c.v.replace(/"([^"]+)"/g, (_, t) => `"${tx(t)}"`) : /^(VERDADEIRO|FALSO)$/.test(c.v) ? c.v : tx(c.v) } : c])),
+  ...(made.rules ? { rules: made.rules.map((r) => (typeof r.a === 'string' ? { ...r, a: tx(r.a) } : r)) } : {})
+});
 const newBook = (name, tpl = TEMPLATES[0]) => {
-  const made = tpl.make();
-  const sh = newSheet('Página1', { ...made, cells: made.cells || {}, colW: made.colW || {}, rules: made.rules || [] });
+  const made = localize(tpl.make());
+  const sh = newSheet(`${tx('Página')}1`, { ...made, cells: made.cells || {}, colW: made.colW || {}, rules: made.rules || [] });
   return { id: uid('pl'), name, sheets: [sh], active: sh.id, updatedAt: Date.now() };
 };
 const load = (pid) => {
@@ -86,7 +93,7 @@ function Palette({ onPick, onClear, clearLabel }) {
       {PALETTE.map((c) => (
         <button key={c} type="button" style={{ background: c }} title={c} onClick={() => onPick(c)} />
       ))}
-      <label className="pl-palette-custom" title="Outra cor">
+      <label className="pl-palette-custom" title={tx('Outra cor')}>
         <input type="color" onChange={(e) => onPick(e.target.value)} />＋
       </label>
       <button type="button" className="pl-palette-clear" onClick={onClear}>
@@ -737,11 +744,11 @@ export default function Planilhas({ embedded = false }) {
     sfx.play('open');
   };
   const renameBook = async (b) => {
-    const name = await askText({ title: 'Nome da planilha', value: b.name, yes: 'Salvar' });
+    const name = await askText({ title: tx('Nome da planilha'), value: b.name, yes: tx('Salvar') });
     if (name && name.trim()) setData((d) => ({ ...d, books: d.books.map((x) => (x.id === b.id ? { ...x, name: name.trim().slice(0, 60) } : x)) }));
   };
   const deleteBook = async (b) => {
-    const ok = await ask({ title: `Apagar “${b.name}”?`, message: 'A planilha e todas as abas dela somem.', yes: 'Apagar', danger: true });
+    const ok = await ask({ title: tx('Apagar “{name}”?', { name: b.name }), message: tx('A planilha e todas as abas dela somem.'), yes: tx('Apagar'), danger: true });
     if (!ok) return;
     sfx.play('delete');
     setData((d) => {
@@ -752,18 +759,18 @@ export default function Planilhas({ embedded = false }) {
   };
   const addSheet = () => {
     let n = book.sheets.length + 1;
-    while (book.sheets.some((s) => s.name === `Página${n}`)) n += 1;
-    const sh = newSheet(`Página${n}`);
+    while (book.sheets.some((s) => s.name === `${tx('Página')}${n}`)) n += 1;
+    const sh = newSheet(`${tx('Página')}${n}`);
     setBook((b) => ({ ...b, sheets: [...b.sheets, sh], active: sh.id }));
     setSel({ r: 0, c: 0, r2: 0, c2: 0 });
   };
   const renameSheet = async (s) => {
-    const name = await askText({ title: 'Nome da aba', value: s.name, yes: 'Salvar' });
+    const name = await askText({ title: tx('Nome da aba'), value: s.name, yes: tx('Salvar') });
     if (name && name.trim()) setBook((b) => ({ ...b, sheets: b.sheets.map((x) => (x.id === s.id ? { ...x, name: name.trim().slice(0, 40) } : x)) }));
   };
   const deleteSheet = async (s) => {
     if (book.sheets.length < 2) return;
-    const ok = await ask({ title: `Apagar a aba “${s.name}”?`, yes: 'Apagar', danger: true });
+    const ok = await ask({ title: tx('Apagar a aba “{name}”?', { name: s.name }), yes: tx('Apagar'), danger: true });
     if (!ok) return;
     setBook((b) => {
       const sheets = b.sheets.filter((x) => x.id !== s.id);
@@ -833,7 +840,7 @@ export default function Planilhas({ embedded = false }) {
         onPointerDown={(e) => onCellDown(e, r, c)}
         onPointerEnter={() => onCellEnter(r, c)}
         onDoubleClick={() => !s.chk && startEdit(r, c)}
-        title={err ? `Erro na fórmula: ${err}` : undefined}
+        title={err ? tx('Erro na fórmula: {err}', { err }) : undefined}
       >
         {s.chk ? (
           <span className={`pl-chk ${v === true ? 'on' : ''}`}>{v === true ? '☑' : '☐'}</span>
@@ -862,7 +869,7 @@ export default function Planilhas({ embedded = false }) {
           : `arvore-root nr-root pl-root pl-mode-${isMobile ? 'phone' : view} ${winStyle ? 'pl-floating' : ''} ${dark ? 'dark-mode' : ''}`
       }
       style={embedded ? undefined : winStyle}
-      aria-label="Planilhas"
+      aria-label={tx('Planilhas')}
       onContextMenu={(e) => e.preventDefault()}
     >
       <header
@@ -874,17 +881,17 @@ export default function Planilhas({ embedded = false }) {
         }}
       >
         {!embedded && <span className="pl-logo">P</span>}
-        {!embedded && <h1>Planilhas</h1>}
-        <button type="button" className="pl-book-btn" onClick={(e) => openMenu('books', e)} title="Suas planilhas">
+        {!embedded && <h1>{tx('Planilhas')}</h1>}
+        <button type="button" className="pl-book-btn" onClick={(e) => openMenu('books', e)} title={tx('Suas planilhas')}>
           <span>{book.name}</span> ▾
         </button>
         <span className="pl-top-gap" />
-        <button type="button" className="pl-new" onClick={(e) => openMenu('new', e)} title="Nova planilha (em branco ou com exemplo)">
-          ＋ <span>Nova</span>
+        <button type="button" className="pl-new" onClick={(e) => openMenu('new', e)} title={tx('Nova planilha (em branco ou com exemplo)')}>
+          ＋ <span>{tx('Nova')}</span>
         </button>
-        {!embedded && !isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" />}
+        {!embedded && !isMobile && <WindowSizes view={view} onChange={changeView} fullLabel={tx('Tela cheia')} />}
         {!embedded && (
-          <button type="button" className="nr-window-close" onClick={() => setPlanilhaOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
+          <button type="button" className="nr-window-close" onClick={() => setPlanilhaOpen(false)} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
             ✕
           </button>
         )}
@@ -892,49 +899,49 @@ export default function Planilhas({ embedded = false }) {
 
       {/* ---------- barra de ferramentas ---------- */}
       <div className="pl-toolbar" role="toolbar" onPointerDown={(e) => e.target.closest('button') && e.preventDefault()}>
-        {tbtn('↶', 'Desfazer (Ctrl+Z)', undo)}
-        {tbtn('↷', 'Refazer (Ctrl+Y)', redo)}
+        {tbtn('↶', tx('Desfazer (Ctrl+Z)'), undo)}
+        {tbtn('↷', tx('Refazer (Ctrl+Y)'), redo)}
         <span className="pl-sep" />
-        {tbtn('✨ Estilos', 'Estilos prontos para tabelas (com prévia)', (e) => openMenu('presets', e), false, 'wide')}
+        {tbtn(tx('✨ Estilos'), tx('Estilos prontos para tabelas (com prévia)'), (e) => openMenu('presets', e), false, 'wide')}
         <span className="pl-sep" />
-        {tbtn('R$', 'Moeda (R$)', () => setStyle({ fmt: as.fmt === 'brl' ? null : 'brl' }), as.fmt === 'brl')}
-        {tbtn('%', 'Porcentagem', () => setStyle({ fmt: as.fmt === 'pct' ? null : 'pct' }), as.fmt === 'pct')}
-        {tbtn('.0', 'Menos casas decimais', () => bumpDec(-1))}
-        {tbtn('.00', 'Mais casas decimais', () => bumpDec(1))}
-        {tbtn('123 ▾', 'Formatos de número', (e) => openMenu('numfmt', e), false, 'wide')}
+        {tbtn('R$', tx('Moeda (R$)'), () => setStyle({ fmt: as.fmt === 'brl' ? null : 'brl' }), as.fmt === 'brl')}
+        {tbtn('%', tx('Porcentagem'), () => setStyle({ fmt: as.fmt === 'pct' ? null : 'pct' }), as.fmt === 'pct')}
+        {tbtn('.0', tx('Menos casas decimais'), () => bumpDec(-1))}
+        {tbtn('.00', tx('Mais casas decimais'), () => bumpDec(1))}
+        {tbtn('123 ▾', tx('Formatos de número'), (e) => openMenu('numfmt', e), false, 'wide')}
         <span className="pl-sep" />
-        {tbtn('−', 'Diminuir a letra', () => setStyle({ fs: Math.max(8, fontSize - 1) }))}
+        {tbtn('−', tx('Diminuir a letra'), () => setStyle({ fs: Math.max(8, fontSize - 1) }))}
         <span className="pl-fs">{fontSize}</span>
-        {tbtn('+', 'Aumentar a letra', () => setStyle({ fs: Math.min(36, fontSize + 1) }))}
+        {tbtn('+', tx('Aumentar a letra'), () => setStyle({ fs: Math.min(36, fontSize + 1) }))}
         <span className="pl-sep" />
-        {tbtn(<b>B</b>, 'Negrito (Ctrl+B)', () => toggle('b'), as.b)}
-        {tbtn(<i>I</i>, 'Itálico (Ctrl+I)', () => toggle('i'), as.i)}
-        {tbtn(<u>U</u>, 'Sublinhado (Ctrl+U)', () => toggle('u'), as.u)}
-        {tbtn(<s>S</s>, 'Tachado', () => toggle('st'), as.st)}
+        {tbtn(<b>B</b>, tx('Negrito (Ctrl+B)'), () => toggle('b'), as.b)}
+        {tbtn(<i>I</i>, tx('Itálico (Ctrl+I)'), () => toggle('i'), as.i)}
+        {tbtn(<u>U</u>, tx('Sublinhado (Ctrl+U)'), () => toggle('u'), as.u)}
+        {tbtn(<s>S</s>, tx('Tachado'), () => toggle('st'), as.st)}
         {tbtn(
           <span className="pl-color-ico" style={{ '--sw': as.c || 'currentColor' }}>
             A
           </span>,
-          'Cor do texto',
+          tx('Cor do texto'),
           (e) => openMenu('color', e)
         )}
-        {tbtn(<span className="pl-fill-ico" style={{ '--sw': as.bg || 'transparent' }} />, 'Cor de preenchimento', (e) => openMenu('fill', e))}
-        {tbtn('▦', 'Bordas', (e) => openMenu('borders', e))}
+        {tbtn(<span className="pl-fill-ico" style={{ '--sw': as.bg || 'transparent' }} />, tx('Cor de preenchimento'), (e) => openMenu('fill', e))}
+        {tbtn('▦', tx('Bordas'), (e) => openMenu('borders', e))}
         <span className="pl-sep" />
-        {tbtn('⫷', 'Alinhar à esquerda', () => setStyle({ al: 'left' }), as.al === 'left')}
-        {tbtn('☰', 'Centralizar', () => setStyle({ al: 'center' }), as.al === 'center')}
-        {tbtn('⫸', 'Alinhar à direita', () => setStyle({ al: 'right' }), as.al === 'right')}
-        {tbtn('↵', 'Quebrar texto (várias linhas)', () => toggle('wrap'), as.wrap)}
+        {tbtn('⫷', tx('Alinhar à esquerda'), () => setStyle({ al: 'left' }), as.al === 'left')}
+        {tbtn('☰', tx('Centralizar'), () => setStyle({ al: 'center' }), as.al === 'center')}
+        {tbtn('⫸', tx('Alinhar à direita'), () => setStyle({ al: 'right' }), as.al === 'right')}
+        {tbtn('↵', tx('Quebrar texto (várias linhas)'), () => toggle('wrap'), as.wrap)}
         <span className="pl-sep" />
-        {tbtn('☑', 'Caixa de seleção', () => {
+        {tbtn('☑', tx('Caixa de seleção'), () => {
           const on = !as.chk;
           forRange((cur) => ({ ...cur, v: on ? (cur.v === 'VERDADEIRO' ? cur.v : 'FALSO') : cur.v, s: { ...(cur.s || {}), chk: on || undefined, al: on ? 'center' : (cur.s || {}).al } }));
         }, as.chk)}
-        {tbtn('🎨', 'Colorir se… (cores automáticas)', (e) => openMenu('rules', e))}
-        {tbtn('Σ ▾', 'Funções (SOMA, MÉDIA, SE…)', (e) => openMenu('fx', e), false, 'wide')}
-        {tbtn('A→Z', 'Ordenar de A a Z (pela coluna da célula)', () => sortBy('asc'), false, 'wide')}
-        {tbtn('Z→A', 'Ordenar de Z a A', () => sortBy('desc'), false, 'wide')}
-        {tbtn('🧹', 'Limpar a formatação', clearFormat)}
+        {tbtn('🎨', tx('Colorir se… (cores automáticas)'), (e) => openMenu('rules', e))}
+        {tbtn('Σ ▾', tx('Funções (SOMA, MÉDIA, SE…)'), (e) => openMenu('fx', e), false, 'wide')}
+        {tbtn('A→Z', tx('Ordenar de A a Z (pela coluna da célula)'), () => sortBy('asc'), false, 'wide')}
+        {tbtn('Z→A', tx('Ordenar de Z a A'), () => sortBy('desc'), false, 'wide')}
+        {tbtn('🧹', tx('Limpar a formatação'), clearFormat)}
       </div>
 
       {/* ---------- barra de fórmula ---------- */}
@@ -949,10 +956,10 @@ export default function Planilhas({ embedded = false }) {
             if (r) setSel({ r: r.r1, c: r.c1, r2: r.r2, c2: r.c2 });
             focusGhost();
           }}
-          aria-label="Célula"
-          title="Digite um endereço (ex.: B5 ou A1:C10) e Enter"
+          aria-label={tx('Célula')}
+          title={tx('Digite um endereço (ex.: B5 ou A1:C10) e Enter')}
         />
-        <span className="pl-fx">fx</span>
+        <span className="pl-fx">{tx('fx')}</span>
         <input
           className="pl-finput"
           value={barValue}
@@ -963,7 +970,7 @@ export default function Planilhas({ embedded = false }) {
             if (e.relatedTarget && e.relatedTarget.classList.contains('pl-editor')) return;
             if (editing) finishEdit();
           }}
-          placeholder="Escreva um valor ou uma fórmula (ex.: =SOMA(A1:A10))"
+          placeholder={tx('Escreva um valor ou uma fórmula (ex.: =SOMA(A1:A10))')}
           spellCheck={false}
         />
       </div>
@@ -979,7 +986,7 @@ export default function Planilhas({ embedded = false }) {
           </colgroup>
           <thead>
             <tr>
-              <th className="pl-corner" onPointerDown={(e) => (e.preventDefault(), setSel({ r: 0, c: 0, r2: sheet.rows - 1, c2: sheet.cols - 1 }), focusGhost())} title="Selecionar tudo" />
+              <th className="pl-corner" onPointerDown={(e) => (e.preventDefault(), setSel({ r: 0, c: 0, r2: sheet.rows - 1, c2: sheet.cols - 1 }), focusGhost())} title={tx('Selecionar tudo')} />
               {Array.from({ length: sheet.cols }, (_, c) => (
                 <th
                   key={c}
@@ -998,7 +1005,7 @@ export default function Planilhas({ embedded = false }) {
                   onContextMenu={(e) => setMenu({ kind: 'cell', x: e.clientX, y: e.clientY })}
                 >
                   {colName(c)}
-                  <span className="pl-col-resize" onPointerDown={(e) => startColResize(e, c)} title="Arraste para mudar a largura" />
+                  <span className="pl-col-resize" onPointerDown={(e) => startColResize(e, c)} title={tx('Arraste para mudar a largura')} />
                 </th>
               ))}
             </tr>
@@ -1029,10 +1036,10 @@ export default function Planilhas({ embedded = false }) {
         </table>
         <div className="pl-more">
           <button type="button" onClick={() => updateSheet((s) => ({ ...s, rows: s.rows + 100 }))}>
-            ＋ 100 linhas
+            {tx('＋ 100 linhas')}
           </button>
           <button type="button" onClick={() => updateSheet((s) => ({ ...s, cols: s.cols + 5 }))}>
-            ＋ 5 colunas
+            {tx('＋ 5 colunas')}
           </button>
         </div>
         {/* contorno da seleção + quadradinho de preencher */}
@@ -1059,7 +1066,7 @@ export default function Planilhas({ embedded = false }) {
 
       {/* ---------- abas ---------- */}
       <div className="pl-tabs">
-        <button type="button" className="pl-tab-add" onClick={addSheet} title="Nova aba">
+        <button type="button" className="pl-tab-add" onClick={addSheet} title={tx('Nova aba')}>
           ＋
         </button>
         {book.sheets.map((s) => (
@@ -1076,7 +1083,7 @@ export default function Planilhas({ embedded = false }) {
               e.preventDefault();
               setMenu({ kind: 'tab', x: e.clientX, y: e.clientY - 80, sheet: s });
             }}
-            title="Duplo clique: renomear · botão direito: mais opções"
+            title={tx('Duplo clique: renomear · botão direito: mais opções')}
           >
             {s.name}
           </button>
@@ -1097,7 +1104,7 @@ export default function Planilhas({ embedded = false }) {
                   sum += v;
                 }
               }
-            return n ? `Soma: ${formatValue(sum)} · Média: ${formatValue(Math.round((sum / n) * 100) / 100)} · Contagem: ${cnt}` : cnt ? `Contagem: ${cnt}` : null;
+            return n ? tx('Soma: {v1} · Média: {v2} · Contagem: {v3}', { v1: formatValue(sum), v2: formatValue(Math.round((sum / n) * 100) / 100), v3: cnt }) : cnt ? tx('Contagem: {v1}', { v1: cnt }) : null;
           })()}
         </span>
       </div>
@@ -1106,7 +1113,7 @@ export default function Planilhas({ embedded = false }) {
       <textarea
         ref={ghostRef}
         className="pl-ghost"
-        aria-label="Planilha"
+        aria-label={tx('Planilha')}
         onKeyDown={onGhostKey}
         onCopy={(e) => doCopy(e)}
         onCut={(e) => {
@@ -1132,12 +1139,12 @@ export default function Planilhas({ embedded = false }) {
       {/* ---------- menus ---------- */}
       {menu && menu.kind === 'presets' && (
         <Pop anchor={menu} onClose={() => setMenu(null)} width={420} className="pl-presets">
-          <div className="pl-pop-title">Estilos prontos · aplica na área escolhida (uma célula: a tabela em volta dela)</div>
+          <div className="pl-pop-title">{tx('Estilos prontos · aplica na área escolhida (uma célula: a tabela em volta dela)')}</div>
           <div className="pl-preset-grid">
             {STYLE_PRESETS.map((p) => (
               <button key={p.id} type="button" className="pl-preset" onClick={() => applyPreset(p)}>
                 <PresetPreview p={p} />
-                <span>{p.name}</span>
+                <span>{tx(p.name)}</span>
               </button>
             ))}
           </div>
@@ -1147,38 +1154,38 @@ export default function Planilhas({ embedded = false }) {
         <Pop anchor={menu} onClose={() => setMenu(null)} width={250}>
           {NUMBER_FORMATS.map(([id, name, ex]) => (
             <button key={id} type="button" className={`pl-pop-row ${(as.fmt || 'auto') === id ? 'on' : ''}`} onClick={() => (setStyle({ fmt: id === 'auto' ? null : id, dec: null }), setMenu(null))}>
-              <span>{name}</span>
-              <small>{ex}</small>
+              <span>{tx(name)}</span>
+              <small>{tx(ex)}</small>
             </button>
           ))}
         </Pop>
       )}
       {menu && (menu.kind === 'color' || menu.kind === 'fill') && (
         <Pop anchor={menu} onClose={() => setMenu(null)} width={236}>
-          <div className="pl-pop-title">{menu.kind === 'color' ? 'Cor do texto' : 'Cor de preenchimento'}</div>
+          <div className="pl-pop-title">{menu.kind === 'color' ? tx('Cor do texto') : tx('Cor de preenchimento')}</div>
           <Palette
             onPick={(c) => (setStyle(menu.kind === 'color' ? { c } : { bg: c }), setMenu(null))}
             onClear={() => (setStyle(menu.kind === 'color' ? { c: null } : { bg: null }), setMenu(null))}
-            clearLabel={menu.kind === 'color' ? 'Cor normal' : 'Sem cor'}
+            clearLabel={tx(menu.kind === 'color' ? 'Cor normal' : 'Sem cor')}
           />
         </Pop>
       )}
       {menu && menu.kind === 'borders' && (
         <Pop anchor={menu} onClose={() => setMenu(null)} width={200}>
           <button type="button" className="pl-pop-row" onClick={() => (setBorders('all'), setMenu(null))}>
-            ▦ Todas as bordas
+            {tx('▦ Todas as bordas')}
           </button>
           <button type="button" className="pl-pop-row" onClick={() => (setBorders('outer'), setMenu(null))}>
-            ▢ Só o contorno
+            {tx('▢ Só o contorno')}
           </button>
           <button type="button" className="pl-pop-row" onClick={() => (setBorders('none'), setMenu(null))}>
-            ⬚ Sem bordas
+            {tx('⬚ Sem bordas')}
           </button>
         </Pop>
       )}
       {menu && menu.kind === 'fx' && (
         <Pop anchor={menu} onClose={() => setMenu(null)} width={340}>
-          <div className="pl-pop-title">Funções · clique para pôr na célula {addr(sel.r, sel.c)}</div>
+          <div className="pl-pop-title">{tx('Funções · clique para pôr na célula')} {addr(sel.r, sel.c)}</div>
           <div className="pl-fx-list">
             {FUNCTION_LIST.map(([name, desc, ex]) => (
               <button
@@ -1193,9 +1200,9 @@ export default function Planilhas({ embedded = false }) {
                 }}
               >
                 <span>
-                  <b>{name}</b> · {desc}
+                  <b>{tx(name)}</b> · {tx(desc)}
                 </span>
-                <small>{ex}</small>
+                <small>{tx(ex)}</small>
               </button>
             ))}
           </div>
@@ -1203,16 +1210,16 @@ export default function Planilhas({ embedded = false }) {
       )}
       {menu && menu.kind === 'rules' && (
         <Pop anchor={menu} onClose={() => setMenu(null)} width={320}>
-          <div className="pl-pop-title">Colorir se… · na área {rangeName(rg)}</div>
+          <div className="pl-pop-title">{tx('Colorir se… · na área')} {rangeName(rg)}</div>
           <div className="pl-rule-form">
             <select value={ruleDraft.op} onChange={(e) => setRuleDraft((d) => ({ ...d, op: e.target.value }))}>
               {RULE_OPS.map(([id, name]) => (
                 <option key={id} value={id}>
-                  {name}
+                  {tx(name)}
                 </option>
               ))}
             </select>
-            {!['empty', 'notempty', 'true'].includes(ruleDraft.op) && <input value={ruleDraft.a} onChange={(e) => setRuleDraft((d) => ({ ...d, a: e.target.value }))} placeholder="valor" />}
+            {!['empty', 'notempty', 'true'].includes(ruleDraft.op) && <input value={ruleDraft.a} onChange={(e) => setRuleDraft((d) => ({ ...d, a: e.target.value }))} placeholder={tx('valor')} />}
             {ruleDraft.op === 'between' && <input value={ruleDraft.b} onChange={(e) => setRuleDraft((d) => ({ ...d, b: e.target.value }))} placeholder="e" />}
           </div>
           <div className="pl-rule-colors">
@@ -1224,21 +1231,21 @@ export default function Planilhas({ embedded = false }) {
               ['#f3e8fd', '#8430ce', 'Roxo']
             ].map(([bg, c, name]) => (
               <button key={name} type="button" className={ruleDraft.bg === bg ? 'on' : ''} style={{ background: bg, color: c }} onClick={() => setRuleDraft((d) => ({ ...d, bg, c }))}>
-                {name}
+                {tx(name)}
               </button>
             ))}
           </div>
           <button type="button" className="pl-rule-add" onClick={addRule}>
-            ＋ Adicionar regra
+            {tx('＋ Adicionar regra')}
           </button>
-          {(sheet.rules || []).length > 0 && <div className="pl-pop-title">Regras desta aba</div>}
+          {(sheet.rules || []).length > 0 && <div className="pl-pop-title">{tx('Regras desta aba')}</div>}
           {(sheet.rules || []).map((ru, i) => (
             <div key={i} className="pl-rule-item" style={{ background: ru.bg, color: ru.c }}>
               <span>
-                {ru.range} · {(RULE_OPS.find((o) => o[0] === ru.op) || [, ru.op])[1]} {ru.a ?? ''}
+                {ru.range} · {tx((RULE_OPS.find((o) => o[0] === ru.op) || [, ru.op])[1])} {ru.a ?? ''}
                 {ru.op === 'between' ? ` e ${ru.b}` : ''}
               </span>
-              <button type="button" onClick={() => removeRule(i)} title="Tirar a regra">
+              <button type="button" onClick={() => removeRule(i)} title={tx('Tirar a regra')}>
                 ✕
               </button>
             </div>
@@ -1248,10 +1255,10 @@ export default function Planilhas({ embedded = false }) {
       {menu && menu.kind === 'cell' && (
         <Pop anchor={menu} onClose={() => setMenu(null)} width={230}>
           <button type="button" className="pl-pop-row" onClick={() => (doCopy(null, true), setMenu(null))}>
-            ✂ Recortar <small>Ctrl+X</small>
+            {tx('✂ Recortar')} <small>{tx('Ctrl+X')}</small>
           </button>
           <button type="button" className="pl-pop-row" onClick={() => (doCopy(null), setMenu(null))}>
-            ⧉ Copiar <small>Ctrl+C</small>
+            {tx('⧉ Copiar')} <small>{tx('Ctrl+C')}</small>
           </button>
           <button
             type="button"
@@ -1266,68 +1273,68 @@ export default function Planilhas({ embedded = false }) {
               }
             }}
           >
-            📋 Colar <small>Ctrl+V</small>
+            {tx('📋 Colar')} <small>{tx('Ctrl+V')}</small>
           </button>
           <span className="pl-pop-sep" />
           <button type="button" className="pl-pop-row" onClick={() => (insertRows(rg.r1, rg.r2 - rg.r1 + 1), setMenu(null))}>
-            Inserir {rg.r2 - rg.r1 + 1} linha(s) acima
+            {tx('Inserir')} {rg.r2 - rg.r1 + 1} {tx('linha(s) acima')}
           </button>
           <button type="button" className="pl-pop-row" onClick={() => (insertRows(rg.r2 + 1, rg.r2 - rg.r1 + 1), setMenu(null))}>
-            Inserir {rg.r2 - rg.r1 + 1} linha(s) abaixo
+            {tx('Inserir')} {rg.r2 - rg.r1 + 1} {tx('linha(s) abaixo')}
           </button>
           <button type="button" className="pl-pop-row" onClick={() => (insertCols(rg.c1, rg.c2 - rg.c1 + 1), setMenu(null))}>
-            Inserir coluna(s) à esquerda
+            {tx('Inserir coluna(s) à esquerda')}
           </button>
           <button type="button" className="pl-pop-row" onClick={() => (insertCols(rg.c2 + 1, rg.c2 - rg.c1 + 1), setMenu(null))}>
-            Inserir coluna(s) à direita
+            {tx('Inserir coluna(s) à direita')}
           </button>
           <span className="pl-pop-sep" />
           <button type="button" className="pl-pop-row danger" onClick={() => (deleteRows(), setMenu(null))}>
-            Excluir linha(s) {rg.r1 + 1}
+            {tx('Excluir linha(s)')} {rg.r1 + 1}
             {rg.r2 > rg.r1 ? `–${rg.r2 + 1}` : ''}
           </button>
           <button type="button" className="pl-pop-row danger" onClick={() => (deleteCols(), setMenu(null))}>
-            Excluir coluna(s) {colName(rg.c1)}
+            {tx('Excluir coluna(s)')} {colName(rg.c1)}
             {rg.c2 > rg.c1 ? `–${colName(rg.c2)}` : ''}
           </button>
           <button type="button" className="pl-pop-row" onClick={() => (clearRange(), setMenu(null))}>
-            Limpar o conteúdo <small>Delete</small>
+            {tx('Limpar o conteúdo')} <small>{tx('Delete')}</small>
           </button>
           <span className="pl-pop-sep" />
           <button type="button" className="pl-pop-row" onClick={() => (sortBy('asc'), setMenu(null))}>
-            Ordenar A → Z
+            {tx('Ordenar A → Z')}
           </button>
           <button type="button" className="pl-pop-row" onClick={() => (sortBy('desc'), setMenu(null))}>
-            Ordenar Z → A
+            {tx('Ordenar Z → A')}
           </button>
         </Pop>
       )}
       {menu && menu.kind === 'tab' && (
         <Pop anchor={menu} onClose={() => setMenu(null)} width={190}>
           <button type="button" className="pl-pop-row" onClick={() => (setMenu(null), renameSheet(menu.sheet))}>
-            ✎ Renomear
+            {tx('✎ Renomear')}
           </button>
           <button
             type="button"
             className="pl-pop-row"
             onClick={() => {
               setMenu(null);
-              const copy = { ...JSON.parse(JSON.stringify(menu.sheet)), id: uid('sh'), name: `${menu.sheet.name} (cópia)` };
+              const copy = { ...JSON.parse(JSON.stringify(menu.sheet)), id: uid('sh'), name: tx('{v1} (cópia)', { v1: menu.sheet.name }) };
               setBook((b) => ({ ...b, sheets: [...b.sheets, copy], active: copy.id }));
             }}
           >
-            ⧉ Duplicar
+            {tx('⧉ Duplicar')}
           </button>
           {book.sheets.length > 1 && (
             <button type="button" className="pl-pop-row danger" onClick={() => (setMenu(null), deleteSheet(menu.sheet))}>
-              🗑 Apagar a aba
+              {tx('🗑 Apagar a aba')}
             </button>
           )}
         </Pop>
       )}
       {menu && menu.kind === 'books' && (
         <Pop anchor={menu} onClose={() => setMenu(null)} width={270}>
-          <div className="pl-pop-title">Suas planilhas</div>
+          <div className="pl-pop-title">{tx('Suas planilhas')}</div>
           {data.books.map((b) => (
             <div key={b.id} className={`pl-book-row ${b.id === book.id ? 'on' : ''}`}>
               <button
@@ -1343,28 +1350,28 @@ export default function Planilhas({ embedded = false }) {
               >
                 📊 {b.name}
               </button>
-              <button type="button" className="pl-book-act" title="Renomear" onClick={() => (setMenu(null), renameBook(b))}>
+              <button type="button" className="pl-book-act" title={tx('Renomear')} onClick={() => (setMenu(null), renameBook(b))}>
                 ✎
               </button>
-              <button type="button" className="pl-book-act danger" title="Apagar" onClick={() => (setMenu(null), deleteBook(b))}>
+              <button type="button" className="pl-book-act danger" title={tx('Apagar')} onClick={() => (setMenu(null), deleteBook(b))}>
                 🗑
               </button>
             </div>
           ))}
           <button type="button" className="pl-pop-row pl-new-row" onClick={(e) => openMenu('new', e)}>
-            ＋ Nova planilha
+            {tx('＋ Nova planilha')}
           </button>
         </Pop>
       )}
       {menu && menu.kind === 'new' && (
         <Pop anchor={menu} onClose={() => setMenu(null)} width={320}>
-          <div className="pl-pop-title">Nova planilha · em branco ou com um exemplo pronto</div>
+          <div className="pl-pop-title">{tx('Nova planilha · em branco ou com um exemplo pronto')}</div>
           {TEMPLATES.map((t) => (
             <button key={t.id} type="button" className="pl-pop-row pl-tpl" onClick={() => newPlanilha(t)}>
               <span className="pl-tpl-ico">{t.icon}</span>
               <span>
-                <b>{t.name}</b>
-                <small>{t.desc}</small>
+                <b>{tx(t.name)}</b>
+                <small>{tx(t.desc)}</small>
               </span>
             </button>
           ))}
@@ -1373,8 +1380,8 @@ export default function Planilhas({ embedded = false }) {
 
       {!embedded && !isMobile && view !== 'full' && (
         <>
-          <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title="Arraste para mudar o tamanho" aria-hidden="true" />
-          <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title="Arraste para mudar o tamanho" aria-hidden="true" />
+          <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
+          <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
         </>
       )}
     </div>
@@ -1395,7 +1402,7 @@ function SelectionBox({ gridRef, rg, sheet, colW, showFill, onFillDown }) {
   if (!box) return null;
   return (
     <div className="pl-selbox" style={box}>
-      {showFill && <span className="pl-fill" onPointerDown={onFillDown} title="Arraste para preencher" />}
+      {showFill && <span className="pl-fill" onPointerDown={onFillDown} title={tx('Arraste para preencher')} />}
     </div>
   );
 }

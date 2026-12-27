@@ -8,6 +8,7 @@ import React, { useMemo, useState } from 'react';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { todayKey } from './store.js';
 import { cashEvents, fmtBRL, startBalance } from './money.js';
+import { tx, getLocale } from '../../i18n/index.jsx';
 
 const pad = (n) => String(n).padStart(2, '0');
 const dayBefore = (dk) => {
@@ -84,9 +85,9 @@ export default function CashFlowView({ data, cursor, isMobile, storeMode = false
   }, [money, range, projected, accountId, today, mode, year, onlyStore]);
 
   const label = (k) => {
-    if (mode === 'month') return `${MONTHS_SHORT[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`;
+    if (mode === 'month') return `${tx(MONTHS_SHORT[Number(k.slice(5)) - 1])} ${k.slice(0, 4)}`;
     const d = parseDateKey(k);
-    return d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' });
+    return d.toLocaleDateString(getLocale(), { weekday: 'short', day: '2-digit' });
   };
   const isNow = (k) => (mode === 'month' ? k === today.slice(0, 7) : k === today);
   const shown = mode === 'day' ? rows.filter((r) => r.items.length || isNow(r.k) || r.k === rows[0].k) : rows;
@@ -96,24 +97,24 @@ export default function CashFlowView({ data, cursor, isMobile, storeMode = false
       <div className="og-cash-bar">
         {storeMode && (
           <div className="og-seg">
-            <button type="button" className={onlyStore ? 'on' : ''} onClick={() => setOnlyStore(true)} title="Só vendas, compras de estoque e despesas da loja">
-              🏪 Só a loja
+            <button type="button" className={onlyStore ? 'on' : ''} onClick={() => setOnlyStore(true)} title={tx('Só vendas, compras de estoque e despesas da loja')}>
+              {tx('🏪 Só a loja')}
             </button>
-            <button type="button" className={!onlyStore ? 'on' : ''} onClick={() => setOnlyStore(false)} title="Todo o dinheiro (loja + pessoal)">
-              Tudo
+            <button type="button" className={!onlyStore ? 'on' : ''} onClick={() => setOnlyStore(false)} title={tx('Todo o dinheiro (loja + pessoal)')}>
+              {tx('Tudo')}
             </button>
           </div>
         )}
         <div className="og-seg">
           <button type="button" className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>
-            Por dia
+            {tx('Por dia')}
           </button>
           <button type="button" className={mode === 'month' ? 'on' : ''} onClick={() => setMode('month')}>
-            12 meses
+            {tx('12 meses')}
           </button>
         </div>
         <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-          <option value="">Todas as contas</option>
+          <option value="">{tx('Todas as contas')}</option>
           {money.accounts.map((a) => (
             <option key={a.id} value={a.id}>
               {a.emoji} {a.name}
@@ -122,32 +123,32 @@ export default function CashFlowView({ data, cursor, isMobile, storeMode = false
         </select>
         <label className="og-switch">
           <input type="checkbox" checked={projected} onChange={(e) => setProjected(e.target.checked)} />
-          {onlyStore ? 'Incluir previstos (a receber e a pagar)' : 'Incluir previstos (contas fixas e faturas)'}
+          {onlyStore ? tx('Incluir previstos (a receber e a pagar)') : tx('Incluir previstos (contas fixas e faturas)')}
         </label>
       </div>
 
       <div className="og-mcards">
         <div className="og-mcard">
-          <small>{onlyStore ? 'Caixa da loja no início' : 'Saldo no início'}</small>
+          <small>{onlyStore ? tx('Caixa da loja no início') : tx('Saldo no início')}</small>
           <b>{fmtBRL(start)}</b>
         </div>
         <div className="og-mcard pos">
-          <small>Entradas</small>
+          <small>{tx('Entradas')}</small>
           <b>{fmtBRL(totals.inc)}</b>
         </div>
         <div className="og-mcard neg">
-          <small>Saídas</small>
+          <small>{tx('Saídas')}</small>
           <b>{fmtBRL(totals.exp)}</b>
         </div>
         <div className={`og-mcard ${totals.end < 0 ? 'neg' : 'pos'}`}>
-          <small>Saldo no fim{projected ? ' (previsto)' : ''}</small>
+          <small>{tx('Saldo no fim')}{projected ? tx(' (previsto)') : ''}</small>
           <b>{fmtBRL(totals.end)}</b>
         </div>
       </div>
 
       {minRow && minRow.bal < 0 && (
         <p className="og-cash-alert">
-          ⚠️ O saldo fica negativo em <b>{mode === 'month' ? label(minRow.k) : parseDateKey(minRow.k).toLocaleDateString('pt-BR')}</b> ({fmtBRL(minRow.bal)}). Vale rever os gastos ou adiantar uma entrada.
+          {tx('⚠️ O saldo fica negativo em')} <b>{mode === 'month' ? label(minRow.k) : parseDateKey(minRow.k).toLocaleDateString(getLocale())}</b> ({fmtBRL(minRow.bal)}{tx('). Vale rever os gastos ou adiantar uma entrada.')}
         </p>
       )}
 
@@ -155,18 +156,18 @@ export default function CashFlowView({ data, cursor, isMobile, storeMode = false
 
       <div className="og-cash-table">
         <div className="og-cash-row head">
-          <span>{mode === 'month' ? 'Mês' : 'Dia'}</span>
-          <span>Entradas</span>
-          <span>Saídas</span>
-          <span>Resultado</span>
-          <span>Saldo</span>
+          <span>{mode === 'month' ? tx('Mês') : tx('Dia')}</span>
+          <span>{tx('Entradas')}</span>
+          <span>{tx('Saídas')}</span>
+          <span>{tx('Resultado')}</span>
+          <span>{tx('Saldo')}</span>
         </div>
         {shown.map((r) => (
           <React.Fragment key={r.k}>
             <button type="button" className={`og-cash-row ${r.future ? 'future' : ''} ${isNow(r.k) ? 'now' : ''} ${r.bal < 0 ? 'negbal' : ''}`} onClick={() => setOpen(open === r.k ? null : r.k)} disabled={!r.items.length}>
               <span>
                 {label(r.k)}
-                {r.prev && <em className="og-prev-tag">previsto</em>}
+                {r.prev && <em className="og-prev-tag">{tx('previsto')}</em>}
               </span>
               <span className="pos">{r.inc ? fmtBRL(r.inc) : '—'}</span>
               <span className="neg">{r.exp ? fmtBRL(r.exp) : '—'}</span>
@@ -181,10 +182,10 @@ export default function CashFlowView({ data, cursor, isMobile, storeMode = false
                     <li key={i} className={e.kind === 'prev' ? 'prev' : ''}>
                       <span>{e.card ? '💳' : e.move ? '⇄' : c ? c.emoji : '•'}</span>
                       <span className="og-cash-desc">
-                        {e.label || (c ? c.name : e.amount > 0 ? 'Entrada' : 'Saída')}
+                        {e.label || (c ? tx(c.name) : e.amount > 0 ? tx('Entrada') : tx('Saída'))}
                         <small>
-                          {mode === 'month' ? `${parseDateKey(e.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · ` : ''}
-                          {e.kind === 'prev' ? (e.late ? 'previsto · atrasado' : 'previsto') : 'realizado'}
+                          {mode === 'month' ? `${parseDateKey(e.date).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' })} · ` : ''}
+                          {e.kind === 'prev' ? (e.late ? tx('previsto · atrasado') : tx('previsto')) : tx('realizado')}
                         </small>
                       </span>
                       <b className={e.amount < 0 ? 'neg' : 'pos'}>{fmtBRL(e.amount)}</b>
@@ -195,7 +196,7 @@ export default function CashFlowView({ data, cursor, isMobile, storeMode = false
             )}
           </React.Fragment>
         ))}
-        {mode === 'day' && shown.length <= 2 && !rows.some((r) => r.items.length) && <p className="og-muted og-empty">{onlyStore ? 'Sem movimento da loja neste mês. Registre vendas, compras e despesas.' : 'Sem movimento neste mês. Lance entradas e saídas na aba 💰 Dinheiro.'}</p>}
+        {mode === 'day' && shown.length <= 2 && !rows.some((r) => r.items.length) && <p className="og-muted og-empty">{onlyStore ? tx('Sem movimento da loja neste mês. Registre vendas, compras e despesas.') : tx('Sem movimento neste mês. Lance entradas e saídas na aba 💰 Dinheiro.')}</p>}
       </div>
       {isMobile && <div style={{ height: 12 }} />}
     </div>
@@ -224,7 +225,7 @@ function CashChart({ rows, start, label, isNow, mode }) {
   const nowI = rows.findIndex((r) => isNow(r.k));
   return (
     <div className="og-cash-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Gráfico do fluxo de caixa">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={tx('Gráfico do fluxo de caixa')}>
         {ticks.map((t, i) => (
           <g key={i}>
             <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className="og-ch-grid" />
@@ -251,13 +252,13 @@ function CashChart({ rows, start, label, isNow, mode }) {
       </svg>
       <div className="og-ch-legend">
         <span>
-          <i className="in" /> Entradas
+          <i className="in" /> {tx('Entradas')}
         </span>
         <span>
-          <i className="out" /> Saídas
+          <i className="out" /> {tx('Saídas')}
         </span>
         <span>
-          <i className="line" /> Saldo
+          <i className="line" /> {tx('Saldo')}
         </span>
       </div>
     </div>

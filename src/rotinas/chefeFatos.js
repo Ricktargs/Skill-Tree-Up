@@ -5,6 +5,7 @@ import { delayDebt, delayNow, delayTodayOf, dayOn, extraBank, getRotinas, itemOn
 import { readSources } from './rotinasItems.js';
 import { dayWork } from './rotinasStats.js';
 import { addDays, dayStatus, indexLog } from './faltas.js';
+import { tx } from '../i18n/index.jsx';
 import { clockIn } from './timeText.js';
 
 const WD = ['no domingo', 'na segunda', 'na terça', 'na quarta', 'na quinta', 'na sexta', 'no sábado'];
@@ -15,7 +16,7 @@ function nextOf(r, today, now) {
     const dk = addDays(today, i);
     if (dayOn(r, dk)) {
       const wd = new Date(`${dk}T12:00`).getDay();
-      return { in: i, start: r.start, when: dk === localDay(now) ? 'hoje' : i === 1 ? 'amanhã' : i < 7 ? WD[wd] : `dia ${dk.slice(8)}/${dk.slice(5, 7)}` };
+      return { in: i, start: r.start, when: dk === localDay(now) ? tx('hoje') : i === 1 ? tx('amanhã') : i < 7 ? tx(WD[wd]) : tx('dia {d}', { d: `${dk.slice(8)}/${dk.slice(5, 7)}` }) };
     }
   }
   return null;

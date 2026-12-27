@@ -6,6 +6,7 @@
 // • generate: cria o jogo no nível pedido
 // =========================================================
 import { shuffled } from '../palavras/wordlists.js';
+import { tx } from '../../../i18n/index.jsx';
 
 export const LEVELS = {
   facil: { id: 'facil', name: 'Fácil', color: '#51cf66', clues: 40, tier: 1, tickets: 5 },
@@ -95,7 +96,7 @@ function reduce(c) {
         const out = UNITS[v].filter((i) => !inUnits[u].has(i) && c[i] & bit(d));
         if (out.length) {
           out.forEach((i) => (c[i] &= ~bit(d)));
-          return `O ${d} ${unitName(u)} só cabe nestas ${cells.length} casas, então ele sai do resto ${unitName(v).replace('nest', 'dest')}.`;
+          return tx('O {d} {u} só cabe nestas {length} casas, então ele sai do resto {v4}.', { d, u: tx(unitName(u)), length: cells.length, v4: tx(unitName(v).replace('nest', 'dest')) });
         }
       }
     }
@@ -110,7 +111,7 @@ function reduce(c) {
           const out = open.filter((i) => !cells.includes(i) && c[i] & mask);
           if (!out.length) return null;
           out.forEach((i) => (c[i] &= ~mask));
-          return `${size === 2 ? 'Duas' : 'Três'} casas ${unitName(u)} dividem só ${digits(mask).join(' e ')}, então esses números saem das outras.`;
+          return tx('{v1} casas {u} dividem só {v3}, então esses números saem das outras.', { v1: size === 2 ? tx('Duas') : tx('Três'), u: tx(unitName(u)), v3: digits(mask).join(tx(' e ')) });
         }
         for (let k = from; k < small.length; k += 1) {
           const m = mask | c[small[k]];
@@ -134,7 +135,7 @@ function reduce(c) {
         const both = bit(a) | bit(b);
         if (cb.length === 2 && cb.every((i) => ca.includes(i)) && ca.some((i) => c[i] & ~both)) {
           ca.forEach((i) => (c[i] &= both));
-          return `O ${a} e o ${b} só cabem nas mesmas duas casas ${unitName(u)}, então nada mais entra nelas.`;
+          return tx('O {a} e o {b} só cabem nas mesmas duas casas {u}, então nada mais entra nelas.', { a, b, u: tx(unitName(u)) });
         }
       }
     }
@@ -146,11 +147,11 @@ const single = (c) => {
   for (let u = 0; u < 27; u += 1) {
     for (let d = 1; d <= 9; d += 1) {
       const cells = UNITS[u].filter((i) => c[i] & bit(d));
-      if (cells.length === 1) return { cell: cells[0], digit: d, unit: u, tier: u < 9 ? 1 : 2, why: `Olhe as casas vazias ${unitName(u)}: um número só cabe aqui.` };
+      if (cells.length === 1) return { cell: cells[0], digit: d, unit: u, tier: u < 9 ? 1 : 2, why: tx('Olhe as casas vazias {u}: um número só cabe aqui.', { u: tx(unitName(u)) }) };
     }
   }
   const i = c.findIndex((m) => COUNT[m] === 1);
-  return i < 0 ? null : { cell: i, digit: digits(c[i])[0], unit: null, tier: 2, why: 'Conte os números que já estão na linha, na coluna e no bloco desta casa: só sobra um.' };
+  return i < 0 ? null : { cell: i, digit: digits(c[i])[0], unit: null, tier: 2, why: tx('Conte os números que já estão na linha, na coluna e no bloco desta casa: só sobra um.') };
 };
 /** próximo passo lógico: { cell, digit, unit, tier, why } ou null (precisaria testar hipóteses) */
 export function step(g, maxTier = 3) {
@@ -164,7 +165,7 @@ export function step(g, maxTier = 3) {
     if (!r) return null;
     notes.push(r);
     const x = single(c);
-    if (x) return { ...x, tier: 3, why: `${notes[notes.length - 1]} Com isso, esta casa fica com um número só.` };
+    if (x) return { ...x, tier: 3, why: tx('{v1} Com isso, esta casa fica com um número só.', { v1: notes[notes.length - 1] }) };
   }
   return null;
 }
@@ -212,14 +213,14 @@ export const conflicts = (g) => new Set(range(81).filter((i) => g[i] && PEERS[i]
 /** Dica: primeiro aponta um erro, se houver; senão, o próximo passo lógico */
 export function hint(g, solution) {
   const wrong = g.findIndex((v, i) => v && v !== solution[i]);
-  if (wrong >= 0) return { cell: wrong, digit: 0, unit: null, why: 'Antes de seguir: este número está errado.' };
+  if (wrong >= 0) return { cell: wrong, digit: 0, unit: null, why: tx('Antes de seguir: este número está errado.') };
   const s = step(g);
   if (s) return s;
   const c = candidates(g);
   const open = range(81).filter((i) => !g[i]).sort((a, b) => COUNT[c[a]] - COUNT[c[b]]);
   if (!open.length) return null;
   const i = open[0];
-  return { cell: i, digit: solution[i], unit: null, why: `Aqui cabem ${digits(c[i]).join(' ou ')}. ${COUNT[c[i]] === 2 ? 'Teste um: se der contradição, é o outro.' : 'Teste um por vez até sobrar o certo.'}` };
+  return { cell: i, digit: solution[i], unit: null, why: tx('Aqui cabem {v1}. {v2}', { v1: digits(c[i]).join(tx(' ou ')), v2: COUNT[c[i]] === 2 ? tx('Teste um: se der contradição, é o outro.') : tx('Teste um por vez até sobrar o certo.') }) };
 }
 
 /** Nível do Sudoku do dia: fica mais difícil ao longo da semana (domingo = expert) */

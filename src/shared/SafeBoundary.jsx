@@ -6,6 +6,7 @@
 // só neste aparelho) para dar para ver depois o que aconteceu.
 // =========================================================
 import React from 'react';
+import { tx } from '../i18n/index.jsx';
 import './SafeBoundary.css';
 
 const LOG_KEY = 'orbe-error-log';
@@ -49,25 +50,25 @@ export default class SafeBoundary extends React.Component {
   render() {
     const { err, copied } = this.state;
     if (!err) return this.props.children;
-    const name = this.props.name || 'Esta parte';
+    const name = tx(this.props.name || 'Esta parte');
     const details = `${name}: ${String((err && err.message) || err)}\n${String((err && err.stack) || '').split('\n').slice(0, 6).join('\n')}`;
     return (
       <div className={`sb-box ${this.props.inline ? 'inline' : ''}`} role="alert">
         <div className="sb-card">
           <span className="sb-ico">⚠️</span>
-          <b>{name} encontrou um erro</b>
-          <p>O resto do programa continua funcionando e seus dados estão salvos. Tente de novo; se repetir, recarregue.</p>
+          <b>{tx('{name} encontrou um erro', { name })}</b>
+          <p>{tx('O resto do programa continua funcionando e seus dados estão salvos. Tente de novo; se repetir, recarregue.')}</p>
           <code>{String((err && err.message) || err).slice(0, 160)}</code>
           <div className="sb-btns">
             <button type="button" className="primary" onClick={() => this.setState({ err: null })}>
-              Tentar de novo
+              {tx('Tentar de novo')}
             </button>
             <button type="button" onClick={() => window.location.reload()}>
-              Recarregar
+              {tx('Recarregar')}
             </button>
             {this.props.onClose && (
               <button type="button" onClick={() => (this.setState({ err: null }), this.props.onClose())}>
-                Fechar
+                {tx('Fechar')}
               </button>
             )}
             <button
@@ -81,7 +82,7 @@ export default class SafeBoundary extends React.Component {
                 }
               }}
             >
-              {copied ? '✓ Copiado' : 'Copiar detalhes'}
+              {tx(copied ? '✓ Copiado' : 'Copiar detalhes')}
             </button>
           </div>
         </div>

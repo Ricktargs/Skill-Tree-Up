@@ -18,6 +18,7 @@ import { spanOf, toMin } from './timeText.js';
 import { useSyncExternalStore } from 'react';
 import { getActiveProfileId, onActiveProfileChange } from '../shared/activeProfile.js';
 import { DOCK_KIND, focusDock, isDocked } from '../shared/dockWindows.js';
+import { tx } from '../i18n/index.jsx';
 import { setRunningRoutinesGetter } from '../shared/activity.js';
 
 export const RT_KEY = 'orbe-rotinas-v1';
@@ -275,10 +276,10 @@ export const itemsOn = (r, dk = routineDay(r)) => (r.items || []).filter((it) =>
 const WD_S = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** "todo dia" · "seg e qua" · "+2 datas" */
 export const itemWhen = (it) => {
-  const base = Array.isArray(it.wdays) ? (it.wdays.length ? [1, 2, 3, 4, 5, 6, 0].filter((d) => it.wdays.includes(d)).map((d) => WD_S[d]).join(', ') : 'só datas escolhidas') : 'todo dia da rotina';
+  const base = Array.isArray(it.wdays) ? (it.wdays.length ? [1, 2, 3, 4, 5, 6, 0].filter((d) => it.wdays.includes(d)).map((d) => tx(WD_S[d])).join(', ') : tx('só datas escolhidas')) : tx('todo dia da rotina');
   const add = (it.addDates || []).length;
   const skip = (it.skipDates || []).length;
-  return [base, add ? `+${add} data(s)` : '', skip ? `−${skip} data(s)` : ''].filter(Boolean).join(' · ');
+  return [base, add ? tx('+{v1} data(s)', { v1: add }) : '', skip ? tx('−{v1} data(s)', { v1: skip }) : ''].filter(Boolean).join(' · ');
 };
 
 /**

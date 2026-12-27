@@ -10,6 +10,7 @@ import { ask } from '../../../shared/Dialog.jsx';
 import { LANGS } from './banco.js';
 import { MAX_ART, artOf, dropFolder, dropWord, saveFolder, saveWord, setOff } from './pastas.js';
 import { bare } from './rodada.js';
+import { tx } from '../../../i18n/index.jsx';
 
 /** até 3 emojis/imagens lado a lado, no tamanho do texto em volta */
 export const Art = ({ v }) => {
@@ -30,21 +31,21 @@ const readUrl = (file) =>
   new Promise((ok, no) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result));
-    r.onerror = () => no(new Error('Não deu para abrir esse arquivo.'));
+    r.onerror = () => no(new Error(tx('Não deu para abrir esse arquivo.')));
     r.readAsDataURL(file);
   });
 /** GIF fica como é (até 2 MB); o resto diminui para 320 px, sem cortar */
 async function fileToArt(file) {
-  if (!file || !/^image\//.test(file.type)) throw new Error('Escolha uma imagem ou um GIF.');
+  if (!file || !/^image\//.test(file.type)) throw new Error(tx('Escolha uma imagem ou um GIF.'));
   if (file.type === 'image/gif') {
-    if (file.size > GIF_MAX) throw new Error('Esse GIF passa de 2 MB. Escolha um menor.');
+    if (file.size > GIF_MAX) throw new Error(tx('Esse GIF passa de 2 MB. Escolha um menor.'));
     return readUrl(file);
   }
   const src = await readUrl(file);
   const img = await new Promise((ok, no) => {
     const i = new Image();
     i.onload = () => ok(i);
-    i.onerror = () => no(new Error('Não deu para abrir essa imagem.'));
+    i.onerror = () => no(new Error(tx('Não deu para abrir essa imagem.')));
     i.src = src;
   });
   const w = img.naturalWidth || 320;
@@ -102,8 +103,8 @@ function ArtEdit({ value, onChange, max = MAX_ART }) {
       <div className="dr-artbox">
         {list.map((x, i) => (
           <span key={`${i}${x.slice(0, 40)}`} className="slot">
-            <IconPickButton value={x} title="Trocar" onChange={(v) => change(i, v)} />
-            <button type="button" className="rm" onClick={() => onChange(list.filter((_, j) => j !== i).join(' '))} aria-label="Tirar" title="Tirar">
+            <IconPickButton value={x} title={tx('Trocar')} onChange={(v) => change(i, v)} />
+            <button type="button" className="rm" onClick={() => onChange(list.filter((_, j) => j !== i).join(' '))} aria-label={tx('Tirar')} title={tx('Tirar')}>
               <RtIcon name="x" size={12} />
             </button>
           </span>
@@ -111,12 +112,12 @@ function ArtEdit({ value, onChange, max = MAX_ART }) {
         {(list.length < max || max === 1) && (
           <>
             {list.length < max && (
-              <IconPickButton className="add" title="Escolher emoji" onChange={add}>
-                <RtIcon name="plus" size={14} /> {list.length ? 'Combinar emoji' : 'Emoji'}
+              <IconPickButton className="add" title={tx('Escolher emoji')} onChange={add}>
+                <RtIcon name="plus" size={14} /> {list.length ? tx('Combinar emoji') : tx('Emoji')}
               </IconPickButton>
             )}
             <button type="button" className="add" onClick={() => file.current.click()}>
-              <RtIcon name="image" size={14} /> Imagem ou GIF
+              <RtIcon name="image" size={14} /> {tx('Imagem ou GIF')}
             </button>
           </>
         )}
@@ -151,7 +152,7 @@ function Modal({ ui, title, onClose, onEnter, children }) {
       <div className="pw-modal-box dr-form" role="dialog" aria-label={title}>
         <header>
           {title}
-          <button type="button" className="dr-round-btn" onClick={onClose} aria-label="Fechar" title="Fechar (Esc)">
+          <button type="button" className="dr-round-btn" onClick={onClose} aria-label={tx('Fechar')} title={tx('Fechar (Esc)')}>
             <RtIcon name="x" size={15} />
           </button>
         </header>
@@ -168,29 +169,29 @@ export function FolderForm({ ui, value, custom, onSave, onClose, onDelete }) {
   const save = () => f.name.trim() && onSave(...saveFolder(custom, f));
   const changed = f.base && (f.name !== f.base.name || f.icon !== f.base.icon || f.color !== f.base.color);
   return (
-    <Modal ui={ui} title={f.id ? 'Editar pasta' : 'Nova pasta'} onClose={onClose} onEnter={save}>
+    <Modal ui={ui} title={f.id ? tx('Editar pasta') : tx('Nova pasta')} onClose={onClose} onEnter={save}>
       <label>
-        Nome
-        <input autoFocus value={f.name} maxLength={32} onChange={(e) => set({ name: e.target.value })} placeholder="Ex.: Academia, Músicas, Reuniões" />
+        {tx('Nome')}
+        <input autoFocus value={f.name} maxLength={32} onChange={(e) => set({ name: e.target.value })} placeholder={tx('Ex.: Academia, Músicas, Reuniões')} />
       </label>
       <ArtEdit value={f.icon} onChange={(icon) => set({ icon })} max={1} />
       <label>
-        Cor
+        {tx('Cor')}
         <input type="color" value={f.color} onChange={(e) => set({ color: e.target.value })} />
       </label>
       <div className="dr-form-foot">
         {onDelete && (
           <button type="button" className="vg-btn left" onClick={onDelete}>
-            <RtIcon name="trash" size={14} /> Excluir
+            <RtIcon name="trash" size={14} /> {tx('Excluir')}
           </button>
         )}
         {changed && (
           <button type="button" className="vg-btn left" onClick={() => set(f.base)}>
-            Original
+            {tx('Original')}
           </button>
         )}
         <button type="button" className="vg-btn primary" disabled={!f.name.trim()} onClick={save}>
-          {f.id ? 'Salvar' : 'Criar pasta'}
+          {f.id ? tx('Salvar') : tx('Criar pasta')}
         </button>
       </div>
     </Modal>
@@ -214,36 +215,36 @@ function WordForm({ ui, value, lang, folders, onSave, onClose, onDelete }) {
   const changed = w.base && ['emoji', 'pt', 'en', 'es', 'theme'].some((k) => w[k] !== w.base[k]);
   const field = (l, main) => (
     <label key={l}>
-      {LANGS[l].name}
-      <input ref={main ? first : null} autoFocus={main && !w.id} value={w[l]} maxLength={120} lang={l} spellCheck={false} onChange={(e) => set({ [l]: e.target.value })} placeholder={main ? '' : 'Opcional'} />
+      {tx(LANGS[l].name)}
+      <input ref={main ? first : null} autoFocus={main && !w.id} value={w[l]} maxLength={120} lang={l} spellCheck={false} onChange={(e) => set({ [l]: e.target.value })} placeholder={main ? '' : tx('Opcional')} />
     </label>
   );
   return (
-    <Modal ui={ui} title={w.id ? 'Editar' : 'Nova palavra ou frase'} onClose={onClose} onEnter={() => save(!w.id)}>
+    <Modal ui={ui} title={w.id ? tx('Editar') : tx('Nova palavra ou frase')} onClose={onClose} onEnter={() => save(!w.id)}>
       {!w.base && (
-        <div className="pw-seg small" role="group" aria-label="Tipo">
+        <div className="pw-seg small" role="group" aria-label={tx('Tipo')}>
           {[['w', 'Palavra'], ['p', 'Frase']].map(([k, n]) => (
             <button key={k} type="button" className={w.kind === k ? 'on' : ''} onClick={() => set({ kind: k })}>
-              {n}
+              {tx(n)}
             </button>
           ))}
         </div>
       )}
       {field(lang, true)}
       <label>
-        Português
+        {tx('Português')}
         <input value={w.pt} maxLength={120} onChange={(e) => set({ pt: e.target.value })} />
       </label>
       {field(other, false)}
-      <small className="hint">Use / para separar outras respostas que também valem. Ex.: couch / sofa</small>
+      <small className="hint">{tx('Use / para separar outras respostas que também valem. Ex.: couch / sofa')}</small>
       <ArtEdit value={w.emoji} onChange={(emoji) => set({ emoji })} />
-      <small className="hint">Combine até {MAX_ART} emojis, imagens ou GIFs. Também dá para colar (Ctrl+V) ou arrastar.</small>
+      <small className="hint">{tx('Combine até')} {MAX_ART} {tx('emojis, imagens ou GIFs. Também dá para colar (Ctrl+V) ou arrastar.')}</small>
       <label>
-        Pasta
+        {tx('Pasta')}
         <select value={w.theme} onChange={(e) => set({ theme: e.target.value })}>
           {folders.map((f) => (
             <option key={f.id} value={f.id}>
-              {f.name}
+              {tx(f.name)}
             </option>
           ))}
         </select>
@@ -251,21 +252,21 @@ function WordForm({ ui, value, lang, folders, onSave, onClose, onDelete }) {
       <div className="dr-form-foot">
         {onDelete && (
           <button type="button" className="vg-btn left" onClick={onDelete}>
-            <RtIcon name="trash" size={14} /> Excluir
+            <RtIcon name="trash" size={14} /> {tx('Excluir')}
           </button>
         )}
         {changed && (
           <button type="button" className="vg-btn left" onClick={() => set(w.base)}>
-            Original
+            {tx('Original')}
           </button>
         )}
         {!w.id && (
           <button type="button" className="vg-btn" disabled={!ok} onClick={() => save(true)} title="Enter">
-            Salvar e criar outra
+            {tx('Salvar e criar outra')}
           </button>
         )}
         <button type="button" className="vg-btn primary" disabled={!ok} onClick={() => save(false)}>
-          Salvar
+          {tx('Salvar')}
         </button>
       </div>
     </Modal>
@@ -285,7 +286,7 @@ export function Folder({ folder, folders, bank, lang, custom, saveCustom, ui, st
   const blank = { theme: folder.id, kind: 'w', emoji: '', pt: '', en: '', es: '' };
   const removeFolder = async () => {
     const mine = custom.words.filter((w) => w.theme === folder.id).length;
-    if (!(await ask({ title: 'Excluir pasta', message: `Excluir “${folder.name}”${mine ? ` e ${mine === 1 ? 'a palavra criada' : `as ${mine} palavras criadas`} nela` : ''}? Dá para desfazer com Ctrl+Z.`, yes: 'Excluir', no: 'Cancelar', danger: true }))) return;
+    if (!(await ask({ title: tx('Excluir pasta'), message: tx('Excluir “{name}”{v2}? Dá para desfazer com Ctrl+Z.', { name: tx(folder.name), v2: mine ? tx(' e {v1} nela', { v1: mine === 1 ? tx('a palavra criada') : tx('as {mine} palavras criadas', { mine }) }) : '' }), yes: tx('Excluir'), no: tx('Cancelar'), danger: true }))) return;
     onBack();
     saveCustom(dropFolder(custom, folder.id));
   };
@@ -293,44 +294,44 @@ export function Folder({ folder, folders, bank, lang, custom, saveCustom, ui, st
     <>
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={onBack}>
-          <RtIcon name="left" size={14} /> Voltar
+          <RtIcon name="left" size={14} /> {tx('Voltar')}
         </button>
-        <input className="dr-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar" aria-label="Procurar nesta pasta" />
+        <input className="dr-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('Procurar')} aria-label={tx('Procurar nesta pasta')} />
       </div>
       <div className="dr-folder" style={{ '--dc': folder.color }}>
         <div className="dr-folder-head">
           <Art v={folder.icon} />
           <div>
-            <b>{folder.name}</b>
+            <b>{tx(folder.name)}</b>
             <small>
-              {folder.off ? 'fora do jogo' : `${n} de ${folder.rows.length} no jogo em ${LANGS[lang].name.toLowerCase()}`}
+              {folder.off ? tx('fora do jogo') : tx('{n} de {length} no jogo em {v3}', { n, length: folder.rows.length, v3: tx(LANGS[lang].name).toLowerCase() })}
             </small>
           </div>
           <button type="button" className="pw-chip" onClick={() => setForm(true)}>
-            <RtIcon name="folder" size={13} /> Editar pasta
+            <RtIcon name="folder" size={13} /> {tx('Editar pasta')}
           </button>
           <button type="button" className="dr-go" disabled={!n} onClick={() => start({ theme: folder.id })}>
-            <RtIcon name="play" size={15} /> Jogar
+            <RtIcon name="play" size={15} /> {tx('Jogar')}
           </button>
         </div>
         <div className="dr-tools">
           <button type="button" className="pw-chip" onClick={() => setWord(blank)}>
-            <RtIcon name="plus" size={13} /> Nova palavra ou frase
+            <RtIcon name="plus" size={13} /> {tx('Nova palavra ou frase')}
           </button>
           <button type="button" className="pw-chip" disabled={!rows.length} onClick={() => saveCustom(setOff(custom, rows, allOn))}>
-            <RtIcon name="check" size={13} /> {allOn ? 'Desmarcar todas' : 'Marcar todas'}
+            <RtIcon name="check" size={13} /> {allOn ? tx('Desmarcar todas') : tx('Marcar todas')}
           </button>
           <button type="button" className="pw-chip" onClick={() => saveCustom(saveFolder(custom, { ...folder, off: !folder.off })[0])}>
-            <RtIcon name={folder.off ? 'play' : 'pause'} size={13} /> {folder.off ? 'Pôr a pasta no jogo' : 'Tirar a pasta do jogo'}
+            <RtIcon name={folder.off ? 'play' : 'pause'} size={13} /> {folder.off ? tx('Pôr a pasta no jogo') : tx('Tirar a pasta do jogo')}
           </button>
         </div>
-        {!folder.rows.length && <p className="pw-sub">Pasta vazia. Crie a primeira palavra.</p>}
+        {!folder.rows.length && <p className="pw-sub">{tx('Pasta vazia. Crie a primeira palavra.')}</p>}
         {rows.map((r) => (
           <div key={r.id} className={`dr-line-row ${r.off ? 'off' : ''}`}>
-            <button type="button" className={`dr-check ${r.off ? '' : 'on'}`} role="checkbox" aria-checked={!r.off} aria-label={`${r.pt}: entra no jogo`} title={r.off ? 'Fora do jogo' : 'Entra no jogo'} onClick={() => saveCustom(setOff(custom, [r], !r.off))}>
+            <button type="button" className={`dr-check ${r.off ? '' : 'on'}`} role="checkbox" aria-checked={!r.off} aria-label={tx('{pt}: entra no jogo', { pt: r.pt })} title={r.off ? tx('Fora do jogo') : tx('Entra no jogo')} onClick={() => saveCustom(setOff(custom, [r], !r.off))}>
               <i>{!r.off && <RtIcon name="check" size={13} />}</i>
             </button>
-            <button type="button" className="dr-line-main" onClick={() => setWord(r)} title="Editar">
+            <button type="button" className="dr-line-main" onClick={() => setWord(r)} title={tx('Editar')}>
               <span className="dr-word-ico">
                 <Art v={r.emoji || folder.icon} />
               </span>
@@ -338,8 +339,8 @@ export function Folder({ folder, folders, bank, lang, custom, saveCustom, ui, st
                 <b>{(r[lang] || r[other]).split('/').join(' / ')}</b>
                 <small>{r.pt}</small>
               </span>
-              {!r[lang] && <span className="dr-tag">só {LANGS[other].name.toLowerCase()}</span>}
-              {!r.base && <span className="dr-tag">sua</span>}
+              {!r[lang] && <span className="dr-tag">{tx('só')} {tx(LANGS[other].name).toLowerCase()}</span>}
+              {!r.base && <span className="dr-tag">{tx('sua')}</span>}
             </button>
           </div>
         ))}

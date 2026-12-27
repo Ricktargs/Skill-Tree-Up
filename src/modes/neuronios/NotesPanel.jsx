@@ -28,6 +28,7 @@ import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLockerA
 import ToolIcon from '../../shared/ToolIcon.jsx';
 import RtIcon from '../../rotinas/RtIcon.jsx';
 import useTextZoom from './useTextZoom.jsx';
+import { tx } from '../../i18n/index.jsx';
 
 // Imagem ícone da nota (a bolinha redonda, também no cartão do Kanban)
 function NoteAvatar({ id, onChange, onRemove, onCover }) {
@@ -35,10 +36,10 @@ function NoteAvatar({ id, onChange, onRemove, onCover }) {
   if (!url) return null;
   return (
     <div className={`np-avatar ${onCover ? 'on-cover' : ''}`}>
-      <button type="button" className="np-avatar-img" onClick={onChange} title="Trocar a imagem ícone">
+      <button type="button" className="np-avatar-img" onClick={onChange} title={tx('Trocar a imagem ícone')}>
         <img src={url} alt="" draggable={false} />
       </button>
-      <button type="button" className="np-avatar-x" onClick={onRemove} title="Remover a imagem ícone" aria-label="Remover a imagem ícone">
+      <button type="button" className="np-avatar-x" onClick={onRemove} title={tx('Remover a imagem ícone')} aria-label={tx('Remover a imagem ícone')}>
         ✕
       </button>
     </div>
@@ -55,13 +56,13 @@ function NoteCover({ id, pos, onChange, onRemove, onHide, children }) {
       {children}
       <div className="np-cover-actions">
         <button type="button" onClick={onChange}>
-          <ToolIcon id="image" size={13} /> Trocar capa
+          <ToolIcon id="image" size={13} /> {tx('Trocar capa')}
         </button>
         <button type="button" onClick={onRemove}>
-          <RtIcon name="x" size={12} /> Remover
+          <RtIcon name="x" size={12} /> {tx('Remover')}
         </button>
       </div>
-      <button type="button" className="np-cover-hide" onClick={onHide} title="Esconder a capa nesta nota" aria-label="Esconder a capa">
+      <button type="button" className="np-cover-hide" onClick={onHide} title={tx('Esconder a capa nesta nota')} aria-label={tx('Esconder a capa')}>
         <RtIcon name="chevUp" size={15} />
       </button>
     </div>
@@ -279,9 +280,9 @@ export default function NotesPanel() {
             relockId(item.id);
             sfx.play('tick');
           }}
-          title={`Pede senha para ver ${what}`}
+          title={tx('Pede senha para ver {what}', { what })}
         >
-          🔒 Bloquear
+          {tx('🔒 Bloquear')}
         </button>
       );
     return (
@@ -296,7 +297,7 @@ export default function NotesPanel() {
               sfx.play('tick');
             }}
           >
-            🔒 Trancar agora
+            {tx('🔒 Trancar agora')}
           </button>
         )}
         <button
@@ -309,7 +310,7 @@ export default function NotesPanel() {
             sfx.play('tick');
           }}
         >
-          🔓 Tirar o bloqueio
+          {tx('🔓 Tirar o bloqueio')}
         </button>
       </>
     );
@@ -397,9 +398,9 @@ export default function NotesPanel() {
   };
   const removePreset = async (preset) => {
     const ok = await ask({
-      title: `Excluir o presset “${preset.name}”?`,
-      message: 'As notas já criadas com ele continuam onde estão.',
-      yes: 'Excluir presset',
+      title: tx('Excluir o presset “{name}”?', { name: preset.name }),
+      message: tx('As notas já criadas com ele continuam onde estão.'),
+      yes: tx('Excluir presset'),
       danger: true
     });
     if (!ok) return;
@@ -424,10 +425,10 @@ export default function NotesPanel() {
   const kbNewHint = (n) => {
     const d = describeNote(n, store);
     const parts = [];
-    if (d.headings) parts.push(`${d.headings} título(s) viram grupos`);
-    if (d.items) parts.push(`${d.items} item(ns) viram cartões`);
-    if (d.links) parts.push(`${d.links} ligação(ões) viram cartões`);
-    return parts.length ? `${parts.join(' · ')}. A nota continua como está.` : 'A nota vira o primeiro cartão de um quadro novo.';
+    if (d.headings) parts.push(tx('{v1} título(s) viram grupos', { v1: d.headings }));
+    if (d.items) parts.push(tx('{v1} item(ns) viram cartões', { v1: d.items }));
+    if (d.links) parts.push(tx('{v1} ligação(ões) viram cartões', { v1: d.links }));
+    return parts.length ? tx('{v1}. A nota continua como está.', { v1: parts.join(' · ') }) : tx('A nota vira o primeiro cartão de um quadro novo.');
   };
   const onKbTarget = (pick) => {
     const n = kbTarget;
@@ -439,22 +440,22 @@ export default function NotesPanel() {
   };
 
   const newNote = () => {
-    const n = store.addNote({ isNeuron: false, folderId: selectedFolder, title: 'Nova nota' });
+    const n = store.addNote({ isNeuron: false, folderId: selectedFolder, title: tx('Nova nota') });
     if (selectedFolder) openPath(selectedFolder);
     sfx.play('open');
     openNote(n.id);
   };
   const newFolder = () => {
-    const f = store.addFolder('Nova pasta', selectedFolder);
+    const f = store.addFolder(tx('Nova pasta'), selectedFolder);
     if (selectedFolder) openPath(selectedFolder);
     sfx.play('folder');
     setRenaming({ id: f.id, name: f.name });
   };
   const removeFolder = async (f) => {
     const ok = await ask({
-      title: `Excluir a pasta “${f.name}”?`,
-      message: 'Nada é apagado: as notas e pastas de dentro sobem um nível.',
-      yes: 'Excluir pasta',
+      title: tx('Excluir a pasta “{name}”?', { name: f.name }),
+      message: tx('Nada é apagado: as notas e pastas de dentro sobem um nível.'),
+      yes: tx('Excluir pasta'),
       danger: true
     });
     if (!ok) return;
@@ -635,7 +636,7 @@ export default function NotesPanel() {
         openNote(n.id);
         setSelectedFolder(folderOf(n));
       }}
-      title={`${isNeuron(n) ? 'Neurônio (aparece no mapa)' : 'Nota (não aparece no mapa)'} · botão direito troca o emoji`}
+      title={tx('{v1} · botão direito troca o emoji', { v1: isNeuron(n) ? tx('Neurônio (aparece no mapa)') : tx('Nota (não aparece no mapa)') })}
       onContextMenu={(e) => {
         e.preventDefault();
         setMenu({ kind: 'note', id: n.id, x: e.clientX, y: e.clientY });
@@ -652,9 +653,9 @@ export default function NotesPanel() {
       ) : (
         <span className="np-ico">📝</span>
       )}
-      <span className="np-label">{n.title || 'Sem título'}</span>
+      <span className="np-label">{n.title || tx('Sem título')}</span>
       {n.lock && (
-        <small className="np-lock" title={isClosed(n) ? 'Bloqueada com senha' : 'Com senha (aberta agora)'}>
+        <small className="np-lock" title={isClosed(n) ? tx('Bloqueada com senha') : tx('Com senha (aberta agora)')}>
           {isClosed(n) ? '🔒' : '🔓'}
         </small>
       )}
@@ -707,9 +708,9 @@ export default function NotesPanel() {
                 e.stopPropagation();
                 unhide(f.id);
               }}
-              title={`Mostrar de novo (${whyLabel(f.id)})`}
+              title={tx('Mostrar de novo ({v1})', { v1: whyLabel(f.id) })}
             >
-              👁 Mostrar
+              {tx('👁 Mostrar')}
             </button>
           )}
         </div>
@@ -719,7 +720,7 @@ export default function NotesPanel() {
             {inside.map((n) => renderNote(n, depth + 1))}
             {!subs.length && !inside.length && (
               <div className="np-empty-folder" style={{ '--depth': depth + 1 }}>
-                Pasta vazia
+                {tx('Pasta vazia')}
               </div>
             )}
           </div>
@@ -776,7 +777,7 @@ export default function NotesPanel() {
               e.preventDefault();
               setMenu({ kind: 'folder', id: f.id, x: e.clientX, y: e.clientY });
             }}
-            title="Clique abre · duplo clique renomeia · botão direito: cor e virar neurônio"
+            title={tx('Clique abre · duplo clique renomeia · botão direito: cor e virar neurônio')}
             {...dragProps('folder', f.id)}
             {...rowDropProps('folder', f.id)}
           >
@@ -784,12 +785,12 @@ export default function NotesPanel() {
             <FolderIcon color={f.color} open={isOpen} />
             <span className="np-label">{f.name}</span>
             {f.lock && (
-              <span className="np-lock" title={closed ? 'Bloqueada com senha' : 'Com senha (aberta agora)'}>
+              <span className="np-lock" title={closed ? tx('Bloqueada com senha') : tx('Com senha (aberta agora)')}>
                 {closed ? '🔒' : '🔓'}
               </span>
             )}
             {f.neuronId && (
-              <span className="np-folder-neuron" title="Esta pasta é um neurônio (aparece no mapa)">
+              <span className="np-folder-neuron" title={tx('Esta pasta é um neurônio (aparece no mapa)')}>
                 🧠
               </span>
             )}
@@ -797,7 +798,7 @@ export default function NotesPanel() {
             <span className="np-folder-actions">
               <button
                 type="button"
-                title="Transformar em Kanban (cada subpasta vira uma coluna)"
+                title={tx('Transformar em Kanban (cada subpasta vira uma coluna)')}
                 onClick={(e) => {
                   e.stopPropagation();
                   kanbanFromFolder(f);
@@ -807,7 +808,7 @@ export default function NotesPanel() {
               </button>
               <button
                 type="button"
-                title={f.neuronId ? 'Tirar a pasta do mapa' : 'Virar neurônio (a pasta aparece no mapa ligada às notas)'}
+                title={f.neuronId ? tx('Tirar a pasta do mapa') : tx('Virar neurônio (a pasta aparece no mapa ligada às notas)')}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (f.neuronId) store.folderUnNeuron(f.id);
@@ -819,7 +820,7 @@ export default function NotesPanel() {
               </button>
               <button
                 type="button"
-                title="Renomear"
+                title={tx('Renomear')}
                 onClick={(e) => {
                   e.stopPropagation();
                   setRenaming({ id: f.id, name: f.name });
@@ -829,7 +830,7 @@ export default function NotesPanel() {
               </button>
               <button
                 type="button"
-                title="Excluir pasta"
+                title={tx('Excluir pasta')}
                 onClick={(e) => {
                   e.stopPropagation();
                   removeFolder(f);
@@ -845,7 +846,7 @@ export default function NotesPanel() {
             {renderMixed(f.id, depth + 1)}
             {!subFolders.length && !inside.length && (
               <div className="np-empty-folder" style={{ '--depth': depth + 1 }} {...insideDropProps(f.id)}>
-                Pasta vazia — arraste notas para cá
+                {tx('Pasta vazia — arraste notas para cá')}
               </div>
             )}
           </div>
@@ -898,7 +899,7 @@ export default function NotesPanel() {
       ref={panelRef}
       className={`arvore-root nr-root np-panel np-mode-${isMobile ? 'phone' : view} np-view-${note ? phoneView : 'list'} ${sideShown ? 'np-side-on' : 'np-side-off'} ${winStyle ? 'np-floating' : ''} ${dark ? 'dark-mode' : ''}`}
       style={{ ...(winStyle || {}), '--side-w': `${sideW}px` }}
-      aria-label="Editor de notas"
+      aria-label={tx('Editor de notas')}
     >
       <div
         className="np-head"
@@ -907,15 +908,15 @@ export default function NotesPanel() {
           if (isMobile || e.target.closest('button, input, select, textarea')) return;
           changeView(view === 'full' ? lastWin.current : 'full');
         }}
-        title={isMobile || view === 'full' ? undefined : 'Arraste para mover · duplo clique: tela cheia'}
+        title={isMobile || view === 'full' ? undefined : tx('Arraste para mover · duplo clique: tela cheia')}
       >
         <button
           type="button"
           className={`np-icon-btn np-side-btn ${sideShown ? 'on' : ''}`}
           onClick={toggleSide}
           disabled={isMobile && !note}
-          title={sideShown ? 'Esconder pastas (Ctrl+\\)' : 'Mostrar pastas (Ctrl+\\)'}
-          aria-label={sideShown ? 'Esconder pastas' : 'Mostrar pastas'}
+          title={sideShown ? tx('Esconder pastas (Ctrl+\\)') : tx('Mostrar pastas (Ctrl+\\)')}
+          aria-label={sideShown ? tx('Esconder pastas') : tx('Mostrar pastas')}
         >
           <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
             <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -927,10 +928,10 @@ export default function NotesPanel() {
         <div className="np-crumbs">
           {note ? (
             <>
-              <label className="np-crumb-folder" title="Mover esta nota para outra pasta">
+              <label className="np-crumb-folder" title={tx('Mover esta nota para outra pasta')}>
                 <FolderIcon color={(store.folders.find((f) => f.id === crumbFolderId) || {}).color} />
                 <select className="np-move-select" value={crumbFolderId || ''} onChange={(e) => moveNoteTo(e.target.value || null)}>
-                  <option value="">Sem pasta</option>
+                  <option value="">{tx('Sem pasta')}</option>
                   {/* pasta oculta: aparece só para a nota dela */}
                   {crumbFolderId && !paths.some((f) => f.id === crumbFolderId) && store.folders.some((f) => f.id === crumbFolderId) && (
                     <option value={crumbFolderId}>🙈 {(store.folders.find((f) => f.id === crumbFolderId) || {}).name}</option>
@@ -943,35 +944,35 @@ export default function NotesPanel() {
                 </select>
               </label>
               <span className="np-crumb-sep">/</span>
-              <span className="np-crumb-title">{noteBlocked ? '🔒 Bloqueada' : note.title || 'Sem título'}</span>
+              <span className="np-crumb-title">{noteBlocked ? tx('🔒 Bloqueada') : note.title || tx('Sem título')}</span>
             </>
           ) : (
             <>
-              <h2>✏️ Notas</h2>
+              <h2>{tx('✏️ Notas')}</h2>
               <small>
-                {notes.length - neuronCount} nota(s) · {neuronCount} neurônio(s)
+                {notes.length - neuronCount} {tx('nota(s) ·')} {neuronCount} {tx('neurônio(s)')}
               </small>
             </>
           )}
         </div>
 
         {note && !noteBlocked && (
-          <button type="button" className="np-icon-btn" onClick={() => kanbanFromNote(note)} title="Transformar em Kanban (títulos viram colunas, itens viram cartões)" aria-label="Transformar em Kanban">
+          <button type="button" className="np-icon-btn" onClick={() => kanbanFromNote(note)} title={tx('Transformar em Kanban (títulos viram colunas, itens viram cartões)')} aria-label={tx('Transformar em Kanban')}>
             <ToolIcon id="K" size={16} />
           </button>
         )}
         {note && !noteBlocked && (
-          <button type="button" className="np-icon-btn" onClick={() => setTransfer({ tab: 'export', noteId: note.id, pageId: currentOpenPage(note.id) })} title="Exportar esta nota (PDF, Word, EPUB, HTML, TXT)" aria-label="Exportar esta nota">
+          <button type="button" className="np-icon-btn" onClick={() => setTransfer({ tab: 'export', noteId: note.id, pageId: currentOpenPage(note.id) })} title={tx('Exportar esta nota (PDF, Word, EPUB, HTML, TXT)')} aria-label={tx('Exportar esta nota')}>
             <ToolIcon id="download" size={16} />
           </button>
         )}
         {note && !noteBlocked && !note.cover && (
-          <button type="button" className="np-icon-btn np-cover-btn" onClick={pickCover} title="Adicionar foto de capa (aparece também no Kanban)" aria-label="Adicionar capa">
+          <button type="button" className="np-icon-btn np-cover-btn" onClick={pickCover} title={tx('Adicionar foto de capa (aparece também no Kanban)')} aria-label={tx('Adicionar capa')}>
             <ToolIcon id="image" size={16} />
           </button>
         )}
         {note && !noteBlocked && !note.avatar && (
-          <button type="button" className="np-icon-btn np-avatar-btn" onClick={pickAvatar} title="Imagem ícone da nota (a bolinha redonda na capa e no Kanban)" aria-label="Imagem ícone da nota">
+          <button type="button" className="np-icon-btn np-avatar-btn" onClick={pickAvatar} title={tx('Imagem ícone da nota (a bolinha redonda na capa e no Kanban)')} aria-label={tx('Imagem ícone da nota')}>
             <ToolIcon id="avatar" size={16} />
           </button>
         )}
@@ -986,17 +987,17 @@ export default function NotesPanel() {
             }}
             title={
               isNeuron(note)
-                ? 'É um neurônio — aparece no mapa. Clique para deixar só como nota.'
-                : 'Só nota — não aparece no mapa. Clique para transformar em neurônio (ou ligue com [[ ]]).'
+                ? tx('É um neurônio — aparece no mapa. Clique para deixar só como nota.')
+                : tx('Só nota — não aparece no mapa. Clique para transformar em neurônio (ou ligue com [[ ]]).')
             }
           >
             {isNeuron(note) ? '🧠' : '📝'}
-            <span className="np-kind-txt"> {isNeuron(note) ? 'Neurônio' : 'Só nota'}</span>
+            <span className="np-kind-txt"> {isNeuron(note) ? tx('Neurônio') : tx('Só nota')}</span>
           </button>
         )}
 
-        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia — só a nota (Ctrl+Shift+F)" dockKind="notes" />}
-        <button type="button" className="nr-window-close" onClick={() => setNotesPanelOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
+        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel={tx('Tela cheia — só a nota (Ctrl+Shift+F)')} dockKind="notes" />}
+        <button type="button" className="nr-window-close" onClick={() => setNotesPanelOpen(false)} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
           ✕
         </button>
       </div>
@@ -1011,34 +1012,34 @@ export default function NotesPanel() {
                   <circle cx="8.5" cy="8.5" r="5.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
                   <path d="M12.5 12.5 17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                 </svg>
-                <input placeholder="Buscar notas…" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input placeholder={tx('Buscar notas…')} value={query} onChange={(e) => setQuery(e.target.value)} />
                 {query && (
-                  <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca">
+                  <button type="button" onClick={() => setQuery('')} aria-label={tx('Limpar busca')}>
                     ×
                   </button>
                 )}
               </label>
               <div className="np-new">
-                <button type="button" className="np-new-btn primary" onClick={newNote} title="Nova nota (não aparece no mapa)">
-                  ＋ Nota
+                <button type="button" className="np-new-btn primary" onClick={newNote} title={tx('Nova nota (não aparece no mapa)')}>
+                  {tx('＋ Nota')}
                 </button>
-                <button type="button" className="np-new-btn" onClick={newFolder} title="Nova pasta">
-                  ＋ Pasta
+                <button type="button" className="np-new-btn" onClick={newFolder} title={tx('Nova pasta')}>
+                  {tx('＋ Pasta')}
                 </button>
               </div>
               <button
                 type="button"
                 className="np-io-btn"
                 onClick={() => setTransfer({ tab: 'export', noteId: note ? note.id : null, pageId: note ? currentOpenPage(note.id) : null })}
-                title="Importar arquivos ou exportar notas em PDF, Word, EPUB, HTML ou TXT"
+                title={tx('Importar arquivos ou exportar notas em PDF, Word, EPUB, HTML ou TXT')}
               >
-                ⇅ Importar / Exportar
+                {tx('⇅ Importar / Exportar')}
               </button>
               {selectedFolder && folderIds.has(selectedFolder) && !q && (
                 <div className="np-where">
-                  <span>Novas vão para</span>
+                  <span>{tx('Novas vão para')}</span>
                   <b>{folders.find((f) => f.id === selectedFolder)?.name}</b>
-                  <button type="button" onClick={() => setSelectedFolder(null)} title="Criar fora das pastas">
+                  <button type="button" onClick={() => setSelectedFolder(null)} title={tx('Criar fora das pastas')}>
                     ×
                   </button>
                 </div>
@@ -1059,25 +1060,25 @@ export default function NotesPanel() {
                 found.length ? (
                   found.map((n) => renderNote(n, 0))
                 ) : (
-                  <div className="np-empty-folder">Nada encontrado.</div>
+                  <div className="np-empty-folder">{tx('Nada encontrado.')}</div>
                 )
               ) : (
                 <>
                   {renderMixed(null, 0)}
-                  {!rootFolders.length && !rootNotes.length && <div className="np-empty-folder">Nenhuma nota ainda.</div>}
+                  {!rootFolders.length && !rootNotes.length && <div className="np-empty-folder">{tx('Nenhuma nota ainda.')}</div>}
                 </>
               )}
             </div>
 
             {hiddenTotal > 0 && !found && (
               <div className="np-hidden">
-                <button type="button" className="np-presets-toggle np-hidden-toggle" onClick={() => (sfx.play('tick'), setHiddenOpen((v) => !v))} aria-expanded={hiddenOpen} title="Pastas e notas ocultas (aqui ou pelo Kanban)">
+                <button type="button" className="np-presets-toggle np-hidden-toggle" onClick={() => (sfx.play('tick'), setHiddenOpen((v) => !v))} aria-expanded={hiddenOpen} title={tx('Pastas e notas ocultas (aqui ou pelo Kanban)')}>
                   <span className="np-caret">{hiddenOpen ? '▾' : '▸'}</span>
                   <span className="np-label np-hidden-label">
                     <svg className="np-eye-off" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z M4 20 20 4" />
                     </svg>
-                    Ocultas
+                    {tx('Ocultas')}
                   </span>
                   <small className="np-count">{hiddenTotal}</small>
                 </button>
@@ -1087,8 +1088,8 @@ export default function NotesPanel() {
                     {hiddenLooseNotes.map((n) => (
                       <div className="np-hidden-note" key={n.id}>
                         {renderNote(n, 0)}
-                        <button type="button" className="np-unhide" onClick={() => unhide(n.id)} title={`Mostrar de novo (${whyLabel(n.id)})`}>
-                          👁 Mostrar
+                        <button type="button" className="np-unhide" onClick={() => unhide(n.id)} title={tx('Mostrar de novo ({v1})', { v1: whyLabel(n.id) })}>
+                          {tx('👁 Mostrar')}
                         </button>
                       </div>
                     ))}
@@ -1101,15 +1102,15 @@ export default function NotesPanel() {
               <div className="np-presets-head">
                 <button type="button" className="np-presets-toggle" onClick={() => setPresetsOpen((v) => !v)} aria-expanded={presetsOpen}>
                   <span className="np-caret">{presetsOpen ? '▾' : '▸'}</span>
-                  <span className="np-label">📋 Pressets</span>
+                  <span className="np-label">{tx('📋 Pressets')}</span>
                   <small className="np-count">{presets.length || ''}</small>
                 </button>
                 <button
                   type="button"
                   className="np-presets-add"
                   onClick={() => setPresetEdit({ ...emptyPreset(), folderId: selectedFolder && folderIds.has(selectedFolder) ? selectedFolder : null })}
-                  title="Novo presset"
-                  aria-label="Novo presset"
+                  title={tx('Novo presset')}
+                  aria-label={tx('Novo presset')}
                 >
                   ＋
                 </button>
@@ -1122,13 +1123,13 @@ export default function NotesPanel() {
                         type="button"
                         className="np-preset-use"
                         onClick={() => applyPreset(ps)}
-                        title={`Criar nota “${ps.name}”${ps.folderId && pathOf(ps.folderId) ? ` em ${pathOf(ps.folderId)}` : ''}`}
+                        title={tx('Criar nota “{name}”{v2}', { name: ps.name, v2: ps.folderId && pathOf(ps.folderId) ? tx(' em {v1}', { v1: pathOf(ps.folderId) }) : '' })}
                       >
                         <span className="np-ico">{ps.emoji || '📋'}</span>
                         <span className="np-label">{ps.name}</span>
                         {ps.folderId && pathOf(ps.folderId) && <small className="np-preset-dest">📁 {pathOf(ps.folderId).split(' / ').pop()}</small>}
                       </button>
-                      <button type="button" className="np-preset-edit" onClick={() => setPresetEdit(ps)} title="Editar presset">
+                      <button type="button" className="np-preset-edit" onClick={() => setPresetEdit(ps)} title={tx('Editar presset')}>
                         ✎
                       </button>
                     </div>
@@ -1139,24 +1140,24 @@ export default function NotesPanel() {
                       className="np-preset-new"
                       onClick={() => setPresetEdit({ ...emptyPreset(), folderId: selectedFolder && folderIds.has(selectedFolder) ? selectedFolder : null })}
                     >
-                      ＋ Novo presset
+                      {tx('＋ Novo presset')}
                     </button>
                   )}
                 </div>
               )}
               <div className="np-stats">
-                {notes.length - neuronCount} nota(s) · {neuronCount} neurônio(s)
+                {notes.length - neuronCount} {tx('nota(s) ·')} {neuronCount} {tx('neurônio(s)')}
               </div>
             </div>
           </div>
-          {!isMobile && view !== 'small' && <span className="np-side-resizer" onPointerDown={startSideResize} title="Arraste para mudar a largura" aria-hidden="true" />}
+          {!isMobile && view !== 'small' && <span className="np-side-resizer" onPointerDown={startSideResize} title={tx('Arraste para mudar a largura')} aria-hidden="true" />}
         </nav>
         {/* janela pequena: a lista fica por cima; clicar fora fecha */}
         {!isMobile && view === 'small' && sideShown && <div className="np-scrim" onClick={() => setSide(false)} />}
 
         {!isMobile && view !== 'full' && (
           <>
-            <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title="Arraste para mudar o tamanho" aria-hidden="true" />
+            <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
           </>
         )}
 
@@ -1175,9 +1176,9 @@ export default function NotesPanel() {
           />
           {note && noteHidden && (
             <div className="np-hidden-banner">
-              🙈 Esta nota está oculta ({whyLabel(note.id)}).
+              {tx('🙈 Esta nota está oculta (')}{whyLabel(note.id)}).
               <button type="button" onClick={() => unhide(note.id)}>
-                Mostrar de novo
+                {tx('Mostrar de novo')}
               </button>
             </div>
           )}
@@ -1185,20 +1186,20 @@ export default function NotesPanel() {
             <div className="np-empty np-locked">
               <div className="np-empty-ico">🔒</div>
               <p>
-                {noteBlocked === note ? 'Esta nota está bloqueada.' : noteBlocked.encOnly ? 'O texto desta nota está criptografado com a senha que ela tinha antes. Digite essa senha para abrir.' : noteBlocked.cards ? `Esta nota está no quadro “${noteBlocked.title || 'Sem nome'}” do Kanban, que tem senha.` : `Esta nota está na pasta “${noteBlocked.name}”, que está bloqueada.`}
+                {noteBlocked === note ? tx('Esta nota está bloqueada.') : noteBlocked.encOnly ? tx('O texto desta nota está criptografado com a senha que ela tinha antes. Digite essa senha para abrir.') : noteBlocked.cards ? tx('Esta nota está no quadro “{v1}” do Kanban, que tem senha.', { v1: noteBlocked.title || tx('Sem nome') }) : tx('Esta nota está na pasta “{name}”, que está bloqueada.', { name: noteBlocked.name })}
                 <br />
-                Digite a senha para ver o conteúdo.
+                {tx('Digite a senha para ver o conteúdo.')}
               </p>
               <div className="np-empty-actions">
                 <button type="button" className="btn small btn-primary" onClick={unlockNote}>
-                  🔓 Desbloquear
+                  {tx('🔓 Desbloquear')}
                 </button>
               </div>
             </div>
           ) : null}
           {/* capa escondida: uma faixinha com a seta para mostrar (igual à barra de formatação) */}
           {note && !noteBlocked && note.cover && note.coverHidden && (
-            <button type="button" className="np-cover-show" onClick={() => (sfx.play('tick'), store.updateNote(note.id, { coverHidden: false }))} title="Mostrar a capa" aria-label="Mostrar a capa">
+            <button type="button" className="np-cover-show" onClick={() => (sfx.play('tick'), store.updateNote(note.id, { coverHidden: false }))} title={tx('Mostrar a capa')} aria-label={tx('Mostrar a capa')}>
               <RtIcon name="chevDown" size={14} />
             </button>
           )}
@@ -1255,14 +1256,14 @@ export default function NotesPanel() {
           ) : (
             <div className="np-empty">
               <div className="np-empty-ico">✏️</div>
-              <p>Escolha uma nota{sideShown ? ' na lista' : ''} ou crie uma nova.</p>
+              <p>{tx('Escolha uma nota')}{sideShown ? tx(' na lista') : ''} {tx('ou crie uma nova.')}</p>
               <div className="np-empty-actions">
                 <button type="button" className="btn small btn-primary" onClick={newNote}>
-                  ＋ Nova nota
+                  {tx('＋ Nova nota')}
                 </button>
                 {!sideShown && !isMobile && (
                   <button type="button" className="btn small" onClick={toggleSide}>
-                    Abrir pastas
+                    {tx('Abrir pastas')}
                   </button>
                 )}
               </div>
@@ -1306,7 +1307,7 @@ export default function NotesPanel() {
         <ColorPicker
           x={menu.x}
           y={menu.y}
-          title="Cor da pasta"
+          title={tx('Cor da pasta')}
           value={(folders.find((f) => f.id === menu.id) || {}).color || FOLDER_DEFAULT}
           onPick={(c) => {
             sfx.play('tick');
@@ -1317,7 +1318,7 @@ export default function NotesPanel() {
             store.updateFolder(menu.id, { color: null });
             setMenu(null);
           }}
-          resetLabel="Cor padrão"
+          resetLabel={tx('Cor padrão')}
           onClose={() => setMenu(null)}
           extra={(() => {
             const f = store.folders.find((x) => x.id === menu.id);
@@ -1328,16 +1329,16 @@ export default function NotesPanel() {
               {f &&
                 (hiddenKb.folders.has(f.id) ? (
                   <button type="button" className="np-folder-neuron-btn" onClick={() => (setMenu(null), unhide(f.id))} title={whyLabel(f.id)}>
-                    👁 Mostrar de novo
+                    {tx('👁 Mostrar de novo')}
                   </button>
                 ) : (
                   <button
                     type="button"
                     className="np-folder-neuron-btn"
                     onClick={() => (setMenu(null), setHidden('folder', f.id, true))}
-                    title="Some da lista (fica em Ocultas, lá embaixo). Se a pasta virou quadro no Kanban, o quadro some junto."
+                    title={tx('Some da lista (fica em Ocultas, lá embaixo). Se a pasta virou quadro no Kanban, o quadro some junto.')}
                   >
-                    🙈 Ocultar a pasta
+                    {tx('🙈 Ocultar a pasta')}
                   </button>
                 ))}
               <button
@@ -1347,9 +1348,9 @@ export default function NotesPanel() {
                   setMenu(null);
                   if (f) kanbanFromFolder(f);
                 }}
-                title="Cria um quadro com as notas da pasta (cada subpasta vira uma coluna)"
+                title={tx('Cria um quadro com as notas da pasta (cada subpasta vira uma coluna)')}
               >
-                ▦ Transformar em Kanban
+                {tx('▦ Transformar em Kanban')}
               </button>
               <button
                 type="button"
@@ -1360,9 +1361,9 @@ export default function NotesPanel() {
                   sfx.play(on ? 'tick' : 'branch');
                   setMenu(null);
                 }}
-                title={on ? 'O neurônio da pasta sai do mapa (as notas continuam)' : 'A pasta aparece no mapa, ligada às notas de dentro'}
+                title={on ? tx('O neurônio da pasta sai do mapa (as notas continuam)') : tx('A pasta aparece no mapa, ligada às notas de dentro')}
               >
-                {on ? 'Tirar a pasta do mapa' : '🧠 Virar neurônio'}
+                {on ? tx('Tirar a pasta do mapa') : tx('🧠 Virar neurônio')}
               </button>
               </>
             );
@@ -1374,7 +1375,7 @@ export default function NotesPanel() {
         <EmojiPicker
           x={menu.x}
           y={menu.y}
-          title="Emoji da nota"
+          title={tx('Emoji da nota')}
           value={(store.byId.get(menu.id) || {}).emoji}
           onPick={(em) => {
             sfx.play('tick');
@@ -1391,7 +1392,7 @@ export default function NotesPanel() {
             store.updateNote(menu.id, { emoji: null, icon: null });
             setMenu(null);
           }}
-          resetLabel="Sem emoji"
+          resetLabel={tx('Sem emoji')}
           onClose={() => setMenu(null)}
           extra={
             store.byId.get(menu.id) ? (
@@ -1399,16 +1400,16 @@ export default function NotesPanel() {
                 {lockActions(store.byId.get(menu.id), 'note', () => setMenu(null))}
                 {hiddenKb.notes.has(menu.id) ? (
                   <button type="button" className="np-folder-neuron-btn" onClick={() => (setMenu(null), unhide(menu.id))} title={whyLabel(menu.id)}>
-                    👁 Mostrar de novo
+                    {tx('👁 Mostrar de novo')}
                   </button>
                 ) : (
                   <button
                     type="button"
                     className="np-folder-neuron-btn"
                     onClick={() => (setMenu(null), setHidden('note', menu.id, true))}
-                    title="Some da lista (fica em Ocultas, lá embaixo) e do Kanban"
+                    title={tx('Some da lista (fica em Ocultas, lá embaixo) e do Kanban')}
                   >
-                    🙈 Ocultar a nota
+                    {tx('🙈 Ocultar a nota')}
                   </button>
                 )}
               </>

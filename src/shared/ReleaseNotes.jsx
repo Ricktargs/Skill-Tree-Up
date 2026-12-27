@@ -9,6 +9,7 @@ import './releaseNotes.css';
 import OLD from './changelogOld.json';
 import DATES from './changelogDates.json';
 import { APP_VERSION, openChangelog } from './updater.js';
+import { tx, getLocale } from '../i18n/index.jsx';
 
 const MD = import.meta.glob('../../notas-de-versao/*.md', { query: '?raw', import: 'default', eager: true });
 
@@ -22,7 +23,7 @@ export const setReleaseNotesOpen = (v) => {
 const useOpen = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => open);
 
 const vkey = (v) => String(v).split('.').map((n) => String(parseInt(n, 10) || 0).padStart(4, '0')).join('.');
-const brDate = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR') : '');
+const brDate = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(getLocale()) : '');
 
 // markdown simples: ## títulos, - itens, **negrito**
 function blocksOf(md) {
@@ -105,26 +106,26 @@ function NotesWindow() {
     });
   return (
     <div className="rn-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setReleaseNotesOpen(false)}>
-      <div className="rn-window" role="dialog" aria-label="Notas de atualização">
+      <div className="rn-window" role="dialog" aria-label={tx('Notas de atualização')}>
         <header className="rn-top">
           <div>
-            <h3>📜 Notas de atualização</h3>
+            <h3>{tx('📜 Notas de atualização')}</h3>
             <p>
-              Você está na <b>v{APP_VERSION}</b> · {versions.length} versões
+              {tx('Você está na')} <b>v{APP_VERSION}</b> · {versions.length} {tx('versões')}
             </p>
           </div>
-          <button type="button" className="rn-x" onClick={() => setReleaseNotesOpen(false)} aria-label="Fechar">
+          <button type="button" className="rn-x" onClick={() => setReleaseNotesOpen(false)} aria-label={tx('Fechar')}>
             ✕
           </button>
         </header>
         <div className="rn-tools">
-          <input className="rn-search" type="search" placeholder="Buscar nas novidades (ex.: Kanban, backup, figurinha)…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="rn-search" type="search" placeholder={tx('Buscar nas novidades (ex.: Kanban, backup, figurinha)…')} value={q} onChange={(e) => setQ(e.target.value)} />
           <button type="button" className="rn-btn" onClick={() => setOpenSet(new Set(openSet.size >= shown.length ? [] : shown.map((v) => v.version)))}>
-            {openSet.size >= shown.length ? 'Fechar todas' : 'Abrir todas'}
+            {openSet.size >= shown.length ? tx('Fechar todas') : tx('Abrir todas')}
           </button>
         </div>
         <div className="rn-list">
-          {shown.length === 0 && <p className="rn-empty">Nada encontrado.</p>}
+          {shown.length === 0 && <p className="rn-empty">{tx('Nada encontrado.')}</p>}
           {shown.map((v) => {
             const isOpen = nq || openSet.has(v.version);
             const current = v.version === APP_VERSION;
@@ -133,11 +134,11 @@ function NotesWindow() {
                 <button type="button" className="rn-ver-head" onClick={() => toggle(v.version)} aria-expanded={Boolean(isOpen)}>
                   <span className="rn-caret">{isOpen ? '▾' : '▸'}</span>
                   <b>v{v.version}</b>
-                  {current && <em className="rn-tag">sua versão</em>}
+                  {current && <em className="rn-tag">{tx('sua versão')}</em>}
                   <small>{brDate(v.date)}</small>
                 </button>
-                <button type="button" className={`rn-copy ${copied === v.version ? 'ok' : ''}`} onClick={() => copy(v)} title="Copiar as informações desta nota">
-                  {copied === v.version ? '✓ Copiado' : 'Copiar'}
+                <button type="button" className={`rn-copy ${copied === v.version ? 'ok' : ''}`} onClick={() => copy(v)} title={tx('Copiar as informações desta nota')}>
+                  {copied === v.version ? tx('✓ Copiado') : tx('Copiar')}
                 </button>
                 {isOpen && (
                   <div className="rn-body">
@@ -164,7 +165,7 @@ function NotesWindow() {
         </div>
         <footer className="rn-foot">
           <button type="button" className="rn-link" onClick={() => openChangelog()}>
-            Ver também na página de versões (GitHub)
+            {tx('Ver também na página de versões (GitHub)')}
           </button>
         </footer>
       </div>

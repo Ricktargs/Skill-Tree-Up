@@ -344,9 +344,9 @@ function TaskEditor({ initial, isNew, todayKey, onSave, onDelete, onClose, playS
   const dueInfo = !draft.isRecurring && draft.dueDate ? getDueInfo(draft, todayKey) : null;
 
   const quickDates = [
-    { label: 'Hoje', value: todayKey },
-    { label: 'Amanhã', value: addDays(todayKey, 1) },
-    { label: 'Em 1 semana', value: addDays(todayKey, 7) }
+    { label: tx('Hoje'), value: todayKey },
+    { label: tx('Amanhã'), value: addDays(todayKey, 1) },
+    { label: tx('Em 1 semana'), value: addDays(todayKey, 7) }
   ];
 
   return (
@@ -511,7 +511,7 @@ function TaskEditor({ initial, isNew, todayKey, onSave, onDelete, onClose, playS
                       set({ dueDate: q.value });
                     }}
                   >
-                    {q.label}
+                    {tx(q.label)}
                   </button>
                 ))}
                 {draft.dueDate && (
@@ -856,7 +856,7 @@ export function TaskModal({ taskState, playSound }) {
   };
 
   const emptyText =
-    view.filter === 'today' ? 'Nada para hoje nesta lista. 🎉' : view.filter === 'pending' && tasks.length > 0 ? 'Tudo concluído por aqui! 🎉' : 'Lista vazia. Digite acima para adicionar a primeira tarefa.';
+    view.filter === 'today' ? tx('Nada para hoje nesta lista. 🎉') : view.filter === 'pending' && tasks.length > 0 ? tx('Tudo concluído por aqui! 🎉') : tx('Lista vazia. Digite acima para adicionar a primeira tarefa.');
 
   const smartView = smart ? SMART.find((x) => x.id === smart) : null;
   const smartItems = smart
@@ -1014,7 +1014,7 @@ export function TaskModal({ taskState, playSound }) {
                               </span>
                               <div className="ck-chips">
                                 <span className="ck-chip list">📝 {tx('Hábito')}</span>
-                                <span className="ck-chip repeat">🔁 {describeFreq(h)}</span>
+                                <span className="ck-chip repeat">🔁 {tx(describeFreq(h))}</span>
                                 {h.goal ? (
                                   <span className="ck-chip">
                                     {v}/{h.goal} {h.unit || ''}
@@ -1194,7 +1194,7 @@ export function TaskModal({ taskState, playSound }) {
                     ].map(([value, label, count]) => (
                       <button key={value} type="button" className={view.filter === value ? 'active' : ''} onClick={() => (click(), setView((v) => ({ ...v, filter: value })))}>
                         {tx(label)}
-                        <span className="ck-seg-count">{count}</span>
+                        <span className="ck-seg-count">{tx(count)}</span>
                       </button>
                     ))}
                   </div>
@@ -1316,9 +1316,9 @@ export function TaskAlert({ taskState, compact = false }) {
   if (isOpen || isAlertDismissed || overdueCount + todayCount + tomorrowCount === 0) return null;
 
   const parts = [];
-  if (overdueCount > 0) parts.push(`${overdueCount} atrasada${overdueCount > 1 ? 's' : ''}`);
-  if (todayCount > 0) parts.push(`${todayCount} para hoje`);
-  if (tomorrowCount > 0) parts.push(`${tomorrowCount} para amanhã`);
+  if (overdueCount > 0) parts.push(tx(overdueCount > 1 ? '{v1} atrasadas' : '{v1} atrasada', { v1: overdueCount }));
+  if (todayCount > 0) parts.push(tx('{v1} para hoje', { v1: todayCount }));
+  if (tomorrowCount > 0) parts.push(tx('{v1} para amanhã', { v1: tomorrowCount }));
 
   // perto do personagem: bolinha flutuante com o número (o texto aparece ao passar o mouse)
   if (compact) {
@@ -1377,7 +1377,7 @@ export function TaskBadge({ taskState }) {
   return (
     <span
       className={`subtle-mission-badge ${overdueCount > 0 ? 'ck-badge-overdue' : ''}`}
-      title={`${overdueCount > 0 ? `${overdueCount} atrasada(s), ` : ''}${todayCount} para hoje`}
+      title={tx('{v1}{todayCount} para hoje', { v1: overdueCount > 0 ? tx('{overdueCount} atrasada(s), ', { overdueCount }) : '', todayCount })}
     >
       {count}
     </span>

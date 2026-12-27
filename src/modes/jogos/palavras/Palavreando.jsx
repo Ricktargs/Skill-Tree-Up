@@ -18,6 +18,7 @@ import { setVideogameKeyHandler } from '../../../shared/videogamePanel.js';
 import { openDictionary } from '../../../shared/spell/DictionaryWindow.jsx';
 import { ask } from '../../../shared/Dialog.jsx';
 import { ALLOWED, ANSWERS, brDay, dayKey, plain, prevDayKey, untilNextDay, wordOfDay } from './wordlists.js';
+import { tx } from '../../../i18n/index.jsx';
 
 const play = (n) => {
   try {
@@ -153,14 +154,14 @@ export default function Palavreando({ onExit }) {
 
   const submit = useCallback(async () => {
     if (game.status !== 'playing' || checking) return;
-    if (slotsRef.current.some((x) => !x)) return flash('Preencha as 5 letras');
+    if (slotsRef.current.some((x) => !x)) return flash(tx('Preencha as 5 letras'));
     const g = slotsRef.current.join('');
     setChecking(true);
     const ok = await isWord(g);
     setChecking(false);
     if (!ok) {
       play('error');
-      return flash('Palavra não reconhecida');
+      return flash(tx('Palavra não reconhecida'));
     }
     const guesses = [...game.guesses, g];
     const won = g === plain(answer);
@@ -296,14 +297,14 @@ export default function Palavreando({ onExit }) {
     const known = new Set();
     scores.forEach((row) => row.forEach((sc, i) => sc === 'correct' && known.add(i)));
     const free = [0, 1, 2, 3, 4].filter((i) => !known.has(i) && !hints.includes(i));
-    if (hints.length >= MAX_HINTS) return flash(`Já usou as ${MAX_HINTS} dicas desta palavra`);
-    if (!free.length) return flash('Você já sabe todas as letras!');
+    if (hints.length >= MAX_HINTS) return flash(tx('Já usou as {MAX_HINTS} dicas desta palavra', { MAX_HINTS }));
+    if (!free.length) return flash(tx('Você já sabe todas as letras!'));
     if (!practice && !save.hintUsed) {
       const ok = await ask({
         icon: '💡',
-        title: 'Usar uma dica?',
-        message: 'Na palavra do dia, quem usa dica não ganha os 🎟️ de hoje (a sequência de dias continua valendo). As outras dicas de hoje ficam liberadas.',
-        yes: 'Usar a dica'
+        title: tx('Usar uma dica?'),
+        message: tx('Na palavra do dia, quem usa dica não ganha os 🎟️ de hoje (a sequência de dias continua valendo). As outras dicas de hoje ficam liberadas.'),
+        yes: tx('Usar a dica')
       });
       if (!ok) return;
     }
@@ -336,7 +337,7 @@ export default function Palavreando({ onExit }) {
               style={g ? { animationDelay: `${i * 0.12}s` } : undefined}
               onClick={isCur ? () => setCursor(i) : undefined}
               role={isCur ? 'button' : undefined}
-              aria-label={isCur ? `Letra ${i + 1}` : undefined}
+              aria-label={isCur ? tx('Letra {v1}', { v1: i + 1 }) : undefined}
             >
               {letter || ''}
             </span>
@@ -353,39 +354,39 @@ export default function Palavreando({ onExit }) {
     <div className="pw-game pv">
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={onExit}>
-          ← Jogos
+          {tx('← Jogos')}
         </button>
-        <b className="pw-hud-title">🟩 Palavreando {practice && <em className="pw-tag">treino</em>}</b>
+        <b className="pw-hud-title">{tx('🟩 Palavreando')} {practice && <em className="pw-tag">{tx('treino')}</em>}</b>
         <span className="pw-hud-stats">
-          <span title="Dias seguidos acertando a palavra do dia">🔥 {st.streak}</span>
-          <span title="Palavras do dia acertadas">🏆 {st.won}/{st.played}</span>
+          <span title={tx('Dias seguidos acertando a palavra do dia')}>🔥 {st.streak}</span>
+          <span title={tx('Palavras do dia acertadas')}>🏆 {st.won}/{st.played}</span>
         </span>
         <div className="pw-hud-btns">
-          <button type="button" className="pw-chip" onClick={() => (play('tick'), setShowHist(true))} title="Acertos e erros">
-            📜 Histórico
+          <button type="button" className="pw-chip" onClick={() => (play('tick'), setShowHist(true))} title={tx('Acertos e erros')}>
+            {tx('📜 Histórico')}
           </button>
           <button
             type="button"
             className="pw-chip"
             onClick={giveHint}
             disabled={done || hints.length >= MAX_HINTS}
-            title={practice ? 'Mostra uma letra certa no lugar dela' : 'Mostra uma letra certa no lugar dela (na palavra do dia, perde os 🎟️ de hoje)'}
+            title={practice ? tx('Mostra uma letra certa no lugar dela') : tx('Mostra uma letra certa no lugar dela (na palavra do dia, perde os 🎟️ de hoje)')}
           >
-            💡 Dica{hints.length ? ` ${hints.length}/${MAX_HINTS}` : ''}
+            {tx('💡 Dica')}{hints.length ? ` ${hints.length}/${MAX_HINTS}` : ''}
           </button>
           {practice ? (
             <button type="button" className="pw-chip" onClick={backToDaily}>
-              📅 Palavra do dia
+              {tx('📅 Palavra do dia')}
             </button>
           ) : (
-            <button type="button" className="pw-chip" onClick={newPractice} title="Jogar outras palavras (não vale tickets)">
-              🎲 Treinar
+            <button type="button" className="pw-chip" onClick={newPractice} title={tx('Jogar outras palavras (não vale tickets)')}>
+              {tx('🎲 Treinar')}
             </button>
           )}
         </div>
       </div>
       <div className="pv-msg" aria-live="polite">
-        {checking ? 'Conferindo…' : msg}
+        {checking ? tx('Conferindo…') : msg}
       </div>
       <div className="pv-grid">{rows}</div>
 
@@ -393,20 +394,20 @@ export default function Palavreando({ onExit }) {
         <div className="pv-end">
           {game.status === 'won' ? (
             <p>
-              🎉 Acertou em <b>{game.guesses.length}</b>/6! <span className="pv-ans">{answer.toUpperCase()}</span>
+              {tx('🎉 Acertou em')} <b>{game.guesses.length}</b>/6! <span className="pv-ans">{answer.toUpperCase()}</span>
               {!practice && <> · 🎟️ +{PRIZE[game.guesses.length - 1]}</>}
             </p>
           ) : (
             <p>
-              A palavra era <span className="pv-ans">{answer.toUpperCase()}</span>.
+              {tx('A palavra era')} <span className="pv-ans">{answer.toUpperCase()}</span>.
             </p>
           )}
           <div className="pv-end-btns">
             <button type="button" className="vg-btn" onClick={() => openDictionary(answer)}>
-              📖 Dicionário: “{answer}”
+              {tx('📖 Dicionário: “')}{answer}”
             </button>
             <button type="button" className="vg-btn primary" onClick={newPractice}>
-              🎲 {practice ? 'Outra palavra' : 'Treinar outras palavras'}
+              🎲 {practice ? tx('Outra palavra') : tx('Treinar outras palavras')}
             </button>
           </div>
           {!practice && (
@@ -419,7 +420,7 @@ export default function Palavreando({ onExit }) {
                   </div>
                 ))}
               </div>
-              <small className="pv-next">Próxima palavra do dia em {untilNextDay()} (vira junto com as Missões)</small>
+              <small className="pv-next">{tx('Próxima palavra do dia em')} {untilNextDay()} {tx('(vira junto com as Missões)')}</small>
             </>
           )}
         </div>
@@ -438,7 +439,7 @@ export default function Palavreando({ onExit }) {
                 </button>
               ))}
               {ri === 2 && (
-                <button type="button" className="pv-key wide" onClick={() => type('BACK')} aria-label="Apagar">
+                <button type="button" className="pv-key wide" onClick={() => type('BACK')} aria-label={tx('Apagar')}>
                   ⌫
                 </button>
               )}
@@ -446,39 +447,39 @@ export default function Palavreando({ onExit }) {
           ))}
         </div>
       )}
-      <p className="pw-foot">Grátis · palavra do dia: de 6 a 20 🎟️ (quanto antes, mais) · treino à vontade (sem tickets).</p>
+      <p className="pw-foot">{tx('Grátis · palavra do dia: de 6 a 20 🎟️ (quanto antes, mais) · treino à vontade (sem tickets).')}</p>
 
       {showHist && (
         <div className="pw-modal" onPointerDown={(e) => e.target === e.currentTarget && setShowHist(false)}>
           <div className="pw-modal-box">
             <header>
-              <b>📜 Histórico do Palavreando</b>
+              <b>{tx('📜 Histórico do Palavreando')}</b>
               <button type="button" className="pw-chip" onClick={() => setShowHist(false)}>
                 ✕
               </button>
             </header>
             <div className="pw-hist-stats">
               <span>
-                <b>{hist.filter((h) => h.won).length}</b> acertos
+                <b>{hist.filter((h) => h.won).length}</b> {tx('acertos')}
               </span>
               <span>
-                <b>{hist.filter((h) => !h.won).length}</b> erros
+                <b>{hist.filter((h) => !h.won).length}</b> {tx('erros')}
               </span>
               <span>
-                <b>{st.best}</b> melhor sequência 🔥
+                <b>{st.best}</b> {tx('melhor sequência 🔥')}
               </span>
             </div>
             {hist.length === 0 ? (
-              <p className="pw-sub">Nenhuma partida ainda.</p>
+              <p className="pw-sub">{tx('Nenhuma partida ainda.')}</p>
             ) : (
               <ul className="pw-hist">
                 {hist.map((h, i) => (
                   <li key={i} className={h.won ? 'won' : 'lost'}>
                     <span className="pw-hist-day">{brDay(h.day)}</span>
-                    <span className={`pw-tag ${h.mode === 'treino' ? '' : 'day'}`}>{h.mode === 'treino' ? 'treino' : 'do dia'}</span>
+                    <span className={`pw-tag ${h.mode === 'treino' ? '' : 'day'}`}>{h.mode === 'treino' ? tx('treino') : tx('do dia')}</span>
                     <b className="pw-hist-word">{h.word.toUpperCase()}</b>
-                    <span>{h.won ? `✅ ${h.tries}/6` : '❌ não acertou'}</span>
-                    <button type="button" className="pw-chip" onClick={() => openDictionary(h.word)} title="Ver no dicionário">
+                    <span>{h.won ? `✅ ${h.tries}/6` : tx('❌ não acertou')}</span>
+                    <button type="button" className="pw-chip" onClick={() => openDictionary(h.word)} title={tx('Ver no dicionário')}>
                       📖
                     </button>
                   </li>

@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import AppIcon from '../shared/AppIcon.jsx';
 import { bookTaskProgress, readEstudos } from './estudos.js';
+import { tx } from '../i18n/index.jsx';
 
 /** Selo pequeno na subtarefa: livro + progresso */
 export function BookTaskBadge({ link, onClick }) {
@@ -33,10 +34,10 @@ function Mini({ onClose, children }) {
   }, [onClose]);
   return createPortal(
     <div className="bt-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="bt-win" role="dialog" aria-label="Ligar a um livro">
+      <div className="bt-win" role="dialog" aria-label={tx('Ligar a um livro')}>
         <div className="bt-title">
-          <AppIcon name="book" size={18} /> Ligar a um livro
-          <button type="button" className="bt-x" onClick={onClose} aria-label="Fechar">
+          <AppIcon name="book" size={18} /> {tx('Ligar a um livro')}
+          <button type="button" className="bt-x" onClick={onClose} aria-label={tx('Fechar')}>
             ✕
           </button>
         </div>
@@ -59,9 +60,9 @@ export default function BookTaskPicker({ value, onChange, onClose }) {
     return (
       <Mini onClose={onClose}>
       <div className="bt-panel">
-        <span>Nenhum livro na Biblioteca ainda. Adicione um pelo botão de livro (B).</span>
+        <span>{tx('Nenhum livro na Biblioteca ainda. Adicione um pelo botão de livro (B).')}</span>
         <button type="button" className="bt-btn ghost" onClick={onClose}>
-          Fechar
+          {tx('Fechar')}
         </button>
       </div>
       </Mini>
@@ -71,7 +72,7 @@ export default function BookTaskPicker({ value, onChange, onClose }) {
     <Mini onClose={onClose}>
     <div className="bt-panel" onKeyDown={(e) => e.stopPropagation()}>
       <label className="bt-row">
-        <span>Livro</span>
+        <span>{tx('Livro')}</span>
         <select value={bookId} onChange={(e) => setBookId(e.target.value)}>
           {books.map((b) => (
             <option key={b.id} value={b.id}>
@@ -83,25 +84,25 @@ export default function BookTaskPicker({ value, onChange, onClose }) {
       <div className="bt-modes">
         <label className={mode === 'pages' ? 'on' : ''}>
           <input type="radio" name="bt-mode" checked={mode === 'pages'} onChange={() => setMode('pages')} />
-          Ler
+          {tx('Ler')}
           <input className="bt-count" type="number" min="1" value={count} onChange={(e) => setCount(e.target.value)} onFocus={() => setMode('pages')} />
-          páginas
+          {tx('páginas')}
         </label>
         <label className={mode === 'finish' ? 'on' : ''}>
           <input type="radio" name="bt-mode" checked={mode === 'finish'} onChange={() => setMode('finish')} />
-          Terminar o livro
+          {tx('Terminar o livro')}
         </label>
       </div>
-      <small className="bt-hint">A subtarefa só fica concluída quando isso acontecer na Biblioteca{mode === 'pages' ? ' (contando a partir de agora)' : ''}.</small>
+      <small className="bt-hint">{tx('A subtarefa só fica concluída quando isso acontecer na Biblioteca')}{mode === 'pages' ? tx(' (contando a partir de agora)') : ''}.</small>
       <div className="bt-actions">
         {value && (
           <button type="button" className="bt-btn ghost" onClick={() => onChange(null)}>
-            Tirar livro
+            {tx('Tirar livro')}
           </button>
         )}
         <span style={{ flex: 1 }} />
         <button type="button" className="bt-btn ghost" onClick={onClose}>
-          Cancelar
+          {tx('Cancelar')}
         </button>
         <button
           type="button"
@@ -117,7 +118,7 @@ export default function BookTaskPicker({ value, onChange, onClose }) {
             })
           }
         >
-          Salvar
+          {tx('Salvar')}
         </button>
       </div>
     </div>

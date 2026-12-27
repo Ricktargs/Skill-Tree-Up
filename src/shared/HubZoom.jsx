@@ -8,6 +8,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './hubZoom.css';
+import { tx } from '../i18n/index.jsx';
 
 const KEY = 'orbe-hub-zoom';
 const MIN = 0.6;
@@ -88,10 +89,10 @@ export default function HubZoom() {
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setShown(false), 700);
       }}
-      title="Clique para voltar ao tamanho normal"
+      title={tx('Clique para voltar ao tamanho normal')}
     >
       <b>{Math.round(zoom * 100)}%</b>
-      <span>{zoom === 1 ? 'tamanho normal' : 'clique para voltar ao normal'}</span>
+      <span>{zoom === 1 ? tx('tamanho normal') : tx('clique para voltar ao normal')}</span>
     </button>,
     document.body
   );

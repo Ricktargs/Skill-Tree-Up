@@ -374,7 +374,7 @@ export default function ProfilesWindow({
                 <p className={`pf-tr-msg ${transfer.step}`}>{transfer.msg}</p>
                 <div className="pf-create-btns">
                   <button type="button" className="pf-btn primary" onClick={() => (click(), setTransfer(null))}>
-                    OK
+                    {tx('OK')}
                   </button>
                 </div>
               </>

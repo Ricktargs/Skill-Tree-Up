@@ -34,8 +34,9 @@ import RoutineView from './RoutineView.jsx';
 import MoneyView from './MoneyView.jsx';
 import StoreView from './StoreView.jsx';
 import Planilhas from '../planilha/Planilhas.jsx';
-import { COLORS, DEFAULT_PREFS, MONTHS, WD_SHORT, addDays, addMonths, startOfWeek, todayKey, uid, useOrganizer, useTaskLists } from './store.js';
+import { COLORS, DEFAULT_PREFS, MONTHS, monthShort, WD_SHORT, addDays, addMonths, startOfWeek, todayKey, uid, useOrganizer, useTaskLists } from './store.js';
 import ToolIcon from '../../shared/ToolIcon.jsx';
+import { tx, getLocale } from '../../i18n/index.jsx';
 
 const TABS = [
   ['week', '📅', 'Semana'],
@@ -75,7 +76,7 @@ export default function Organizador() {
   const [tab, setTabRaw] = useState(readTab);
   const isCal = tab === 'week' || tab === 'month';
   const tabs = isMobile ? TABS : isCal ? CAL_TABS : [];
-  const winName = isMobile || isCal ? 'Organizador' : TABS.find((t) => t[0] === tab)[2];
+  const winName = tx(isMobile || isCal ? 'Organizador' : TABS.find((t) => t[0] === tab)[2]);
   // botão H (Hábitos) com o Organizador já aberto: troca de aba
   useEffect(() => {
     const on = (e) => e.detail && e.detail.tab && setTabRaw(e.detail.tab);
@@ -161,12 +162,13 @@ export default function Organizador() {
     if (yearMode) return cursor.slice(0, 4);
     if (tab === 'month' || tab === 'money' || tab === 'cash') {
       const d = parseDateKey(cursor);
-      return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+      return `${tx(MONTHS[d.getMonth()])} ${d.getFullYear()}`;
     }
     const a = parseDateKey(ws);
     const b = parseDateKey(addDays(ws, 6));
-    const m = (d) => MONTHS[d.getMonth()].slice(0, 3).toLowerCase();
-    return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${b.getDate()} de ${MONTHS[a.getMonth()].toLowerCase()} ${b.getFullYear()}` : `${a.getDate()} ${m(a)} – ${b.getDate()} ${m(b)} ${b.getFullYear()}`;
+    const m = monthShort;
+    const en = !/^(pt|es)/.test(getLocale());
+    return a.getMonth() === b.getMonth() ? `${a.getDate()} – ${b.getDate()} ${en ? tx(MONTHS[a.getMonth()]) : `de ${tx(MONTHS[a.getMonth()]).toLowerCase()}`} ${b.getFullYear()}` : `${a.getDate()} ${m(a)} – ${b.getDate()} ${m(b)} ${b.getFullYear()}`;
   })();
   const isNow = yearMode ? cursor.slice(0, 4) === todayKey().slice(0, 4) : tab === 'month' || tab === 'money' || tab === 'cash' ? cursor.slice(0, 7) === todayKey().slice(0, 7) : ws === startOfWeek(todayKey(), p.weekStart);
 
@@ -187,7 +189,7 @@ export default function Organizador() {
           : x.blocks.filter((v) => v.id !== b.id)
     }));
     setPop(null);
-    flash(scope === 'one' ? 'Bloco tirado só deste dia.' : 'Bloco excluído.');
+    flash(scope === 'one' ? tx('Bloco tirado só deste dia.') : tx('Bloco excluído.'));
   };
   const duplicateBlock = (b, dk) => {
     const copy = { ...b, id: uid('b'), done: {} };
@@ -207,7 +209,7 @@ export default function Organizador() {
   const deleteEvent = (ev) => {
     update((x) => ({ ...x, events: x.events.filter((v) => v.id !== ev.id) }));
     setPop(null);
-    flash('Evento excluído.');
+    flash(tx('Evento excluído.'));
   };
   const newItem = (e) => {
     const anchor = { x: e.clientX, y: e.clientY };
@@ -224,7 +226,7 @@ export default function Organizador() {
       .map((b) => ({ ...b, id: uid('b'), date: addDays(b.date, 7), done: {} }));
     if (add.length) update((x) => ({ ...x, blocks: [...x.blocks, ...add] }));
     setPop(null);
-    flash(add.length ? `${add.length} bloco(s) copiados da semana passada.` : 'A semana passada não tem blocos soltos para copiar (os de “toda semana” já aparecem sozinhos).');
+    flash(add.length ? tx('{length} bloco(s) copiados da semana passada.', { length: add.length }) : tx('A semana passada não tem blocos soltos para copiar (os de “toda semana” já aparecem sozinhos).'));
   };
 
   // ---------- teclado (só com o Organizador na frente) ----------
@@ -268,10 +270,10 @@ export default function Organizador() {
             className={off ? 'off' : ''}
             style={{ '--c': c.color }}
             onClick={() => setPrefs({ hiddenCats: off ? p.hiddenCats.filter((v) => v !== c.id) : [...p.hiddenCats, c.id] })}
-            title={off ? 'Mostrar' : 'Esconder'}
+            title={off ? tx('Mostrar') : tx('Esconder')}
           >
             <i />
-            {c.emoji} {c.name}
+            {c.emoji} {tx(c.name)}
           </button>
         );
       })}
@@ -299,13 +301,13 @@ export default function Organizador() {
         {tabs.length > 0 && <nav className="og-tabs" role="tablist">
           {tabs.map(([k, ico, name]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={`${tab === k ? 'on' : ''} ${k === 'money' ? 'og-tab-split' : ''}`} onClick={() => setTab(k)} title={name}>
-              <span aria-hidden="true">{ico}</span> <span className="og-tab-name">{name}</span>
+              <span aria-hidden="true">{ico}</span> <span className="og-tab-name">{tx(name)}</span>
             </button>
           ))}
         </nav>}
         <span className="og-gap" />
-        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" dockKind="organizador" />}
-        <button type="button" className="nr-window-close" onClick={close} title="Fechar (Esc)" aria-label="Fechar">
+        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel={tx('Tela cheia')} dockKind="organizador" />}
+        <button type="button" className="nr-window-close" onClick={close} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
           ✕
         </button>
       </header>
@@ -313,18 +315,18 @@ export default function Organizador() {
       {tab !== 'sheets' && (
       <div className="og-toolbar">
         <div className="og-nav">
-          <button type="button" onClick={() => step(-1)} title="Anterior (←)" aria-label="Anterior">
+          <button type="button" onClick={() => step(-1)} title={tx('Anterior (←)')} aria-label={tx('Anterior')}>
             ‹
           </button>
-          <button type="button" className={`og-today ${isNow ? 'on' : ''}`} onClick={goToday} title="Voltar para hoje (H)">
-            Hoje
+          <button type="button" className={`og-today ${isNow ? 'on' : ''}`} onClick={goToday} title={tx('Voltar para hoje (H)')}>
+            {tx('Hoje')}
           </button>
-          <button type="button" onClick={() => step(1)} title="Próximo (→)" aria-label="Próximo">
+          <button type="button" onClick={() => step(1)} title={tx('Próximo (→)')} aria-label={tx('Próximo')}>
             ›
           </button>
         </div>
         {tab === 'month' ? (
-          <button type="button" className="og-period og-period-btn" onClick={() => setCalMode(yearMode ? 'month' : 'year')} title={yearMode ? 'Voltar para o mês' : 'Ver o ano inteiro'}>
+          <button type="button" className="og-period og-period-btn" onClick={() => setCalMode(yearMode ? 'month' : 'year')} title={yearMode ? tx('Voltar para o mês') : tx('Ver o ano inteiro')}>
             {period} <span aria-hidden="true">▾</span>
           </button>
         ) : (
@@ -333,42 +335,42 @@ export default function Organizador() {
         {tab === 'month' && (
           <div className="og-seg og-calmode">
             <button type="button" className={!yearMode ? 'on' : ''} onClick={() => setCalMode('month')}>
-              Mês
+              {tx('Mês')}
             </button>
             <button type="button" className={yearMode ? 'on' : ''} onClick={() => setCalMode('year')}>
-              Ano
+              {tx('Ano')}
             </button>
           </div>
         )}
         <span className="og-gap" />
         {(tab === 'week' || tab === 'month') && (
           <button type="button" className="og-btn primary" onClick={newItem}>
-            ＋ {tab === 'month' ? 'Evento' : 'Bloco'}
+            ＋ {tab === 'month' ? tx('Evento') : tx('Bloco')}
           </button>
         )}
         {tab === 'week' && (
-          <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'weekmenu', anchor: { x: e.clientX, y: e.clientY } })} title="Mais opções da semana">
+          <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'weekmenu', anchor: { x: e.clientX, y: e.clientY } })} title={tx('Mais opções da semana')}>
             ⋯
           </button>
         )}
         {tab !== 'money' && tab !== 'cash' && (
           <>
-            <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'cats', anchor: { x: e.clientX, y: e.clientY } })} title="Categorias (nome, emoji e cor)">
-              🎨 <span className="og-hide-sm">Categorias</span>
+            <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'cats', anchor: { x: e.clientX, y: e.clientY } })} title={tx('Categorias (nome, emoji e cor)')}>
+              🎨 <span className="og-hide-sm">{tx('Categorias')}</span>
             </button>
-            <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'prefs', anchor: { x: e.clientX, y: e.clientY } })} title="Personalizar">
-              ⚙ <span className="og-hide-sm">Personalizar</span>
+            <button type="button" className="og-btn" onClick={(e) => setPop({ kind: 'prefs', anchor: { x: e.clientX, y: e.clientY } })} title={tx('Personalizar')}>
+              ⚙ <span className="og-hide-sm">{tx('Personalizar')}</span>
             </button>
           </>
         )}
-        {(tab === 'money' || tab === 'cash') && <span className="og-money-note">🔒 Tudo fica só no app, preenchido por você</span>}
+        {(tab === 'money' || tab === 'cash') && <span className="og-money-note">{tx('🔒 Tudo fica só no app, preenchido por você')}</span>}
       </div>
       )}
       {legend}
 
       <div className="og-body">
         {/* 🛡️ erro numa aba: só ela mostra o aviso; trocar de aba volta ao normal */}
-        <SafeBoundary key={tab} inline name="Esta aba do Organizador">
+        <SafeBoundary key={tab} inline name={tx('Esta aba do Organizador')}>
           {tab === 'week' && <WeekView data={data} update={update} tasks={tasks} cursor={cursor} onEditBlock={editBlock} onEditEvent={editEvent} onOpenTasks={openTasks} isMobile={isMobile} />}
           {yearMode && (
             <YearView
@@ -411,7 +413,7 @@ export default function Organizador() {
       {toast && <div className="og-toast">{toast}</div>}
 
       {pop && pop.kind === 'block' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={pop.isNew ? 'Novo bloco' : 'Editar bloco'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={pop.isNew ? tx('Novo bloco') : tx('Editar bloco')}>
           <BlockEditor
             key={pop.draft.id}
             data={data}
@@ -426,25 +428,25 @@ export default function Organizador() {
         </Pop>
       )}
       {pop && pop.kind === 'event' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={pop.isNew ? 'Novo evento' : 'Editar evento'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={pop.isNew ? tx('Novo evento') : tx('Editar evento')}>
           <EventEditor key={pop.draft.id} data={data} draft={pop.draft} isNew={pop.isNew} onSave={saveEvent} onDelete={() => deleteEvent(pop.draft)} />
         </Pop>
       )}
       {pop && pop.kind === 'cats' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={360} title="Categorias">
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={360} title={tx('Categorias')}>
           <CatsEditor data={data} update={update} />
         </Pop>
       )}
       {pop && pop.kind === 'prefs' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title="Personalizar">
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={340} title={tx('Personalizar')}>
           <PrefsEditor p={p} setPrefs={setPrefs} />
         </Pop>
       )}
       {pop && pop.kind === 'yday' && (
         <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={240} className="og-menu">
-          <div className="og-menu-title">{parseDateKey(pop.dk).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</div>
+          <div className="og-menu-title">{parseDateKey(pop.dk).toLocaleDateString(getLocale(), { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</div>
           <button type="button" onClick={() => editEvent({ draft: { id: uid('e'), date: pop.dk }, isNew: true }, pop.anchor)}>
-            ＋ Marcar algo neste dia
+            {tx('＋ Marcar algo neste dia')}
           </button>
           <button
             type="button"
@@ -455,14 +457,14 @@ export default function Organizador() {
               setPop(null);
             }}
           >
-            🗓️ Abrir o mês e a agenda do dia
+            {tx('🗓️ Abrir o mês e a agenda do dia')}
           </button>
         </Pop>
       )}
       {pop && pop.kind === 'weekmenu' && (
         <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={260} className="og-menu">
           <button type="button" onClick={copyLastWeek}>
-            ⧉ Copiar blocos da semana passada
+            {tx('⧉ Copiar blocos da semana passada')}
           </button>
           <button
             type="button"
@@ -471,15 +473,15 @@ export default function Organizador() {
               setPop(null);
             }}
           >
-            {p.side ? '◧ Esconder o painel do lado' : '◧ Mostrar o painel do lado'}
+            {p.side ? tx('◧ Esconder o painel do lado') : tx('◧ Mostrar o painel do lado')}
           </button>
         </Pop>
       )}
 
       {!isMobile && view !== 'full' && (
         <>
-          <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title="Arraste para mudar o tamanho" aria-hidden="true" />
-          <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title="Arraste para mudar o tamanho" aria-hidden="true" />
+          <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
+          <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
         </>
       )}
     </div>
@@ -492,7 +494,7 @@ function CatsEditor({ data, update }) {
   const patch = (id, v) => setCats((l) => l.map((c) => (c.id === id ? { ...c, ...v } : c)));
   const remove = async (c) => {
     const used = data.blocks.some((b) => b.catId === c.id) || data.events.some((e) => e.catId === c.id);
-    if (used && !(await ask({ title: `Excluir “${c.name}”?`, message: 'Os blocos e eventos dela continuam, só ficam sem categoria.', yes: 'Excluir', danger: true }))) return;
+    if (used && !(await ask({ title: tx('Excluir “{name}”?', { name: c.name }), message: tx('Os blocos e eventos dela continuam, só ficam sem categoria.'), yes: tx('Excluir'), danger: true }))) return;
     setCats((l) => l.filter((v) => v.id !== c.id));
   };
   const move = (i, dir) =>
@@ -508,19 +510,19 @@ function CatsEditor({ data, update }) {
       {data.cats.map((c, i) => (
         <div key={c.id} className="og-cat-row">
           <span className="og-hmove">
-            <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Subir">
+            <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={tx('Subir')}>
               ▲
             </button>
-            <button type="button" onClick={() => move(i, 1)} disabled={i === data.cats.length - 1} aria-label="Descer">
+            <button type="button" onClick={() => move(i, 1)} disabled={i === data.cats.length - 1} aria-label={tx('Descer')}>
               ▼
             </button>
           </span>
           <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{c.emoji}</span>} onPick={(v) => patch(c.id, { emoji: v })} />
           <input value={c.name} onChange={(e) => patch(c.id, { name: e.target.value })} maxLength={30} />
-          <label className="og-swatch" style={{ background: c.color }} title="Cor">
+          <label className="og-swatch" style={{ background: c.color }} title={tx('Cor')}>
             <input type="color" value={c.color} onChange={(e) => patch(c.id, { color: e.target.value })} />
           </label>
-          <button type="button" className="og-x" onClick={() => remove(c)} aria-label="Excluir">
+          <button type="button" className="og-x" onClick={() => remove(c)} aria-label={tx('Excluir')}>
             ✕
           </button>
         </div>
@@ -530,7 +532,7 @@ function CatsEditor({ data, update }) {
         className="og-btn og-add-cat"
         onClick={() => setCats((l) => [...l, { id: uid('c'), name: 'Nova categoria', emoji: '🏷️', color: COLORS[l.length % COLORS.length] }])}
       >
-        ＋ Nova categoria
+        {tx('＋ Nova categoria')}
       </button>
     </div>
   );
@@ -542,16 +544,16 @@ function PrefsEditor({ p, setPrefs }) {
   const order = Array.from({ length: 7 }, (_, i) => (i + p.weekStart) % 7);
   return (
     <div className="og-form og-prefs">
-      <span className="og-lbl">A semana começa no</span>
+      <span className="og-lbl">{tx('A semana começa no')}</span>
       <div className="og-seg">
         <button type="button" className={p.weekStart === 0 ? 'on' : ''} onClick={() => setPrefs({ weekStart: 0 })}>
-          Domingo
+          {tx('Domingo')}
         </button>
         <button type="button" className={p.weekStart === 1 ? 'on' : ''} onClick={() => setPrefs({ weekStart: 1 })}>
-          Segunda
+          {tx('Segunda')}
         </button>
       </div>
-      <span className="og-lbl">Dias que aparecem na semana</span>
+      <span className="og-lbl">{tx('Dias que aparecem na semana')}</span>
       <div className="og-days-pick">
         {order.map((d) => (
           <button
@@ -563,11 +565,11 @@ function PrefsEditor({ p, setPrefs }) {
               if (next.length) setPrefs({ days: next });
             }}
           >
-            {WD_SHORT[d]}
+            {tx(WD_SHORT[d])}
           </button>
         ))}
       </div>
-      <span className="og-lbl">Horas na grade</span>
+      <span className="og-lbl">{tx('Horas na grade')}</span>
       <div className="og-row og-time">
         <select value={p.hourFrom} onChange={(e) => setPrefs({ hourFrom: Math.min(Number(e.target.value), p.hourTo - 1) })}>
           {hours.slice(0, 24).map((h) => (
@@ -576,7 +578,7 @@ function PrefsEditor({ p, setPrefs }) {
             </option>
           ))}
         </select>
-        <span>até</span>
+        <span>{tx('até')}</span>
         <select value={p.hourTo} onChange={(e) => setPrefs({ hourTo: Math.max(Number(e.target.value), p.hourFrom + 1) })}>
           {hours.slice(1).map((h) => (
             <option key={h} value={h}>
@@ -585,15 +587,15 @@ function PrefsEditor({ p, setPrefs }) {
           ))}
         </select>
       </div>
-      <span className="og-lbl">Ímã ao arrastar</span>
+      <span className="og-lbl">{tx('Ímã ao arrastar')}</span>
       <div className="og-seg four">
         {[5, 15, 30, 60].map((m) => (
           <button key={m} type="button" className={p.snap === m ? 'on' : ''} onClick={() => setPrefs({ snap: m })}>
-            {m === 60 ? '1h' : `${m}min`}
+            {m === 60 ? '1h' : tx('{m}min', { m })}
           </button>
         ))}
       </div>
-      <span className="og-lbl">Altura das horas</span>
+      <span className="og-lbl">{tx('Altura das horas')}</span>
       <div className="og-seg three">
         {[
           ['compacta', 'Compacta'],
@@ -601,11 +603,11 @@ function PrefsEditor({ p, setPrefs }) {
           ['grande', 'Grande']
         ].map(([k, n]) => (
           <button key={k} type="button" className={p.density === k ? 'on' : ''} onClick={() => setPrefs({ density: k })}>
-            {n}
+            {tx(n)}
           </button>
         ))}
       </div>
-      <span className="og-lbl">Mostrar</span>
+      <span className="og-lbl">{tx('Mostrar')}</span>
       {[
         ['showEvents', 'Eventos na semana e no mês'],
         ['showTasks', 'Tarefas com data (das Tarefas T)'],
@@ -614,11 +616,11 @@ function PrefsEditor({ p, setPrefs }) {
       ].map(([k, n]) => (
         <label key={k} className="og-switch">
           <input type="checkbox" checked={Boolean(p[k])} onChange={(e) => setPrefs({ [k]: e.target.checked })} />
-          {n}
+          {tx(n)}
         </label>
       ))}
       <button type="button" className="og-link" onClick={() => setPrefs({ ...DEFAULT_PREFS, hiddenCats: p.hiddenCats })}>
-        Voltar ao padrão
+        {tx('Voltar ao padrão')}
       </button>
     </div>
   );

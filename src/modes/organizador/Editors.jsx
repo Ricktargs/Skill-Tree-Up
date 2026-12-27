@@ -5,29 +5,30 @@ import React, { useEffect, useRef, useState } from 'react';
 import EmojiTableButton from '../../shared/EmojiTableButton.jsx';
 import { COLORS, WD_SHORT, dowOf, fmtDur, fmtMin, openTask, parseHM, taskDoneOn, todayKey, toggleTask } from './store.js';
 import { bridgeActions, useAppData } from '../../shared/appBridge.js';
+import { tx } from '../../i18n/index.jsx';
 
 // Tarefa (das Tarefas T): ☐ marca (com o XP de sempre) · nome abre a tarefa
 export function TaskChip({ t, dk, row = false }) {
   const done = taskDoneOn(t, dk);
   const canToggle = !t.isRecurring || dk === todayKey();
   return (
-    <span className={`${row ? 'og-ag-row og-task-row' : 'og-chip'} task ${done ? 'done' : ''}`} title={`Tarefa · ${t.listTitle}`} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+    <span className={`${row ? 'og-ag-row og-task-row' : 'og-chip'} task ${done ? 'done' : ''}`} title={tx('Tarefa · {listTitle}', { listTitle: t.listTitle })} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <button
         type="button"
         className="og-tcheck"
         disabled={!canToggle}
         onClick={() => toggleTask(t)}
-        title={canToggle ? (done ? 'Desmarcar' : 'Concluir (dá XP)') : 'Tarefa que repete: marque no dia'}
-        aria-label="Concluir"
+        title={canToggle ? (done ? tx('Desmarcar') : tx('Concluir (dá XP)')) : tx('Tarefa que repete: marque no dia')}
+        aria-label={tx('Concluir')}
       >
         {done ? '☑' : '☐'}
       </button>
-      <button type="button" className="og-ttext" onClick={() => openTask(t)} title="Abrir nas Tarefas">
+      <button type="button" className="og-ttext" onClick={() => openTask(t)} title={tx('Abrir nas Tarefas')}>
         {row ? (
           <span className="og-ag-txt">
             <b>{t.title}</b>
             <small>
-              {t.dueTime || 'sem hora'} · {t.listTitle}
+              {t.dueTime || tx('sem hora')} · {t.listTitle}
             </small>
           </span>
         ) : (
@@ -46,14 +47,14 @@ export function CatPicker({ cats, value, onChange }) {
       {cats.map((c) => (
         <button key={c.id} type="button" className={value === c.id ? 'on' : ''} style={{ '--c': c.color }} onClick={() => onChange(value === c.id ? null : c.id)}>
           <span>{c.emoji}</span>
-          {c.name}
+          {tx(c.name)}
         </button>
       ))}
     </div>
   );
 }
 
-export function ColorRow({ value, onChange, autoLabel = 'Da categoria' }) {
+export function ColorRow({ value, onChange, autoLabel = tx('Da categoria') }) {
   return (
     <div className="og-colors">
       <button type="button" className={`og-color-auto ${!value ? 'on' : ''}`} onClick={() => onChange(null)}>
@@ -62,7 +63,7 @@ export function ColorRow({ value, onChange, autoLabel = 'Da categoria' }) {
       {COLORS.map((c) => (
         <button key={c} type="button" className={value === c ? 'on' : ''} style={{ background: c }} onClick={() => onChange(c)} aria-label={c} />
       ))}
-      <label className="og-color-custom" title="Outra cor">
+      <label className="og-color-custom" title={tx('Outra cor')}>
         <input type="color" value={value || '#4c6ef5'} onChange={(e) => onChange(e.target.value)} />＋
       </label>
     </div>
@@ -75,7 +76,7 @@ export function DaysPick({ value, onChange, weekStart = 1 }) {
     <div className="og-days-pick">
       {order.map((d) => (
         <button key={d} type="button" className={value.includes(d) ? 'on' : ''} onClick={() => onChange(value.includes(d) ? value.filter((x) => x !== d) : [...value, d].sort())}>
-          {WD_SHORT[d]}
+          {tx(WD_SHORT[d])}
         </button>
       ))}
     </div>
@@ -88,7 +89,7 @@ function EmojiField({ value, onChange, fallback }) {
       <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{value || fallback || '☺'}</span>} onPick={onChange} />
       {value && (
         <button type="button" className="og-link" onClick={() => onChange(null)}>
-          usar o da categoria
+          {tx('usar o da categoria')}
         </button>
       )}
     </div>
@@ -130,7 +131,7 @@ export function BlockEditor({ data, draft, dk, isNew, onSave, onDelete, onDuplic
 
   const save = () => {
     if (!okTime) return;
-    const out = { ...f, title: f.title.trim() || (cat ? cat.name : 'Bloco'), start: s, end: e === 1439 ? 1440 : e };
+    const out = { ...f, title: f.title.trim() || (cat ? tx(cat.name) : tx('Bloco')), start: s, end: e === 1439 ? 1440 : e };
     if (out.repeat === 'weekly') {
       delete out.date;
       if (!out.days.length) out.days = [dowOf(dk)];
@@ -153,32 +154,32 @@ export function BlockEditor({ data, draft, dk, isNew, onSave, onDelete, onDuplic
     <div className="og-form" onKeyDown={onKey}>
       <div className="og-row">
         <EmojiField value={f.emoji} onChange={(v) => set({ emoji: v })} fallback={cat && cat.emoji} />
-        <input ref={titleRef} className="og-title-in" value={f.title} onChange={(ev) => set({ title: ev.target.value })} placeholder={cat ? cat.name : 'O que vai fazer?'} maxLength={80} />
+        <input ref={titleRef} className="og-title-in" value={f.title} onChange={(ev) => set({ title: ev.target.value })} placeholder={cat ? tx(cat.name) : tx('O que vai fazer?')} maxLength={80} />
       </div>
-      <label className="og-lbl">Categoria</label>
+      <label className="og-lbl">{tx('Categoria')}</label>
       <CatPicker cats={data.cats} value={f.catId} onChange={(v) => set({ catId: v })} />
-      <label className="og-lbl">Horário</label>
+      <label className="og-lbl">{tx('Horário')}</label>
       <div className="og-row og-time">
         <input type="time" step={300} value={startTxt} onChange={(ev) => setStartTxt(ev.target.value)} />
-        <span>até</span>
+        <span>{tx('até')}</span>
         <input type="time" step={300} value={endTxt} onChange={(ev) => setEndTxt(ev.target.value)} />
-        <small className={okTime ? '' : 'bad'}>{okTime ? fmtDur(e - s) : 'horário inválido'}</small>
+        <small className={okTime ? '' : 'bad'}>{okTime ? fmtDur(e - s) : tx('horário inválido')}</small>
       </div>
-      <label className="og-lbl">Repetir</label>
+      <label className="og-lbl">{tx('Repetir')}</label>
       <div className="og-seg">
         <button type="button" className={f.repeat === 'once' ? 'on' : ''} onClick={() => set({ repeat: 'once' })}>
-          Só neste dia
+          {tx('Só neste dia')}
         </button>
         <button type="button" className={f.repeat === 'weekly' ? 'on' : ''} onClick={() => set({ repeat: 'weekly' })}>
-          Toda semana
+          {tx('Toda semana')}
         </button>
       </div>
       {f.repeat === 'weekly' && <DaysPick value={f.days} onChange={(v) => set({ days: v })} weekStart={data.prefs.weekStart} />}
       {skills.length > 0 && (
         <>
-          <label className="og-lbl">Habilidade (o XP vai para ela)</label>
+          <label className="og-lbl">{tx('Habilidade (o XP vai para ela)')}</label>
           <select className="og-skill-sel" value={f.skillId || ''} onChange={(ev) => set({ skillId: ev.target.value || null })}>
-            <option value="">Nenhuma</option>
+            <option value="">{tx('Nenhuma')}</option>
             {skills.map((sk) => (
               <option key={sk.id} value={sk.id}>
                 {sk.title}
@@ -188,9 +189,9 @@ export function BlockEditor({ data, draft, dk, isNew, onSave, onDelete, onDuplic
         </>
       )}
       <details className="og-more" open={Boolean(f.color || f.notes)}>
-        <summary>Cor e anotações</summary>
+        <summary>{tx('Cor e anotações')}</summary>
         <ColorRow value={f.color} onChange={(v) => set({ color: v })} />
-        <textarea value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} placeholder="Anotações (opcional)" rows={3} />
+        <textarea value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} placeholder={tx('Anotações (opcional)')} rows={3} />
       </details>
       {!isNew && okTime && bridgeActions.focusPomodoro && (
         <button
@@ -200,9 +201,9 @@ export function BlockEditor({ data, draft, dk, isNew, onSave, onDelete, onDuplic
             bridgeActions.focusPomodoro(Math.min(60, e - s));
             if (onClose) onClose();
           }}
-          title="Começa o Pomodoro com a duração do bloco (até 1h por rodada)"
+          title={tx('Começa o Pomodoro com a duração do bloco (até 1h por rodada)')}
         >
-          ▶ Focar agora · Pomodoro de {fmtDur(Math.min(60, e - s))}
+          {tx('▶ Focar agora · Pomodoro de')} {fmtDur(Math.min(60, e - s))}
         </button>
       )}
       <div className="og-actions">
@@ -210,25 +211,25 @@ export function BlockEditor({ data, draft, dk, isNew, onSave, onDelete, onDuplic
           (delAsk ? (
             <span className="og-del-ask">
               <button type="button" className="danger" onClick={() => onDelete('one')}>
-                Só neste dia
+                {tx('Só neste dia')}
               </button>
               <button type="button" className="danger" onClick={() => onDelete('all')}>
-                Todas as semanas
+                {tx('Todas as semanas')}
               </button>
             </span>
           ) : (
             <button type="button" className="danger" onClick={() => (draft.repeat === 'weekly' ? setDelAsk(true) : onDelete('all'))}>
-              Excluir
+              {tx('Excluir')}
             </button>
           ))}
         {!isNew && !delAsk && (
           <button type="button" onClick={onDuplicate}>
-            Duplicar
+            {tx('Duplicar')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!okTime}>
-          {isNew ? 'Criar' : 'Salvar'}
+          {isNew ? tx('Criar') : tx('Salvar')}
         </button>
       </div>
     </div>
@@ -250,7 +251,7 @@ export function EventEditor({ data, draft, isNew, onSave, onDelete }) {
   const cat = data.cats.find((c) => c.id === f.catId);
   const save = () => {
     if (!f.date) return;
-    const out = { ...f, title: f.title.trim() || 'Evento' };
+    const out = { ...f, title: f.title.trim() || tx('Evento') };
     if (!out.end || out.end <= out.date || out.repeat !== 'none') delete out.end;
     if (isNew && asTask && bridgeActions.addTask) bridgeActions.addTask(out.title, { dueDate: out.date, dueTime: out.time || '' });
     onSave(out);
@@ -267,54 +268,54 @@ export function EventEditor({ data, draft, isNew, onSave, onDelete }) {
     >
       <div className="og-row">
         <EmojiField value={f.emoji} onChange={(v) => set({ emoji: v })} fallback={cat && cat.emoji} />
-        <input ref={titleRef} className="og-title-in" value={f.title} onChange={(ev) => set({ title: ev.target.value })} placeholder="Nome do evento" maxLength={80} />
+        <input ref={titleRef} className="og-title-in" value={f.title} onChange={(ev) => set({ title: ev.target.value })} placeholder={tx('Nome do evento')} maxLength={80} />
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Dia</span>
+          <span className="og-lbl">{tx('Dia')}</span>
           <input type="date" value={f.date} onChange={(ev) => set({ date: ev.target.value })} />
         </label>
         <label>
-          <span className="og-lbl">Hora</span>
+          <span className="og-lbl">{tx('Hora')}</span>
           <input type="time" value={f.time || ''} onChange={(ev) => set({ time: ev.target.value })} />
         </label>
       </div>
       {f.repeat === 'none' && (
         <label className="og-row og-time">
-          <span className="og-lbl">Até (vários dias)</span>
+          <span className="og-lbl">{tx('Até (vários dias)')}</span>
           <input type="date" value={f.end || ''} min={f.date} onChange={(ev) => set({ end: ev.target.value })} />
         </label>
       )}
-      <label className="og-lbl">Repetir</label>
+      <label className="og-lbl">{tx('Repetir')}</label>
       <div className="og-seg four">
         {REPEATS.map(([k, n]) => (
           <button key={k} type="button" className={f.repeat === k ? 'on' : ''} onClick={() => set({ repeat: k })}>
-            {n}
+            {tx(n)}
           </button>
         ))}
       </div>
-      <label className="og-lbl">Categoria</label>
+      <label className="og-lbl">{tx('Categoria')}</label>
       <CatPicker cats={data.cats} value={f.catId} onChange={(v) => set({ catId: v })} />
       <details className="og-more" open={Boolean(f.color || f.notes)}>
-        <summary>Cor e anotações</summary>
+        <summary>{tx('Cor e anotações')}</summary>
         <ColorRow value={f.color} onChange={(v) => set({ color: v })} />
-        <textarea value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} placeholder="Anotações (opcional)" rows={3} />
+        <textarea value={f.notes} onChange={(ev) => set({ notes: ev.target.value })} placeholder={tx('Anotações (opcional)')} rows={3} />
       </details>
       {isNew && bridgeActions.addTask && (
         <label className="og-switch">
           <input type="checkbox" checked={asTask} onChange={(ev) => setAsTask(ev.target.checked)} />
-          Criar também nas Tarefas (com esta data)
+          {tx('Criar também nas Tarefas (com esta data)')}
         </label>
       )}
       <div className="og-actions">
         {!isNew && (
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir
+            {tx('Excluir')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!f.date}>
-          {isNew ? 'Criar' : 'Salvar'}
+          {isNew ? tx('Criar') : tx('Salvar')}
         </button>
       </div>
     </div>

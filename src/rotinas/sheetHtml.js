@@ -6,6 +6,7 @@
 import { dayOn, getRotinas, localDay, slotsOn } from './rotinasStore.js';
 import { spanOf } from './timeText.js';
 import { isIconUrl } from '../shared/Emo.jsx';
+import { tx } from '../i18n/index.jsx';
 import './sheetHtml.css';
 
 const esc = (s) =>
@@ -24,13 +25,13 @@ export function rotinasSheetInner(mode = 'week', routines = getRotinas().data.ro
   const list = routines.filter(valid);
   const today = localDay();
   const now = new Date();
-  if (!list.length) return '<div class="rts-empty">Nenhuma rotina ainda. Crie uma nas Rotinas.</div>';
+  if (!list.length) return '<div class="rts-empty">' + tx('Nenhuma rotina ainda. Crie uma nas Rotinas.') + '</div>';
   if (mode === 'month') {
     const y = now.getFullYear();
     const m = now.getMonth();
     const n = new Date(y, m + 1, 0).getDate();
     const lead = (new Date(y, m, 1).getDay() + 6) % 7;
-    let cells = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((w) => `<b class="rts-wd">${w}</b>`).join('');
+    let cells = [tx('Seg'), tx('Ter'), tx('Qua'), tx('Qui'), tx('Sex'), tx('Sáb'), tx('Dom')].map((w) => `<b class="rts-wd">${w}</b>`).join('');
     cells += '<span></span>'.repeat(lead);
     for (let d = 1; d <= n; d += 1) {
       const dk = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -39,7 +40,7 @@ export function rotinasSheetInner(mode = 'week', routines = getRotinas().data.ro
         .map((r) => `<span class="rts-chip" style="--rt:${esc(r.color)}">${emo(r.emoji)} ${esc(r.name)}</span>`)
         .join('')}</div>`;
     }
-    return `<div class="rts-title">Rotinas · ${MONTHS[m]} ${y}</div><div class="rts-month">${cells}</div>`;
+    return `<div class="rts-title">${tx('Rotinas')} · ${tx(MONTHS[m])} ${y}</div><div class="rts-month">${cells}</div>`;
   }
   // semana (de segunda a domingo)
   const mon = new Date(now);
@@ -53,8 +54,8 @@ export function rotinasSheetInner(mode = 'week', routines = getRotinas().data.ro
   const mins = list.map(spanOf).flatMap((x) => (x.night ? [0, 1440] : [x.start, x.end]));
   const first = Math.floor(Math.min(...mins) / 60);
   const last = Math.ceil(Math.max(...mins) / 60);
-  let html = `<div class="rts-title">Rotinas · semana de ${days[0].n} a ${days[6].n}</div><table class="rts-week"><thead><tr><th></th>${days
-    .map((d) => `<th class="${d.dk === today ? 'today' : ''}">${WD[d.wd]} <small>${d.n}</small></th>`)
+  let html = `<div class="rts-title">${tx('Rotinas · semana de {v1} a {v2}', { v1: days[0].n, v2: days[6].n })}</div><table class="rts-week"><thead><tr><th></th>${days
+    .map((d) => `<th class="${d.dk === today ? 'today' : ''}">${tx(WD[d.wd])} <small>${d.n}</small></th>`)
     .join('')}</tr></thead><tbody>`;
   for (let h = first; h < last; h += 1) {
     html += `<tr><th>${String(h).padStart(2, '0')}:00</th>`;

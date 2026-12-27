@@ -17,6 +17,7 @@ import { sfx } from '../arvore/lib/sound.js';
 import { setVideogameKeyHandler, setVideogameOpen } from '../../shared/videogamePanel.js';
 import './palavras/palavras.css';
 import './palavras/palavras-extra.css';
+import { tx } from '../../i18n/index.jsx';
 
 // os jogos carregam só quando abrem
 const Digitacao = React.lazy(() => import('./palavras/Digitacao.jsx'));
@@ -127,25 +128,25 @@ export default function Videogame() {
   const current = playing && GAMES.find((g) => g.id === playing);
 
   return (
-    <div className="vg-root jg-root" role="dialog" aria-label="Jogos">
+    <div className="vg-root jg-root" role="dialog" aria-label={tx('Jogos')}>
       <div className="vg-win jg-win">
         <header className="vg-top jg-top">
           <span className="jg-title">
             <span className="jg-title-ico" aria-hidden="true">
               🎮
             </span>
-            Jogos
-            {current && <small>· {current.name}</small>}
+            {tx('Jogos')}
+            {current && <small>· {tx(current.name)}</small>}
           </span>
-          <span className="vg-purse vg-tickets" title="Seus tickets — troque com o Alberto, o Anfíbio, na vila do Santuário">
+          <span className="vg-purse vg-tickets" title={tx('Seus tickets — troque com o Alberto, o Anfíbio, na vila do Santuário')}>
             🎟️ {tickets}
           </span>
-          <button type="button" className="vg-close nr-window-close" title="Fechar (Esc)" aria-label="Fechar" onClick={() => setVideogameOpen(false)}>
+          <button type="button" className="vg-close nr-window-close" title={tx('Fechar (Esc)')} aria-label={tx('Fechar')} onClick={() => setVideogameOpen(false)}>
             ✕
           </button>
         </header>
         {View ? (
-          <React.Suspense fallback={<div className="jg-loading">Carregando…</div>}>
+          <React.Suspense fallback={<div className="jg-loading">{tx('Carregando…')}</div>}>
             <View onExit={exitGame} hero={hero} />
           </React.Suspense>
         ) : (
@@ -156,9 +157,9 @@ export default function Videogame() {
                 <HeroModel hero={hero} size={0.54} />
               </div>
               <div className="jg-hero-txt">
-                <b>Bora treinar a mente?</b>
-                <span>Palavras, digitação e raciocínio rápido. Todos os jogos são grátis e rendem 🎟️ tickets.</span>
-                <small>No Santuário, o Alberto 🐸 troca 10 🎟️ por 1 🪙.</small>
+                <b>{tx('Bora treinar a mente?')}</b>
+                <span>{tx('Palavras, digitação e raciocínio rápido. Todos os jogos são grátis e rendem 🎟️ tickets.')}</span>
+                <small>{tx('No Santuário, o Alberto 🐸 troca 10 🎟️ por 1 🪙.')}</small>
               </div>
             </section>
 
@@ -179,13 +180,13 @@ export default function Videogame() {
                   </span>
                   <span className="jg-card-body">
                     <span className="jg-card-head">
-                      <b>{g.name}</b>
-                      {g.tag && <em>{g.tag}</em>}
+                      <b>{tx(g.name)}</b>
+                      {g.tag && <em>{tx(g.tag)}</em>}
                     </span>
-                    <span className="jg-card-desc">{g.desc}</span>
+                    <span className="jg-card-desc">{tx(g.desc)}</span>
                     <span className="jg-card-foot">
-                      <span className="jg-card-pay">🎟️ {g.pay}</span>
-                      <span className="jg-card-go">Jogar ▶</span>
+                      <span className="jg-card-pay">🎟️ {tx(g.pay)}</span>
+                      <span className="jg-card-go">{tx('Jogar ▶')}</span>
                     </span>
                   </span>
                 </button>

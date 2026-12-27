@@ -1,3 +1,4 @@
+import { tx } from '../i18n/index.jsx'
 // =========================================================
 // 🔎 BUSCA DE LIVROS NA INTERNET (Open Library, Apple Books, Wikipédia/Wikidata:
 // grátis, sem chave). Ao digitar o título, sugere livros das duas fontes;
@@ -132,7 +133,7 @@ export async function shrinkImage(src, maxW = 320) {
   }
   const bmp = await createImageBitmap(blob);
   // capas "em branco" da Open Library vêm com 1×1
-  if (bmp.width < 20 || bmp.height < 20) throw new Error('sem capa');
+  if (bmp.width < 20 || bmp.height < 20) throw new Error(tx('sem capa'));
   const scale = Math.min(1, maxW / bmp.width);
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * scale);

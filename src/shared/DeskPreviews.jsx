@@ -608,7 +608,7 @@ function HabitsMenu({ x, y, label, disabled, onPick, onClose, folders, folder, o
             return (
               <button key={f.id || 'all'} type="button" role="menuitemradio" aria-checked={on} className={on ? 'on' : ''} onClick={() => onFolder(f.id)}>
                 {f.emoji ? <Emo value={f.emoji} /> : <RtIcon name={f.id ? 'folder' : 'list'} size={13} />}
-                <span>{f.name}</span>
+                <span>{tx(f.name)}</span>
                 {on && <RtIcon name="check" size={13} />}
               </button>
             );
@@ -742,29 +742,29 @@ function useNotifGroups({ missionsLeft = 0, taskState, flashDue = 0, espelhoPend
     });
 
   const groups = [];
-  if (rtRows.length) groups.push({ key: 'r', title: 'Rotinas', rows: rtRows });
-  if (missionsLeft > 0) groups.push({ key: 'm', title: 'Missões', rows: [{ key: 'm', icon: '📜', text: tx('{n} missão(ões) para concluir', { n: missionsLeft }), onClick: onMissions }] });
+  if (rtRows.length) groups.push({ key: 'r', title: tx('Rotinas'), rows: rtRows });
+  if (missionsLeft > 0) groups.push({ key: 'm', title: tx('Missões'), rows: [{ key: 'm', icon: '📜', text: tx('{n} missão(ões) para concluir', { n: missionsLeft }), onClick: onMissions }] });
   if (tasks.length)
     groups.push({
       key: 't',
-      title: 'Tarefas',
+      title: tx('Tarefas'),
       rows: tasks.map(({ t, late }) => ({ key: `t${t.id}`, icon: late ? '⏰' : '📋', text: t.title || tx('Tarefa'), sub: late ? tx('atrasada') : tx('hoje'), late, onClick: onTasks }))
     });
   if (events.length)
     groups.push({
       key: 'e',
-      title: 'Agenda de hoje',
+      title: tx('Agenda de hoje'),
       rows: events.map((e) => ({ key: `e${e.id}`, icon: e.emoji || '🗓️', text: e.title || tx('Evento'), sub: e.time || tx('dia todo'), onClick: openDay }))
     });
   if (habits.length)
     groups.push({
       key: 'h',
-      title: 'Hábitos que faltam',
+      title: tx('Hábitos que faltam'),
       summary: { key: 'h', icon: '📝', text: tx('{n} hábito(s) para hoje', { n: habits.length }), sub: habits.slice(0, 2).map((h) => h.name).join(', '), onClick: toggleHabits },
       rows: habits.map((h) => ({ key: `h${h.id}`, icon: <Emo value={h.emoji} fallback="📝" />, text: h.name, onClick: toggleHabits }))
     });
-  if (flashDue > 0) groups.push({ key: 'f', title: 'Flashcards', rows: [{ key: 'f', icon: '🎴', text: tx('{n} carta(s) para estudar', { n: flashDue }), onClick: onFlash }] });
-  if (espelhoPending) groups.push({ key: 'p', title: 'Espelho', rows: [{ key: 'p', icon: '🪞', text: tx('A pergunta do dia está esperando'), onClick: onEspelho }] });
+  if (flashDue > 0) groups.push({ key: 'f', title: tx('Flashcards'), rows: [{ key: 'f', icon: '🎴', text: tx('{n} carta(s) para estudar', { n: flashDue }), onClick: onFlash }] });
+  if (espelhoPending) groups.push({ key: 'p', title: tx('Espelho'), rows: [{ key: 'p', icon: '🪞', text: tx('A pergunta do dia está esperando'), onClick: onEspelho }] });
   return groups;
 }
 

@@ -8,6 +8,7 @@
 // =========================================================
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { tx } from '../i18n/index.jsx';
 
 const MAX = 900;
 const loadImage = (src) =>
@@ -114,7 +115,7 @@ export default function StickerBgEditor({ src, original, onApply, onClose }) {
         for (let p = 0; p < w * h; p += 1) a[p] = data[p * 4 + 3];
         setAlpha(a);
       })
-      .catch(() => setErr('Não deu para abrir essa imagem.'));
+      .catch(() => setErr(tx('Não deu para abrir essa imagem.')));
     return () => {
       alive = false;
     };
@@ -140,7 +141,7 @@ export default function StickerBgEditor({ src, original, onApply, onClose }) {
     const b = base.current;
     if (!b || !alpha) return;
     const ref = borderColor(b.data, b.w, b.h);
-    if (!ref) return setErr('As bordas já são transparentes.');
+    if (!ref) return setErr(tx('As bordas já são transparentes.'));
     const seeds = [];
     for (let x = 0; x < b.w; x += 1) seeds.push(x, (b.h - 1) * b.w + x);
     for (let y = 0; y < b.h; y += 1) seeds.push(y * b.w, y * b.w + b.w - 1);
@@ -190,45 +191,45 @@ export default function StickerBgEditor({ src, original, onApply, onClose }) {
 
   return createPortal(
     <div className="sbg-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sbg-win" role="dialog" aria-label="Remover fundo">
+      <div className="sbg-win" role="dialog" aria-label={tx('Remover fundo')}>
         <header>
-          <b>✂️ Remover fundo</b>
-          <button type="button" className="stk-lx" onClick={onClose} aria-label="Fechar">
+          <b>{tx('✂️ Remover fundo')}</b>
+          <button type="button" className="stk-lx" onClick={onClose} aria-label={tx('Fechar')}>
             ✕
           </button>
         </header>
         <div className={`sbg-stage ${wand ? 'wand' : ''}`}>
           {err && <p className="sbg-err">{err}</p>}
-          <canvas ref={canvasRef} onClick={clickWand} title={wand ? 'Clique numa área para apagar' : undefined} />
+          <canvas ref={canvasRef} onClick={clickWand} title={wand ? tx('Clique numa área para apagar') : undefined} />
         </div>
         <div className="sbg-tools">
           <button type="button" className="ok" onClick={auto}>
-            ✨ Remover fundo automático
+            {tx('✨ Remover fundo automático')}
           </button>
-          <button type="button" className={wand ? 'on' : ''} onClick={() => setWand((v) => !v)} title="Clique numa área da imagem para apagar só ela">
-            🪄 Varinha {wand ? '(ligada)' : ''}
+          <button type="button" className={wand ? 'on' : ''} onClick={() => setWand((v) => !v)} title={tx('Clique numa área da imagem para apagar só ela')}>
+            {tx('🪄 Varinha')} {wand ? tx('(ligada)') : ''}
           </button>
-          <label className="sbg-tol" title="Quanto de diferença de cor ainda conta como fundo">
-            Tolerância
+          <label className="sbg-tol" title={tx('Quanto de diferença de cor ainda conta como fundo')}>
+            {tx('Tolerância')}
             <input type="range" min="0" max="140" value={tol} onChange={(e) => setTol(Number(e.target.value))} />
             <b>{tol}</b>
           </label>
         </div>
         <div className="sbg-foot">
           <button type="button" onClick={undo} disabled={!history.length}>
-            ↶ Desfazer
+            {tx('↶ Desfazer')}
           </button>
           {original && original !== src && (
             <button type="button" onClick={() => onApply(original, null, true)}>
-              Voltar ao original
+              {tx('Voltar ao original')}
             </button>
           )}
           <span style={{ flex: 1 }} />
           <button type="button" onClick={onClose}>
-            Cancelar
+            {tx('Cancelar')}
           </button>
           <button type="button" className="ok" onClick={apply} disabled={!history.length}>
-            Aplicar
+            {tx('Aplicar')}
           </button>
         </div>
       </div>

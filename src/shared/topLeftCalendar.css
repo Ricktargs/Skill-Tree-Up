@@ -337,11 +337,11 @@ html #root .app-screen .top-nav-buttons.tr-desk {
 }
 .top-nav-buttons.tr-desk .top-nav-stack { display: contents; }
 .top-nav-buttons.tr-desk .tl-rect { grid-column: 1 / -1; }
-.top-nav-buttons.tr-desk [title^='Configurações'] { grid-row: 1; }
-.top-nav-buttons.tr-desk :is([title^='Organizar'], [title^='Layout'], [title^='Mapa']) { grid-row: 2; }
-.top-nav-buttons.tr-desk :is([title='Modo diurno'], [title='Modo noturno']) { grid-row: 3; grid-column: 1; }
+.top-nav-buttons.tr-desk [data-tk^='Configurações'] { grid-row: 1; }
+.top-nav-buttons.tr-desk [data-tk='Organizar'] { grid-row: 2; }
+.top-nav-buttons.tr-desk [data-tk='Dia e noite'] { grid-row: 3; grid-column: 1; }
 .top-nav-buttons.tr-desk .sq-wrap { grid-row: 3; grid-column: 2; }
-.top-nav-buttons.tr-desk [title^='Customizar Tema'] { grid-row: 3; grid-column: 3; }
+.top-nav-buttons.tr-desk [data-tk^='Customizar Tema'] { grid-row: 3; grid-column: 3; }
 html #root .app-screen .top-nav-buttons.tr-desk .top-icon-button:not(.tl-rect) {
   width: 40px !important;
   height: 40px !important;

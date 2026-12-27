@@ -3,6 +3,7 @@ import { ask } from "../../../shared/Dialog.jsx";
 import Modal from "./Modal";
 import ColorPicker from "./ColorPicker";
 import { PASTEL_COLORS } from "../lib/constants";
+import { tx } from '../../../i18n/index.jsx';
 
 /** Editor de imagem: lápis, marcador, borracha e recorte. */
 export default function ImageEditorModal({ imgSrc, onClose, onSave }) {
@@ -123,7 +124,7 @@ export default function ImageEditorModal({ imgSrc, onClose, onSave }) {
   };
 
   const close = async () => {
-    if (dirty && !(await ask({ title: "Descartar as alterações da imagem?", yes: "Descartar", no: "Continuar editando", danger: true }))) return;
+    if (dirty && !(await ask({ title: tx("Descartar as alterações da imagem?"), yes: tx("Descartar"), no: tx("Continuar editando"), danger: true }))) return;
     onClose();
   };
 
@@ -133,26 +134,26 @@ export default function ImageEditorModal({ imgSrc, onClose, onSave }) {
   };
 
   return (
-    <Modal title="Editor de imagem" icon="✏️" onClose={close} width={1000} className="image-editor" zIndex={30000}>
+    <Modal title={tx('Editor de imagem')} icon="✏️" onClose={close} width={1000} className="image-editor" zIndex={30000}>
       <div className="toolbar">
-        <button type="button" className={`tool ${mode === "draw" ? "active" : ""}`} onClick={() => pickMode("draw")}>✏️ Lápis</button>
-        <button type="button" className={`tool ${mode === "highlight" ? "active" : ""}`} onClick={() => pickMode("highlight")}>🖌️ Marcador</button>
-        <button type="button" className={`tool ${mode === "eraser" ? "active" : ""}`} onClick={() => pickMode("eraser")}>🧹 Borracha</button>
-        <button type="button" className={`tool ${mode === "crop" ? "active" : ""}`} onClick={() => pickMode("crop")}>✂️ Recortar</button>
+        <button type="button" className={`tool ${mode === "draw" ? "active" : ""}`} onClick={() => pickMode("draw")}>{tx('✏️ Lápis')}</button>
+        <button type="button" className={`tool ${mode === "highlight" ? "active" : ""}`} onClick={() => pickMode("highlight")}>{tx('🖌️ Marcador')}</button>
+        <button type="button" className={`tool ${mode === "eraser" ? "active" : ""}`} onClick={() => pickMode("eraser")}>{tx('🧹 Borracha')}</button>
+        <button type="button" className={`tool ${mode === "crop" ? "active" : ""}`} onClick={() => pickMode("crop")}>{tx('✂️ Recortar')}</button>
         <span className="toolbar-sep" />
         {(mode === "draw" || mode === "highlight") && (
-          <ColorPicker label="Cor" value={penColor} onPick={setPenColor} />
+          <ColorPicker label={tx('Cor')} value={penColor} onPick={setPenColor} />
         )}
         {mode !== "crop" ? (
           <select value={penSize} onChange={(e) => setPenSize(Number(e.target.value))} className="tool">
-            <option value={2}>Fina (2px)</option>
-            <option value={4}>Média (4px)</option>
-            <option value={8}>Grossa (8px)</option>
-            <option value={16}>Extra (16px)</option>
+            <option value={2}>{tx('Fina (2px)')}</option>
+            <option value={4}>{tx('Média (4px)')}</option>
+            <option value={8}>{tx('Grossa (8px)')}</option>
+            <option value={16}>{tx('Extra (16px)')}</option>
           </select>
         ) : (
           <button type="button" className="tool btn-success" disabled={!cropRect || cropRect.width < 10} onClick={applyCrop}>
-            Aplicar corte
+            {tx('Aplicar corte')}
           </button>
         )}
       </div>
@@ -182,7 +183,7 @@ export default function ImageEditorModal({ imgSrc, onClose, onSave }) {
       </div>
 
       <div className="form-buttons">
-        <button type="button" className="cancel-button" onClick={close}>Cancelar</button>
+        <button type="button" className="cancel-button" onClick={close}>{tx('Cancelar')}</button>
         <button
           type="button"
           className="save-button"
@@ -191,7 +192,7 @@ export default function ImageEditorModal({ imgSrc, onClose, onSave }) {
             onClose();
           }}
         >
-          Salvar e aplicar
+          {tx('Salvar e aplicar')}
         </button>
       </div>
     </Modal>

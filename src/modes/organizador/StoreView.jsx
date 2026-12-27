@@ -19,6 +19,7 @@ import CashFlowView from './CashFlowView.jsx';
 import { todayKey, uid } from './store.js';
 import { PAYMENTS, centsToInput, fmtBRL, parseMoney, saleCost, saleSubtotal, saleTotal, soldQty, stockOf, syncStoreTx } from './money.js';
 import { applyStoreImport, parseStoreText, storeToText, summaryText } from './storeText.js';
+import { tx, getLocale } from '../../i18n/index.jsx';
 
 const SUBS = [
   ['painel', '📊', 'Painel'],
@@ -32,7 +33,7 @@ const SUBS = [
 ];
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const pad = (n) => String(n).padStart(2, '0');
-const dShort = (dk) => (dk ? parseDateKey(dk).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '');
+const dShort = (dk) => (dk ? parseDateKey(dk).toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit' }) : '');
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const focusFirst = (el) => {
@@ -49,7 +50,7 @@ const itemsText = (store, s) =>
       const p = store.products.find((x) => x.id === it.productId);
       return `${it.qty}× ${p ? p.name : '?'}`;
     })
-    .join(', ') || 'Sem itens';
+    .join(', ') || tx('Sem itens');
 
 /** números de um período */
 function statsOf(store, from, to) {
@@ -103,9 +104,9 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
   const prev = range === 'month' ? (() => {
     const d = new Date(y, mo - 2, 1);
     const k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-    return { from: `${k}-01`, to: `${k}-${pad(lastDay(d.getFullYear(), d.getMonth() + 1))}`, name: cap(d.toLocaleDateString('pt-BR', { month: 'long' })) };
+    return { from: `${k}-01`, to: `${k}-${pad(lastDay(d.getFullYear(), d.getMonth() + 1))}`, name: cap(d.toLocaleDateString(getLocale(), { month: 'long' })) };
   })() : { from: `${y - 1}-01-01`, to: `${y - 1}-12-31`, name: String(y - 1) };
-  const periodName = range === 'month' ? cap(parseDateKey(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })) : String(y);
+  const periodName = range === 'month' ? cap(parseDateKey(`${ym}-01`).toLocaleDateString(getLocale(), { month: 'long', year: 'numeric' })) : String(y);
 
   // ---------- salvar ----------
   const setMoney = (fn) => update((x) => ({ ...x, money: fn(x.money) }));
@@ -123,11 +124,11 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
   const saveProduct = (p) => {
     setStore((st) => ({ ...st, products: upsert(st.products, p), categories: p.category && !st.categories.includes(p.category) ? [...st.categories, p.category] : st.categories }));
     setPop(null);
-    flash(`Produto “${p.name}” salvo.`);
+    flash(tx('Produto “{name}” salvo.', { name: p.name }));
   };
   const removeProduct = async (p) => {
     const used = store.sales.some((s) => (s.items || []).some((it) => it.productId === p.id)) || store.restocks.some((r) => r.productId === p.id);
-    if (!(await ask({ title: `Excluir “${p.name}”?`, message: used ? 'Ele tem vendas ou entradas. Elas continuam no histórico, mas o produto sai do catálogo. Prefere só “desativar”?' : 'Ele sai do catálogo.', yes: 'Excluir', danger: true }))) return;
+    if (!(await ask({ title: tx('Excluir “{name}”?', { name: p.name }), message: used ? tx('Ele tem vendas ou entradas. Elas continuam no histórico, mas o produto sai do catálogo. Prefere só “desativar”?') : tx('Ele sai do catálogo.'), yes: tx('Excluir'), danger: true }))) return;
     setStore((st) => ({ ...st, products: st.products.filter((x) => x.id !== p.id) }));
     setPop(null);
   };
@@ -136,10 +137,10 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
     withTx('sale', 'sales')(s);
     if (s.customer && !store.customers.some((c) => norm(c.name) === norm(s.customer))) setStore((st) => ({ ...st, customers: [...st.customers, { id: uid('cli'), name: s.customer.trim(), phone: '', notes: '' }] }));
     setPop(null);
-    if (msg) flash(`Venda #${s.n} salva · ${fmtBRL(saleTotal(s))}${s.status === 'pago' ? ' (entrou no caixa)' : ' (a receber)'}`);
+    if (msg) flash(tx('Venda #{n} salva · {v2}{v3}', { n: s.n, v2: fmtBRL(saleTotal(s)), v3: s.status === 'pago' ? tx(' (entrou no caixa)') : tx(' (a receber)') }));
   };
   const removeSale = async (sale) => {
-    if (!(await ask({ title: `Excluir a venda #${sale.n}?`, message: 'O lançamento dela no caixa também sai e o estoque volta.', yes: 'Excluir', danger: true }))) return;
+    if (!(await ask({ title: tx('Excluir a venda #{n}?', { n: sale.n }), message: tx('O lançamento dela no caixa também sai e o estoque volta.'), yes: tx('Excluir'), danger: true }))) return;
     dropTx('sales')(sale);
     setPop(null);
   };
@@ -147,10 +148,10 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
   const saveRestock = (r) => {
     withTx('restock', 'restocks')(r);
     setPop(null);
-    flash(r.loss ? 'Perda / ajuste de estoque salvo.' : 'Compra de estoque salva.');
+    flash(r.loss ? tx('Perda / ajuste de estoque salvo.') : tx('Compra de estoque salva.'));
   };
   const removeRestock = async (r) => {
-    if (!(await ask({ title: 'Excluir este movimento de estoque?', message: 'O estoque e o lançamento no caixa voltam ao que eram.', yes: 'Excluir', danger: true }))) return;
+    if (!(await ask({ title: tx('Excluir este movimento de estoque?'), message: tx('O estoque e o lançamento no caixa voltam ao que eram.'), yes: tx('Excluir'), danger: true }))) return;
     dropTx('restocks')(r);
     setPop(null);
   };
@@ -158,10 +159,10 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
     withTx('expense', 'expenses')(x);
     if (x.cat && !set.expenseCats.includes(x.cat)) setStore((st) => ({ ...st, settings: { ...st.settings, expenseCats: [...st.settings.expenseCats, x.cat] } }));
     setPop(null);
-    flash(`Despesa “${x.desc}” salva · ${fmtBRL(x.amount)}${x.status === 'pago' ? '' : ' (a pagar)'}`);
+    flash(tx('Despesa “{desc}” salva · {v2}{v3}', { desc: x.desc, v2: fmtBRL(x.amount), v3: x.status === 'pago' ? '' : tx(' (a pagar)') }));
   };
   const removeExpense = async (x) => {
-    if (!(await ask({ title: `Excluir a despesa “${x.desc}”?`, message: 'O lançamento dela no caixa também sai.', yes: 'Excluir', danger: true }))) return;
+    if (!(await ask({ title: tx('Excluir a despesa “{desc}”?', { desc: x.desc }), message: tx('O lançamento dela no caixa também sai.'), yes: tx('Excluir'), danger: true }))) return;
     dropTx('expenses')(x);
     setPop(null);
   };
@@ -173,10 +174,10 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
       sales: oldName && oldName !== c.name ? st.sales.map((s) => (norm(s.customer) === norm(oldName) ? { ...s, customer: c.name } : s)) : st.sales
     }));
     setPop(null);
-    flash(`Cliente “${c.name}” salvo.`);
+    flash(tx('Cliente “{name}” salvo.', { name: c.name }));
   };
   const removeCustomer = async (c) => {
-    if (!(await ask({ title: `Excluir o cliente “${c.name}”?`, message: 'As vendas dele continuam, só sai da lista de clientes.', yes: 'Excluir', danger: true }))) return;
+    if (!(await ask({ title: tx('Excluir o cliente “{name}”?', { name: c.name }), message: tx('As vendas dele continuam, só sai da lista de clientes.'), yes: tx('Excluir'), danger: true }))) return;
     setStore((st) => ({ ...st, customers: st.customers.filter((x) => x.id !== c.id) }));
     setPop(null);
   };
@@ -185,7 +186,7 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
     const p = store.products.find((x) => x.id === productId) || store.products[0];
     setPop({ kind: 'restock', anchor: a(e), isNew: true, r: { id: uid('rs'), date: today, productId: p ? p.id : '', qty: 1, unitCost: p ? p.cost || 0 : 0, supplier: '', accountId: defAcc, ...(loss ? { loss: true, accountId: '' } : {}) } });
   };
-  const newProduct = (e) => setPop({ kind: 'product', anchor: a(e), isNew: true, p: { id: uid('prod'), name: '', emoji: '📦', sku: '', category: store.categories[0] || 'Geral', cost: 0, price: 0, initial: 0, min: 0, unit: 'un', active: true } });
+  const newProduct = (e) => setPop({ kind: 'product', anchor: a(e), isNew: true, p: { id: uid('prod'), name: '', emoji: '📦', sku: '', category: store.categories[0] || 'Geral', cost: 0, price: 0, initial: 0, min: 0, unit: tx('un'), active: true } });
   const newExpense = (e) => setPop({ kind: 'expense', anchor: a(e), isNew: true, x: { id: uid('exp'), date: today, desc: '', amount: 0, cat: set.expenseCats[0], accountId: defAcc, status: 'pago', dueDate: '' } });
   const newCustomer = (e) => setPop({ kind: 'customer', anchor: a(e), isNew: true, c: { id: uid('cli'), name: '', phone: '', notes: '' } });
   const sellTo = (name) => {
@@ -200,22 +201,22 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
     const { money: next, summary } = applyStoreImport(money, parsed, today);
     const lines = summaryText(summary);
     if (!lines.length) {
-      await inform({ title: 'Nada para importar', message: parsed.errors.length ? `Não achei dados válidos.\n\n${parsed.errors.slice(0, 6).join('\n')}` : 'Não achei produtos, vendas, compras, despesas nem clientes nesse texto.' });
+      await inform({ title: tx('Nada para importar'), message: parsed.errors.length ? tx('Não achei dados válidos.\n\n{v1}', { v1: parsed.errors.slice(0, 6).join('\n') }) : tx('Não achei produtos, vendas, compras, despesas nem clientes nesse texto.') });
       return false;
     }
     const errs = parsed.errors.length ? `\n\n⚠️ ${parsed.errors.length} linha(s) ignorada(s):\n${parsed.errors.slice(0, 5).join('\n')}${parsed.errors.length > 5 ? '\n…' : ''}` : '';
-    if (!(await ask({ title: 'Importar estes dados para a loja?', message: `${lines.join('\n')}${errs}\n\nNada é apagado: o que já existe é atualizado.`, yes: 'Importar' }))) return false;
+    if (!(await ask({ title: tx('Importar estes dados para a loja?'), message: tx('{v1}{errs}\n\nNada é apagado: o que já existe é atualizado.', { v1: lines.join('\n'), errs }), yes: tx('Importar') }))) return false;
     setMoney(() => next);
-    flash('Dados da loja importados. ✅');
+    flash(tx('Dados da loja importados. ✅'));
     return true;
   };
   const exportFile = () => {
     const name = (set.name || 'loja').replace(/[^\wÀ-ÿ-]+/g, '_');
-    saveTextFile(`${name}_dados.txt`, storeToText(money), { mime: 'text/plain;charset=utf-8', question: 'Onde salvar os dados da loja?' });
+    saveTextFile(`${name}_dados.txt`, storeToText(money), { mime: 'text/plain;charset=utf-8', question: tx('Onde salvar os dados da loja?') });
   };
   const exportJson = () => {
     const name = (set.name || 'loja').replace(/[^\wÀ-ÿ-]+/g, '_');
-    saveTextFile(`${name}_backup.json`, JSON.stringify({ app: 'ORBE-G', kind: 'loja', exportedAt: new Date().toISOString(), store }, null, 2), { mime: 'application/json', question: 'Onde salvar o backup da loja?' });
+    saveTextFile(`${name}_backup.json`, JSON.stringify({ app: 'ORBE-G', kind: 'loja', exportedAt: new Date().toISOString(), store }, null, 2), { mime: 'application/json', question: tx('Onde salvar o backup da loja?') });
   };
 
   // ---------- números ----------
@@ -229,47 +230,47 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
   return (
     <div className="og-store og-shop">
       <div className="og-shop-head">
-        <button type="button" className="og-shop-id" onClick={(e) => setPop({ kind: 'settings', anchor: a(e) })} title="Configurar a loja (nome, conta do caixa, meta do mês…)">
+        <button type="button" className="og-shop-id" onClick={(e) => setPop({ kind: 'settings', anchor: a(e) })} title={tx('Configurar a loja (nome, conta do caixa, meta do mês…)')}>
           <span className="og-shop-emoji">{set.emoji || '🏪'}</span>
           <span>
-            <b>{set.name || 'Minha loja'}</b>
+            <b>{tx(set.name || 'Minha loja')}</b>
             <small>
-              {periodName} · ⚙ configurar
+              {periodName} {tx('· ⚙ configurar')}
             </small>
           </span>
         </button>
         <span className="og-gap" />
         <div className="og-seg og-store-range">
           <button type="button" className={range === 'month' ? 'on' : ''} onClick={() => setRange('month')}>
-            Mês
+            {tx('Mês')}
           </button>
           <button type="button" className={range === 'year' ? 'on' : ''} onClick={() => setRange('year')}>
-            Ano
+            {tx('Ano')}
           </button>
         </div>
         <div className="og-shop-data">
-          <button type="button" className="og-btn" onClick={() => setMenu((v) => !v)} title="Importar, exportar ou escrever os dados da loja">
-            ⇅ Importar / exportar ▾
+          <button type="button" className="og-btn" onClick={() => setMenu((v) => !v)} title={tx('Importar, exportar ou escrever os dados da loja')}>
+            {tx('⇅ Importar / exportar ▾')}
           </button>
           {menu && (
             <>
               <div className="og-shop-menu-bg" onClick={() => setMenu(false)} />
               <div className="og-shop-menu">
                 <button type="button" onClick={() => (setMenu(false), fileRef.current && fileRef.current.click())}>
-                  📂 Importar arquivo
-                  <small>.txt ou .json</small>
+                  {tx('📂 Importar arquivo')}
+                  <small>{tx('.txt ou .json')}</small>
                 </button>
                 <button type="button" onClick={() => (setMenu(false), exportFile())}>
-                  💾 Exportar arquivo
-                  <small>texto fácil de editar</small>
+                  {tx('💾 Exportar arquivo')}
+                  <small>{tx('texto fácil de editar')}</small>
                 </button>
                 <button type="button" onClick={() => (setMenu(false), setWrite(storeToText(money)))}>
-                  ✍️ Escrever dados
-                  <small>colar ou digitar</small>
+                  {tx('✍️ Escrever dados')}
+                  <small>{tx('colar ou digitar')}</small>
                 </button>
                 <button type="button" onClick={() => (setMenu(false), exportJson())}>
-                  🗄️ Backup completo
-                  <small>.json com tudo</small>
+                  {tx('🗄️ Backup completo')}
+                  <small>{tx('.json com tudo')}</small>
                 </button>
               </div>
             </>
@@ -290,14 +291,14 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
           />
         </div>
         <button type="button" className="og-btn primary" onClick={() => sellTo('')}>
-          🛒 Nova venda
+          {tx('🛒 Nova venda')}
         </button>
       </div>
 
       <div className="og-msubtabs og-shop-tabs">
         {SUBS.map(([k, ic, n]) => (
           <button key={k} type="button" className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>
-            <span>{ic}</span> {n}
+            <span>{tx(ic)}</span> {tx(n)}
             {k === 'estoque' && low.length > 0 && <em>{low.length}</em>}
             {k === 'vendas' && receivable.length > 0 && <em className="warn">{receivable.length}</em>}
             {k === 'despesas' && payable.length > 0 && <em className="warn">{payable.length}</em>}
@@ -311,17 +312,17 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
         ) : (
           <div className="og-store-empty">
             <span>🏪</span>
-            <b>Monte a sua loja</b>
-            <p>Cadastre os produtos (preço, custo e estoque), venda pelo caixa 🛒, registre compras de mercadoria e despesas. Tudo entra sozinho no Dinheiro e no fluxo de caixa. Já tem os dados em outro lugar? Importe ou cole como texto.</p>
+            <b>{tx('Monte a sua loja')}</b>
+            <p>{tx('Cadastre os produtos (preço, custo e estoque), venda pelo caixa 🛒, registre compras de mercadoria e despesas. Tudo entra sozinho no Dinheiro e no fluxo de caixa. Já tem os dados em outro lugar? Importe ou cole como texto.')}</p>
             <div className="og-row">
               <button type="button" className="og-btn primary" onClick={newProduct}>
-                ＋ Cadastrar o primeiro produto
+                {tx('＋ Cadastrar o primeiro produto')}
               </button>
               <button type="button" className="og-btn" onClick={() => setWrite(storeToText(money))}>
-                ✍️ Escrever / colar dados
+                {tx('✍️ Escrever / colar dados')}
               </button>
               <button type="button" className="og-btn" onClick={() => fileRef.current && fileRef.current.click()}>
-                📂 Importar arquivo
+                {tx('📂 Importar arquivo')}
               </button>
             </div>
           </div>
@@ -342,38 +343,38 @@ export default function StoreView({ data, update, cursor, flash, isMobile }) {
       {sub === 'caixa' && <CashFlowView data={data} cursor={cursor} isMobile={isMobile} storeMode />}
 
       {pop && pop.kind === 'product' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={pop.isNew ? 'Novo produto' : 'Editar produto'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={pop.isNew ? tx('Novo produto') : tx('Editar produto')}>
           <ProductEditor store={store} p={pop.p} isNew={pop.isNew} onSave={saveProduct} onDelete={() => removeProduct(pop.p)} />
         </Pop>
       )}
       {pop && pop.kind === 'sale' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={460} title={`Venda #${pop.sale.n}`}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={460} title={tx('Venda #{n}', { n: pop.sale.n })}>
           <SaleEditor money={money} sale={pop.sale} onSave={saveSale} onDelete={() => removeSale(pop.sale)} />
         </Pop>
       )}
       {pop && pop.kind === 'restock' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={360} title={pop.isNew ? 'Movimentar estoque' : 'Editar movimento'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={360} title={pop.isNew ? tx('Movimentar estoque') : tx('Editar movimento')}>
           <RestockEditor money={money} r={pop.r} isNew={pop.isNew} onSave={saveRestock} onDelete={() => removeRestock(pop.r)} />
         </Pop>
       )}
       {pop && pop.kind === 'expense' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={pop.isNew ? 'Nova despesa da loja' : 'Editar despesa'}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={pop.isNew ? tx('Nova despesa da loja') : tx('Editar despesa')}>
           <ExpenseEditor money={money} x={pop.x} isNew={pop.isNew} onSave={saveExpense} onDelete={() => removeExpense(pop.x)} />
         </Pop>
       )}
       {pop && pop.kind === 'customer' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={400} title={pop.isNew ? 'Novo cliente' : pop.c.name}>
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={400} title={pop.isNew ? tx('Novo cliente') : pop.c.name}>
           <CustomerEditor store={store} c={pop.c} isNew={pop.isNew} onSave={saveCustomer} onDelete={() => removeCustomer(pop.c)} onSell={sellTo} />
         </Pop>
       )}
       {pop && pop.kind === 'settings' && (
-        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title="Configurar a loja">
+        <Pop anchor={pop.anchor} onClose={() => setPop(null)} width={380} title={tx('Configurar a loja')}>
           <StoreSettings
             money={money}
             onSave={(s, channels) => {
               setStore((x) => ({ ...x, settings: { ...x.settings, ...s }, channels: channels.length ? channels : x.channels }));
               setPop(null);
-              flash('Loja configurada.');
+              flash(tx('Loja configurada.'));
             }}
           />
         </Pop>
@@ -391,7 +392,7 @@ function Dashboard({ store, st, pv, prevName, range, from, to, y, ym, today, low
   const d = (a, b) => {
     const v = pct(a, b);
     if (v == null) return null;
-    return <em className={v >= 0 ? 'good' : 'bad'}>{`${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}% vs ${prevName}`}</em>;
+    return <em className={v >= 0 ? 'good' : 'bad'}>{tx('{v1} {v}% vs {prevName}', { v1: v >= 0 ? '▲' : '▼', v: Math.abs(v), prevName })}</em>;
   };
   // barras: vendas × despesas por dia (mês) ou por mês (ano)
   const bars = [];
@@ -404,7 +405,7 @@ function Dashboard({ store, st, pv, prevName, range, from, to, y, ym, today, low
   } else
     for (let i = 1; i <= 12; i += 1) {
       const k = `${y}-${pad(i)}`;
-      bars.push({ k, label: MONTHS[i - 1], v: st.sales.filter((s) => s.date.startsWith(k)).reduce((t, s) => t + saleTotal(s), 0), x: st.exps.filter((e) => e.date.startsWith(k)).reduce((t, e) => t + (e.amount || 0), 0) });
+      bars.push({ k, label: tx(MONTHS[i - 1]), v: st.sales.filter((s) => s.date.startsWith(k)).reduce((t, s) => t + saleTotal(s), 0), x: st.exps.filter((e) => e.date.startsWith(k)).reduce((t, e) => t + (e.amount || 0), 0) });
     }
   const max = Math.max(1, ...bars.map((b) => Math.max(b.v, b.x)));
   // meta do mês
@@ -438,32 +439,32 @@ function Dashboard({ store, st, pv, prevName, range, from, to, y, ym, today, low
   const topCli = Object.entries(byCli)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
-  const upcoming = [...receivable.map((s) => ({ k: `s${s.id}`, due: s.dueDate || s.date, in: true, s, label: `Venda #${s.n}${s.customer ? ` · ${s.customer}` : ''}`, v: saleTotal(s) })), ...payable.map((x) => ({ k: `x${x.id}`, due: x.dueDate || x.date, in: false, x, label: x.desc, v: x.amount }))].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 8);
+  const upcoming = [...receivable.map((s) => ({ k: `s${s.id}`, due: s.dueDate || s.date, in: true, s, label: tx('Venda #{n}{v2}', { n: s.n, v2: s.customer ? ` · ${s.customer}` : '' }), v: saleTotal(s) })), ...payable.map((x) => ({ k: `x${x.id}`, due: x.dueDate || x.date, in: false, x, label: x.desc, v: x.amount }))].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 8);
   const stockValue = store.products.reduce((t, p) => t + Math.max(0, stockOf(store, p)) * (Number(p.cost) || 0), 0);
   const recTotal = receivable.reduce((t, s) => t + saleTotal(s), 0);
   const payTotal = payable.reduce((t, x) => t + (x.amount || 0), 0);
   return (
     <>
       <div className="og-mcards og-shop-cards">
-        <StatCard ico="💰" label="Faturamento" value={fmtBRL(st.revenue)} tone="pos" extra={d(st.revenue, pv.revenue)} />
-        <StatCard ico="📈" label="Lucro líquido" value={fmtBRL(st.net)} tone={st.net < 0 ? 'neg' : 'pos'} sub={st.revenue ? `margem ${Math.round((st.net / st.revenue) * 100)}% · bruto ${fmtBRL(st.gross)}` : 'vendas − custo − despesas'} />
-        <StatCard ico="🧾" label="Vendas" value={st.count} sub={`${st.units} itens · ticket ${fmtBRL(st.ticket)}`} extra={d(st.count, pv.count)} />
-        <StatCard ico="💸" label="Despesas" value={fmtBRL(st.expenses)} tone={st.expenses ? 'neg' : ''} sub={st.purchases ? `+ ${fmtBRL(st.purchases)} em mercadoria` : 'aluguel, embalagem, taxas…'} />
-        <StatCard ico="📥" label="A receber" value={fmtBRL(recTotal)} tone={recTotal ? 'warn' : ''} sub={`${receivable.length} venda(s) · a pagar ${fmtBRL(payTotal)}`} />
-        <StatCard ico="🏷️" label="Estoque" value={fmtBRL(stockValue)} sub={low.length ? `${low.length} com estoque baixo` : 'valor pelo custo'} tone={low.length ? 'warn' : ''} />
+        <StatCard ico="💰" label={tx('Faturamento')} value={fmtBRL(st.revenue)} tone="pos" extra={d(st.revenue, pv.revenue)} />
+        <StatCard ico="📈" label={tx('Lucro líquido')} value={fmtBRL(st.net)} tone={st.net < 0 ? 'neg' : 'pos'} sub={st.revenue ? tx('margem {v1}% · bruto {v2}', { v1: Math.round((st.net / st.revenue) * 100), v2: fmtBRL(st.gross) }) : tx('vendas − custo − despesas')} />
+        <StatCard ico="🧾" label={tx('Vendas')} value={st.count} sub={tx('{units} itens · ticket {v2}', { units: st.units, v2: fmtBRL(st.ticket) })} extra={d(st.count, pv.count)} />
+        <StatCard ico="💸" label={tx('Despesas')} value={fmtBRL(st.expenses)} tone={st.expenses ? 'neg' : ''} sub={st.purchases ? tx('+ {v1} em mercadoria', { v1: fmtBRL(st.purchases) }) : tx('aluguel, embalagem, taxas…')} />
+        <StatCard ico="📥" label={tx('A receber')} value={fmtBRL(recTotal)} tone={recTotal ? 'warn' : ''} sub={tx('{length} venda(s) · a pagar {payTotal}', { length: receivable.length, payTotal: fmtBRL(payTotal) })} />
+        <StatCard ico="🏷️" label={tx('Estoque')} value={fmtBRL(stockValue)} sub={low.length ? tx('{length} com estoque baixo', { length: low.length }) : tx('valor pelo custo')} tone={low.length ? 'warn' : ''} />
       </div>
 
       <div className="og-shop-goal">
         {goal > 0 ? (
           <>
             <div className="og-shop-goal-top">
-              <b>🎯 Meta {range === 'month' ? 'do mês' : 'do ano'}</b>
+              <b>{tx('🎯 Meta')} {range === 'month' ? tx('do mês') : tx('do ano')}</b>
               <span>
-                {fmtBRL(st.revenue)} de {fmtBRL(goal)} · <b>{Math.round((st.revenue / goal) * 100)}%</b>
+                {fmtBRL(st.revenue)} {tx('de')} {fmtBRL(goal)} · <b>{Math.round((st.revenue / goal) * 100)}%</b>
               </span>
-              {isNow && <small>no ritmo atual: {fmtBRL(forecast)} até o fim {range === 'month' ? 'do mês' : 'do ano'}</small>}
+              {isNow && <small>{tx('no ritmo atual:')} {fmtBRL(forecast)} {tx('até o fim')} {range === 'month' ? tx('do mês') : tx('do ano')}</small>}
               <button type="button" className="og-link" onClick={onGoal}>
-                mudar
+                {tx('mudar')}
               </button>
             </div>
             <span className="og-bar">
@@ -473,21 +474,21 @@ function Dashboard({ store, st, pv, prevName, range, from, to, y, ym, today, low
           </>
         ) : (
           <button type="button" className="og-link" onClick={onGoal}>
-            🎯 Definir uma meta de faturamento do mês
+            {tx('🎯 Definir uma meta de faturamento do mês')}
           </button>
         )}
       </div>
 
       <div className="og-shop-chart">
         <div className="og-shop-chart-head">
-          <b>Vendas × despesas · {periodName}</b>
+          <b>{tx('Vendas × despesas ·')} {periodName}</b>
           <span>
-            <i className="v" /> Vendas <i className="x" /> Despesas
+            <i className="v" /> {tx('Vendas')} <i className="x" /> {tx('Despesas')}
           </span>
         </div>
         <div className="og-shop-bars">
           {bars.map((b) => (
-            <div key={b.k} className={`og-shop-bar ${b.k === today || b.k === today.slice(0, 7) ? 'now' : ''}`} title={`${b.label}: vendas ${fmtBRL(b.v)} · despesas ${fmtBRL(b.x)}`}>
+            <div key={b.k} className={`og-shop-bar ${b.k === today || b.k === today.slice(0, 7) ? 'now' : ''}`} title={tx('{label}: vendas {v2} · despesas {v3}', { label: b.label, v2: fmtBRL(b.v), v3: fmtBRL(b.x) })}>
               <span>
                 <i className="v" style={{ height: `${b.v ? Math.max(3, (b.v / max) * 100) : 0}%` }} />
                 <i className="x" style={{ height: `${b.x ? Math.max(3, (b.x / max) * 100) : 0}%` }} />
@@ -500,8 +501,8 @@ function Dashboard({ store, st, pv, prevName, range, from, to, y, ym, today, low
 
       <div className="og-store-grid">
         <section className="og-store-box">
-          <h4>📅 A receber e a pagar</h4>
-          {!upcoming.length && <p className="og-muted">Nada pendente. 👍</p>}
+          <h4>{tx('📅 A receber e a pagar')}</h4>
+          {!upcoming.length && <p className="og-muted">{tx('Nada pendente. 👍')}</p>}
           {upcoming.map((u) => (
             <div key={u.k} className={`og-shop-due ${u.due < today ? 'late' : ''}`}>
               <span className="og-shop-due-d">{dShort(u.due)}</span>
@@ -510,14 +511,14 @@ function Dashboard({ store, st, pv, prevName, range, from, to, y, ym, today, low
               </button>
               <b className={u.in ? 'pos' : 'neg'}>{fmtBRL(u.v)}</b>
               <button type="button" className="og-btn" onClick={() => (u.in ? onPaid(u.s) : onExpPaid(u.x))}>
-                {u.in ? 'Recebi' : 'Paguei'}
+                {u.in ? tx('Recebi') : tx('Paguei')}
               </button>
             </div>
           ))}
         </section>
         <section className="og-store-box">
-          <h4>🏆 Mais vendidos</h4>
-          {!top.length && <p className="og-muted">Nenhuma venda no período.</p>}
+          <h4>{tx('🏆 Mais vendidos')}</h4>
+          {!top.length && <p className="og-muted">{tx('Nenhuma venda no período.')}</p>}
           {top.map((x, i) => (
             <div key={x.p.id} className="og-store-top">
               <span className="og-store-rank">{i + 1}</span>
@@ -525,38 +526,38 @@ function Dashboard({ store, st, pv, prevName, range, from, to, y, ym, today, low
                 {x.p.emoji} {x.p.name}
               </span>
               <small>
-                {x.qty} {x.p.unit || 'un'}
+                {x.qty} {x.p.unit || tx('un')}
               </small>
               <b>{fmtBRL(x.rev)}</b>
             </div>
           ))}
         </section>
         <section className="og-store-box">
-          <h4>⚠️ Estoque baixo</h4>
-          {!low.length && <p className="og-muted">Tudo em dia. 👍</p>}
+          <h4>{tx('⚠️ Estoque baixo')}</h4>
+          {!low.length && <p className="og-muted">{tx('Tudo em dia. 👍')}</p>}
           {low.slice(0, 6).map((p) => (
             <div key={p.id} className="og-store-top">
               <span>
                 {p.emoji} {p.name}
               </span>
               <small className="neg">
-                {stockOf(store, p)} {p.unit || 'un'} (mín. {p.min || 0})
+                {stockOf(store, p)} {p.unit || tx('un')} {tx('(mín.')} {p.min || 0})
               </small>
               <button type="button" className="og-btn" onClick={(e) => onRestock(e, p.id)}>
-                ＋ Repor
+                {tx('＋ Repor')}
               </button>
             </div>
           ))}
         </section>
         <section className="og-store-box">
-          <h4>💳 Por pagamento</h4>
+          <h4>{tx('💳 Por pagamento')}</h4>
           {PAYMENTS.filter(([k]) => byPay[k]).map(([k, n, ic]) => (
             <Mini key={k} label={`${ic} ${n}`} v={byPay[k]} max={st.revenue} />
           ))}
           {!Object.keys(byPay).length && <p className="og-muted">—</p>}
         </section>
         <section className="og-store-box">
-          <h4>📣 Por canal</h4>
+          <h4>{tx('📣 Por canal')}</h4>
           {Object.entries(byChan)
             .sort((a, b) => b[1] - a[1])
             .map(([k, v]) => (
@@ -565,8 +566,8 @@ function Dashboard({ store, st, pv, prevName, range, from, to, y, ym, today, low
           {!Object.keys(byChan).length && <p className="og-muted">—</p>}
         </section>
         <section className="og-store-box">
-          <h4>👑 Melhores clientes</h4>
-          {!topCli.length && <p className="og-muted">Coloque o nome do cliente nas vendas para ver aqui.</p>}
+          <h4>{tx('👑 Melhores clientes')}</h4>
+          {!topCli.length && <p className="og-muted">{tx('Coloque o nome do cliente nas vendas para ver aqui.')}</p>}
           {topCli.map(([n, v], i) => (
             <div key={n} className="og-store-top">
               <span className="og-store-rank">{i + 1}</span>
@@ -577,30 +578,30 @@ function Dashboard({ store, st, pv, prevName, range, from, to, y, ym, today, low
         </section>
       </div>
       <div className="og-shop-dre">
-        <h4>📋 Resultado de {periodName}</h4>
+        <h4>{tx('📋 Resultado de')} {periodName}</h4>
         <div>
-          <span>Faturamento (vendas)</span>
+          <span>{tx('Faturamento (vendas)')}</span>
           <b className="pos">{fmtBRL(st.revenue)}</b>
         </div>
         <div>
-          <span>− Custo dos produtos vendidos</span>
+          <span>{tx('− Custo dos produtos vendidos')}</span>
           <b className="neg">{fmtBRL(st.cmv)}</b>
         </div>
         <div className="sub">
-          <span>= Lucro bruto</span>
+          <span>{tx('= Lucro bruto')}</span>
           <b>{fmtBRL(st.gross)}</b>
         </div>
         <div>
-          <span>− Despesas da loja</span>
+          <span>{tx('− Despesas da loja')}</span>
           <b className="neg">{fmtBRL(st.expenses)}</b>
         </div>
         <div className="tot">
-          <span>= Lucro líquido</span>
+          <span>{tx('= Lucro líquido')}</span>
           <b className={st.net < 0 ? 'neg' : 'pos'}>{fmtBRL(st.net)}</b>
         </div>
         {pv.revenue > 0 && (
           <small className="og-muted">
-            {prevName}: faturou {fmtBRL(pv.revenue)} e lucrou {fmtBRL(pv.net)}.
+            {prevName}{tx(': faturou')} {fmtBRL(pv.revenue)} {tx('e lucrou')} {fmtBRL(pv.net)}.
           </small>
         )}
       </div>
@@ -674,7 +675,7 @@ function PDV({ money, store, defAcc, nextN, today, customer, setCustomer, onNewP
     setDiscountTxt('');
     setShippingTxt('');
     setCustomer('');
-    setStatus('pago');
+    setStatus(tx('pago'));
     setDueDate('');
     setQ('');
     if (searchRef.current) searchRef.current.focus();
@@ -683,10 +684,10 @@ function PDV({ money, store, defAcc, nextN, today, customer, setCustomer, onNewP
     return (
       <div className="og-store-empty">
         <span>🛒</span>
-        <b>O caixa precisa de produtos</b>
-        <p>Cadastre o que você vende (ou importe a lista) e volte aqui para vender com poucos cliques.</p>
+        <b>{tx('O caixa precisa de produtos')}</b>
+        <p>{tx('Cadastre o que você vende (ou importe a lista) e volte aqui para vender com poucos cliques.')}</p>
         <button type="button" className="og-btn primary" onClick={onNewProduct}>
-          ＋ Cadastrar produto
+          {tx('＋ Cadastrar produto')}
         </button>
       </div>
     );
@@ -698,7 +699,7 @@ function PDV({ money, store, defAcc, nextN, today, customer, setCustomer, onNewP
             ref={searchRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="🔎 Buscar produto ou SKU… (Enter adiciona o primeiro)"
+            placeholder={tx('🔎 Buscar produto ou SKU… (Enter adiciona o primeiro)')}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && list[0]) {
                 e.preventDefault();
@@ -711,7 +712,7 @@ function PDV({ money, store, defAcc, nextN, today, customer, setCustomer, onNewP
         {usedCats.length > 1 && (
           <div className="og-pdv-cats">
             <button type="button" className={!cat ? 'on' : ''} onClick={() => setCat('')}>
-              Todos
+              {tx('Todos')}
             </button>
             {usedCats.map((c) => (
               <button key={c} type="button" className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
@@ -725,31 +726,31 @@ function PDV({ money, store, defAcc, nextN, today, customer, setCustomer, onNewP
             const stk = stockOf(store, p) - inCart(p.id);
             const n = inCart(p.id);
             return (
-              <button key={p.id} type="button" className={`og-pdv-prod ${stk <= 0 ? 'out' : ''} ${n ? 'in' : ''}`} onClick={() => add(p)} title={`Adicionar ${p.name}`}>
+              <button key={p.id} type="button" className={`og-pdv-prod ${stk <= 0 ? 'out' : ''} ${n ? 'in' : ''}`} onClick={() => add(p)} title={tx('Adicionar {name}', { name: p.name })}>
                 {n > 0 && <em className="og-pdv-n">{n}</em>}
                 <span className="og-pdv-emo">{p.emoji || '📦'}</span>
                 <b>{p.name}</b>
                 <span className="og-pdv-price">{fmtBRL(p.price)}</span>
                 <small className={stk <= (Number(p.min) || 0) ? 'low' : ''}>
-                  {stk <= 0 ? 'sem estoque' : `${stk} ${p.unit || 'un'}`}
+                  {stk <= 0 ? tx('sem estoque') : `${stk} ${p.unit || 'un'}`}
                 </small>
               </button>
             );
           })}
-          {!list.length && <p className="og-muted">Nada encontrado.</p>}
+          {!list.length && <p className="og-muted">{tx('Nada encontrado.')}</p>}
         </div>
       </div>
 
       <div className="og-pdv-cart">
         <div className="og-pdv-cart-head">
-          <b>🧾 Venda #{nextN}</b>
+          <b>{tx('🧾 Venda #')}{nextN}</b>
           {items.length > 0 && (
             <button type="button" className="og-link" onClick={() => setItems([])}>
-              limpar
+              {tx('limpar')}
             </button>
           )}
         </div>
-        {!items.length && <p className="og-muted og-pdv-hint">Clique nos produtos para montar a venda.</p>}
+        {!items.length && <p className="og-muted og-pdv-hint">{tx('Clique nos produtos para montar a venda.')}</p>}
         <div className="og-pdv-lines">
           {items.map((it, i) => {
             const p = store.products.find((x) => x.id === it.productId) || {};
@@ -758,7 +759,7 @@ function PDV({ money, store, defAcc, nextN, today, customer, setCustomer, onNewP
               <div key={it.productId} className="og-pdv-line">
                 <span className="og-pdv-lname">
                   {p.emoji} {p.name}
-                  {Number(it.qty) > stk && <small className="og-sale-warn"> estoque: {stk}</small>}
+                  {Number(it.qty) > stk && <small className="og-sale-warn"> {tx('estoque:')} {stk}</small>}
                 </span>
                 <span className="og-pdv-qty">
                   <button type="button" onClick={() => (Number(it.qty) <= 1 ? setItems((l) => l.filter((_, j) => j !== i)) : setItem(i, { qty: Number(it.qty) - 1 }))}>
@@ -769,7 +770,7 @@ function PDV({ money, store, defAcc, nextN, today, customer, setCustomer, onNewP
                     ＋
                   </button>
                 </span>
-                <input className="og-pdv-lprice" inputMode="decimal" defaultValue={centsToInput(it.price)} onBlur={(e) => setItem(i, { price: parseMoney(e.target.value) || 0 })} title="Preço unitário (pode mudar só nesta venda)" />
+                <input className="og-pdv-lprice" inputMode="decimal" defaultValue={centsToInput(it.price)} onBlur={(e) => setItem(i, { price: parseMoney(e.target.value) || 0 })} title={tx('Preço unitário (pode mudar só nesta venda)')} />
                 <b>{fmtBRL((Number(it.qty) || 0) * (it.price || 0))}</b>
               </div>
             );
@@ -777,44 +778,44 @@ function PDV({ money, store, defAcc, nextN, today, customer, setCustomer, onNewP
         </div>
         <div className="og-row og-time">
           <label>
-            <span className="og-lbl">Desconto</span>
+            <span className="og-lbl">{tx('Desconto')}</span>
             <input inputMode="decimal" value={discountTxt} onChange={(e) => setDiscountTxt(e.target.value)} placeholder="0,00" />
           </label>
           <label>
-            <span className="og-lbl">Frete cobrado</span>
+            <span className="og-lbl">{tx('Frete cobrado')}</span>
             <input inputMode="decimal" value={shippingTxt} onChange={(e) => setShippingTxt(e.target.value)} placeholder="0,00" />
           </label>
         </div>
         <label>
-          <span className="og-lbl">Cliente (opcional)</span>
-          <input list="og-pdv-clis" value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Nome do cliente" maxLength={40} />
+          <span className="og-lbl">{tx('Cliente (opcional)')}</span>
+          <input list="og-pdv-clis" value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder={tx('Nome do cliente')} maxLength={40} />
           <datalist id="og-pdv-clis">
             {store.customers.map((c) => (
               <option key={c.id} value={c.name} />
             ))}
           </datalist>
         </label>
-        <span className="og-lbl">Pagamento</span>
+        <span className="og-lbl">{tx('Pagamento')}</span>
         <div className="og-pay-pick">
           {PAYMENTS.map(([k, n, ic]) => (
             <button key={k} type="button" className={payment === k ? 'on' : ''} onClick={() => setPayment(k)}>
-              {ic} {n}
+              {tx(ic)} {tx(n)}
             </button>
           ))}
         </div>
         <div className="og-row og-time">
           <label>
-            <span className="og-lbl">Canal</span>
+            <span className="og-lbl">{tx('Canal')}</span>
             <select value={channel} onChange={(e) => setChannel(e.target.value)}>
               {store.channels.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {tx(c)}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            <span className="og-lbl">Entra na conta</span>
+            <span className="og-lbl">{tx('Entra na conta')}</span>
             <select value={accountId || ''} onChange={(e) => setAccountId(e.target.value)}>
               {money.accounts.map((x) => (
                 <option key={x.id} value={x.id}>
@@ -826,37 +827,37 @@ function PDV({ money, store, defAcc, nextN, today, customer, setCustomer, onNewP
         </div>
         <div className="og-row og-time">
           <label>
-            <span className="og-lbl">Situação</span>
+            <span className="og-lbl">{tx('Situação')}</span>
             <div className="og-seg">
-              <button type="button" className={status === 'pago' && payment !== 'fiado' ? 'on' : ''} onClick={() => setStatus('pago')} disabled={payment === 'fiado'}>
-                Pago
+              <button type="button" className={status === 'pago' && payment !== 'fiado' ? 'on' : ''} onClick={() => setStatus(tx('pago'))} disabled={payment === 'fiado'}>
+                {tx('Pago')}
               </button>
-              <button type="button" className={status === 'pendente' || payment === 'fiado' ? 'on' : ''} onClick={() => setStatus('pendente')}>
-                A receber
+              <button type="button" className={status === 'pendente' || payment === 'fiado' ? 'on' : ''} onClick={() => setStatus(tx('pendente'))}>
+                {tx('A receber')}
               </button>
             </div>
           </label>
           {status === 'pendente' || payment === 'fiado' ? (
             <label>
-              <span className="og-lbl">Receber em</span>
+              <span className="og-lbl">{tx('Receber em')}</span>
               <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </label>
           ) : (
             <label>
-              <span className="og-lbl">Dia da venda</span>
+              <span className="og-lbl">{tx('Dia da venda')}</span>
               <input type="date" value={date} onChange={(e) => setDate(e.target.value || today)} />
             </label>
           )}
         </div>
         <div className="og-pdv-total">
           <span>
-            Subtotal {fmtBRL(saleSubtotal(draft))}
-            {items.length > 0 && <small> · lucro {fmtBRL(profit)}</small>}
+            {tx('Subtotal')} {fmtBRL(saleSubtotal(draft))}
+            {items.length > 0 && <small> {tx('· lucro')} {fmtBRL(profit)}</small>}
           </span>
           <b>{fmtBRL(total)}</b>
         </div>
         <button type="button" className="og-btn primary og-pdv-go" onClick={finish} disabled={!items.length}>
-          ✔ Finalizar venda {items.length ? fmtBRL(total) : ''}
+          {tx('✔ Finalizar venda')} {items.length ? fmtBRL(total) : ''}
         </button>
       </div>
     </div>
@@ -880,48 +881,48 @@ function SalesList({ store, sales, periodName, onOpen, onPaid }) {
   return (
     <div className="og-store-list">
       <div className="og-mfilters">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Cliente, produto ou #número…" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('🔎 Cliente, produto ou #número…')} />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Todas</option>
-          <option value="pago">Pagas</option>
-          <option value="pendente">A receber (todas)</option>
+          <option value="">{tx('Todas')}</option>
+          <option value="pago">{tx('Pagas')}</option>
+          <option value="pendente">{tx('A receber (todas)')}</option>
         </select>
         <select value={pay} onChange={(e) => setPay(e.target.value)}>
-          <option value="">Qualquer pagamento</option>
+          <option value="">{tx('Qualquer pagamento')}</option>
           {PAYMENTS.map(([k, n, ic]) => (
             <option key={k} value={k}>
-              {ic} {n}
+              {tx(ic)} {tx(n)}
             </option>
           ))}
         </select>
       </div>
       <p className="og-muted og-shop-count">
-        {list.length} venda(s) · <b>{fmtBRL(tot)}</b> {status === 'pendente' ? '(todas as pendentes)' : `em ${periodName}`}
+        {list.length} {tx('venda(s) ·')} <b>{fmtBRL(tot)}</b> {status === 'pendente' ? tx('(todas as pendentes)') : tx('em {periodName}', { periodName })}
       </p>
-      {!list.length && <p className="og-muted og-empty">Nenhuma venda aqui. Use “🛒 Vender” para registrar.</p>}
+      {!list.length && <p className="og-muted og-empty">{tx('Nenhuma venda aqui. Use “🛒 Vender” para registrar.')}</p>}
       {list.map((s) => (
         <div key={s.id} className={`og-sale ${s.status}`}>
           <button type="button" className="og-sale-main" onClick={(e) => onOpen(e, s)}>
             <span className="og-sale-n">#{s.n}</span>
             <span className="og-sale-txt">
-              <b>{itemsText(store, s)}</b>
+              <b>{tx(itemsText(store, s))}</b>
               <small>
                 {dShort(s.date)} · {payOf(s.payment)[2]} {payOf(s.payment)[1]} · {s.channel}
                 {s.customer ? ` · ${s.customer}` : ''}
-                {s.status === 'pendente' && s.dueDate ? ` · receber ${dShort(s.dueDate)}` : ''}
+                {s.status === 'pendente' && s.dueDate ? tx(' · receber {v1}', { v1: dShort(s.dueDate) }) : ''}
               </small>
             </span>
             <span className="og-sale-val">
               <b>{fmtBRL(saleTotal(s))}</b>
-              <small>lucro {fmtBRL(saleTotal(s) - saleCost(s) - (s.shipping || 0))}</small>
+              <small>{tx('lucro')} {fmtBRL(saleTotal(s) - saleCost(s) - (s.shipping || 0))}</small>
             </span>
           </button>
           {s.status === 'pendente' ? (
-            <button type="button" className="og-btn primary" onClick={() => onPaid(s)} title="Recebi: entra no caixa hoje">
-              Recebi
+            <button type="button" className="og-btn primary" onClick={() => onPaid(s)} title={tx('Recebi: entra no caixa hoje')}>
+              {tx('Recebi')}
             </button>
           ) : (
-            <span className="og-inv-status paga">Pago</span>
+            <span className="og-inv-status paga">{tx('Pago')}</span>
           )}
         </div>
       ))}
@@ -944,74 +945,74 @@ function ProductsList({ store, from, to, onNew, onEdit, onRestock }) {
   return (
     <div className="og-store-list">
       <div className="og-mfilters">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Buscar por nome ou SKU…" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('🔎 Buscar por nome ou SKU…')} />
         <select value={cat} onChange={(e) => setCat(e.target.value)}>
-          <option value="">Todas as categorias</option>
+          <option value="">{tx('Todas as categorias')}</option>
           {store.categories.map((c) => (
             <option key={c} value={c}>
-              {c}
+              {tx(c)}
             </option>
           ))}
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="name">Ordem: nome</option>
-          <option value="sold">Mais vendidos</option>
-          <option value="stock">Menor estoque</option>
-          <option value="margin">Maior margem</option>
+          <option value="name">{tx('Ordem: nome')}</option>
+          <option value="sold">{tx('Mais vendidos')}</option>
+          <option value="stock">{tx('Menor estoque')}</option>
+          <option value="margin">{tx('Maior margem')}</option>
         </select>
         <button type="button" className="og-btn primary" onClick={onNew}>
-          ＋ Produto
+          {tx('＋ Produto')}
         </button>
       </div>
       <div className="og-prod-grid">
         {list.map(({ p, stock, sold, margin }) => (
           <div key={p.id} className={`og-prod ${p.active === false ? 'off' : ''} ${stock <= (Number(p.min) || 0) ? 'low' : ''}`}>
-            <button type="button" className="og-prod-main" onClick={(e) => onEdit(e, p)} title="Editar produto">
+            <button type="button" className="og-prod-main" onClick={(e) => onEdit(e, p)} title={tx('Editar produto')}>
               <span className="og-prod-emoji">{p.emoji || '📦'}</span>
               <span className="og-prod-txt">
                 <b>{p.name}</b>
                 <small>
                   {p.category}
                   {p.sku ? ` · ${p.sku}` : ''}
-                  {p.active === false ? ' · desativado' : ''}
+                  {p.active === false ? tx(' · desativado') : ''}
                 </small>
               </span>
             </button>
             <div className="og-prod-nums">
               <span>
-                <small>Preço</small>
+                <small>{tx('Preço')}</small>
                 <b>{fmtBRL(p.price)}</b>
               </span>
               <span>
-                <small>Custo</small>
+                <small>{tx('Custo')}</small>
                 <b>{fmtBRL(p.cost)}</b>
               </span>
               <span>
-                <small>Margem</small>
+                <small>{tx('Margem')}</small>
                 <b className={margin < 0 ? 'neg' : 'pos'}>{margin}%</b>
               </span>
               <span className="og-prod-stock">
-                <small>Estoque</small>
+                <small>{tx('Estoque')}</small>
                 <b>
-                  {stock} {p.unit || 'un'}
+                  {stock} {p.unit || tx('un')}
                 </b>
               </span>
               <span>
-                <small>Vendidos</small>
+                <small>{tx('Vendidos')}</small>
                 <b>{sold}</b>
               </span>
             </div>
             <div className="og-prod-btns">
               <button type="button" onClick={(e) => onEdit(e, p)}>
-                ✎ Editar
+                {tx('✎ Editar')}
               </button>
               <button type="button" onClick={(e) => onRestock(e, p.id)}>
-                ＋ Repor
+                {tx('＋ Repor')}
               </button>
             </div>
           </div>
         ))}
-        {!list.length && <p className="og-muted">{store.products.length ? 'Nada encontrado.' : 'Nenhum produto ainda. Clique em “＋ Produto” ou importe a lista.'}</p>}
+        {!list.length && <p className="og-muted">{store.products.length ? tx('Nada encontrado.') : tx('Nenhum produto ainda. Clique em “＋ Produto” ou importe a lista.')}</p>}
       </div>
     </div>
   );
@@ -1035,16 +1036,16 @@ function ProductEditor({ store, p, isNew, onSave, onDelete }) {
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), save())}>
       <div className="og-row">
         <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{f.emoji || '📦'}</span>} onPick={(v) => set({ emoji: v })} />
-        <input className="og-title-in" ref={focusFirst} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nome do produto" maxLength={60} />
+        <input className="og-title-in" ref={focusFirst} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder={tx('Nome do produto')} maxLength={60} />
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">SKU / código</span>
-          <input value={f.sku || ''} onChange={(e) => set({ sku: e.target.value })} placeholder="opcional" maxLength={24} />
+          <span className="og-lbl">{tx('SKU / código')}</span>
+          <input value={f.sku || ''} onChange={(e) => set({ sku: e.target.value })} placeholder={tx('opcional')} maxLength={24} />
         </label>
         <label>
-          <span className="og-lbl">Categoria</span>
-          <input list="og-store-cats" value={f.category || ''} onChange={(e) => set({ category: e.target.value })} placeholder="Geral" maxLength={30} />
+          <span className="og-lbl">{tx('Categoria')}</span>
+          <input list="og-store-cats" value={f.category || ''} onChange={(e) => set({ category: e.target.value })} placeholder={tx('Geral')} maxLength={30} />
           <datalist id="og-store-cats">
             {store.categories.map((c) => (
               <option key={c} value={c} />
@@ -1054,31 +1055,31 @@ function ProductEditor({ store, p, isNew, onSave, onDelete }) {
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Custo (R$)</span>
+          <span className="og-lbl">{tx('Custo (R$)')}</span>
           <input inputMode="decimal" value={f.costTxt} onChange={(e) => set({ costTxt: e.target.value })} placeholder="0,00" />
         </label>
         <label>
-          <span className="og-lbl">Preço de venda (R$)</span>
+          <span className="og-lbl">{tx('Preço de venda (R$)')}</span>
           <input inputMode="decimal" value={f.priceTxt} onChange={(e) => set({ priceTxt: e.target.value })} placeholder="0,00" />
         </label>
       </div>
       {price > 0 && (
         <p className="og-muted og-card-help">
-          Lucro por unidade: <b>{fmtBRL(price - cost)}</b> · margem <b>{Math.round(((price - cost) / price) * 100)}%</b>
-          {cost > 0 ? ` · markup ${Math.round(((price - cost) / cost) * 100)}%` : ''}
+          {tx('Lucro por unidade:')} <b>{fmtBRL(price - cost)}</b> {tx('· margem')} <b>{Math.round(((price - cost) / price) * 100)}%</b>
+          {cost > 0 ? tx(' · markup {v1}%', { v1: Math.round(((price - cost) / cost) * 100) }) : ''}
         </p>
       )}
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Estoque agora</span>
-          <input type="number" value={f.stockTxt} onChange={(e) => set({ stockTxt: e.target.value })} title="Quanto você tem agora. Vendas e compras mexem nele sozinhas." />
+          <span className="og-lbl">{tx('Estoque agora')}</span>
+          <input type="number" value={f.stockTxt} onChange={(e) => set({ stockTxt: e.target.value })} title={tx('Quanto você tem agora. Vendas e compras mexem nele sozinhas.')} />
         </label>
         <label>
-          <span className="og-lbl">Avisar abaixo de</span>
+          <span className="og-lbl">{tx('Avisar abaixo de')}</span>
           <input type="number" min={0} value={f.min} onChange={(e) => set({ min: e.target.value })} />
         </label>
         <label>
-          <span className="og-lbl">Unidade</span>
+          <span className="og-lbl">{tx('Unidade')}</span>
           <select value={f.unit || 'un'} onChange={(e) => set({ unit: e.target.value })}>
             {['un', 'kg', 'g', 'L', 'ml', 'm', 'cx', 'par', 'pct'].map((u) => (
               <option key={u} value={u}>
@@ -1091,18 +1092,18 @@ function ProductEditor({ store, p, isNew, onSave, onDelete }) {
       {!isNew && (
         <label className="og-switch">
           <input type="checkbox" checked={f.active !== false} onChange={(e) => set({ active: e.target.checked })} />
-          Ativo (aparece no caixa para vender)
+          {tx('Ativo (aparece no caixa para vender)')}
         </label>
       )}
       <div className="og-actions">
         {!isNew && (
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir
+            {tx('Excluir')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          {isNew ? 'Cadastrar' : 'Salvar'}
+          {isNew ? tx('Cadastrar') : tx('Salvar')}
         </button>
       </div>
     </div>
@@ -1125,7 +1126,7 @@ function SaleEditor({ money, sale, onSave, onDelete }) {
   const active = store.products.filter((p) => p.active !== false || items.some((it) => it.productId === p.id));
   return (
     <div className="og-form og-sale-form">
-      <span className="og-lbl">Itens</span>
+      <span className="og-lbl">{tx('Itens')}</span>
       {items.map((it, i) => (
         <div key={i} className="og-sale-item">
           <select
@@ -1141,40 +1142,40 @@ function SaleEditor({ money, sale, onSave, onDelete }) {
               </option>
             ))}
           </select>
-          <input type="number" min={1} value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} title="Quantidade" />
-          <input inputMode="decimal" defaultValue={centsToInput(it.price)} onBlur={(e) => setItem(i, { price: parseMoney(e.target.value) || 0 })} title="Preço unitário" />
+          <input type="number" min={1} value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} title={tx('Quantidade')} />
+          <input inputMode="decimal" defaultValue={centsToInput(it.price)} onBlur={(e) => setItem(i, { price: parseMoney(e.target.value) || 0 })} title={tx('Preço unitário')} />
           <b>{fmtBRL((Number(it.qty) || 0) * (it.price || 0))}</b>
-          <button type="button" className="og-x" onClick={() => set({ items: items.filter((_, j) => j !== i) })} aria-label="Tirar item">
+          <button type="button" className="og-x" onClick={() => set({ items: items.filter((_, j) => j !== i) })} aria-label={tx('Tirar item')}>
             ✕
           </button>
         </div>
       ))}
       <button type="button" className="og-btn og-add-cat" onClick={() => active[0] && set({ items: [...items, mkItem(store, active[0].id)] })}>
-        ＋ Adicionar item
+        {tx('＋ Adicionar item')}
       </button>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Desconto (R$)</span>
+          <span className="og-lbl">{tx('Desconto (R$)')}</span>
           <input inputMode="decimal" value={f.discountTxt} onChange={(e) => set({ discountTxt: e.target.value })} placeholder="0,00" />
         </label>
         <label>
-          <span className="og-lbl">Frete cobrado (R$)</span>
+          <span className="og-lbl">{tx('Frete cobrado (R$)')}</span>
           <input inputMode="decimal" value={f.shippingTxt} onChange={(e) => set({ shippingTxt: e.target.value })} placeholder="0,00" />
         </label>
         <label>
-          <span className="og-lbl">Dia</span>
+          <span className="og-lbl">{tx('Dia')}</span>
           <input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} />
         </label>
       </div>
       <div className="og-sale-total">
-        <span>Subtotal {fmtBRL(saleSubtotal(draft))}</span>
-        <b>Total {fmtBRL(saleTotal(draft))}</b>
-        <span>Lucro {fmtBRL(saleTotal(draft) - saleCost(draft) - draft.shipping)}</span>
+        <span>{tx('Subtotal')} {fmtBRL(saleSubtotal(draft))}</span>
+        <b>{tx('Total')} {fmtBRL(saleTotal(draft))}</b>
+        <span>{tx('Lucro')} {fmtBRL(saleTotal(draft) - saleCost(draft) - draft.shipping)}</span>
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Cliente</span>
-          <input list="og-sale-clis" value={f.customer || ''} onChange={(e) => set({ customer: e.target.value })} placeholder="opcional" maxLength={40} />
+          <span className="og-lbl">{tx('Cliente')}</span>
+          <input list="og-sale-clis" value={f.customer || ''} onChange={(e) => set({ customer: e.target.value })} placeholder={tx('opcional')} maxLength={40} />
           <datalist id="og-sale-clis">
             {store.customers.map((c) => (
               <option key={c.id} value={c.name} />
@@ -1182,27 +1183,27 @@ function SaleEditor({ money, sale, onSave, onDelete }) {
           </datalist>
         </label>
         <label>
-          <span className="og-lbl">Canal</span>
+          <span className="og-lbl">{tx('Canal')}</span>
           <select value={f.channel} onChange={(e) => set({ channel: e.target.value })}>
             {store.channels.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {tx(c)}
               </option>
             ))}
           </select>
         </label>
       </div>
-      <span className="og-lbl">Pagamento</span>
+      <span className="og-lbl">{tx('Pagamento')}</span>
       <div className="og-pay-pick">
         {PAYMENTS.map(([k, n, ic]) => (
           <button key={k} type="button" className={f.payment === k ? 'on' : ''} onClick={() => set({ payment: k, status: k === 'fiado' ? 'pendente' : f.status })}>
-            {ic} {n}
+            {tx(ic)} {tx(n)}
           </button>
         ))}
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Entra na conta</span>
+          <span className="og-lbl">{tx('Entra na conta')}</span>
           <select value={f.accountId || ''} onChange={(e) => set({ accountId: e.target.value })}>
             {money.accounts.map((x) => (
               <option key={x.id} value={x.id}>
@@ -1212,30 +1213,30 @@ function SaleEditor({ money, sale, onSave, onDelete }) {
           </select>
         </label>
         <label>
-          <span className="og-lbl">Situação</span>
+          <span className="og-lbl">{tx('Situação')}</span>
           <div className="og-seg">
             <button type="button" className={f.status === 'pago' ? 'on' : ''} onClick={() => set({ status: 'pago' })}>
-              Pago
+              {tx('Pago')}
             </button>
             <button type="button" className={f.status === 'pendente' ? 'on' : ''} onClick={() => set({ status: 'pendente' })}>
-              A receber
+              {tx('A receber')}
             </button>
           </div>
         </label>
       </div>
       {f.status === 'pendente' && (
         <label className="og-row og-time">
-          <span className="og-lbl">Receber em</span>
+          <span className="og-lbl">{tx('Receber em')}</span>
           <input type="date" value={f.dueDate || ''} onChange={(e) => set({ dueDate: e.target.value })} />
         </label>
       )}
       <div className="og-actions">
         <button type="button" className="danger" onClick={onDelete}>
-          Excluir venda
+          {tx('Excluir venda')}
         </button>
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          Salvar
+          {tx('Salvar')}
         </button>
       </div>
     </div>
@@ -1263,26 +1264,26 @@ function StockView({ store, st, from, to, periodName, onRestock, onOpenMove }) {
   return (
     <div className="og-store-list">
       <div className="og-mcards og-shop-cards three">
-        <StatCard ico="📦" label="Itens em estoque" value={totalUnits} sub={`${store.products.length} produtos`} />
-        <StatCard ico="🏷️" label="Valor (custo)" value={fmtBRL(value)} />
-        <StatCard ico="💰" label="Valor de venda" value={fmtBRL(sellValue)} tone="pos" sub={`lucro possível ${fmtBRL(sellValue - value)}`} />
+        <StatCard ico="📦" label={tx('Itens em estoque')} value={totalUnits} sub={tx('{length} produtos', { length: store.products.length })} />
+        <StatCard ico="🏷️" label={tx('Valor (custo)')} value={fmtBRL(value)} />
+        <StatCard ico="💰" label={tx('Valor de venda')} value={fmtBRL(sellValue)} tone="pos" sub={tx('lucro possível {v1}', { v1: fmtBRL(sellValue - value) })} />
       </div>
       <div className="og-store-actions">
         <button type="button" className="og-btn primary" onClick={(e) => onRestock(e)} disabled={!store.products.length}>
-          ＋ Compra de mercadoria
+          {tx('＋ Compra de mercadoria')}
         </button>
         <button type="button" className="og-btn" onClick={(e) => onRestock(e, null, true)} disabled={!store.products.length}>
-          − Perda / ajuste
+          {tx('− Perda / ajuste')}
         </button>
         <span className="og-gap" />
-        <input className="og-shop-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Produto…" />
+        <input className="og-shop-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('🔎 Produto…')} />
       </div>
       <div className="og-stock-table">
         <div className="og-stock-row head">
-          <span>Produto</span>
-          <span>Estoque</span>
-          <span>Mínimo</span>
-          <span>Valor (custo)</span>
+          <span>{tx('Produto')}</span>
+          <span>{tx('Estoque')}</span>
+          <span>{tx('Mínimo')}</span>
+          <span>{tx('Valor (custo)')}</span>
           <span />
         </div>
         {prods.map((p) => {
@@ -1294,31 +1295,31 @@ function StockView({ store, st, from, to, periodName, onRestock, onOpenMove }) {
                 {p.emoji} {p.name}
               </span>
               <b>
-                {s} {p.unit || 'un'}
-                {s <= lim && <small className="og-shop-lowtag">{s <= 0 ? 'acabou' : 'baixo'}</small>}
+                {s} {p.unit || tx('un')}
+                {s <= lim && <small className="og-shop-lowtag">{s <= 0 ? tx('acabou') : tx('baixo')}</small>}
               </b>
               <span>{lim}</span>
               <span>{fmtBRL(Math.max(0, s) * (p.cost || 0))}</span>
               <button type="button" className="og-btn" onClick={(e) => onRestock(e, p.id)}>
-                ＋ Repor
+                {tx('＋ Repor')}
               </button>
             </div>
           );
         })}
-        {!prods.length && <p className="og-muted og-empty">Nenhum produto.</p>}
+        {!prods.length && <p className="og-muted og-empty">{tx('Nenhum produto.')}</p>}
       </div>
       {Object.keys(bySup).length > 0 && (
         <section className="og-store-box">
-          <h4>🚚 Compras por fornecedor · {periodName}</h4>
+          <h4>{tx('🚚 Compras por fornecedor ·')} {periodName}</h4>
           {Object.entries(bySup)
             .sort((x, y) => y[1] - x[1])
             .map(([k, v]) => (
-              <Mini key={k} label={k} v={v} max={Math.max(...Object.values(bySup))} />
+              <Mini key={k} label={tx(k)} v={v} max={Math.max(...Object.values(bySup))} />
             ))}
         </section>
       )}
-      <h4 className="og-msec">Movimentações · {periodName}</h4>
-      {!moves.length && <p className="og-muted">Nada no período.</p>}
+      <h4 className="og-msec">{tx('Movimentações ·')} {periodName}</h4>
+      {!moves.length && <p className="og-muted">{tx('Nada no período.')}</p>}
       {moves.map((mv) => {
         const p = store.products.find((x) => x.id === (mv.r ? mv.r.productId : mv.it.productId));
         const q2 = mv.r ? Number(mv.r.qty) : -Number(mv.it.qty);
@@ -1326,9 +1327,9 @@ function StockView({ store, st, from, to, periodName, onRestock, onOpenMove }) {
           <button key={mv.k} type="button" className={`og-move ${q2 >= 0 ? 'in' : 'out'}`} onClick={(e) => onOpenMove(e, mv)}>
             <span className="og-move-q">{q2 >= 0 ? `+${q2}` : `−${Math.abs(q2)}`}</span>
             <span className="og-move-txt">
-              <b>{p ? `${p.emoji} ${p.name}` : 'Produto excluído'}</b>
+              <b>{p ? `${p.emoji} ${p.name}` : tx('Produto excluído')}</b>
               <small>
-                {dShort(mv.date)} · {mv.r ? (mv.r.loss ? `perda / ajuste${mv.r.note ? ` · ${mv.r.note}` : ''}` : `compra${mv.r.supplier ? ` · ${mv.r.supplier}` : ''} · ${fmtBRL((mv.r.qty || 0) * (mv.r.unitCost || 0))}`) : `venda #${mv.s.n}`}
+                {dShort(mv.date)} · {mv.r ? (mv.r.loss ? tx('perda / ajuste{v1}', { v1: mv.r.note ? ` · ${mv.r.note}` : '' }) : tx('compra{v1} · {v2}', { v1: mv.r.supplier ? ` · ${mv.r.supplier}` : '', v2: fmtBRL((mv.r.qty || 0) * (mv.r.unitCost || 0)) })) : tx('venda #{n}', { n: mv.s.n })}
               </small>
             </span>
           </button>
@@ -1354,13 +1355,13 @@ function RestockEditor({ money, r, isNew, onSave, onDelete }) {
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), save())}>
       <div className="og-seg">
         <button type="button" className={!f.loss ? 'on' : ''} onClick={() => set({ loss: false })}>
-          ＋ Compra de mercadoria
+          {tx('＋ Compra de mercadoria')}
         </button>
         <button type="button" className={f.loss ? 'on' : ''} onClick={() => set({ loss: true })}>
-          − Perda / ajuste
+          {tx('− Perda / ajuste')}
         </button>
       </div>
-      <span className="og-lbl">Produto</span>
+      <span className="og-lbl">{tx('Produto')}</span>
       <select
         value={f.productId}
         onChange={(e) => {
@@ -1370,40 +1371,40 @@ function RestockEditor({ money, r, isNew, onSave, onDelete }) {
       >
         {store.products.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.emoji} {p.name} (estoque {stockOf(store, p)})
+            {p.emoji} {p.name} {tx('(estoque')} {stockOf(store, p)})
           </option>
         ))}
       </select>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">{f.loss ? 'Quantas saíram' : 'Quantidade'}</span>
+          <span className="og-lbl">{f.loss ? tx('Quantas saíram') : tx('Quantidade')}</span>
           <input type="number" min={1} value={f.qty} onChange={(e) => set({ qty: e.target.value })} ref={focusFirst} />
         </label>
         {!f.loss && (
           <label>
-            <span className="og-lbl">Custo unit. (R$)</span>
+            <span className="og-lbl">{tx('Custo unit. (R$)')}</span>
             <input inputMode="decimal" value={f.costTxt} onChange={(e) => set({ costTxt: e.target.value })} />
           </label>
         )}
         <label>
-          <span className="og-lbl">Dia</span>
+          <span className="og-lbl">{tx('Dia')}</span>
           <input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} />
         </label>
       </div>
       {f.loss ? (
         <label>
-          <span className="og-lbl">Motivo</span>
-          <input value={f.note || ''} onChange={(e) => set({ note: e.target.value })} placeholder="Ex.: quebrou, venceu, brinde, contagem" maxLength={60} />
+          <span className="og-lbl">{tx('Motivo')}</span>
+          <input value={f.note || ''} onChange={(e) => set({ note: e.target.value })} placeholder={tx('Ex.: quebrou, venceu, brinde, contagem')} maxLength={60} />
         </label>
       ) : (
         <div className="og-row og-time">
           <label>
-            <span className="og-lbl">Fornecedor</span>
+            <span className="og-lbl">{tx('Fornecedor')}</span>
             <input
               list="og-store-sups"
               value={f.supplier || ''}
               onChange={(e) => set({ supplier: e.target.value })}
-              placeholder="opcional"
+              placeholder={tx('opcional')}
               maxLength={40}
             />
             <datalist id="og-store-sups">
@@ -1413,9 +1414,9 @@ function RestockEditor({ money, r, isNew, onSave, onDelete }) {
             </datalist>
           </label>
           <label>
-            <span className="og-lbl">Pago com</span>
+            <span className="og-lbl">{tx('Pago com')}</span>
             <select value={f.accountId || ''} onChange={(e) => set({ accountId: e.target.value })}>
-              <option value="">Não lançar no caixa</option>
+              <option value="">{tx('Não lançar no caixa')}</option>
               {money.accounts.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.emoji} {x.name}
@@ -1428,24 +1429,24 @@ function RestockEditor({ money, r, isNew, onSave, onDelete }) {
       <p className="og-muted og-card-help">
         {f.loss ? (
           <>
-            Tira <b>{Number(f.qty) || 0}</b> do estoque, sem mexer no caixa.
+            {tx('Tira')} <b>{Number(f.qty) || 0}</b> {tx('do estoque, sem mexer no caixa.')}
           </>
         ) : (
           <>
-            Total: <b>{fmtBRL((Number(f.qty) || 0) * unit)}</b>
-            {f.accountId ? ' · sai do caixa da conta escolhida' : ''}
+            {tx('Total:')} <b>{fmtBRL((Number(f.qty) || 0) * unit)}</b>
+            {f.accountId ? tx(' · sai do caixa da conta escolhida') : ''}
           </>
         )}
       </p>
       <div className="og-actions">
         {!isNew && (
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir
+            {tx('Excluir')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          {isNew ? (f.loss ? 'Tirar do estoque' : 'Lançar compra') : 'Salvar'}
+          {isNew ? (f.loss ? tx('Tirar do estoque') : tx('Lançar compra')) : tx('Salvar')}
         </button>
       </div>
     </div>
@@ -1465,19 +1466,19 @@ function ExpensesView({ store, st, periodName, onNew, onOpen, onPaid }) {
   return (
     <div className="og-store-list">
       <div className="og-mcards og-shop-cards three">
-        <StatCard ico="💸" label={`Despesas · ${periodName}`} value={fmtBRL(st.expenses)} tone={st.expenses ? 'neg' : ''} sub={st.revenue ? `${Math.round((st.expenses / st.revenue) * 100)}% do faturamento` : ''} />
-        <StatCard ico="📤" label="A pagar" value={fmtBRL(pendAll.reduce((t, x) => t + (x.amount || 0), 0))} tone={pendAll.length ? 'warn' : ''} sub={`${pendAll.length} conta(s)`} />
-        <StatCard ico="📦" label="Mercadoria comprada" value={fmtBRL(st.purchases)} sub="na aba 🏷️ Estoque" />
+        <StatCard ico="💸" label={tx('Despesas · {periodName}', { periodName })} value={fmtBRL(st.expenses)} tone={st.expenses ? 'neg' : ''} sub={st.revenue ? tx('{v1}% do faturamento', { v1: Math.round((st.expenses / st.revenue) * 100) }) : ''} />
+        <StatCard ico="📤" label={tx('A pagar')} value={fmtBRL(pendAll.reduce((t, x) => t + (x.amount || 0), 0))} tone={pendAll.length ? 'warn' : ''} sub={tx('{length} conta(s)', { length: pendAll.length })} />
+        <StatCard ico="📦" label={tx('Mercadoria comprada')} value={fmtBRL(st.purchases)} sub={tx('na aba 🏷️ Estoque')} />
       </div>
       <div className="og-store-actions">
         <button type="button" className="og-btn primary" onClick={onNew}>
-          ＋ Nova despesa
+          {tx('＋ Nova despesa')}
         </button>
-        <small className="og-muted">Aluguel, embalagem, taxas da maquininha, anúncios… Saem do caixa e entram no lucro líquido.</small>
+        <small className="og-muted">{tx('Aluguel, embalagem, taxas da maquininha, anúncios… Saem do caixa e entram no lucro líquido.')}</small>
       </div>
       {Object.keys(byCat).length > 0 && (
         <section className="og-store-box">
-          <h4>Por categoria</h4>
+          <h4>{tx('Por categoria')}</h4>
           {Object.entries(byCat)
             .sort((a, b) => b[1] - a[1])
             .map(([k, v]) => (
@@ -1489,14 +1490,14 @@ function ExpensesView({ store, st, periodName, onNew, onOpen, onPaid }) {
       )}
       {pendAll.some((x) => !st.exps.includes(x)) && (
         <p className="og-muted">
-          Também há contas a pagar de outros meses: {pendAll
+          {tx('Também há contas a pagar de outros meses:')} {pendAll
             .filter((x) => !st.exps.includes(x))
             .map((x) => `${x.desc} (${dShort(x.dueDate || x.date)})`)
             .join(', ')}
           .
         </p>
       )}
-      {!list.length && <p className="og-muted og-empty">Nenhuma despesa {cat ? `de “${cat}” ` : ''}em {periodName}.</p>}
+      {!list.length && <p className="og-muted og-empty">{tx('Nenhuma despesa')} {cat ? tx('de “{cat}” ', { cat }) : ''}{tx('em')} {periodName}.</p>}
       {list.map((x) => (
         <div key={x.id} className={`og-sale ${x.status}`}>
           <button type="button" className="og-sale-main" onClick={(e) => onOpen(e, x)}>
@@ -1505,7 +1506,7 @@ function ExpensesView({ store, st, periodName, onNew, onOpen, onPaid }) {
               <b>{x.desc}</b>
               <small>
                 {x.cat}
-                {x.status === 'pendente' && x.dueDate ? ` · vence ${dShort(x.dueDate)}` : ''}
+                {x.status === 'pendente' && x.dueDate ? tx(' · vence {v1}', { v1: dShort(x.dueDate) }) : ''}
               </small>
             </span>
             <span className="og-sale-val">
@@ -1513,11 +1514,11 @@ function ExpensesView({ store, st, periodName, onNew, onOpen, onPaid }) {
             </span>
           </button>
           {x.status === 'pendente' ? (
-            <button type="button" className="og-btn primary" onClick={() => onPaid(x)} title="Paguei: sai do caixa hoje">
-              Paguei
+            <button type="button" className="og-btn primary" onClick={() => onPaid(x)} title={tx('Paguei: sai do caixa hoje')}>
+              {tx('Paguei')}
             </button>
           ) : (
-            <span className="og-inv-status paga">Pago</span>
+            <span className="og-inv-status paga">{tx('Pago')}</span>
           )}
         </div>
       ))}
@@ -1540,15 +1541,15 @@ function ExpenseEditor({ money, x, isNew, onSave, onDelete }) {
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), save())}>
       <div className="og-row og-time">
         <label style={{ flex: 2 }}>
-          <span className="og-lbl">O que foi</span>
-          <input ref={focusFirst} value={f.desc} onChange={(e) => set({ desc: e.target.value })} placeholder="Ex.: sacolas, anúncio, aluguel" maxLength={60} />
+          <span className="og-lbl">{tx('O que foi')}</span>
+          <input ref={focusFirst} value={f.desc} onChange={(e) => set({ desc: e.target.value })} placeholder={tx('Ex.: sacolas, anúncio, aluguel')} maxLength={60} />
         </label>
         <label>
-          <span className="og-lbl">Valor (R$)</span>
+          <span className="og-lbl">{tx('Valor (R$)')}</span>
           <input inputMode="decimal" value={f.amountTxt} onChange={(e) => set({ amountTxt: e.target.value })} placeholder="0,00" />
         </label>
       </div>
-      <span className="og-lbl">Categoria</span>
+      <span className="og-lbl">{tx('Categoria')}</span>
       <div className="og-pay-pick">
         {cats.map((c) => (
           <button key={c} type="button" className={f.cat === c ? 'on' : ''} onClick={() => set({ cat: c })}>
@@ -1558,11 +1559,11 @@ function ExpenseEditor({ money, x, isNew, onSave, onDelete }) {
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Dia</span>
+          <span className="og-lbl">{tx('Dia')}</span>
           <input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} />
         </label>
         <label>
-          <span className="og-lbl">Sai da conta</span>
+          <span className="og-lbl">{tx('Sai da conta')}</span>
           <select value={f.accountId || ''} onChange={(e) => set({ accountId: e.target.value })}>
             {money.accounts.map((a) => (
               <option key={a.id} value={a.id}>
@@ -1574,19 +1575,19 @@ function ExpenseEditor({ money, x, isNew, onSave, onDelete }) {
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Situação</span>
+          <span className="og-lbl">{tx('Situação')}</span>
           <div className="og-seg">
             <button type="button" className={f.status === 'pago' ? 'on' : ''} onClick={() => set({ status: 'pago' })}>
-              Pago
+              {tx('Pago')}
             </button>
             <button type="button" className={f.status === 'pendente' ? 'on' : ''} onClick={() => set({ status: 'pendente' })}>
-              A pagar
+              {tx('A pagar')}
             </button>
           </div>
         </label>
         {f.status === 'pendente' && (
           <label>
-            <span className="og-lbl">Vence em</span>
+            <span className="og-lbl">{tx('Vence em')}</span>
             <input type="date" value={f.dueDate || ''} onChange={(e) => set({ dueDate: e.target.value })} />
           </label>
         )}
@@ -1594,12 +1595,12 @@ function ExpenseEditor({ money, x, isNew, onSave, onDelete }) {
       <div className="og-actions">
         {!isNew && (
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir
+            {tx('Excluir')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          {isNew ? `Lançar ${amount ? fmtBRL(amount) : ''}` : 'Salvar'}
+          {isNew ? tx('Lançar {v1}', { v1: amount ? fmtBRL(amount) : '' }) : tx('Salvar')}
         </button>
       </div>
     </div>
@@ -1633,18 +1634,18 @@ function CustomersView({ store, onNew, onOpen, onSell }) {
   return (
     <div className="og-store-list">
       <div className="og-mfilters">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Nome ou telefone…" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('🔎 Nome ou telefone…')} />
         <select value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="total">Quem mais comprou</option>
-          <option value="last">Compra mais recente</option>
-          <option value="pend">Quem deve (a receber)</option>
-          <option value="name">Nome</option>
+          <option value="total">{tx('Quem mais comprou')}</option>
+          <option value="last">{tx('Compra mais recente')}</option>
+          <option value="pend">{tx('Quem deve (a receber)')}</option>
+          <option value="name">{tx('Nome')}</option>
         </select>
         <button type="button" className="og-btn primary" onClick={onNew}>
-          ＋ Cliente
+          {tx('＋ Cliente')}
         </button>
       </div>
-      {!rows.length && <p className="og-muted og-empty">Nenhum cliente ainda. Eles aparecem sozinhos quando você põe o nome na venda.</p>}
+      {!rows.length && <p className="og-muted og-empty">{tx('Nenhum cliente ainda. Eles aparecem sozinhos quando você põe o nome na venda.')}</p>}
       <div className="og-cli-grid">
         {rows.map((r) => (
           <div key={r.c.id} className={`og-cli ${r.pend ? 'owes' : ''}`}>
@@ -1652,29 +1653,29 @@ function CustomersView({ store, onNew, onOpen, onSell }) {
               <span className="og-cli-av">{r.c.name.trim().charAt(0).toUpperCase()}</span>
               <span className="og-prod-txt">
                 <b>{r.c.name}</b>
-                <small>{r.c.phone || (r.last ? `última compra ${dShort(r.last)}` : 'sem compras ainda')}</small>
+                <small>{r.c.phone || (r.last ? tx('última compra {v1}', { v1: dShort(r.last) }) : tx('sem compras ainda'))}</small>
               </span>
             </button>
             <div className="og-prod-nums three">
               <span>
-                <small>Compras</small>
+                <small>{tx('Compras')}</small>
                 <b>{r.count}</b>
               </span>
               <span>
-                <small>Total</small>
+                <small>{tx('Total')}</small>
                 <b className="pos">{fmtBRL(r.total)}</b>
               </span>
               <span>
-                <small>Deve</small>
+                <small>{tx('Deve')}</small>
                 <b className={r.pend ? 'neg' : ''}>{r.pend ? fmtBRL(r.pend) : '—'}</b>
               </span>
             </div>
             <div className="og-prod-btns">
               <button type="button" onClick={() => onSell(r.c.name)}>
-                🛒 Vender
+                {tx('🛒 Vender')}
               </button>
               <button type="button" onClick={(e) => onOpen(e, r.c)}>
-                ✎ Ficha
+                {tx('✎ Ficha')}
               </button>
             </div>
           </div>
@@ -1698,29 +1699,29 @@ function CustomerEditor({ store, c, isNew, onSave, onDelete, onSell }) {
   return (
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), save())}>
       <label>
-        <span className="og-lbl">Nome</span>
+        <span className="og-lbl">{tx('Nome')}</span>
         <input ref={isNew ? focusFirst : undefined} value={f.name} onChange={(e) => set({ name: e.target.value })} maxLength={40} />
       </label>
       <label>
-        <span className="og-lbl">Telefone / WhatsApp</span>
-        <input value={f.phone || ''} onChange={(e) => set({ phone: e.target.value })} placeholder="opcional" maxLength={30} />
+        <span className="og-lbl">{tx('Telefone / WhatsApp')}</span>
+        <input value={f.phone || ''} onChange={(e) => set({ phone: e.target.value })} placeholder={tx('opcional')} maxLength={30} />
       </label>
       <label>
-        <span className="og-lbl">Anotações</span>
-        <textarea rows={2} value={f.notes || ''} onChange={(e) => set({ notes: e.target.value })} placeholder="Ex.: endereço, preferências, tamanho…" maxLength={300} />
+        <span className="og-lbl">{tx('Anotações')}</span>
+        <textarea rows={2} value={f.notes || ''} onChange={(e) => set({ notes: e.target.value })} placeholder={tx('Ex.: endereço, preferências, tamanho…')} maxLength={300} />
       </label>
       {!isNew && (
         <>
           <span className="og-lbl">
-            Compras ({sales.length}) · {fmtBRL(total)}
+            {tx('Compras (')}{sales.length}) · {fmtBRL(total)}
           </span>
           <div className="og-cli-hist">
-            {!sales.length && <p className="og-muted">Nenhuma compra ainda.</p>}
+            {!sales.length && <p className="og-muted">{tx('Nenhuma compra ainda.')}</p>}
             {sales.slice(0, 30).map((s) => (
               <div key={s.id} className={s.status}>
                 <span>{dShort(s.date)}</span>
                 <span>
-                  #{s.n} · {itemsText(store, s)}
+                  #{s.n} · {tx(itemsText(store, s))}
                 </span>
                 <b className={s.status === 'pendente' ? 'neg' : 'pos'}>{fmtBRL(saleTotal(s))}</b>
               </div>
@@ -1731,17 +1732,17 @@ function CustomerEditor({ store, c, isNew, onSave, onDelete, onSell }) {
       <div className="og-actions">
         {!isNew && !c.tmp && (
           <button type="button" className="danger" onClick={onDelete}>
-            Excluir
+            {tx('Excluir')}
           </button>
         )}
         {!isNew && (
           <button type="button" onClick={() => onSell(c.name)}>
-            🛒 Nova venda
+            {tx('🛒 Nova venda')}
           </button>
         )}
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save} disabled={!ok}>
-          {isNew ? 'Cadastrar' : 'Salvar'}
+          {isNew ? tx('Cadastrar') : tx('Salvar')}
         </button>
       </div>
     </div>
@@ -1753,7 +1754,7 @@ function CustomerEditor({ store, c, isNew, onSave, onDelete, onSell }) {
 // =========================================================
 function StoreSettings({ money, onSave }) {
   const s = money.store.settings;
-  const [f, setF] = useState({ name: s.name || 'Minha loja', emoji: s.emoji || '🏪', accountId: s.accountId || '', goalTxt: centsToInput(s.goal || 0), channels: money.store.channels.join(', '), expenseCats: s.expenseCats.join(', ') });
+  const [f, setF] = useState({ name: tx(s.name || 'Minha loja'), emoji: s.emoji || '🏪', accountId: s.accountId || '', goalTxt: centsToInput(s.goal || 0), channels: money.store.channels.join(', '), expenseCats: s.expenseCats.join(', ') });
   const set = (v) => setF((o) => ({ ...o, ...v }));
   const list = (t) => [...new Set(String(t).split(',').map((x) => x.trim()).filter(Boolean))];
   const save = () => onSave({ name: f.name.trim() || 'Minha loja', emoji: f.emoji, accountId: f.accountId || null, goal: parseMoney(f.goalTxt) || 0, expenseCats: list(f.expenseCats).length ? list(f.expenseCats) : s.expenseCats }, list(f.channels));
@@ -1761,13 +1762,13 @@ function StoreSettings({ money, onSave }) {
     <div className="og-form" onKeyDown={(e) => e.key === 'Enter' && e.target.tagName === 'INPUT' && (e.preventDefault(), save())}>
       <div className="og-row">
         <EmojiTableButton className="og-emoji-btn" label={<span className="og-emoji-now">{f.emoji}</span>} onPick={(v) => set({ emoji: v })} />
-        <input className="og-title-in" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Nome da loja" maxLength={40} />
+        <input className="og-title-in" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder={tx('Nome da loja')} maxLength={40} />
       </div>
       <div className="og-row og-time">
         <label>
-          <span className="og-lbl">Conta do caixa (padrão)</span>
+          <span className="og-lbl">{tx('Conta do caixa (padrão)')}</span>
           <select value={f.accountId} onChange={(e) => set({ accountId: e.target.value })}>
-            <option value="">A primeira conta</option>
+            <option value="">{tx('A primeira conta')}</option>
             {money.accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.emoji} {a.name}
@@ -1776,22 +1777,22 @@ function StoreSettings({ money, onSave }) {
           </select>
         </label>
         <label>
-          <span className="og-lbl">Meta de faturamento do mês</span>
+          <span className="og-lbl">{tx('Meta de faturamento do mês')}</span>
           <input inputMode="decimal" value={f.goalTxt} onChange={(e) => set({ goalTxt: e.target.value })} placeholder="0,00" />
         </label>
       </div>
       <label>
-        <span className="og-lbl">Canais de venda (separe por vírgula)</span>
+        <span className="og-lbl">{tx('Canais de venda (separe por vírgula)')}</span>
         <input value={f.channels} onChange={(e) => set({ channels: e.target.value })} />
       </label>
       <label>
-        <span className="og-lbl">Categorias de despesa (separe por vírgula)</span>
+        <span className="og-lbl">{tx('Categorias de despesa (separe por vírgula)')}</span>
         <input value={f.expenseCats} onChange={(e) => set({ expenseCats: e.target.value })} />
       </label>
       <div className="og-actions">
         <span className="og-gap" />
         <button type="button" className="primary" onClick={save}>
-          Salvar
+          {tx('Salvar')}
         </button>
       </div>
     </div>
@@ -1823,28 +1824,28 @@ function WriteModal({ text, onClose, onSave }) {
         }
       }}
     >
-      <div className="og-shop-modal" role="dialog" aria-label="Escrever dados da loja">
+      <div className="og-shop-modal" role="dialog" aria-label={tx('Escrever dados da loja')}>
         <div className="og-shop-modal-head">
-          <b>✍️ Escrever / colar dados da loja</b>
-          <button type="button" className="og-x" onClick={onClose} aria-label="Fechar">
+          <b>{tx('✍️ Escrever / colar dados da loja')}</b>
+          <button type="button" className="og-x" onClick={onClose} aria-label={tx('Fechar')}>
             ✕
           </button>
         </div>
         <p className="og-muted">
-          Edite, apague linhas ou cole novas. Ao salvar, nada é apagado da loja: o que já existe é atualizado e o que é novo é adicionado.{' '}
+          {tx('Edite, apague linhas ou cole novas. Ao salvar, nada é apagado da loja: o que já existe é atualizado e o que é novo é adicionado.')}{' '}
           <button type="button" className="og-link" onClick={() => setHelp((v) => !v)}>
-            {help ? 'esconder exemplo' : 'ver exemplo'}
+            {help ? tx('esconder exemplo') : tx('ver exemplo')}
           </button>
         </p>
         {help && <pre className="og-shop-help">{WRITE_HELP}</pre>}
-        <textarea autoFocus value={t} onChange={(e) => setT(e.target.value)} spellCheck={false} placeholder={WRITE_HELP} />
+        <textarea autoFocus value={t} onChange={(e) => setT(e.target.value)} spellCheck={false} placeholder={tx(WRITE_HELP)} />
         <div className="og-actions">
           <button type="button" onClick={onClose}>
-            Cancelar
+            {tx('Cancelar')}
           </button>
           <span className="og-gap" />
           <button type="button" className="primary" onClick={() => onSave(t)}>
-            Salvar dados
+            {tx('Salvar dados')}
           </button>
         </div>
       </div>

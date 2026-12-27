@@ -9,6 +9,7 @@
 // No celular/tablet as janelas já ocupam a tela: só o "vir para frente".
 // =========================================================
 import { MOBILE_MQ } from './useFloatingWindow.js';
+import { tx } from '../i18n/index.jsx';
 import { canDock, dockOut } from './dockWindows.js';
 
 const WINDOW_SEL = '.modal-window, .nt-window, .np-preset-window, .modal-overlay > .modal-content, .est-window';
@@ -183,7 +184,7 @@ function setup(win) {
     const h = document.createElement('span');
     h.className = `wm-resize wm-${m}`;
     h.setAttribute('aria-hidden', 'true');
-    h.title = 'Arraste para mudar o tamanho';
+    h.title = tx('Arraste para mudar o tamanho');
     h.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       bringToFront(win);

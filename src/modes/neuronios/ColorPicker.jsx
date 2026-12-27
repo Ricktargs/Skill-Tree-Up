@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { tx } from '../../i18n/index.jsx';
 
 // =========================================================
 // SELETOR DE COR (neurônios, tags e marca-texto)
@@ -12,7 +13,7 @@ const PICK_COLORS = [
   '#7fa889', '#b8ddb5', '#34d399', '#2dd4bf', '#e8c5a0', '#94a3b8'
 ];
 
-export default function ColorPicker({ x, y, value, colors = PICK_COLORS, title, onPick, onReset, onClose, resetLabel = 'Padrão', alpha = 1, extra = null }) {
+export default function ColorPicker({ x, y, value, colors = PICK_COLORS, title, onPick, onReset, onClose, resetLabel = tx('Padrão'), alpha = 1, extra = null }) {
   const ref = useRef(null);
 
   // Fecha clicando fora ou com Esc
@@ -51,7 +52,7 @@ export default function ColorPicker({ x, y, value, colors = PICK_COLORS, title, 
         if (!e.target.closest('input')) e.preventDefault();
       }}
       role="dialog"
-      aria-label={title || 'Escolher cor'}
+      aria-label={title || tx('Escolher cor')}
     >
       {title && <div className="nr-color-title">{title}</div>}
       <div className="nr-color-grid">
@@ -71,9 +72,9 @@ export default function ColorPicker({ x, y, value, colors = PICK_COLORS, title, 
       </div>
       {extra}
       <div className="nr-color-foot">
-        <label className="nr-color-custom" title="Escolher qualquer cor">
+        <label className="nr-color-custom" title={tx('Escolher qualquer cor')}>
           <input type="color" value={/^#[0-9a-f]{6}$/i.test(value || '') ? value : '#7d9bb8'} onChange={(e) => onPick(e.target.value)} />
-          Outra cor
+          {tx('Outra cor')}
         </label>
         {onReset && (
           <button type="button" className="btn small" onClick={onReset}>

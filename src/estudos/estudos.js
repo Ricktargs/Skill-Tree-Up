@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { readProfileValue, writeProfileValue } from '../atualizacao2_0/ProfileStorage.js';
 import { getActiveProfileId, useActiveProfileId } from '../shared/activeProfile.js';
+import { tx } from '../i18n/index.jsx';
 
 export const ESTUDOS_KEY = 'orbe-estudos-v1';
 // só leitura: livros, quadrinhos e artigos (os antigos "curso/vídeo/outro" viram livro)
@@ -163,12 +164,12 @@ export const sourceLabel = (q, books) => {
 export function bookTaskProgress(link, books) {
   if (!link) return { done: false, label: '', title: '' };
   const b = (books || []).find((x) => x.id === link.bookId);
-  if (!b) return { done: false, label: 'livro apagado', title: 'Livro' };
+  if (!b) return { done: false, label: tx('livro apagado'), title: tx('Livro') };
   if (link.mode === 'finish') {
     const fin = isFinished(b);
-    return { done: fin, label: fin ? 'livro terminado' : `terminar · ${Math.round(progressOf(b) * 100)}%`, title: b.title };
+    return { done: fin, label: fin ? tx('livro terminado') : tx('terminar · {v1}%', { v1: Math.round(progressOf(b) * 100) }), title: b.title };
   }
   const need = Math.max(1, link.count || 1);
   const have = Math.max(0, (b.done || 0) - (link.base || 0));
-  return { done: have >= need, label: `${Math.min(have, need)}/${need} pág.`, title: b.title };
+  return { done: have >= need, label: tx('{have}/{need} pág.', { have: Math.min(have, need), need }), title: b.title };
 }

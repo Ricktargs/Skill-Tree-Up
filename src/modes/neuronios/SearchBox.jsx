@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { isNeuron, plainText, tagColor } from './store.js';
 import { folderPaths } from './Presets.jsx';
 import { unlockedWithin, useLocks } from '../../shared/locks.js';
+import { tx } from '../../i18n/index.jsx';
 
 // Notas com cadeado só aparecem na busca se foram desbloqueadas há no máximo 3 minutos
 const LOCK_WINDOW = 3 * 60 * 1000;
@@ -126,7 +127,7 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
 
   const sections = (() => {
     const recent = (a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
-    if (!q) return [{ title: 'Recentes', items: index.map((e) => e.n).filter(visible).sort(recent).slice(0, 8) }];
+    if (!q) return [{ title: tx('Recentes'), items: index.map((e) => e.n).filter(visible).sort(recent).slice(0, 8) }];
     // várias palavras: todas precisam aparecer (em qualquer parte da nota)
     const words = q.split(/\s+/).filter(Boolean);
     const scored = [];
@@ -143,7 +144,7 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
       if (score >= 4) {
         // achou numa página: mostra qual
         const hit = e.pageTexts.find((x) => norm(`${x.title} ${x.text}`).includes(words[0]));
-        if (hit && !e.bodyN.includes(words[0])) where = { page: hit.title || 'Página sem título', text: hit.text };
+        if (hit && !e.bodyN.includes(words[0])) where = { page: hit.title || tx('Página sem título'), text: hit.text };
       }
       scored.push([score, { ...e.n, hitPage: where && where.page, hitText: where ? where.text : e.body }]);
     });
@@ -160,8 +161,8 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
         if (r && !r.pageOf && visible(r)) related.push({ ...r, via: n.title });
       })
     );
-    const out = [{ title: `Encontrados (${scored.length})`, items: found }];
-    if (related.length) out.push({ title: 'Relacionados', items: related.slice(0, 6) });
+    const out = [{ title: tx('Encontrados ({length})', { length: scored.length }), items: found }];
+    if (related.length) out.push({ title: tx('Relacionados'), items: related.slice(0, 6) });
     return out;
   })();
 
@@ -182,7 +183,7 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
       <input
         ref={inputRef}
         className="search-input nr-search"
-        placeholder="Buscar neurônios e notas…  ( / ou Espaço )"
+        placeholder={tx('Buscar neurônios e notas…  ( / ou Espaço )')}
         value={query}
         onFocus={() => {
           setOpen(true);
@@ -215,7 +216,7 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
       />
       {open && (
         <div className="nr-search-drop" id="nr-search-list" role="listbox" onMouseDown={(e) => e.preventDefault()}>
-          {flat.length === 0 && <div className="nr-sd-empty">Nada encontrado para “{query.trim()}”.</div>}
+          {flat.length === 0 && <div className="nr-sd-empty">{tx('Nada encontrado para “')}{query.trim()}”.</div>}
           {sections.map((s) =>
             s.items.length ? (
               <div className="nr-sd-section" key={s.title}>
@@ -247,24 +248,24 @@ export default function SearchBox({ inputRef, query, setQuery, store, onPickNeur
                       </span>
                       <span className="nr-sd-main">
                         <span className="nr-sd-name">
-                          <Marked text={n.title || 'Sem título'} q={norm(n.title).includes(q) ? q : q.split(/\s+/)[0]} />
+                          <Marked text={n.title || tx('Sem título')} q={norm(n.title).includes(q) ? q : q.split(/\s+/)[0]} />
                         </span>
                         {(snip || folder || n.via || n.hitPage) && (
                           <small className="nr-sd-sub">
-                            {n.via ? `ligado a “${n.via}”` : n.hitPage ? `📄 ${n.hitPage}` : folder ? `📁 ${folder}` : ''}
+                            {n.via ? tx('ligado a “{via}”', { via: n.via }) : n.hitPage ? `📄 ${n.hitPage}` : folder ? `📁 ${folder}` : ''}
                             {(n.via || n.hitPage || folder) && snip ? ' · ' : ''}
                             {snip && <Marked text={snip} q={norm(snip).includes(q) ? q : q.split(/\s+/)[0]} />}
                           </small>
                         )}
                       </span>
-                      <span className={`nr-sd-kind ${neuron ? 'is-neuron' : ''}`}>{neuron ? '🧠 Neurônio' : '📝 Nota'}</span>
+                      <span className={`nr-sd-kind ${neuron ? 'is-neuron' : ''}`}>{neuron ? tx('🧠 Neurônio') : tx('📝 Nota')}</span>
                     </button>
                   );
                 })}
               </div>
             ) : null
           )}
-          <div className="nr-sd-foot">↑ ↓ escolher · Enter abre · neurônio abre no mapa, nota abre no editor ✒️</div>
+          <div className="nr-sd-foot">{tx('↑ ↓ escolher · Enter abre · neurônio abre no mapa, nota abre no editor ✒️')}</div>
         </div>
       )}
     </div>

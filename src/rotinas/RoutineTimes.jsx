@@ -168,7 +168,7 @@ export default function RoutineTimesTab({ click, mainSound = 'clock', testSound,
         <input type="number" min={0} max={10} value={h} onChange={(e) => setH(e.target.value)} aria-label={tx('Horas')} />
         <small>h</small>
         <input type="number" min={0} max={59} value={m} onChange={(e) => setM(e.target.value)} aria-label={tx('Minutos')} />
-        <small>min</small>
+        <small>{tx('min')}</small>
         <button type="submit" className="rt-btn primary" disabled={total <= 0}>
           <RtIcon name="plus" /> {tx('Salvar')}
         </button>

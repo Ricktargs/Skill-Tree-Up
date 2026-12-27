@@ -7,6 +7,7 @@
 // =========================================================
 
 import { dateLabel, filledDetails, kindOf, normalizeDates, toDetails, viewChart } from './chartDates.js';
+import { tx as trad } from '../../i18n/index.jsx';
 
 // Paletas: as três primeiras são os decks de cores das Habilidades (PRESET_DECKS em
 // useGameData.js); "clássica" era a única antes e foi validada para daltonismo.
@@ -60,12 +61,12 @@ export function newChart(type = 'column') {
     v: 1,
     type,
     palette: 'pastel',
-    title: 'Meu gráfico',
+    title: trad('Meu gráfico'),
     items: [
-      { label: 'Item A', value: 40, color: colorFor(0) },
-      { label: 'Item B', value: 25, color: colorFor(1) },
-      { label: 'Item C', value: 20, color: colorFor(2) },
-      { label: 'Item D', value: 15, color: colorFor(3) }
+      { label: trad('Item A'), value: 40, color: colorFor(0) },
+      { label: trad('Item B'), value: 25, color: colorFor(1) },
+      { label: trad('Item C'), value: 20, color: colorFor(2) },
+      { label: trad('Item D'), value: 15, color: colorFor(3) }
     ],
     prefix: '',
     suffix: '',
@@ -178,7 +179,7 @@ export const STATS = [
 /** nome da estatística; Mínimo e Máximo levam o dia/mês do item, se ele tiver data ("Máximo · 18/12") */
 export const statName = (id, name, s) => {
   const day = (id === 'min' && s.min && s.min.when) || (id === 'max' && s.max && s.max.when) || '';
-  return day ? `${name} · ${day.slice(8)}/${day.slice(5, 7)}` : name;
+  return day ? `${trad(name)} · ${day.slice(8)}/${day.slice(5, 7)}` : trad(name);
 };
 const OLD_STATS = ['total', 'mean', 'median', 'max']; // as que apareciam antes de dar para escolher
 
@@ -562,7 +563,7 @@ export function stretch({ w, h, z }, dx, dy) {
 /** O <svg> completo (para as notas). */
 export function chartSvg(model, zoom = 1, full = zoom) {
   const { inner, w, h } = renderChart(model, { zoom, full });
-  return `<svg class="orbe-chart-svg" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc((model && model.title) || 'Gráfico')}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+  return `<svg class="orbe-chart-svg" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc((model && model.title) || trad('Gráfico'))}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 }
 
 /* ---------- guardar no HTML da nota ---------- */

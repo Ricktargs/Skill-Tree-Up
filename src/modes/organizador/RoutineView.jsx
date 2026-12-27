@@ -10,6 +10,7 @@ import HabitReport from './HabitReport.jsx';
 import { dueToday, habitDone } from './habits.js';
 import { bridgeActions, useAppData } from '../../shared/appBridge.js';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
+import { tx } from '../../i18n/index.jsx';
 
 export default function RoutineView({ data, update, cursor, flash, pid }) {
   const p = data.prefs;
@@ -54,37 +55,37 @@ export default function RoutineView({ data, update, cursor, flash, pid }) {
     <div className="og-routine">
       <section className="og-card og-today-card">
         <div className="og-card-head">
-          <h3>☀️ Hoje</h3>
-          <small className="og-muted">Tudo o que tem para hoje, num lugar só</small>
+          <h3>{tx('☀️ Hoje')}</h3>
+          <small className="og-muted">{tx('Tudo o que tem para hoje, num lugar só')}</small>
         </div>
         <div className="og-today-grid">
-          <button type="button" className="og-stat" onClick={() => bridgeActions.openMissions && bridgeActions.openMissions()} title="Abrir a janela de Missões">
+          <button type="button" className="og-stat" onClick={() => bridgeActions.openMissions && bridgeActions.openMissions()} title={tx('Abrir a janela de Missões')}>
             <span>🎯</span>
             <b>
               {mDone}/{missions.length}
             </b>
-            <small>Missões</small>
+            <small>{tx('Missões')}</small>
           </button>
           <button type="button" className="og-stat" onClick={() => bridgeActions.goToTask && bridgeActions.goToTask(null)}>
             <span>✅</span>
             <b>
               {tDone}/{todayTasks.length}
             </b>
-            <small>Tarefas de hoje</small>
+            <small>{tx('Tarefas de hoje')}</small>
           </button>
           <div className="og-stat">
             <span>🗓️</span>
             <b>
               {bDone}/{todayBlocks.length}
             </b>
-            <small>Blocos da rotina</small>
+            <small>{tx('Blocos da rotina')}</small>
           </div>
           <div className="og-stat">
             <span>📝</span>
             <b>
               {todayDone}/{todayPlanned.length}
             </b>
-            <small>Hábitos</small>
+            <small>{tx('Hábitos')}</small>
           </div>
         </div>
         {(todayTasks.length > 0 || todayBlocks.length > 0) && (

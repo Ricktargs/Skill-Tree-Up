@@ -296,7 +296,7 @@ function RewardCard({ r, diamonds, stats, onBuy, onEdit, onDelete, playSound, dr
         </button>
       </div>
       <span className="dp-emoji">{r.emoji}</span>
-      <b className="dp-reward-name">{r.name}</b>
+      <b className="dp-reward-name">{tx(r.name)}</b>
       {r.folga > 0 && (
         <span className="dp-folga-chip" title={tx('Resgatar dá {n} dia(s) de folga extra nas Rotinas', { n: r.folga })}>
           <b className="dp-folga-badge" aria-hidden="true">F</b> {r.folga === 1 ? tx('1 folga') : tx('{n} folgas', { n: r.folga })}

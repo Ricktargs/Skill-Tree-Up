@@ -2,6 +2,7 @@ import { memo } from "react";
 import RichText from "./RichText";
 import { NOTE_DRAG_MIME, getDraggedNoteId, isNoteDrag } from "../lib/dnd";
 import { typeKey } from "../lib/constants";
+import { tx } from '../../../i18n/index.jsx';
 
 /** Cartão compacto de nota dentro do painel do galho. */
 function RecordCard({ record, onOpen, onEdit, onDelete, onDropOnCard }) {
@@ -28,21 +29,21 @@ function RecordCard({ record, onOpen, onEdit, onDelete, onDropOnCard }) {
       }}
       onDoubleClick={() => onOpen(record)}
     >
-      <span className="drag-handle" title="Arraste para reordenar ou mover">⋮⋮</span>
-      <button type="button" className="icon-button card-maximize" onClick={() => onOpen(record)} title="Abrir nota em janela">
+      <span className="drag-handle" title={tx('Arraste para reordenar ou mover')}>⋮⋮</span>
+      <button type="button" className="icon-button card-maximize" onClick={() => onOpen(record)} title={tx('Abrir nota em janela')}>
         🗖
       </button>
 
       <div className="record-card-body">
-        <span className="type-pill" data-type={typeKey(record.type)}>{record.type || "Ideia"}</span>
+        <span className="type-pill" data-type={typeKey(record.type)}>{record.type || tx("Ideia")}</span>
         {record.title && <RichText as="h3" className="clamp-2" text={record.title} recordId={record.id} plain />}
         {record.text && <RichText as="p" className="clamp-2 record-preview" text={record.text} recordId={record.id} plain />}
       </div>
 
       <div className="record-actions">
-        <button type="button" onClick={() => onOpen(record)} title="Abrir e editar na janela">✏️</button>
-        <button type="button" onClick={() => onEdit(record)} title="Editar tipo, título e texto aqui no painel">⚙️</button>
-        <button type="button" onClick={() => onDelete(record)} title="Excluir nota">🗑️</button>
+        <button type="button" onClick={() => onOpen(record)} title={tx('Abrir e editar na janela')}>✏️</button>
+        <button type="button" onClick={() => onEdit(record)} title={tx('Editar tipo, título e texto aqui no painel')}>⚙️</button>
+        <button type="button" onClick={() => onDelete(record)} title={tx('Excluir nota')}>🗑️</button>
       </div>
     </article>
   );

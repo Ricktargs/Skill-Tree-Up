@@ -6,7 +6,7 @@
 // Cartões reorganizáveis com o mouse; diamantes "explodem" ao concluir.
 // =========================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { tx } from '../i18n/index.jsx';
+import { getLocale, tx } from '../i18n/index.jsx';
 import MissionInfo from '../shared/MissionInfo.jsx';
 import EmojiTableButton from '../shared/EmojiTableButton.jsx';
 import useDragReorder from '../shared/useDragReorder.js';
@@ -46,7 +46,7 @@ const hueOf = (s) => {
 const fmtDate = (iso) => {
   if (!iso) return '';
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString(getLocale(), { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
 // emojis subindo devagar no fundo

@@ -5,13 +5,14 @@
 // · ✓ marca como feito naquele dia.
 // =========================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MONTHS, WD_SHORT, addDays, blockXp, blocksOn, catOf, colorOf, dowOf, eventsOn, fmtDur, fmtMin, giveXp, isHidden, layoutDay, parseHM, startOfWeek, tasksOn, todayKey, uid } from './store.js';
+import { monthShort, WD_SHORT, addDays, blockXp, blocksOn, catOf, colorOf, dowOf, eventsOn, fmtDur, fmtMin, giveXp, isHidden, layoutDay, parseHM, startOfWeek, tasksOn, todayKey, uid } from './store.js';
 import { TaskChip } from './Editors.jsx';
 import { bridgeActions, useAppData } from '../../shared/appBridge.js';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { openRoutine, slotsOn, useRotinas } from '../../rotinas/rotinasStore.js';
 import Emo from '../../shared/Emo.jsx';
 import { sfx } from '../arvore/lib/sound.js';
+import { tx } from '../../i18n/index.jsx';
 
 const ROW = { compacta: 34, normal: 50, grande: 70 };
 
@@ -201,7 +202,7 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
             const mins = blocksOn(data, dk).reduce((s, b) => s + Math.max(0, b.end - b.start), 0);
             return (
               <div key={dk} className={`og-dayhead ${dk === today ? 'today' : ''} ${dk < today ? 'past' : ''}`}>
-                <span>{WD_SHORT[d.getDay()]}</span>
+                <span>{tx(WD_SHORT[d.getDay()])}</span>
                 <b>{d.getDate()}</b>
                 {mins > 0 && <small>{fmtDur(mins)}</small>}
               </div>
@@ -211,7 +212,7 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
         {(p.showEvents || p.showTasks || missions.length > 0) && (
           <div className="og-allday" style={{ '--n': days.length }}>
             <div className="og-gutter">
-              <small>dia todo</small>
+              <small>{tx('dia todo')}</small>
             </div>
             {days.map((dk) => (
               <div key={dk} className="og-allday-cell" onDoubleClick={(e) => onEditEvent({ draft: { id: uid('e'), date: dk }, isNew: true }, { x: e.clientX, y: e.clientY })}>
@@ -224,8 +225,8 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
                       </button>
                     ))}
                 {dk === today && missions.length > 0 && (
-                  <button type="button" className={`og-chip mission ${mDone === missions.length ? 'done' : ''}`} onClick={() => bridgeActions.openMissions && bridgeActions.openMissions()} title="Missões diárias (M)">
-                    🎯 Missões {mDone}/{missions.length}
+                  <button type="button" className={`og-chip mission ${mDone === missions.length ? 'done' : ''}`} onClick={() => bridgeActions.openMissions && bridgeActions.openMissions()} title={tx('Missões diárias (M)')}>
+                    {tx('🎯 Missões')} {mDone}/{missions.length}
                   </button>
                 )}
                 {p.showTasks &&
@@ -278,7 +279,7 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
                             style={{ top, height: Math.max(14, h - 2), left: `calc(${(it.lane / it.lanes) * 100}% + 2px)`, width: `calc(${100 / it.lanes}% - 4px)`, '--c': b.routine.color }}
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => (sfx.play('tick'), openRoutine(b.routine.id))}
-                            title={`Rotina: ${b.title} · ${b.routine.start}–${b.routine.end} (abrir nas Rotinas)`}
+                            title={tx('Rotina: {title} · {start}–{end} (abrir nas Rotinas)', { title: b.title, start: b.routine.start, end: b.routine.end })}
                           >
                             <div className="og-block-in">
                               <b>
@@ -289,7 +290,7 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
                               </b>
                               {!short && (
                                 <small>
-                                  {b.routine.start}–{b.routine.end} · rotina
+                                  {b.routine.start}–{b.routine.end} {tx('· rotina')}
                                 </small>
                               )}
                             </div>
@@ -314,12 +315,12 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
                             {!short && (
                               <small>
                                 {fmtMin(it.start)}–{fmtMin(it.end)}
-                                {b.repeat === 'weekly' && <span className="og-rep" title="Toda semana">↻</span>}
+                                {b.repeat === 'weekly' && <span className="og-rep" title={tx('Toda semana')}>↻</span>}
                               </small>
                             )}
                           </div>
                           {!it.ghost && (
-                            <button type="button" className={`og-done ${isDone ? 'on' : ''}`} onClick={() => toggleDone(b, dk)} title={isDone ? 'Desmarcar' : 'Marcar como feito'} aria-label="Feito">
+                            <button type="button" className={`og-done ${isDone ? 'on' : ''}`} onClick={() => toggleDone(b, dk)} title={isDone ? tx('Desmarcar') : tx('Marcar como feito')} aria-label={tx('Feito')}>
                               ✓
                             </button>
                           )}
@@ -354,7 +355,7 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
       </div>
 
       {p.side && !isMobile && (
-        <WeekSide data={data} update={update} ws={ws} summary={summary} label={`${wsD.getDate()} ${MONTHS[wsD.getMonth()].slice(0, 3).toLowerCase()} – ${weD.getDate()} ${MONTHS[weD.getMonth()].slice(0, 3).toLowerCase()}`} />
+        <WeekSide data={data} update={update} ws={ws} summary={summary} label={`${wsD.getDate()} ${monthShort(wsD)} – ${weD.getDate()} ${monthShort(weD)}`} />
       )}
     </div>
   );
@@ -379,7 +380,7 @@ function WeekSide({ data, update, ws, summary, label }) {
     <aside className="og-side">
       <section>
         <h3>
-          🎯 Foco da semana <small>{label}</small>
+          {tx('🎯 Foco da semana')} <small>{label}</small>
         </h3>
         {goals.length > 0 && (
           <div className="og-goal-bar">
@@ -389,18 +390,18 @@ function WeekSide({ data, update, ws, summary, label }) {
         <ul className="og-goals">
           {goals.map((g) => (
             <li key={g.id} className={g.done ? 'done' : ''}>
-              <button type="button" className="og-check" onClick={() => setGoals((l) => l.map((x) => (x.id === g.id ? { ...x, done: !x.done } : x)))} aria-label="Feito">
+              <button type="button" className="og-check" onClick={() => setGoals((l) => l.map((x) => (x.id === g.id ? { ...x, done: !x.done } : x)))} aria-label={tx('Feito')}>
                 {g.done ? '✓' : ''}
               </button>
               <span>{g.text}</span>
-              <button type="button" className="og-x" onClick={() => setGoals((l) => l.filter((x) => x.id !== g.id))} aria-label="Tirar">
+              <button type="button" className="og-x" onClick={() => setGoals((l) => l.filter((x) => x.id !== g.id))} aria-label={tx('Tirar')}>
                 ✕
               </button>
             </li>
           ))}
         </ul>
         <div className="og-goal-add">
-          <input value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Nova meta da semana…" maxLength={120} />
+          <input value={txt} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={tx('Nova meta da semana…')} maxLength={120} />
           <button type="button" onClick={add} disabled={!txt.trim()}>
             ＋
           </button>
@@ -408,16 +409,16 @@ function WeekSide({ data, update, ws, summary, label }) {
       </section>
       <section>
         <h3>
-          ⏱️ Tempo planejado <small>{fmtDur(summary.total)}</small>
+          {tx('⏱️ Tempo planejado')} <small>{fmtDur(summary.total)}</small>
         </h3>
         {!rows.length ? (
-          <p className="og-muted">Arraste na grade para criar o primeiro bloco.</p>
+          <p className="og-muted">{tx('Arraste na grade para criar o primeiro bloco.')}</p>
         ) : (
           <div className="og-bars">
             {rows.map((r) => (
               <div key={r.k} className="og-bar-row" style={{ '--c': r.cat ? r.cat.color : '#868e96' }}>
                 <span className="og-bar-name">
-                  {r.cat ? `${r.cat.emoji} ${r.cat.name}` : 'Sem categoria'}
+                  {r.cat ? `${r.cat.emoji} ${r.cat.name}` : tx('Sem categoria')}
                 </span>
                 <span className="og-bar">
                   <i style={{ width: `${(r.min / max) * 100}%` }} />
@@ -428,7 +429,7 @@ function WeekSide({ data, update, ws, summary, label }) {
             ))}
             {summary.total > 0 && (
               <p className="og-muted">
-                Feito: <b>{fmtDur(summary.done)}</b> ({Math.round((summary.done / summary.total) * 100)}%)
+                {tx('Feito:')} <b>{fmtDur(summary.done)}</b> ({Math.round((summary.done / summary.total) * 100)}%)
               </p>
             )}
           </div>

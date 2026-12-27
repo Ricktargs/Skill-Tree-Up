@@ -6,6 +6,7 @@
 //   rev = quando mudou pela última vez (o mais novo vale)
 // =========================================================
 import { chartFigureHtml, decodeChart, encodeChart, placeOf } from './chartCore.js';
+import { tx } from '../../i18n/index.jsx';
 
 const FIGURE = /<figure\b[^>]*\bdata-chart="([^"]*)"[^>]*>[\s\S]*?<\/figure>/g;
 // como o cid aparece no texto guardado (procura rápida, sem abrir gráfico por gráfico)
@@ -18,7 +19,7 @@ const textsOf = (notes) =>
   notes.flatMap((n) =>
     n._locked
       ? []
-      : [{ noteId: n.id, pageId: null, title: n.title || 'Sem título', html: n.content || '' }, ...Object.values(n.pages || {}).map((p) => ({ noteId: n.id, pageId: p.id, title: `${n.title || 'Sem título'} / ${p.title || 'Página'}`, html: p.content || '' }))].filter((t) => t.html.includes('data-chart="'))
+      : [{ noteId: n.id, pageId: null, title: n.title || tx('Sem título'), html: n.content || '' }, ...Object.values(n.pages || {}).map((p) => ({ noteId: n.id, pageId: p.id, title: `${n.title || 'Sem título'} / ${p.title || 'Página'}`, html: p.content || '' }))].filter((t) => t.html.includes('data-chart="'))
   );
 
 export const chartName = (m) => (m.name || m.title || 'Gráfico').trim() || 'Gráfico';

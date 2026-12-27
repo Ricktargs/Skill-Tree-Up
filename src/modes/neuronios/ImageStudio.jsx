@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ask } from '../../shared/Dialog.jsx';
 import './imageStudio.css';
+import { tx } from '../../i18n/index.jsx';
 
 // =========================================================
 // ESTÚDIO DE IMAGEM (fotos dentro das notas)
@@ -476,7 +477,7 @@ export default function ImageStudio({ src, onClose, onSave }) {
   };
   const close = async () => {
     if (dirty) {
-      const ok = await ask({ title: 'Sair sem salvar?', message: 'As mudanças nesta imagem serão perdidas.', yes: 'Sair sem salvar', danger: true });
+      const ok = await ask({ title: tx('Sair sem salvar?'), message: tx('As mudanças nesta imagem serão perdidas.'), yes: tx('Sair sem salvar'), danger: true });
       if (!ok) return;
     }
     onClose();
@@ -542,45 +543,45 @@ export default function ImageStudio({ src, onClose, onSave }) {
 
   return (
     <div className="is-backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="is-window" role="dialog" aria-label="Editar imagem">
+      <div className="is-window" role="dialog" aria-label={tx('Editar imagem')}>
         <header className="is-top">
-          <strong>🖼 Editar imagem</strong>
+          <strong>{tx('🖼 Editar imagem')}</strong>
           <span className="is-dim">
             {W} × {H}px
           </span>
           <div className="is-gap" />
-          <button type="button" className="is-btn" onClick={undo} disabled={hist.i <= 0} title="Desfazer (Ctrl+Z)">
+          <button type="button" className="is-btn" onClick={undo} disabled={hist.i <= 0} title={tx('Desfazer (Ctrl+Z)')}>
             ↶
           </button>
-          <button type="button" className="is-btn" onClick={redo} disabled={hist.i >= hist.list.length - 1} title="Refazer (Ctrl+Y)">
+          <button type="button" className="is-btn" onClick={redo} disabled={hist.i >= hist.list.length - 1} title={tx('Refazer (Ctrl+Y)')}>
             ↷
           </button>
           <button type="button" className="is-btn is-ghost" onClick={close}>
-            Cancelar
+            {tx('Cancelar')}
           </button>
-          <button type="button" className="is-btn is-primary" onClick={save} disabled={!doc} title="Salvar (Ctrl+S)">
-            Salvar
+          <button type="button" className="is-btn is-primary" onClick={save} disabled={!doc} title={tx('Salvar (Ctrl+S)')}>
+            {tx('Salvar')}
           </button>
         </header>
 
         <div className="is-body">
-          <nav className="is-tools" aria-label="Ferramentas">
+          <nav className="is-tools" aria-label={tx('Ferramentas')}>
             {TOOLS.map(([id, ico, label]) => (
-              <button key={id} type="button" className={`is-tool ${tool === id ? 'on' : ''}`} onClick={() => pickTool(id)} title={label} aria-label={label}>
-                <span className={id === 'text' ? 'is-t' : ''}>{ico}</span>
+              <button key={id} type="button" className={`is-tool ${tool === id ? 'on' : ''}`} onClick={() => pickTool(id)} title={tx(label)} aria-label={tx(label)}>
+                <span className={id === 'text' ? 'is-t' : ''}>{tx(ico)}</span>
               </button>
             ))}
             <span className="is-tools-sep" />
-            <button type="button" className="is-tool" onClick={() => transform('left')} title="Girar para a esquerda">
+            <button type="button" className="is-tool" onClick={() => transform('left')} title={tx('Girar para a esquerda')}>
               ⟲
             </button>
-            <button type="button" className="is-tool" onClick={() => transform('right')} title="Girar para a direita">
+            <button type="button" className="is-tool" onClick={() => transform('right')} title={tx('Girar para a direita')}>
               ⟳
             </button>
-            <button type="button" className="is-tool" onClick={() => transform('flipH')} title="Espelhar na horizontal">
+            <button type="button" className="is-tool" onClick={() => transform('flipH')} title={tx('Espelhar na horizontal')}>
               ⇋
             </button>
-            <button type="button" className="is-tool" onClick={() => transform('flipV')} title="Espelhar na vertical">
+            <button type="button" className="is-tool" onClick={() => transform('flipV')} title={tx('Espelhar na vertical')}>
               ⇵
             </button>
           </nav>
@@ -618,7 +619,7 @@ export default function ImageStudio({ src, onClose, onSave }) {
                 className="is-text-input"
                 autoFocus
                 value={textEdit.value}
-                placeholder="Escreva…"
+                placeholder={tx('Escreva…')}
                 style={{
                   left: textBox.left,
                   top: textBox.top,
@@ -641,27 +642,27 @@ export default function ImageStudio({ src, onClose, onSave }) {
                 onBlur={commitText}
               />
             )}
-            {!doc && <div className="is-loading">Abrindo a imagem…</div>}
+            {!doc && <div className="is-loading">{tx('Abrindo a imagem…')}</div>}
           </div>
 
           <aside className="is-side">
             {tool === 'crop' ? (
               <section>
-                <h4>Cortar</h4>
+                <h4>{tx('Cortar')}</h4>
                 <div className="is-chips">
                   {ASPECTS.map(([label, a]) => (
                     <button key={label} type="button" className={aspect === a ? 'on' : ''} onClick={() => setAspectRatio(a)}>
-                      {label}
+                      {tx(label)}
                     </button>
                   ))}
                 </div>
-                <p className="is-hint">Arraste a moldura ou os cantos. Enter aplica.</p>
+                <p className="is-hint">{tx('Arraste a moldura ou os cantos. Enter aplica.')}</p>
                 <div className="is-row">
                   <button type="button" className="is-btn is-primary" onClick={applyCrop}>
-                    ✂️ Aplicar corte
+                    {tx('✂️ Aplicar corte')}
                   </button>
                   <button type="button" className="is-btn is-ghost" onClick={() => pickTool('select')}>
-                    Cancelar
+                    {tx('Cancelar')}
                   </button>
                 </div>
               </section>
@@ -669,12 +670,12 @@ export default function ImageStudio({ src, onClose, onSave }) {
               <>
                 {showColor && (
                   <section>
-                    <h4>{selAnn ? 'Cor do selecionado' : 'Cor'}</h4>
+                    <h4>{selAnn ? tx('Cor do selecionado') : tx('Cor')}</h4>
                     <div className="is-colors">
                       {COLORS.map((c) => (
                         <button key={c} type="button" className={color === c ? 'on' : ''} style={{ '--c': c }} onClick={() => recolor(c)} aria-label={c} />
                       ))}
-                      <label className="is-color-custom" title="Outra cor">
+                      <label className="is-color-custom" title={tx('Outra cor')}>
                         <input type="color" value={color} onChange={(e) => recolor(e.target.value)} />＋
                       </label>
                     </div>
@@ -682,7 +683,7 @@ export default function ImageStudio({ src, onClose, onSave }) {
                 )}
                 {['pen', 'hl', 'rect', 'arrow', 'text'].includes(tool) && (
                   <section>
-                    <h4>{tool === 'text' ? 'Tamanho da letra' : tool === 'hl' ? 'Largura do grifo' : 'Espessura'}</h4>
+                    <h4>{tool === 'text' ? tx('Tamanho da letra') : tool === 'hl' ? tx('Largura do grifo') : tx('Espessura')}</h4>
                     <input type="range" min="1" max="20" value={size} onChange={(e) => setSize(+e.target.value)} />
                   </section>
                 )}
@@ -697,14 +698,14 @@ export default function ImageStudio({ src, onClose, onSave }) {
                           if (textEdit) setTextEdit({ ...textEdit, bg: e.target.checked });
                         }}
                       />
-                      Texto com fundo (etiqueta)
+                      {tx('Texto com fundo (etiqueta)')}
                     </label>
-                    <p className="is-hint">Clique na imagem para escrever. Clique num texto para editar. Enter termina, Shift+Enter pula linha.</p>
+                    <p className="is-hint">{tx('Clique na imagem para escrever. Clique num texto para editar. Enter termina, Shift+Enter pula linha.')}</p>
                   </section>
                 )}
                 {tool === 'select' && (
                   <section>
-                    <p className="is-hint">{selAnn ? 'Arraste para mover. Delete apaga.' : 'Clique num desenho ou texto para selecionar e mover.'}</p>
+                    <p className="is-hint">{selAnn ? tx('Arraste para mover. Delete apaga.') : tx('Clique num desenho ou texto para selecionar e mover.')}</p>
                     {selAnn && (
                       <button
                         type="button"
@@ -714,15 +715,15 @@ export default function ImageStudio({ src, onClose, onSave }) {
                           setSelId(null);
                         }}
                       >
-                        🗑 Apagar selecionado
+                        {tx('🗑 Apagar selecionado')}
                       </button>
                     )}
                   </section>
                 )}
-                {tool === 'erase' && <p className="is-hint">Passe por cima de um desenho ou texto para apagar (a foto não é apagada).</p>}
+                {tool === 'erase' && <p className="is-hint">{tx('Passe por cima de um desenho ou texto para apagar (a foto não é apagada).')}</p>}
                 {doc && (
                   <section>
-                    <h4>Ajustes</h4>
+                    <h4>{tx('Ajustes')}</h4>
                     {[
                       ['b', 'Brilho'],
                       ['c', 'Contraste'],
@@ -730,7 +731,7 @@ export default function ImageStudio({ src, onClose, onSave }) {
                     ].map(([k, label]) => (
                       <label key={k} className="is-slider">
                         <span>
-                          {label} <small>{doc.filters[k]}%</small>
+                          {tx(label)} <small>{doc.filters[k]}%</small>
                         </span>
                         <input
                           type="range"
@@ -745,7 +746,7 @@ export default function ImageStudio({ src, onClose, onSave }) {
                     ))}
                     {(doc.filters.b !== 100 || doc.filters.c !== 100 || doc.filters.s !== 100) && (
                       <button type="button" className="is-btn is-ghost" onClick={() => commit({ ...doc, filters: NO_FILTER })}>
-                        ↺ Sem ajustes
+                        {tx('↺ Sem ajustes')}
                       </button>
                     )}
                   </section>

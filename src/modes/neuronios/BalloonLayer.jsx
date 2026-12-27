@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './BalloonLayer.css';
+import { tx } from '../../i18n/index.jsx';
 
 export const BALLOON_COLORS = [
   { id: 'red', name: 'Vermelho' },
@@ -306,9 +307,9 @@ export default function BalloonLayer({ editorRef, onChange }) {
             style={{ left: Math.max(8, Math.min(offer.x - 30, window.innerWidth - 110)), top: Math.max(8, offer.y - 36) }}
             onMouseDown={(e) => e.preventDefault()}
             onClick={makeBalloon}
-            title="Transformar o trecho selecionado num balão com uma mensagem"
+            title={tx('Transformar o trecho selecionado num balão com uma mensagem')}
           >
-            🎈 Balão
+            {tx('🎈 Balão')}
           </button>,
           document.body
         )}
@@ -334,21 +335,21 @@ export default function BalloonLayer({ editorRef, onChange }) {
                     key={c.id}
                     type="button"
                     className={`nr-balloon-dot c-${c.id} ${color === c.id ? 'on' : ''}`}
-                    title={c.name}
+                    title={tx(c.name)}
                     onClick={() => pickColor(c.id)}
                   />
                 ))}
               </span>
-              <button type="button" className="nr-balloon-icon" title="Remover o balão (o texto continua)" onClick={remove}>
+              <button type="button" className="nr-balloon-icon" title={tx('Remover o balão (o texto continua)')} onClick={remove}>
                 🗑
               </button>
-              <button type="button" className="nr-balloon-icon" title="Fechar" onClick={() => setOpen(null)}>
+              <button type="button" className="nr-balloon-icon" title={tx('Fechar')} onClick={() => setOpen(null)}>
                 ✕
               </button>
             </div>
             <textarea
               className="nr-balloon-text"
-              placeholder="Escreva a mensagem deste balão…"
+              placeholder={tx('Escreva a mensagem deste balão…')}
               maxLength={MAX}
               autoFocus={open.pinned}
               value={text}

@@ -18,6 +18,7 @@ const DEFAULT_PRESETS = [
 ];
 
 import { getAudio } from '../modes/arvore/lib/sound.js';
+import { tx } from '../i18n/index.jsx';
 const readJSON = (key, fallback) => {
   try {
     const raw = localStorage.getItem(key);
@@ -632,7 +633,7 @@ export function usePomodoro() {
 
     const newTimer = {
       id: 'extra_pomo_' + Date.now(),
-      title: (title || '').trim() || `Timer ${n}`,
+      title: (title || '').trim() || tx('Timer {n}', { n }),
       emoji: emoji || DEFAULT_TIMER_EMOJI,
       hours: Math.floor(secs / 3600),
       minutes: Math.floor((secs % 3600) / 60),

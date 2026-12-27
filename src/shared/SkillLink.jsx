@@ -8,6 +8,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { createPortal } from 'react-dom';
 import { useModeActions } from './modeBridge.js';
 import './SkillLink.css';
+import { tx } from '../i18n/index.jsx';
 
 export default function SkillLink({ value, onChange, className = '', compact = false }) {
   const skills = useModeActions('skills');
@@ -61,30 +62,30 @@ export default function SkillLink({ value, onChange, className = '', compact = f
         <span className={`skill-link-mini ${className}`}>
           {/* caixa do tamanho do cartão: o × fica no canto DELE (antes ia para o fim da linha) */}
           <span className="skill-link-mini-box">
-            <button type="button" className="skill-link-mini-open" onClick={() => skills.open(linked.id)} title={`Abrir “${linked.title}”`}>
+            <button type="button" className="skill-link-mini-open" onClick={() => skills.open(linked.id)} title={tx('Abrir “{title}”', { title: linked.title })}>
               {mini}
             </button>
-            <button type="button" className="skill-link-mini-remove" onClick={() => onChange(null)} aria-label="Desfazer ligação com a habilidade" title="Desfazer ligação">
+            <button type="button" className="skill-link-mini-remove" onClick={() => onChange(null)} aria-label={tx('Desfazer ligação com a habilidade')} title={tx('Desfazer ligação')}>
               ×
             </button>
           </span>
         </span>
       );
     // Ligada a uma habilidade que não existe mais: mostra para poder desfazer
-    const title = linked ? linked.title : 'Habilidade removida';
+    const title = linked ? linked.title : tx('Habilidade removida');
     return (
       <span className={`skill-link-chip ${linked ? '' : 'missing'} ${className}`} style={{ '--skill': linked?.color || '#999' }}>
         <button
           type="button"
           className="skill-link-open"
           onClick={() => linked && skills?.open(linked.id)}
-          title={linked ? `Abrir “${linked.title}”` : 'Essa habilidade foi excluída'}
+          title={linked ? tx('Abrir “{title}”', { title: linked.title }) : tx('Essa habilidade foi excluída')}
           disabled={!linked}
         >
           <i aria-hidden="true" />
           {title}
         </button>
-        <button type="button" className="skill-link-remove" onClick={() => onChange(null)} aria-label="Desfazer ligação com a habilidade" title="Desfazer ligação">
+        <button type="button" className="skill-link-remove" onClick={() => onChange(null)} aria-label={tx('Desfazer ligação com a habilidade')} title={tx('Desfazer ligação')}>
           ×
         </button>
       </span>
@@ -104,9 +105,9 @@ export default function SkillLink({ value, onChange, className = '', compact = f
           setOpen((v) => !v);
         }}
         aria-expanded={open}
-        title={list.length ? 'Ligar a uma habilidade' : 'Crie uma habilidade no modo Habilidades primeiro'}
+        title={list.length ? tx('Ligar a uma habilidade') : tx('Crie uma habilidade no modo Habilidades primeiro')}
       >
-        + habilidade
+        {tx('+ habilidade')}
       </button>
       {open &&
         pos &&
@@ -117,9 +118,9 @@ export default function SkillLink({ value, onChange, className = '', compact = f
           role="listbox"
           style={{ position: 'fixed', ...pos.style }}
         >
-          <div className="skill-link-menu-head">Ligar a uma habilidade</div>
+          <div className="skill-link-menu-head">{tx('Ligar a uma habilidade')}</div>
           {list.length > 6 && (
-            <input className="skill-link-search" autoFocus placeholder="Procurar…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="skill-link-search" autoFocus placeholder={tx('Procurar…')} value={query} onChange={(e) => setQuery(e.target.value)} />
           )}
           <div className="skill-link-options">
             {shown.map((s) => (
@@ -141,7 +142,7 @@ export default function SkillLink({ value, onChange, className = '', compact = f
                 </span>
               </button>
             ))}
-            {!shown.length && <div className="skill-link-empty">{list.length ? 'Nada encontrado.' : 'Nenhuma habilidade ainda. Crie uma no modo Habilidades.'}</div>}
+            {!shown.length && <div className="skill-link-empty">{list.length ? tx('Nada encontrado.') : tx('Nenhuma habilidade ainda. Crie uma no modo Habilidades.')}</div>}
           </div>
         </div>,
           pos.target

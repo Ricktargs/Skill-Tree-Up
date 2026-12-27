@@ -21,6 +21,7 @@ import { sfx } from '../arvore/lib/sound.js';
 import { PresetEditor, createFromPreset, emptyPreset } from './Presets.jsx';
 import { askNewLock, askRemoveLock, askUnlock, isClosed, isUnlocked, noteLocker, relockId, relockScope, unlockId, useLocks } from '../../shared/locks.js';
 import ToolIcon from '../../shared/ToolIcon.jsx';
+import { tx, getLocale } from '../../i18n/index.jsx';
 
 // capa do grupo (coluna): faixa de imagem no topo
 function GroupCover({ id }) {
@@ -55,9 +56,9 @@ const GROUP_COLORS = ['#447acb', '#a27763', '#c14c8a', '#4f9768', '#d9730d', '#8
 // preset: { boardTitle, groups: [nome] } (engrenagem do ＋ Novo quadro)
 const newBoard = (n, preset = null) => ({
   id: kid('kb'),
-  title: (preset && preset.boardTitle && preset.boardTitle.trim()) || (n ? `Quadro ${n + 1}` : 'Meu quadro'),
+  title: (preset && preset.boardTitle && preset.boardTitle.trim()) || (n ? tx('Quadro {v1}', { v1: n + 1 }) : tx('Meu quadro')),
   layout: 'board',
-  groups: (preset && preset.groups && preset.groups.length ? preset.groups : DEFAULT_GROUPS).map((name, i) => ({ id: kid('kg'), name, color: GROUP_COLORS[i % GROUP_COLORS.length] })),
+  groups: (preset && preset.groups && preset.groups.length ? preset.groups : DEFAULT_GROUPS).map((name, i) => ({ id: kid('kg'), name: tx(name), color: GROUP_COLORS[i % GROUP_COLORS.length] })),
   cards: []
 });
 
@@ -124,7 +125,7 @@ function FilterPop({ x, y, onClose, title, filters, selected, onToggle, onCreate
   return (
     <Pop x={x} y={y} onClose={onClose} width={240}>
       <div className="kb-pop-sep">{title}</div>
-      {!filters.length && <p className="kb-pop-hint">Nenhum filtro ainda.{onCreate ? ' Crie o primeiro aqui embaixo.' : ' Crie pelo botão F de um quadro.'}</p>}
+      {!filters.length && <p className="kb-pop-hint">{tx('Nenhum filtro ainda.')}{onCreate ? tx(' Crie o primeiro aqui embaixo.') : tx(' Crie pelo botão F de um quadro.')}</p>}
       <div className="kb-filter-list">
         {filters.map((f) => {
           const on = selected.includes(f.id);
@@ -136,7 +137,7 @@ function FilterPop({ x, y, onClose, title, filters, selected, onToggle, onCreate
                 {counts && <small>{counts[f.id] || 0}</small>}
               </button>
               {onDelete && (
-                <button type="button" className="kb-filter-del" title={`Excluir o filtro “${f.name}”`} aria-label={`Excluir o filtro ${f.name}`} onClick={() => onDelete(f)}>
+                <button type="button" className="kb-filter-del" title={tx('Excluir o filtro “{name}”', { name: f.name })} aria-label={tx('Excluir o filtro {name}', { name: f.name })} onClick={() => onDelete(f)}>
                   ✕
                 </button>
               )}
@@ -149,7 +150,7 @@ function FilterPop({ x, y, onClose, title, filters, selected, onToggle, onCreate
           <input
             value={name}
             maxLength={40}
-            placeholder="Novo filtro…"
+            placeholder={tx('Novo filtro…')}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -158,7 +159,7 @@ function FilterPop({ x, y, onClose, title, filters, selected, onToggle, onCreate
               }
             }}
           />
-          <button type="button" onClick={create} disabled={!name.trim()} title="Criar e colocar neste quadro">
+          <button type="button" onClick={create} disabled={!name.trim()} title={tx('Criar e colocar neste quadro')}>
             ＋
           </button>
         </div>
@@ -167,7 +168,7 @@ function FilterPop({ x, y, onClose, title, filters, selected, onToggle, onCreate
         <>
           <div className="kb-pop-line" />
           <button type="button" onClick={onClear}>
-            ✕ Mostrar todos os quadros
+            {tx('✕ Mostrar todos os quadros')}
           </button>
         </>
       )}
@@ -240,7 +241,7 @@ function CardCover({ url, note, adjusting, onAdjustEnd, onSave, gallery }) {
       <img ref={imgRef} className="kb-cover" src={url} alt="" draggable={false} style={{ objectPosition: `${pos.x}% ${pos.y}%` }} />
       {adjusting && (
         <div className="kb-cover-adjust" onPointerDown={(e) => drag(e, 'pos')} onClick={(e) => e.stopPropagation()}>
-          <span className="kb-cover-tip">✥ Arraste para posicionar</span>
+          <span className="kb-cover-tip">{tx('✥ Arraste para posicionar')}</span>
           <button
             type="button"
             className="kb-cover-done"
@@ -250,7 +251,7 @@ function CardCover({ url, note, adjusting, onAdjustEnd, onSave, gallery }) {
               onAdjustEnd();
             }}
           >
-            Pronto
+            {tx('Pronto')}
           </button>
           <button
             type="button"
@@ -261,11 +262,11 @@ function CardCover({ url, note, adjusting, onAdjustEnd, onSave, gallery }) {
               setDraft(null);
               onSave({ coverPos: null, coverH: null });
             }}
-            title="Voltar ao centro e à altura normal"
+            title={tx('Voltar ao centro e à altura normal')}
           >
             ↺
           </button>
-          <span className="kb-cover-size" onPointerDown={(e) => drag(e, 'size')} title="Arraste para mudar a altura" />
+          <span className="kb-cover-size" onPointerDown={(e) => drag(e, 'size')} title={tx('Arraste para mudar a altura')} />
         </div>
       )}
     </div>
@@ -278,7 +279,7 @@ const kbDrag = { current: null }; // { kind: 'card' | 'group', id, boardId }
 
 // ---------- Linha da visualização em lista ----------
 function ListRow({ note, group, onOpen, onMenu, locked }) {
-  if (locked) note = { ...note, title: 'Nota bloqueada', emoji: '🔒', icon: null, cover: null, tags: [] };
+  if (locked) note = { ...note, title: tx('Nota bloqueada'), emoji: '🔒', icon: null, cover: null, tags: [] };
   return (
     <div
       className="kb-list-row"
@@ -288,19 +289,19 @@ function ListRow({ note, group, onOpen, onMenu, locked }) {
         e.preventDefault();
         onMenu(e.clientX, e.clientY);
       }}
-      title="Clique abre a nota · botão direito: mais opções"
+      title={tx('Clique abre a nota · botão direito: mais opções')}
     >
       <span className="kb-list-name">
         <span className="kb-card-ico">
           <NoteIcon note={note} />
         </span>
-        <span className="kb-list-title">{note.title || 'Sem título'}</span>
-        {note.cover && <small className="kb-list-cover" title="Tem capa">🖼</small>}
+        <span className="kb-list-title">{note.title || tx('Sem título')}</span>
+        {note.cover && <small className="kb-list-cover" title={tx('Tem capa')}>🖼</small>}
       </span>
       <span>
         {group && (
           <span className="kb-pill kb-pill-sm" style={{ '--kb': group.color }}>
-            {group.name}
+            {tx(group.name)}
           </span>
         )}
       </span>
@@ -314,7 +315,7 @@ function ListRow({ note, group, onOpen, onMenu, locked }) {
           const r = e.currentTarget.getBoundingClientRect();
           onMenu(r.left - 180, r.bottom + 4);
         }}
-        aria-label="Mais opções"
+        aria-label={tx('Mais opções')}
       >
         ⋯
       </button>
@@ -341,19 +342,19 @@ function PctMenu({ note, onChange }) {
           if (!has) onChange(0);
         }}
       >
-        ％ Adicionar porcentagem
+        {tx('％ Adicionar porcentagem')}
       </button>
     );
   return (
     <div className="kb-pct-edit" onClick={(e) => e.stopPropagation()}>
       <div className="kb-pct-edit-head">
-        <span>％ Porcentagem</span>
+        <span>{tx('％ Porcentagem')}</span>
         <strong>{val}%</strong>
         <button
           type="button"
           className="kb-pct-x"
-          title="Tirar a porcentagem"
-          aria-label="Tirar a porcentagem"
+          title={tx('Tirar a porcentagem')}
+          aria-label={tx('Tirar a porcentagem')}
           onClick={() => {
             onChange(null);
             setOpen(false);
@@ -370,7 +371,7 @@ function PctMenu({ note, onChange }) {
         value={val}
         style={{ '--pct': `${val}%` }}
         onChange={(e) => onChange(Number(e.target.value))}
-        aria-label="Porcentagem"
+        aria-label={tx('Porcentagem')}
       />
       <div className="kb-pct-quick">
         {[0, 25, 50, 75, 100].map((n) => (
@@ -385,14 +386,14 @@ function PctMenu({ note, onChange }) {
 
 function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, dragProps, gallery, groupName, adjusting, onAdjust, onAdjustEnd, onSaveCover, locked, onIcon, pinned }) {
   // nota com cadeado (dela ou da pasta): sem título nem capa até abrir com a senha
-  if (locked) note = { ...note, title: 'Nota bloqueada', emoji: '🔒', icon: null, cover: null, avatar: null };
+  if (locked) note = { ...note, title: tx('Nota bloqueada'), emoji: '🔒', icon: null, cover: null, avatar: null };
   // clicar direto no ícone troca o emoji (ou manda um ícone do PC)
   const iconBtn = (cls) => (
     <span
       className={`${cls} kb-icon-pick`}
       role="button"
       tabIndex={-1}
-      title={locked ? undefined : 'Trocar o ícone'}
+      title={locked ? undefined : tx('Trocar o ícone')}
       onClick={(e) => {
         if (locked || !onIcon) return;
         e.stopPropagation();
@@ -409,7 +410,7 @@ function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, d
   const pct = !locked && typeof note.progress === 'number' ? Math.max(0, Math.min(100, Math.round(note.progress))) : null;
   const pctBadge = (where) =>
     pct === null ? null : (
-      <span className={`kb-pct ${where} ${pct === 100 ? 'done' : ''}`} style={{ '--pct': `${pct}%`, '--pct-c': pctColor(pct) }} title={`${pct}% feito`}>
+      <span className={`kb-pct ${where} ${pct === 100 ? 'done' : ''}`} style={{ '--pct': `${pct}%`, '--pct-c': pctColor(pct) }} title={tx('{pct}% feito', { pct })}>
         {pct}%
       </span>
     );
@@ -422,7 +423,7 @@ function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, d
         e.preventDefault();
         onMenu(e.clientX, e.clientY);
       }}
-      title="Clique abre a nota · arraste para mover · botão direito: capa e mais"
+      title={tx('Clique abre a nota · arraste para mover · botão direito: capa e mais')}
       {...dragProps}
       draggable={adjusting ? false : dragProps.draggable}
       onDrop={(e) => {
@@ -443,7 +444,7 @@ function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, d
             e.stopPropagation();
             onAdjust();
           }}
-          title="Duplo clique: ajustar a capa"
+          title={tx('Duplo clique: ajustar a capa')}
           className="kb-cover-wrap"
         >
           <CardCover url={cover} note={note} gallery={gallery} adjusting={adjusting} onAdjustEnd={onAdjustEnd} onSave={onSaveCover} />
@@ -459,17 +460,17 @@ function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, d
       <div className="kb-card-body">
         {!cover && avatar && !gallery && <img className="kb-avatar inline" src={avatar} alt="" draggable={false} />}
         {!(gallery && !cover) && iconBtn('kb-card-ico')}
-        <span className="kb-card-title">{note.title || 'Sem título'}</span>
+        <span className="kb-card-title">{note.title || tx('Sem título')}</span>
         {!cover && !gallery && pctBadge('on-title')}
         {pinned && (
-          <span className="kb-pin" title="Fixada no topo">
+          <span className="kb-pin" title={tx('Fixada no topo')}>
             📌
           </span>
         )}
       </div>
       {gallery && groupName && (
         <span className="kb-pill kb-pill-sm" style={{ '--kb': color }}>
-          {groupName}
+          {tx(groupName)}
         </span>
       )}
       <button
@@ -480,7 +481,7 @@ function Card({ note, color, dragging, dropClass, onOpen, onMenu, onCoverFile, d
           const r = e.currentTarget.getBoundingClientRect();
           onMenu(r.left, r.bottom + 4);
         }}
-        aria-label="Mais opções"
+        aria-label={tx('Mais opções')}
       >
         ⋯
       </button>
@@ -515,7 +516,7 @@ const sortCardsBy = (mode, cards, byId) => {
 };
 const shortDate = (iso) => {
   try {
-    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+    return new Date(iso).toLocaleDateString(getLocale(), { day: '2-digit', month: 'short', year: 'numeric' });
   } catch {
     return '';
   }
@@ -543,14 +544,14 @@ function LockedBoard({ board }) {
           e.preventDefault();
           open();
         }}
-        title="Clique e digite a senha para ver o quadro"
+        title={tx('Clique e digite a senha para ver o quadro')}
       >
         <span className="kb-locked-ico" aria-hidden="true">
           🔒
         </span>
         <span className="kb-locked-text">
           <strong>{board.title}</strong>
-          <small>Quadro bloqueado · clique para desbloquear</small>
+          <small>{tx('Quadro bloqueado · clique para desbloquear')}</small>
         </span>
       </button>
     </section>
@@ -623,8 +624,8 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
     if (pagePreset) {
       n = createFromPreset(store, pagePreset);
       // título escrito na hora vale mais que o do presset
-      if (titleText && titleText !== 'Nova página') store.updateNote(n.id, { title: titleText });
-    } else n = store.addNote({ isNeuron: false, title: titleText || 'Nova página' });
+      if (titleText && titleText !== 'Nova página' && titleText !== tx('Nova página')) store.updateNote(n.id, { title: titleText });
+    } else n = store.addNote({ isNeuron: false, title: titleText || tx('Nova página') });
     update((b) => ({ ...b, cards: [...(b.cards || []), { noteId: n.id, groupId }] }));
     sfx.play('open');
     if (open) openNoteInPanel(n.id);
@@ -710,9 +711,9 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
   const removeGroup = async (g) => {
     const count = (board.cards || []).filter((c) => c.groupId === g.id).length;
     const ok = await ask({
-      title: `Excluir o grupo “${g.name}”?`,
-      message: count ? `Os ${count} cartão(ões) dele saem do quadro. As notas continuam guardadas no ✏️.` : 'O grupo está vazio.',
-      yes: 'Excluir grupo',
+      title: tx('Excluir o grupo “{name}”?', { name: g.name }),
+      message: count ? tx('Os {count} cartão(ões) dele saem do quadro. As notas continuam guardadas no ✏️.', { count }) : tx('O grupo está vazio.'),
+      yes: tx('Excluir grupo'),
       danger: true
     });
     if (!ok) return;
@@ -819,7 +820,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
         <input
           autoFocus
           className="kb-add-input"
-          placeholder={pagePreset ? `Título… (Enter vazio: presset “${pagePreset.name}”)` : 'Título da página… (Enter cria)'}
+          placeholder={pagePreset ? tx('Título… (Enter vazio: presset “{name}”)', { name: pagePreset.name }) : tx('Título da página… (Enter cria)')}
           value={adding.text}
           onChange={(e) => setAdding({ groupId: gid, text: e.target.value })}
           onKeyDown={(e) => {
@@ -837,7 +838,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
         />
         {suggestions(adding.text).length > 0 && (
           <div className="kb-suggest">
-            <small>Notas que já existem:</small>
+            <small>{tx('Notas que já existem:')}</small>
             {suggestions(adding.text).map((n) => (
               <button
                 key={n.id}
@@ -848,7 +849,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                   setAdding(null);
                 }}
               >
-                <NoteIcon note={n} /> {n.title || 'Sem título'}
+                <NoteIcon note={n} /> {n.title || tx('Sem título')}
               </button>
             ))}
           </div>
@@ -864,9 +865,9 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             if (pagePreset) createCard(gid, '', true);
             else setAdding({ groupId: gid, text: '' });
           }}
-          title={pagePreset ? `Cria a página com o presset “${pagePreset.name}” e já abre` : undefined}
+          title={pagePreset ? tx('Cria a página com o presset “{name}” e já abre', { name: pagePreset.name }) : undefined}
         >
-          ＋ Nova página
+          {tx('＋ Nova página')}
         </button>
         <button
           type="button"
@@ -875,8 +876,8 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             const r = e.currentTarget.getBoundingClientRect();
             setMenu({ kind: 'pagePreset', id: board.id, x: r.left - 200, y: r.bottom + 6 });
           }}
-          title={pagePreset ? `Presset da página nova: ${pagePreset.name}` : 'Pressets de página nova'}
-          aria-label="Pressets de página nova"
+          title={pagePreset ? tx('Presset da página nova: {name}', { name: pagePreset.name }) : tx('Pressets de página nova')}
+          aria-label={tx('Pressets de página nova')}
         >
           P
         </button>
@@ -967,8 +968,8 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               relockId(board.id);
               sfx.play('tick');
             }}
-            title="Quadro com senha (aberto agora) · clique para trancar"
-            aria-label="Trancar o quadro"
+            title={tx('Quadro com senha (aberto agora) · clique para trancar')}
+            aria-label={tx('Trancar o quadro')}
           >
             🔓
           </button>
@@ -1001,7 +1002,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               e.dataTransfer.effectAllowed = 'move';
             }}
             onDoubleClick={() => setTitle(board.title)}
-            title={boardFolders.length ? 'Duplo clique para renomear · arraste até uma pasta lá em cima para mover' : 'Duplo clique para renomear'}
+            title={boardFolders.length ? tx('Duplo clique para renomear · arraste até uma pasta lá em cima para mover') : tx('Duplo clique para renomear')}
           >
             {board.title}
           </h2>
@@ -1014,11 +1015,11 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               const r = e.currentTarget.getBoundingClientRect();
               setMenu({ kind: 'move', id: board.id, x: r.left, y: r.bottom + 6 });
             }}
-            title="Mover este quadro para outra pasta"
+            title={tx('Mover este quadro para outra pasta')}
           >
             {(() => {
               const f = boardFolders.find((x) => x.id === board.folderId);
-              return f ? `${f.emoji ? `${f.emoji} ` : ''}${f.name}` : 'Sem pasta';
+              return f ? `${f.emoji ? `${f.emoji} ` : ''}${f.name}` : tx('Sem pasta');
             })()}
             <span aria-hidden="true">▾</span>
           </button>
@@ -1035,7 +1036,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                 const r = e.currentTarget.getBoundingClientRect();
                 setMenu({ kind: 'link', id: board.id, x: r.left, y: r.bottom + 6 });
               }}
-              title={`Ligado à pasta de notas "${lf.name}": o que entra ou sai de um entra ou sai do outro`}
+              title={tx('Ligado à pasta de notas "{name}": o que entra ou sai de um entra ou sai do outro', { name: lf.name })}
             >
               ⇄ {lf.name}
             </button>
@@ -1052,8 +1053,8 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                 const r = e.currentTarget.getBoundingClientRect();
                 setMenu({ kind: 'filters', id: board.id, x: r.left, y: r.bottom + 6 });
               }}
-              title={mine.length ? `Filtros: ${mine.map((f) => f.name).join(', ')}` : 'Colocar este quadro em um filtro'}
-              aria-label="Filtros do quadro"
+              title={mine.length ? tx('Filtros: {v1}', { v1: mine.map((f) => f.name).join(', ') }) : tx('Colocar este quadro em um filtro')}
+              aria-label={tx('Filtros do quadro')}
             >
               <FilterIcon />
               {mine.length > 0 && <span className="kb-board-filter-names">{mine.map((f) => f.name).join(' · ')}</span>}
@@ -1065,7 +1066,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             <input
               autoFocus
               className="kb-search"
-              placeholder="Buscar neste quadro…"
+              placeholder={tx('Buscar neste quadro…')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -1077,7 +1078,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               }}
             />
           )}
-          <button type="button" className={`kb-icon ${searchOpen ? 'on' : ''}`} onClick={() => (searchOpen && !query ? setSearchOpen(false) : setSearchOpen(true))} title="Buscar" aria-label="Buscar">
+          <button type="button" className={`kb-icon ${searchOpen ? 'on' : ''}`} onClick={() => (searchOpen && !query ? setSearchOpen(false) : setSearchOpen(true))} title={tx('Buscar')} aria-label={tx('Buscar')}>
             <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
               <circle cx="8.5" cy="8.5" r="5.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
               <path d="M12.5 12.5 17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -1090,16 +1091,16 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               const r = e.currentTarget.getBoundingClientRect();
               setMenu({ kind: 'sort', id: board.id, x: r.left - 120, y: r.bottom + 6 });
             }}
-            title="Ordenar os cartões"
-            aria-label="Ordenar os cartões"
+            title={tx('Ordenar os cartões')}
+            aria-label={tx('Ordenar os cartões')}
           >
-            ⇅{SORT_SHORT[sortMode] && <small>{SORT_SHORT[sortMode]}</small>}
+            ⇅{SORT_SHORT[sortMode] && <small>{tx(SORT_SHORT[sortMode])}</small>}
           </button>
-          <button type="button" className="kb-icon" onClick={(e) => setMenu({ kind: 'board', id: board.id, x: e.clientX - 200, y: e.clientY + 10 })} title="Opções do quadro" aria-label="Opções do quadro">
+          <button type="button" className="kb-icon" onClick={(e) => setMenu({ kind: 'board', id: board.id, x: e.clientX - 200, y: e.clientY + 10 })} title={tx('Opções do quadro')} aria-label={tx('Opções do quadro')}>
             ⋯
           </button>
-          <button type="button" className="kb-nova" onClick={() => firstGroup && createCard(firstGroup, 'Nova página', true)} disabled={!firstGroup} title="Nova página no primeiro grupo (abre para escrever)">
-            Nova
+          <button type="button" className="kb-nova" onClick={() => firstGroup && createCard(firstGroup, tx('Nova página'), true)} disabled={!firstGroup} title={tx('Nova página no primeiro grupo (abre para escrever)')}>
+            {tx('Nova')}
           </button>
         </div>
       </div>
@@ -1111,7 +1112,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             <rect x="8" y="3.5" width="4" height="9" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
             <rect x="13.5" y="3.5" width="4" height="11" rx="1.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
           </svg>
-          Quadro
+          {tx('Quadro')}
         </button>
         <button type="button" role="tab" aria-selected={board.layout === 'gallery'} className={board.layout === 'gallery' ? 'on' : ''} onClick={() => update((b) => ({ ...b, layout: 'gallery' }))}>
           <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
@@ -1120,7 +1121,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             <rect x="2.5" y="11" width="6.5" height="6.5" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
             <rect x="11" y="11" width="6.5" height="6.5" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
           </svg>
-          Galeria
+          {tx('Galeria')}
         </button>
         <button type="button" role="tab" aria-selected={board.layout === 'list'} className={board.layout === 'list' ? 'on' : ''} onClick={() => update((b) => ({ ...b, layout: 'list' }))}>
           <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
@@ -1129,17 +1130,17 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             <circle cx="3.5" cy="10" r="1.2" fill="currentColor" />
             <circle cx="3.5" cy="15" r="1.2" fill="currentColor" />
           </svg>
-          Lista
+          {tx('Lista')}
         </button>
       </div>
 
       {board.layout === 'list' ? (
         <div className="kb-list" role="table">
           <div className="kb-list-row kb-list-head" role="row">
-            <span>Nome</span>
-            <span>Grupo</span>
-            <span>Tags</span>
-            <span>Editada</span>
+            <span>{tx('Nome')}</span>
+            <span>{tx('Grupo')}</span>
+            <span>{tx('Tags')}</span>
+            <span>{tx('Editada')}</span>
           </div>
           {allCards.map((c) => {
             const note = byId.get(c.noteId);
@@ -1159,10 +1160,10 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               />
             );
           })}
-          {!allCards.length && <div className="kb-list-empty">{q ? 'Nada encontrado.' : 'Nenhuma página neste quadro ainda.'}</div>}
+          {!allCards.length && <div className="kb-list-empty">{q ? tx('Nada encontrado.') : tx('Nenhuma página neste quadro ainda.')}</div>}
           {firstGroup && (
-            <button type="button" className="kb-new-card kb-list-new" onClick={() => createCard(firstGroup, 'Nova página', true)}>
-              ＋ Nova página
+            <button type="button" className="kb-new-card kb-list-new" onClick={() => createCard(firstGroup, tx('Nova página'), true)}>
+              {tx('＋ Nova página')}
             </button>
           )}
         </div>
@@ -1172,13 +1173,13 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             <Card key={c.noteId} {...cardProps(c, groupOf(c.noteId), true)} />
           ))}
           {firstGroup && (
-            <button type="button" className="kb-new-card kb-gallery-new" onClick={() => createCard(firstGroup, 'Nova página', true)}>
-              ＋ Nova página
+            <button type="button" className="kb-new-card kb-gallery-new" onClick={() => createCard(firstGroup, tx('Nova página'), true)}>
+              {tx('＋ Nova página')}
             </button>
           )}
         </div>
       ) : (
-        <div className="kb-columns" onPointerDown={panDown} title="Arraste o fundo para andar para os lados">
+        <div className="kb-columns" onPointerDown={panDown} title={tx('Arraste o fundo para andar para os lados')}>
           {groups.map((g) => {
             const list = cardsOf(g.id);
             const gDrop = dropAt && dropAt.group === g.id ? `drop-${dropAt.side}` : '';
@@ -1212,16 +1213,16 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                       }}
                     />
                   ) : (
-                    <span className="kb-pill" onDoubleClick={() => setRenamingGroup({ id: g.id, name: g.name })} title="Duplo clique renomeia · arraste para mudar a ordem">
-                      {g.name}
+                    <span className="kb-pill" onDoubleClick={() => setRenamingGroup({ id: g.id, name: g.name })} title={tx('Duplo clique renomeia · arraste para mudar a ordem')}>
+                      {tx(g.name)}
                     </span>
                   )}
                   <span className="kb-count">{list.length}</span>
                   <span className="kb-col-actions">
-                    <button type="button" onClick={(e) => setMenu({ kind: 'group', id: g.id, x: e.clientX, y: e.clientY + 8 })} title="Opções do grupo" aria-label="Opções do grupo">
+                    <button type="button" onClick={(e) => setMenu({ kind: 'group', id: g.id, x: e.clientX, y: e.clientY + 8 })} title={tx('Opções do grupo')} aria-label={tx('Opções do grupo')}>
                       ⋯
                     </button>
-                    <button type="button" onClick={() => (pagePreset ? createCard(g.id, '', true) : setAdding({ groupId: g.id, text: '' }))} title="Nova página neste grupo" aria-label="Nova página neste grupo">
+                    <button type="button" onClick={() => (pagePreset ? createCard(g.id, '', true) : setAdding({ groupId: g.id, text: '' }))} title={tx('Nova página neste grupo')} aria-label={tx('Nova página neste grupo')}>
                       ＋
                     </button>
                   </span>
@@ -1236,7 +1237,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             );
           })}
           <button type="button" className="kb-new-group" onClick={addGroup}>
-            ＋ Novo grupo
+            {tx('＋ Novo grupo')}
           </button>
         </div>
       )}
@@ -1263,73 +1264,73 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             return (
               <>
                 <button type="button" onClick={() => (openNoteInPanel(note.id), close())}>
-                  ✏️ Abrir nota
+                  {tx('✏️ Abrir nota')}
                 </button>
                 {(() => {
                   const isPinned = Boolean((board.cards || []).find((x) => x.noteId === note.id)?.pinned);
                   return (
                     <button
                       type="button"
-                      title="A página fica em cima em qualquer ordem (menos “Do meu jeito”)"
+                      title={tx('A página fica em cima em qualquer ordem (menos “Do meu jeito”)')}
                       onClick={() => {
                         update((b) => ({ ...b, cards: (b.cards || []).map((x) => (x.noteId === note.id ? { ...x, pinned: !isPinned } : x)) }));
                         sfx.play('tick');
                         close();
                       }}
                     >
-                      📌 {isPinned ? 'Desafixar' : 'Fixar no topo'}
+                      📌 {isPinned ? tx('Desafixar') : tx('Fixar no topo')}
                     </button>
                   );
                 })()}
                 <PctMenu note={note} onChange={(v) => store.updateNote(note.id, { progress: v })} />
                 <button type="button" onClick={() => (pickCover(note.id), close())}>
-                  🖼 {note.cover ? 'Trocar capa' : 'Adicionar capa'}
+                  🖼 {note.cover ? tx('Trocar capa') : tx('Adicionar capa')}
                 </button>
                 {note.cover && (
                   <button type="button" onClick={() => (setAdjustId(note.id), close())}>
-                    ✥ Ajustar capa <small>(posição e altura)</small>
+                    {tx('✥ Ajustar capa')} <small>{tx('(posição e altura)')}</small>
                   </button>
                 )}
                 {note.cover && (
                   <button type="button" onClick={() => (store.updateNote(note.id, { cover: null }), sfx.play('tick'), close())}>
-                    ✕ Remover capa
+                    {tx('✕ Remover capa')}
                   </button>
                 )}
                 <button type="button" onClick={() => (pickCover(note.id, 'avatar'), close())}>
-                  ◉ {note.avatar ? 'Trocar imagem ícone' : 'Imagem ícone da nota'}
+                  ◉ {note.avatar ? tx('Trocar imagem ícone') : tx('Imagem ícone da nota')}
                 </button>
                 {note.avatar && (
                   <button type="button" onClick={() => (store.updateNote(note.id, { avatar: null }), sfx.play('tick'), close())}>
-                    ✕ Remover imagem ícone
+                    {tx('✕ Remover imagem ícone')}
                   </button>
                 )}
-                <div className="kb-pop-sep">Mover para</div>
+                <div className="kb-pop-sep">{tx('Mover para')}</div>
                 <div className="kb-pop-groups">
                   {groups.map((g) => (
                     <button key={g.id} type="button" className={cur && cur.id === g.id ? 'on' : ''} onClick={() => (moveCard(note.id, g.id, null), close())}>
                       <span className="kb-pill kb-pill-sm" style={{ '--kb': g.color }}>
-                        {g.name}
+                        {tx(g.name)}
                       </span>
                     </button>
                   ))}
                 </div>
                 <div className="kb-pop-line" />
                 <button type="button" onClick={() => (removeCard(note.id), sfx.play('tick'), close())}>
-                  ↩ Tirar do quadro <small>(a nota continua)</small>
+                  {tx('↩ Tirar do quadro')} <small>{tx('(a nota continua)')}</small>
                 </button>
                 <button
                   type="button"
                   className="danger"
                   onClick={async () => {
                     close();
-                    const ok = await ask({ title: `Excluir a nota “${note.title || 'Sem título'}”?`, message: 'Ela é apagada de vez (sai do quadro e do ✏️).', yes: 'Excluir', danger: true });
+                    const ok = await ask({ title: tx('Excluir a nota “{v1}”?', { v1: note.title || tx('Sem título') }), message: tx('Ela é apagada de vez (sai do quadro e do ✏️).'), yes: tx('Excluir'), danger: true });
                     if (!ok) return;
                     sfx.play('delete');
                     removeCard(note.id);
                     store.deleteNote(note.id);
                   }}
                 >
-                  🗑 Excluir nota
+                  {tx('🗑 Excluir nota')}
                 </button>
               </>
             );
@@ -1340,7 +1341,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
         <EmojiPicker
           x={groupIconPick.x}
           y={groupIconPick.y}
-          title="Ícone do grupo"
+          title={tx('Ícone do grupo')}
           value={(groups.find((g) => g.id === groupIconPick.id) || {}).emoji}
           onPick={(em) => {
             sfx.play('tick');
@@ -1357,7 +1358,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             updateGroup(groupIconPick.id, { emoji: null, icon: null });
             setGroupIconPick(null);
           }}
-          resetLabel="Sem ícone"
+          resetLabel={tx('Sem ícone')}
           onClose={() => setGroupIconPick(null)}
         />
       )}
@@ -1370,34 +1371,34 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             return (
               <>
                 <button type="button" onClick={() => (setRenamingGroup({ id: g.id, name: g.name }), close())}>
-                  ✎ Renomear
+                  {tx('✎ Renomear')}
                 </button>
                 <button type="button" onClick={() => (close(), pickGroupCover(g.id))}>
-                  🖼 {g.cover ? 'Trocar a capa' : 'Adicionar capa'}
+                  🖼 {g.cover ? tx('Trocar a capa') : tx('Adicionar capa')}
                 </button>
                 {g.cover && (
                   <button type="button" onClick={() => (updateGroup(g.id, { cover: null }), close())}>
-                    ✕ Tirar a capa
+                    {tx('✕ Tirar a capa')}
                   </button>
                 )}
                 <button type="button" onClick={() => (setGroupIconPick({ id: g.id, x: menu.x, y: menu.y }), close())}>
-                  ☺ {g.emoji || g.icon ? 'Trocar o ícone' : 'Adicionar ícone'}
+                  ☺ {g.emoji || g.icon ? tx('Trocar o ícone') : tx('Adicionar ícone')}
                 </button>
-                <div className="kb-pop-sep">Cor</div>
+                <div className="kb-pop-sep">{tx('Cor')}</div>
                 <div className="kb-swatches">
                   {KB_COLORS.map(([name, c]) => (
-                    <button key={c} type="button" title={name} aria-label={name} className={g.color === c ? 'on' : ''} style={{ '--kb': c }} onClick={() => (updateGroup(g.id, { color: c }), sfx.play('tick'))} />
+                    <button key={c} type="button" title={tx(name)} aria-label={tx(name)} className={g.color === c ? 'on' : ''} style={{ '--kb': c }} onClick={() => (updateGroup(g.id, { color: c }), sfx.play('tick'))} />
                   ))}
                 </div>
                 <div className="kb-pop-line" />
                 <button type="button" disabled={i === 0} onClick={() => (moveGroup(g.id, i - 1), close())}>
-                  ← Mover para a esquerda
+                  {tx('← Mover para a esquerda')}
                 </button>
                 <button type="button" disabled={i === groups.length - 1} onClick={() => (moveGroup(g.id, i + 1), close())}>
-                  → Mover para a direita
+                  {tx('→ Mover para a direita')}
                 </button>
                 <button type="button" className="danger" onClick={() => (close(), removeGroup(g))}>
-                  🗑 Excluir grupo
+                  {tx('🗑 Excluir grupo')}
                 </button>
               </>
             );
@@ -1406,8 +1407,8 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
       )}
       {menu && menu.kind === 'link' && (
         <Pop x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={290}>
-          <div className="kb-pop-sep">Pasta de notas ligada</div>
-          <p className="kb-pop-hint">As notas da pasta e os cartões do quadro ficam iguais, em tempo real: incluir, tirar ou mover num lado muda o outro.</p>
+          <div className="kb-pop-sep">{tx('Pasta de notas ligada')}</div>
+          <p className="kb-pop-hint">{tx('As notas da pasta e os cartões do quadro ficam iguais, em tempo real: incluir, tirar ou mover num lado muda o outro.')}</p>
           <div className="kb-link-list">
             {(() => {
               const fs = store.folders || [];
@@ -1421,7 +1422,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                     walk(f.id, depth + 1);
                   });
               walk(null, 0);
-              if (!out.length) return <p className="kb-pop-hint">Ainda não há pastas no editor de notas.</p>;
+              if (!out.length) return <p className="kb-pop-hint">{tx('Ainda não há pastas no editor de notas.')}</p>;
               return out.map(({ f, depth }) => (
                 <button
                   key={f.id}
@@ -1453,7 +1454,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                   setMenu(null);
                 }}
               >
-                ✕ Desligar da pasta (nada é apagado)
+                {tx('✕ Desligar da pasta (nada é apagado)')}
               </button>
             </>
           )}
@@ -1461,8 +1462,8 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
       )}
       {menu && menu.kind === 'move' && (
         <Pop x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={220}>
-          <div className="kb-pop-sep">Mover para a pasta</div>
-          {[{ id: null, name: 'Sem pasta' }, ...boardFolders].map((f) => (
+          <div className="kb-pop-sep">{tx('Mover para a pasta')}</div>
+          {[{ id: null, name: tx('Sem pasta') }, ...boardFolders].map((f) => (
             <button
               key={f.id || 'none'}
               type="button"
@@ -1475,7 +1476,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             >
               {(board.folderId || null) === f.id ? '● ' : '○ '}
               {f.emoji ? `${f.emoji} ` : ''}
-              {f.name}
+              {tx(f.name)}
             </button>
           ))}
         </Pop>
@@ -1484,7 +1485,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
         <EmojiPicker
           x={menu.x}
           y={menu.y}
-          title="Ícone da nota"
+          title={tx('Ícone da nota')}
           hostEl={layerHost || document.querySelector('.kb-root')}
           value={byId.get(menu.id).emoji}
           onPick={(em) => {
@@ -1502,14 +1503,14 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             store.updateNote(menu.id, { emoji: null, icon: null });
             setMenu(null);
           }}
-          resetLabel="Sem ícone"
+          resetLabel={tx('Sem ícone')}
           onClose={() => setMenu(null)}
         />
       )}
       {menu && menu.kind === 'pagePreset' && (
         <Pop x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={260}>
-          <div className="kb-pop-sep">Página nova deste quadro</div>
-          {[{ id: null, name: 'Página em branco' }, ...(store.presets || [])].map((ps) => (
+          <div className="kb-pop-sep">{tx('Página nova deste quadro')}</div>
+          {[{ id: null, name: tx('Página em branco') }, ...(store.presets || [])].map((ps) => (
             <div key={ps.id || 'none'} className={`kb-filter-item ${(board.pagePresetId || null) === ps.id ? 'on' : ''}`}>
               <button
                 type="button"
@@ -1522,21 +1523,21 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                 <span className="kb-filter-check kb-radio">{(board.pagePresetId || null) === ps.id ? '●' : ''}</span>
                 <span className="kb-filter-name">
                   {ps.id ? `${ps.emoji || '📋'} ` : '📄 '}
-                  {ps.name}
+                  {tx(ps.name)}
                 </span>
               </button>
               {ps.id && (
-                <button type="button" className="kb-filter-del" title="Editar este presset" onClick={() => (setMenu(null), setPresetEdit(ps))}>
+                <button type="button" className="kb-filter-del" title={tx('Editar este presset')} onClick={() => (setMenu(null), setPresetEdit(ps))}>
                   ✎
                 </button>
               )}
             </div>
           ))}
           <div className="kb-pop-line" />
-          <button type="button" onClick={() => (setMenu(null), setPresetEdit({ ...emptyPreset(), title: '', name: 'Presset de página' }))}>
-            ＋ Novo presset (escreva como quer a página)
+          <button type="button" onClick={() => (setMenu(null), setPresetEdit({ ...emptyPreset(), title: '', name: tx('Presset de página') }))}>
+            {tx('＋ Novo presset (escreva como quer a página)')}
           </button>
-          <p className="kb-pop-hint">O “＋ Nova página” deste quadro cria a página já escrita do jeito do presset e abre na hora.</p>
+          <p className="kb-pop-hint">{tx('O “＋ Nova página” deste quadro cria a página já escrita do jeito do presset e abre na hora.')}</p>
         </Pop>
       )}
       {presetEdit && (
@@ -1547,7 +1548,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
           folders={store.folders || []}
           onClose={() => setPresetEdit(null)}
           onDelete={async (ps) => {
-            const ok = await ask({ title: `Excluir o presset “${ps.name}”?`, yes: 'Excluir', danger: true });
+            const ok = await ask({ title: tx('Excluir o presset “{name}”?', { name: ps.name }), yes: tx('Excluir'), danger: true });
             if (!ok) return;
             store.deletePreset(ps.id);
             if (board.pagePresetId === ps.id) update((b) => ({ ...b, pagePresetId: null }));
@@ -1567,7 +1568,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
           x={menu.x}
           y={menu.y}
           onClose={() => setMenu(null)}
-          title="Filtros deste quadro"
+          title={tx('Filtros deste quadro')}
           filters={store.boardFilters || []}
           selected={board.filterIds || []}
           onToggle={(id) => {
@@ -1584,12 +1585,12 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             update((b) => ({ ...b, filterIds: [...new Set([...(b.filterIds || []), f.id])] }));
             sfx.play('drop');
           }}
-          hint="Embaixo de “Todos”, o botão F mostra só os quadros dos filtros escolhidos."
+          hint={tx('Embaixo de “Todos”, o botão F mostra só os quadros dos filtros escolhidos.')}
         />
       )}
       {menu && menu.kind === 'sort' && (
         <Pop x={menu.x} y={menu.y} onClose={() => setMenu(null)} width={250}>
-          <div className="kb-pop-sep">Ordenar os cartões</div>
+          <div className="kb-pop-sep">{tx('Ordenar os cartões')}</div>
           {SORTS.map(([v, label]) => (
             <button
               key={v}
@@ -1602,19 +1603,19 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               }}
             >
               {sortMode === v ? '● ' : '○ '}
-              {label}
+              {tx(label)}
             </button>
           ))}
-          {sortMode !== 'manual' && <p className="kb-pop-hint">Arrastar ainda muda o grupo; a ordem segue a escolhida aqui.</p>}
+          {sortMode !== 'manual' && <p className="kb-pop-hint">{tx('Arrastar ainda muda o grupo; a ordem segue a escolhida aqui.')}</p>}
         </Pop>
       )}
       {menu && menu.kind === 'board' && (
         <Pop x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
           {boardFolders.length > 0 && (
             <>
-              <div className="kb-pop-sep">Mover para a pasta</div>
+              <div className="kb-pop-sep">{tx('Mover para a pasta')}</div>
               <div className="kb-pop-groups">
-                {[{ id: null, name: 'Sem pasta' }, ...boardFolders].map((f) => (
+                {[{ id: null, name: tx('Sem pasta') }, ...boardFolders].map((f) => (
                   <button
                     key={f.id || 'none'}
                     type="button"
@@ -1626,7 +1627,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                     }}
                   >
                     {f.emoji ? `${f.emoji} ` : ''}
-                    {f.name}
+                    {tx(f.name)}
                   </button>
                 ))}
               </div>
@@ -1634,7 +1635,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
             </>
           )}
           <button type="button" onClick={() => (setTitle(board.title), setMenu(null))}>
-            ✎ Renomear quadro
+            {tx('✎ Renomear quadro')}
           </button>
           <button
             type="button"
@@ -1643,7 +1644,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
               setMenu({ kind: 'link', id: board.id, x: r.left, y: r.top });
             }}
           >
-            ⇄ {linkedFolder ? `Ligado a "${linkedFolder.name}"…` : 'Ligar a uma pasta de notas…'}
+            ⇄ {linkedFolder ? tx('Ligado a "{name}"…', { name: linkedFolder.name }) : tx('Ligar a uma pasta de notas…')}
           </button>
           {!board.lock ? (
             <button
@@ -1657,7 +1658,7 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                 sfx.play('tick');
               }}
             >
-              🔒 Bloquear
+              {tx('🔒 Bloquear')}
             </button>
           ) : (
             <>
@@ -1669,13 +1670,13 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                   sfx.play('tick');
                 }}
               >
-                🔒 Trancar agora
+                {tx('🔒 Trancar agora')}
               </button>
               <button
                 type="button"
                 onClick={async () => {
                   setMenu(null);
-                  if (!(await askRemoveLock(board, 'do quadro'))) return;
+                  if (!(await askRemoveLock(board, tx('do quadro')))) return;
                   update((b) => {
                     const copy = { ...b };
                     delete copy.lock;
@@ -1684,28 +1685,28 @@ function OpenBoard({ board, store, index, total, boardFolders = [], showHidden =
                   sfx.play('tick');
                 }}
               >
-                🔓 Tirar o bloqueio
+                {tx('🔓 Tirar o bloqueio')}
               </button>
             </>
           )}
           <button type="button" disabled={!upId} onClick={() => (swapWith(upId), setMenu(null))}>
-            ↑ Subir quadro
+            {tx('↑ Subir quadro')}
           </button>
           <button type="button" disabled={!downId} onClick={() => (swapWith(downId), setMenu(null))}>
-            ↓ Descer quadro
+            {tx('↓ Descer quadro')}
           </button>
           <button
             type="button"
             className="danger"
             onClick={async () => {
               setMenu(null);
-              const ok = await ask({ title: `Excluir o quadro “${board.title}”?`, message: 'As notas dos cartões continuam guardadas no ✏️.', yes: 'Excluir quadro', danger: true });
+              const ok = await ask({ title: tx('Excluir o quadro “{title}”?', { title: board.title }), message: tx('As notas dos cartões continuam guardadas no ✏️.'), yes: tx('Excluir quadro'), danger: true });
               if (!ok) return;
               sfx.play('delete');
               store.setBoards((bs) => bs.filter((b) => b.id !== board.id));
             }}
           >
-            🗑 Excluir quadro
+            {tx('🗑 Excluir quadro')}
           </button>
         </Pop>
       )}
@@ -1826,9 +1827,9 @@ export default function Kanban() {
   const removeFilter = async (f) => {
     const n = boards.filter((b) => (b.filterIds || []).includes(f.id)).length;
     const ok = await ask({
-      title: `Excluir o filtro “${f.name}”?`,
-      message: n ? `Os ${n} quadro(s) dele continuam, só saem deste filtro.` : 'Nenhum quadro usa este filtro.',
-      yes: 'Excluir filtro',
+      title: tx('Excluir o filtro “{name}”?', { name: f.name }),
+      message: n ? tx('Os {n} quadro(s) dele continuam, só saem deste filtro.', { n }) : tx('Nenhum quadro usa este filtro.'),
+      yes: tx('Excluir filtro'),
       danger: true
     });
     if (!ok) return;
@@ -1911,7 +1912,7 @@ export default function Kanban() {
     return () => window.removeEventListener('kb-focus-board', on);
   }, []);
   const addFolder = () => {
-    const f = { id: kid('kf'), name: 'Nova pasta' };
+    const f = { id: kid('kf'), name: tx('Nova pasta') };
     store.setBoardFolders((fs) => [...fs, f]);
     setFolder(f.id);
     setRenamingFolder({ id: f.id, name: f.name });
@@ -1920,9 +1921,9 @@ export default function Kanban() {
   const removeFolder = async (f) => {
     const n = boards.filter((b) => b.folderId === f.id).length;
     const ok = await ask({
-      title: `Excluir a pasta “${f.name}”?`,
-      message: n ? `Os ${n} quadro(s) dela continuam, só ficam sem pasta.` : 'A pasta está vazia.',
-      yes: 'Excluir pasta',
+      title: tx('Excluir a pasta “{name}”?', { name: f.name }),
+      message: n ? tx('Os {n} quadro(s) dela continuam, só ficam sem pasta.', { n }) : tx('A pasta está vazia.'),
+      yes: tx('Excluir pasta'),
       danger: true
     });
     if (!ok) return;
@@ -1961,7 +1962,7 @@ export default function Kanban() {
       ref={panelRef}
       className={`arvore-root nr-root kb-root kb-mode-${isMobile ? 'phone' : view} ${winStyle ? 'kb-floating' : ''} ${dark ? 'dark-mode' : ''}`}
       style={winStyle}
-      aria-label="Kanban"
+      aria-label={tx('Kanban')}
     >
       <header
         className="kb-top"
@@ -1970,13 +1971,13 @@ export default function Kanban() {
           if (isMobile || e.target.closest('button, input, select, textarea')) return;
           changeView(view === 'full' ? win.lastWin.current : 'full');
         }}
-        title={isMobile || view === 'full' ? undefined : 'Arraste para mover · duplo clique: tela cheia'}
+        title={isMobile || view === 'full' ? undefined : tx('Arraste para mover · duplo clique: tela cheia')}
       >
         <span className="kb-logo"><ToolIcon id="K" size={16} /></span>
-        <h1>Kanban</h1>
+        <h1>{tx('Kanban')}</h1>
         <span className="kb-top-gap" />
-        <button type="button" className="kb-add-board" onClick={addBoard} title={boardPreset ? `Novo quadro (presset “${boardPreset.name}”)` : 'Novo quadro'}>
-          ＋ <span>Novo quadro</span>
+        <button type="button" className="kb-add-board" onClick={addBoard} title={boardPreset ? tx('Novo quadro (presset “{name}”)', { name: boardPreset.name }) : tx('Novo quadro')}>
+          ＋ <span>{tx('Novo quadro')}</span>
         </button>
         <button
           type="button"
@@ -1985,20 +1986,20 @@ export default function Kanban() {
             const r = e.currentTarget.getBoundingClientRect();
             setBpMenu({ x: r.left - 220, y: r.bottom + 6 });
           }}
-          title={boardPreset ? `Presset do quadro novo: ${boardPreset.name}` : 'Pressets do quadro novo'}
-          aria-label="Pressets do quadro novo"
+          title={boardPreset ? tx('Presset do quadro novo: {name}', { name: boardPreset.name }) : tx('Pressets do quadro novo')}
+          aria-label={tx('Pressets do quadro novo')}
         >
           ⚙
         </button>
-        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel="Tela cheia" dockKind="kanban" />}
-        <button type="button" className="nr-window-close" onClick={() => setKanbanOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
+        {!isMobile && <WindowSizes view={view} onChange={changeView} fullLabel={tx('Tela cheia')} dockKind="kanban" />}
+        <button type="button" className="nr-window-close" onClick={() => setKanbanOpen(false)} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
           ✕
         </button>
       </header>
       {/* Pastas de quadros: linha própria logo abaixo do título */}
       <div className="kb-folder-row">
-        <nav className="kb-folders" aria-label="Pastas de quadros">
-          {[{ id: 'all', name: 'Todos' }, ...boardFolders.filter((f) => !f.hidden || showHidden), ...(lockedLoose.length ? [{ id: 'locked', name: 'Bloqueados', virtual: true }] : [])].map((f) => {
+        <nav className="kb-folders" aria-label={tx('Pastas de quadros')}>
+          {[{ id: 'all', name: tx('Todos') }, ...boardFolders.filter((f) => !f.hidden || showHidden), ...(lockedLoose.length ? [{ id: 'locked', name: tx('Bloqueados'), virtual: true }] : [])].map((f) => {
             const real = f.id !== 'all' && f.id !== 'none' && !f.virtual;
             const count = f.id === 'all' ? boards.filter((b) => !hasLock(b) && (showHidden || !isHiddenBoard(b))).length : f.id === 'locked' ? lockedLoose.length : boards.filter((b) => b.folderId === f.id).length;
             if (renamingFolder && renamingFolder.id === f.id)
@@ -2055,15 +2056,15 @@ export default function Kanban() {
                   e.preventDefault();
                   setFolderMenu({ id: f.id, x: e.clientX, y: e.clientY });
                 }}
-                title={real ? 'Duplo clique renomeia · botão direito: mais opções' : undefined}
+                title={real ? tx('Duplo clique renomeia · botão direito: mais opções') : undefined}
               >
                 {real && f.emoji ? <span className="kb-folder-emoji">{f.emoji}</span> : null}
-                {f.name}
+                {tx(f.name)}
                 <small>{isClosed(f) ? '' : count}</small>
               </button>
             );
           })}
-          <button type="button" className="kb-folder kb-folder-add" onClick={addFolder} title="Nova pasta de quadros" aria-label="Nova pasta de quadros">
+          <button type="button" className="kb-folder kb-folder-add" onClick={addFolder} title={tx('Nova pasta de quadros')} aria-label={tx('Nova pasta de quadros')}>
             ＋
           </button>
         </nav>
@@ -2075,8 +2076,8 @@ export default function Kanban() {
               sfx.play('tick');
               setShowHidden((v) => !v);
             }}
-            title={showHidden ? `Esconder de novo o que está oculto (${hiddenCount})` : `Mostrar o que está oculto: pastas, quadros e notas (${hiddenCount})`}
-            aria-label={showHidden ? 'Esconder as pastas ocultas' : 'Mostrar as pastas ocultas'}
+            title={showHidden ? tx('Esconder de novo o que está oculto ({hiddenCount})', { hiddenCount }) : tx('Mostrar o que está oculto: pastas, quadros e notas ({hiddenCount})', { hiddenCount })}
+            aria-label={showHidden ? tx('Esconder as pastas ocultas') : tx('Mostrar as pastas ocultas')}
             aria-pressed={showHidden}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -2096,16 +2097,16 @@ export default function Kanban() {
             const r = e.currentTarget.getBoundingClientRect();
             setFilterMenu({ x: r.left, y: r.bottom + 6 });
           }}
-          title="Filtrar os quadros"
-          aria-label="Filtrar os quadros"
+          title={tx('Filtrar os quadros')}
+          aria-label={tx('Filtrar os quadros')}
         >
           <FilterIcon />
-          {!activeFilters.length && <span>Filtrar</span>}
+          {!activeFilters.length && <span>{tx('Filtrar')}</span>}
         </button>
         {activeFilters.map((id) => {
           const f = boardFilters.find((x) => x.id === id);
           return (
-            <button key={id} type="button" className="kb-filter-chip" onClick={() => setPickedFilters((cur) => cur.filter((x) => x !== id))} title="Tirar este filtro">
+            <button key={id} type="button" className="kb-filter-chip" onClick={() => setPickedFilters((cur) => cur.filter((x) => x !== id))} title={tx('Tirar este filtro')}>
               {f.name} <span aria-hidden="true">✕</span>
             </button>
           );
@@ -2115,7 +2116,7 @@ export default function Kanban() {
         <Pop x={bpMenu.x} y={bpMenu.y} onClose={() => (setBpMenu(null), setBpEdit(null))} width={300}>
           {!bpEdit ? (
             <>
-              <div className="kb-pop-sep">＋ Novo quadro cria</div>
+              <div className="kb-pop-sep">{tx('＋ Novo quadro cria')}</div>
               {[{ id: null, name: 'Padrão', groups: DEFAULT_GROUPS }, ...boardPresets].map((ps) => {
                 const on = (boardPreset ? boardPreset.id : null) === ps.id;
                 return (
@@ -2129,19 +2130,19 @@ export default function Kanban() {
                     >
                       <span className="kb-filter-check kb-radio">{on ? '●' : ''}</span>
                       <span className="kb-filter-name">
-                        <b>{ps.name}</b>
-                        <small className="kb-bp-groups">{ps.groups.join(' · ')}</small>
+                        <b>{tx(ps.name)}</b>
+                        <small className="kb-bp-groups">{ps.groups.map((x) => tx(x)).join(' · ')}</small>
                       </span>
                     </button>
                     {ps.id && (
                       <>
-                        <button type="button" className="kb-filter-del" title="Editar" onClick={() => setBpEdit({ id: ps.id, name: ps.name, boardTitle: ps.boardTitle || '', groupsText: ps.groups.join('\n') })}>
+                        <button type="button" className="kb-filter-del" title={tx('Editar')} onClick={() => setBpEdit({ id: ps.id, name: ps.name, boardTitle: ps.boardTitle || '', groupsText: ps.groups.join('\n') })}>
                           ✎
                         </button>
                         <button
                           type="button"
                           className="kb-filter-del"
-                          title="Excluir"
+                          title={tx('Excluir')}
                           onClick={() => {
                             store.setBoardPresets((list) => list.filter((x) => x.id !== ps.id));
                             if (store.boardPresetId === ps.id) store.setBoardPresetId(null);
@@ -2156,31 +2157,31 @@ export default function Kanban() {
                 );
               })}
               <div className="kb-pop-line" />
-              <button type="button" onClick={() => setBpEdit({ name: 'Meu presset', boardTitle: '', groupsText: DEFAULT_GROUPS.join('\n') })}>
-                ＋ Novo presset
+              <button type="button" onClick={() => setBpEdit({ name: 'Meu presset', boardTitle: '', groupsText: DEFAULT_GROUPS.map((x) => tx(x)).join('\n') })}>
+                {tx('＋ Novo presset')}
               </button>
             </>
           ) : (
             <div className="kb-bp-form">
-              <div className="kb-pop-sep">{bpEdit.id ? 'Editar presset' : 'Novo presset'}</div>
+              <div className="kb-pop-sep">{bpEdit.id ? tx('Editar presset') : tx('Novo presset')}</div>
               <label>
-                <span>Nome do presset</span>
+                <span>{tx('Nome do presset')}</span>
                 <input autoFocus value={bpEdit.name} maxLength={40} onChange={(e) => setBpEdit({ ...bpEdit, name: e.target.value })} onFocus={(e) => e.target.select()} />
               </label>
               <label>
-                <span>Nome do quadro (opcional)</span>
-                <input value={bpEdit.boardTitle} maxLength={60} placeholder="Quadro 2, Quadro 3…" onChange={(e) => setBpEdit({ ...bpEdit, boardTitle: e.target.value })} />
+                <span>{tx('Nome do quadro (opcional)')}</span>
+                <input value={bpEdit.boardTitle} maxLength={60} placeholder={tx('Quadro 2, Quadro 3…')} onChange={(e) => setBpEdit({ ...bpEdit, boardTitle: e.target.value })} />
               </label>
               <label>
-                <span>Grupos (um por linha)</span>
+                <span>{tx('Grupos (um por linha)')}</span>
                 <textarea rows={6} value={bpEdit.groupsText} onChange={(e) => setBpEdit({ ...bpEdit, groupsText: e.target.value })} />
               </label>
               <div className="kb-bp-actions">
                 <button type="button" onClick={() => setBpEdit(null)}>
-                  Cancelar
+                  {tx('Cancelar')}
                 </button>
                 <button type="button" className="primary" onClick={saveBoardPreset} disabled={!bpEdit.groupsText.trim()}>
-                  Salvar e usar
+                  {tx('Salvar e usar')}
                 </button>
               </div>
             </div>
@@ -2192,7 +2193,7 @@ export default function Kanban() {
           x={filterMenu.x}
           y={filterMenu.y}
           onClose={() => setFilterMenu(null)}
-          title="Mostrar os quadros com"
+          title={tx('Mostrar os quadros com')}
           filters={boardFilters}
           selected={activeFilters}
           counts={Object.fromEntries(boardFilters.map((f) => [f.id, boards.filter((b) => (b.filterIds || []).includes(f.id) && !(hasLock(b) && activeFolder === 'all')).length]))}
@@ -2202,17 +2203,17 @@ export default function Kanban() {
           }}
           onDelete={removeFilter}
           onClear={() => (setPickedFilters([]), setFilterMenu(null))}
-          hint="Marque um ou mais: aparecem os quadros que têm qualquer um deles."
+          hint={tx('Marque um ou mais: aparecem os quadros que têm qualquer um deles.')}
         />
       )}
       <div className="kb-scroll">
         {folderClosed && (
           <div className="kb-empty kb-locked-folder">
             <div className="kb-empty-logo">🔒</div>
-            <h2>A pasta “{activeFolderObj.name}” está bloqueada</h2>
-            <p>Digite a senha para ver os quadros dela.</p>
+            <h2>{tx('A pasta “')}{activeFolderObj.name}{tx('” está bloqueada')}</h2>
+            <p>{tx('Digite a senha para ver os quadros dela.')}</p>
             <button type="button" className="btn btn-primary" onClick={() => openFolderTab(activeFolderObj)}>
-              🔓 Desbloquear
+              {tx('🔓 Desbloquear')}
             </button>
           </div>
         )}
@@ -2232,30 +2233,30 @@ export default function Kanban() {
         {inFolder.length > 0 && !shown.length && (
           <div className="kb-empty">
             <div className="kb-empty-logo">F</div>
-            <h2>Nenhum quadro com esse filtro aqui</h2>
-            <p>Troque os filtros no botão F ou coloque um quadro no filtro pelo F dele.</p>
+            <h2>{tx('Nenhum quadro com esse filtro aqui')}</h2>
+            <p>{tx('Troque os filtros no botão F ou coloque um quadro no filtro pelo F dele.')}</p>
             <button type="button" className="btn btn-primary" onClick={() => setPickedFilters([])}>
-              Mostrar todos os quadros
+              {tx('Mostrar todos os quadros')}
             </button>
           </div>
         )}
         {boards.length > 0 && !inFolder.length && !folderClosed && (
           <div className="kb-empty">
             <div className="kb-empty-logo">📁</div>
-            <h2>{activeFolder === 'all' ? 'Nenhum quadro aberto aqui' : 'Esta pasta ainda não tem quadros'}</h2>
-            <p>{activeFolder === 'all' ? hiddenCount ? 'Quadros com senha (🔒) ou de pastas ocultas não aparecem em “Todos”.' : 'Quadros com senha não aparecem em “Todos”: ficam na pasta deles (🔒).' : 'Crie um quadro aqui ou mova um quadro para cá pelo ⋯ dele.'}</p>
+            <h2>{activeFolder === 'all' ? tx('Nenhum quadro aberto aqui') : tx('Esta pasta ainda não tem quadros')}</h2>
+            <p>{activeFolder === 'all' ? hiddenCount ? tx('Quadros com senha (🔒) ou de pastas ocultas não aparecem em “Todos”.') : tx('Quadros com senha não aparecem em “Todos”: ficam na pasta deles (🔒).') : tx('Crie um quadro aqui ou mova um quadro para cá pelo ⋯ dele.')}</p>
             <button type="button" className="btn btn-primary" onClick={addBoard}>
-              ＋ {activeFolder === 'all' ? 'Novo quadro' : 'Novo quadro nesta pasta'}
+              ＋ {activeFolder === 'all' ? tx('Novo quadro') : tx('Novo quadro nesta pasta')}
             </button>
           </div>
         )}
         {!boards.length && (
           <div className="kb-empty">
             <div className="kb-empty-logo">K</div>
-            <h2>Organize suas notas em quadros</h2>
-            <p>Crie grupos como “Ideias”, “Esboços” e “Concluídos”, arraste os cartões entre eles e coloque fotos de capa.</p>
+            <h2>{tx('Organize suas notas em quadros')}</h2>
+            <p>{tx('Crie grupos como “Ideias”, “Esboços” e “Concluídos”, arraste os cartões entre eles e coloque fotos de capa.')}</p>
             <button type="button" className="btn btn-primary" onClick={addBoard}>
-              ＋ Criar o primeiro quadro
+              {tx('＋ Criar o primeiro quadro')}
             </button>
           </div>
         )}
@@ -2274,11 +2275,11 @@ export default function Kanban() {
             return (
               <>
                 <button type="button" onClick={() => (setRenamingFolder({ id: f.id, name: f.name }), setFolderMenu(null))}>
-                  ✎ Renomear
+                  {tx('✎ Renomear')}
                 </button>
                 <button
                   type="button"
-                  title={f.hidden ? 'Volta a aparecer no topo do Kanban e no editor de notas' : 'Some do topo do Kanban e de “Todos”; as notas dos quadros dela somem do editor de notas'}
+                  title={f.hidden ? tx('Volta a aparecer no topo do Kanban e no editor de notas') : tx('Some do topo do Kanban e de “Todos”; as notas dos quadros dela somem do editor de notas')}
                   onClick={() => {
                     store.setBoardFolders((fs) => fs.map((x) => (x.id === f.id ? { ...x, hidden: !f.hidden } : x)));
                     if (!f.hidden && activeFolder === f.id && !showHidden) setFolder('all');
@@ -2286,7 +2287,7 @@ export default function Kanban() {
                     sfx.play('tick');
                   }}
                 >
-                  {f.hidden ? '◉ Mostrar a pasta' : '◌ Ocultar a pasta'}
+                  {f.hidden ? tx('◉ Mostrar a pasta') : tx('◌ Ocultar a pasta')}
                 </button>
                 {!f.lock ? (
                   <button
@@ -2300,7 +2301,7 @@ export default function Kanban() {
                       sfx.play('tick');
                     }}
                   >
-                    ◈ Bloquear
+                    {tx('◈ Bloquear')}
                   </button>
                 ) : (
                   <>
@@ -2313,14 +2314,14 @@ export default function Kanban() {
                           sfx.play('tick');
                         }}
                       >
-                        ◈ Trancar agora
+                        {tx('◈ Trancar agora')}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={async () => {
                         setFolderMenu(null);
-                        if (!(await askRemoveLock(f, 'da pasta'))) return;
+                        if (!(await askRemoveLock(f, tx('da pasta')))) return;
                         store.setBoardFolders((fs) =>
                           fs.map((x) => {
                             if (x.id !== f.id) return x;
@@ -2332,26 +2333,26 @@ export default function Kanban() {
                         sfx.play('tick');
                       }}
                     >
-                      ◇ Tirar o bloqueio
+                      {tx('◇ Tirar o bloqueio')}
                     </button>
                   </>
                 )}
                 <button type="button" onClick={() => (setFolderEmoji({ id: f.id, x: folderMenu.x, y: folderMenu.y }), setFolderMenu(null))}>
-                  ☺ {f.emoji ? 'Trocar o emoji' : 'Colocar um emoji'}
+                  ☺ {f.emoji ? tx('Trocar o emoji') : tx('Colocar um emoji')}
                 </button>
                 {f.emoji && (
                   <button type="button" onClick={() => (store.setBoardFolders((fs) => fs.map((x) => (x.id === f.id ? { ...x, emoji: null } : x))), setFolderMenu(null))}>
-                    ✕ Tirar o emoji
+                    {tx('✕ Tirar o emoji')}
                   </button>
                 )}
                 <button type="button" disabled={i === 0} onClick={() => (move(-1), setFolderMenu(null))}>
-                  ← Mover para a esquerda
+                  {tx('← Mover para a esquerda')}
                 </button>
                 <button type="button" disabled={i === boardFolders.length - 1} onClick={() => (move(1), setFolderMenu(null))}>
-                  → Mover para a direita
+                  {tx('→ Mover para a direita')}
                 </button>
                 <button type="button" className="danger" onClick={() => (setFolderMenu(null), removeFolder(f))}>
-                  ✕ Excluir pasta
+                  {tx('✕ Excluir pasta')}
                 </button>
               </>
             );
@@ -2362,7 +2363,7 @@ export default function Kanban() {
         <EmojiPicker
           x={folderEmoji.x}
           y={folderEmoji.y}
-          title="Emoji da pasta"
+          title={tx('Emoji da pasta')}
           value={(boardFolders.find((f) => f.id === folderEmoji.id) || {}).emoji}
           onPick={(em) => {
             sfx.play('tick');
@@ -2373,14 +2374,14 @@ export default function Kanban() {
             store.setBoardFolders((fs) => fs.map((x) => (x.id === folderEmoji.id ? { ...x, emoji: null } : x)));
             setFolderEmoji(null);
           }}
-          resetLabel="Sem emoji"
+          resetLabel={tx('Sem emoji')}
           onClose={() => setFolderEmoji(null)}
         />
       )}
       {!isMobile && view !== 'full' && (
         <>
-          <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title="Arraste para mudar o tamanho" aria-hidden="true" />
-          <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title="Arraste para mudar o tamanho" aria-hidden="true" />
+          <span className="fw-resize br" onPointerDown={(e) => startWinDrag(e, 'br')} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
+          <span className="fw-resize tr" onPointerDown={(e) => startWinDrag(e, 'tr')} title={tx('Arraste para mudar o tamanho')} aria-hidden="true" />
         </>
       )}
     </div>

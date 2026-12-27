@@ -16,6 +16,7 @@ import { LEVELS, PEERS, boxOf, candidates, colOf, conflicts, dailyLevel, generat
 import '../palavras/palavras.css';
 import '../palavras/palavras-extra.css';
 import './sudoku.css';
+import { tx } from '../../../i18n/index.jsx';
 
 const KEY = 'orbe-jogo-sudoku-v1';
 const PAID_FREE = 3; // jogos livres por dia que dão tickets
@@ -87,7 +88,7 @@ export default function Sudoku({ onExit }) {
     const before = bestOf(save.history, g.level);
     const at = Date.now();
     persist({ history: [{ at, level: g.level, ms: g.ms, hints: g.hints, errs: g.errs, ...(g.day ? { day: g.day } : {}) }, ...ref.current.history].slice(0, 500) });
-    if (tickets) reward({ tickets, reason: g.day ? 'Sudoku do dia' : `Sudoku ${L.name.toLowerCase()}`, key: g.day ? `sudoku-${g.day}` : `sudoku-${at}` });
+    if (tickets) reward({ tickets, reason: g.day ? tx('Sudoku do dia') : `Sudoku ${tx(L.name).toLowerCase()}`, key: g.day ? `sudoku-${g.day}` : `sudoku-${at}` });
     play('coin');
     window.dispatchEvent(new Event('orbe-activity-changed'));
     return { tickets, record: !g.hints && (!before || g.ms < before) };
@@ -107,60 +108,60 @@ export default function Sudoku({ onExit }) {
     <div className="pw-game sd">
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={onExit}>
-          <RtIcon name="left" size={14} /> Jogos
+          <RtIcon name="left" size={14} /> {tx('Jogos')}
         </button>
-        <b className="pw-hud-title">Sudoku</b>
+        <b className="pw-hud-title">{tx('Sudoku')}</b>
         <span className="pw-hud-stats">
-          <span title="Dias seguidos fazendo o Sudoku do dia">🔥 {streakOf(save.history, today)}</span>
+          <span title={tx('Dias seguidos fazendo o Sudoku do dia')}>🔥 {streakOf(save.history, today)}</span>
           <span>
-            {save.history.length} {save.history.length === 1 ? 'resolvido' : 'resolvidos'}
+            {save.history.length} {save.history.length === 1 ? tx('resolvido') : tx('resolvidos')}
           </span>
         </span>
       </div>
       <div className="sd-menu">
         <section className="sd-day" style={{ '--sc': dl.color }}>
           <div>
-            <b>Sudoku do dia</b>
+            <b>{tx('Sudoku do dia')}</b>
             <span>
-              {dl.name}
-              {daily && daily.done ? ` · resolvido em ${clock(daily.ms)}` : daily && daily.ms > 0 ? ` · ${filled(daily)}% em ${clock(daily.ms)}` : ' · fica mais difícil até domingo'}
+              {tx(dl.name)}
+              {daily && daily.done ? tx(' · resolvido em {v1}', { v1: clock(daily.ms) }) : daily && daily.ms > 0 ? tx(' · {daily}% em {v2}', { daily: filled(daily), v2: clock(daily.ms) }) : tx(' · fica mais difícil até domingo')}
             </span>
-            {daily && daily.done && <small>O próximo chega em {untilNextDay().slice(0, 5)} h</small>}
+            {daily && daily.done && <small>{tx('O próximo chega em')} {untilNextDay().slice(0, 5)} h</small>}
           </div>
           <button type="button" className="sd-go" onClick={openDaily}>
-            {daily && daily.done ? 'Ver' : daily && daily.ms > 0 ? 'Continuar' : 'Jogar'}
+            {daily && daily.done ? tx('Ver') : daily && daily.ms > 0 ? tx('Continuar') : tx('Jogar')}
           </button>
         </section>
         {free && (
           <section className="sd-day" style={{ '--sc': LEVELS[free.level].color }}>
             <div>
-              <b>Continuar o {LEVELS[free.level].name.toLowerCase()}</b>
+              <b>{tx('Continuar o')} {LEVELS[free.level].name.toLowerCase()}</b>
               <span>
-                {filled(free)}% em {clock(free.ms)}
+                {filled(free)}{tx('% em')} {clock(free.ms)}
               </span>
             </div>
             <button type="button" className="sd-go" onClick={() => openFree()}>
-              Continuar
+              {tx('Continuar')}
             </button>
           </section>
         )}
-        <b className="sd-sub">Novo jogo</b>
+        <b className="sd-sub">{tx('Novo jogo')}</b>
         <div className="sd-levels">
           {Object.values(LEVELS).map((l) => {
             const n = save.history.filter((h) => h.level === l.id).length;
             const best = bestOf(save.history, l.id);
             return (
-              <button key={l.id} type="button" style={{ '--sc': l.color }} onClick={() => openFree(l.id)} title={free ? 'O jogo em andamento é trocado por este' : ''}>
-                <b>{l.name}</b>
-                <small>{best ? `melhor ${clock(best)}` : 'sem tempo ainda'}</small>
+              <button key={l.id} type="button" style={{ '--sc': l.color }} onClick={() => openFree(l.id)} title={free ? tx('O jogo em andamento é trocado por este') : ''}>
+                <b>{tx(l.name)}</b>
+                <small>{best ? tx('melhor {best}', { best: clock(best) }) : tx('sem tempo ainda')}</small>
                 <small>
-                  {n} {n === 1 ? 'resolvido' : 'resolvidos'} · {l.tickets} tickets
+                  {n} {n === 1 ? tx('resolvido') : tx('resolvidos')} · {tx(l.tickets)} {tx('tickets')}
                 </small>
               </button>
             );
           })}
         </div>
-        <small className="pw-foot">Cada jogo tem uma única solução e não precisa de chute até o Difícil. Cada dica usada tira 2 tickets. O melhor tempo só conta sem dica.</small>
+        <small className="pw-foot">{tx('Cada jogo tem uma única solução e não precisa de chute até o Difícil. Cada dica usada tira 2 tickets. O melhor tempo só conta sem dica.')}</small>
       </div>
     </div>
   );
@@ -321,29 +322,29 @@ function Board({ game, check, setCheck, onSave, onFinish, onBack, onNew }) {
     <>
       <div className="pw-hud">
         <button type="button" className="vg-btn ghost" onClick={back}>
-          <RtIcon name="left" size={14} /> Sudoku
+          <RtIcon name="left" size={14} /> {tx('Sudoku')}
         </button>
-        <b className="pw-hud-title">{g.day ? 'Do dia' : 'Livre'}</b>
+        <b className="pw-hud-title">{g.day ? tx('Do dia') : tx('Livre')}</b>
         <em className="pw-tag" style={{ color: L.color }}>
-          {L.name}
+          {tx(L.name)}
         </em>
         <span className="pw-hud-stats">
-          {check && <span title="Erros">Erros {g.errs}</span>}
-          <span title="Tempo">{clock(g.ms)}</span>
+          {check && <span title={tx('Erros')}>{tx('Erros')} {g.errs}</span>}
+          <span title={tx('Tempo')}>{clock(g.ms)}</span>
           {!g.done && (
-            <button type="button" className="sd-pause" onClick={() => setPaused(true)} aria-label="Pausar" title="Pausar (P)">
+            <button type="button" className="sd-pause" onClick={() => setPaused(true)} aria-label={tx('Pausar')} title={tx('Pausar (P)')}>
               <RtIcon name="pause" size={14} />
             </button>
           )}
         </span>
       </div>
       <div className="sd-play" style={{ '--sc': L.color }}>
-        <div className={`sd-board ${g.done ? 'done' : ''}`} role="grid" aria-label="Tabuleiro">
+        <div className={`sd-board ${g.done ? 'done' : ''}`} role="grid" aria-label={tx('Tabuleiro')}>
           {g.vals.map((n, i) => {
             const near = sel >= 0 && i !== sel && (rowOf(i) === rowOf(sel) || colOf(i) === colOf(sel) || boxOf(i) === boxOf(sel));
             const cls = [g.puzzle[i] ? 'fix' : '', i === sel ? 'sel' : near ? 'near' : '', v && n === v && i !== sel ? 'same' : '', isWrong(i) || (bad.has(i) && !g.puzzle[i]) ? 'bad' : '', tip && tip.cell === i ? 'tip' : tipUnit(i) ? 'tip-unit' : '', colOf(i) % 3 === 2 && colOf(i) < 8 ? 'br' : '', rowOf(i) % 3 === 2 && rowOf(i) < 8 ? 'bb' : ''].filter(Boolean).join(' ');
             return (
-              <button key={i} type="button" role="gridcell" tabIndex={-1} className={cls} style={g.done ? { animationDelay: `${(rowOf(i) + colOf(i)) * 35}ms` } : undefined} onClick={() => setSel(i)} aria-label={`Linha ${rowOf(i) + 1}, coluna ${colOf(i) + 1}: ${n || 'vazia'}`}>
+              <button key={i} type="button" role="gridcell" tabIndex={-1} className={cls} style={g.done ? { animationDelay: `${(rowOf(i) + colOf(i)) * 35}ms` } : undefined} onClick={() => setSel(i)} aria-label={tx('Linha {v1}, coluna {v2}: {v3}', { v1: rowOf(i) + 1, v2: colOf(i) + 1, v3: n || tx('vazia') })}>
                 {paused ? '' : n || (g.notes[i] ? <i className="sd-notes">{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => <u key={d} className={v === d ? 'on' : ''}>{g.notes[i] & (1 << (d - 1)) ? d : ''}</u>)}</i> : '')}
               </button>
             );
@@ -352,47 +353,47 @@ function Board({ game, check, setCheck, onSave, onFinish, onBack, onNew }) {
         <div className="sd-side">
           <div className="sd-pad">
             {left.map((n, k) => (
-              <button key={k} type="button" className={`${v === k + 1 ? 'on' : ''} ${pen ? 'pen' : ''}`} disabled={stop || n <= 0} onClick={() => enter(k + 1)} aria-label={`Número ${k + 1}, faltam ${Math.max(0, n)}`}>
+              <button key={k} type="button" className={`${v === k + 1 ? 'on' : ''} ${pen ? 'pen' : ''}`} disabled={stop || n <= 0} onClick={() => enter(k + 1)} aria-label={tx('Número {v1}, faltam {v2}', { v1: k + 1, v2: Math.max(0, n) })}>
                 {k + 1}
                 <small>{Math.max(0, n)}</small>
               </button>
             ))}
           </div>
           <div className="sd-tools">
-            <button type="button" className={pen ? 'on' : ''} aria-pressed={pen} disabled={stop} onClick={() => setPen(!pen)} title="Rascunho (N ou Shift + número)">
-              <RtIcon name="pencil" size={17} /> Rascunho
+            <button type="button" className={pen ? 'on' : ''} aria-pressed={pen} disabled={stop} onClick={() => setPen(!pen)} title={tx('Rascunho (N ou Shift + número)')}>
+              <RtIcon name="pencil" size={17} /> {tx('Rascunho')}
             </button>
-            <button type="button" disabled={stop} onClick={erase} title="Apagar (Backspace)">
-              <RtIcon name="eraser" size={17} /> Apagar
+            <button type="button" disabled={stop} onClick={erase} title={tx('Apagar (Backspace)')}>
+              <RtIcon name="eraser" size={17} /> {tx('Apagar')}
             </button>
-            <button type="button" disabled={stop || !past.length} onClick={undo} title="Desfazer (Ctrl+Z)">
-              <RtIcon name="undo" size={17} /> Desfazer
+            <button type="button" disabled={stop || !past.length} onClick={undo} title={tx('Desfazer (Ctrl+Z)')}>
+              <RtIcon name="undo" size={17} /> {tx('Desfazer')}
             </button>
-            <button type="button" disabled={stop || !future.length} onClick={redo} title="Refazer (Ctrl+Y)">
-              <RtIcon name="redo" size={17} /> Refazer
+            <button type="button" disabled={stop || !future.length} onClick={redo} title={tx('Refazer (Ctrl+Y)')}>
+              <RtIcon name="redo" size={17} /> {tx('Refazer')}
             </button>
-            <button type="button" disabled={stop} onClick={fillNotes} title="Escreve no rascunho tudo o que cabe em cada casa">
-              <RtIcon name="list" size={17} /> Preencher
+            <button type="button" disabled={stop} onClick={fillNotes} title={tx('Escreve no rascunho tudo o que cabe em cada casa')}>
+              <RtIcon name="list" size={17} /> {tx('Preencher')}
             </button>
-            <button type="button" disabled={stop} onClick={askHint} title="Dica (H): tira 2 tickets">
-              <RtIcon name="bulb" size={17} /> Dica
+            <button type="button" disabled={stop} onClick={askHint} title={tx('Dica (H): tira 2 tickets')}>
+              <RtIcon name="bulb" size={17} /> {tx('Dica')}
             </button>
           </div>
           {tip && (
             <div className="sd-tip" role="status">
               <span>{tip.why}</span>
               <button type="button" className="sd-go" onClick={askHint}>
-                {tip.digit ? 'Colocar o número' : 'Apagar o errado'}
+                {tip.digit ? tx('Colocar o número') : tx('Apagar o errado')}
               </button>
             </div>
           )}
-          {!tip && !g.done && !g.vals.includes(0) && <div className="sd-tip">Tabuleiro cheio, mas há número errado. Procure os repetidos ou peça uma dica.</div>}
+          {!tip && !g.done && !g.vals.includes(0) && <div className="sd-tip">{tx('Tabuleiro cheio, mas há número errado. Procure os repetidos ou peça uma dica.')}</div>}
           <label className="sd-check">
-            <input type="checkbox" checked={check} onChange={(e) => (setCheck(e.target.checked), e.target.blur())} /> Avisar erros na hora
+            <input type="checkbox" checked={check} onChange={(e) => (setCheck(e.target.checked), e.target.blur())} /> {tx('Avisar erros na hora')}
           </label>
           {g.done && !win && (
             <button type="button" className="sd-go" onClick={g.day ? onBack : onNew}>
-              {g.day ? 'Voltar' : 'Novo jogo'}
+              {g.day ? tx('Voltar') : tx('Novo jogo')}
             </button>
           )}
         </div>
@@ -400,13 +401,13 @@ function Board({ game, check, setCheck, onSave, onFinish, onBack, onNew }) {
       {paused && (
         <div className="pw-modal" onPointerDown={(e) => e.target === e.currentTarget && setPaused(false)}>
           <div className="pw-modal-box sd-box">
-            <b>Pausado</b>
-            <p>{clock(g.ms)} até aqui. Seu jogo fica guardado.</p>
+            <b>{tx('Pausado')}</b>
+            <p>{clock(g.ms)} {tx('até aqui. Seu jogo fica guardado.')}</p>
             <button type="button" className="vg-btn primary" onClick={() => setPaused(false)}>
-              Continuar
+              {tx('Continuar')}
             </button>
             <button type="button" className="vg-btn" onClick={back}>
-              Sair
+              {tx('Sair')}
             </button>
           </div>
         </div>
@@ -414,26 +415,26 @@ function Board({ game, check, setCheck, onSave, onFinish, onBack, onNew }) {
       {win && (
         <div className="pw-modal" onPointerDown={(e) => e.target === e.currentTarget && setWin(null)}>
           <div className="pw-modal-box sd-box">
-            <b>{win.record ? 'Novo recorde!' : 'Resolvido!'}</b>
+            <b>{win.record ? tx('Novo recorde!') : tx('Resolvido!')}</b>
             <div className="pw-hist-stats">
               <span>
                 <b>{clock(g.ms)}</b> {L.name.toLowerCase()}
               </span>
               <span>
-                <b>{g.hints}</b> {g.hints === 1 ? 'dica' : 'dicas'}
+                <b>{g.hints}</b> {g.hints === 1 ? tx('dica') : tx('dicas')}
               </span>
               <span>
-                <b>{win.tickets ? `+${win.tickets}` : 0}</b> tickets
+                <b>{win.tickets ? `+${win.tickets}` : 0}</b> {tx('tickets')}
               </span>
             </div>
-            {!win.tickets && <p>Os {PAID_FREE} jogos livres com tickets de hoje já foram.</p>}
+            {!win.tickets && <p>{tx('Os')} {PAID_FREE} {tx('jogos livres com tickets de hoje já foram.')}</p>}
             {!g.day && (
               <button type="button" className="vg-btn primary" onClick={onNew}>
-                Outro {L.name.toLowerCase()}
+                {tx('Outro')} {L.name.toLowerCase()}
               </button>
             )}
             <button type="button" className="vg-btn" onClick={onBack}>
-              Voltar ao menu
+              {tx('Voltar ao menu')}
             </button>
           </div>
         </div>

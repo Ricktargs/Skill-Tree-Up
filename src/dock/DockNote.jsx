@@ -18,6 +18,7 @@ import { noteLocker, useLocks } from '../shared/locks.js';
 import WindowSizes from '../shared/WindowSizes.jsx';
 import { DOCK_KIND, dockBack } from '../shared/dockWindows.js';
 import { sfx } from '../modes/arvore/lib/sound.js';
+import { tx } from '../i18n/index.jsx';
 
 export default function DockNote({ id: firstId }) {
   const store = useNeuronios();
@@ -28,25 +29,25 @@ export default function DockNote({ id: firstId }) {
   const lockNote = note && note.pageOf ? store.byId.get(note.pageOf.noteId) || note : note;
   const locked = lockNote ? noteLocker(lockNote, store.folders || []) : null;
   useEffect(() => {
-    document.title = `${note ? note.title || 'Sem título' : 'Nota'} · ORBE-G`;
+    document.title = `${note ? note.title || tx('Sem título') : tx('Nota')} · ORBE-G`;
   }, [note]);
 
   return (
-    <div className={`arvore-root nr-root nw-win nw-dock ${dark ? 'dark-mode' : ''}`} role="dialog" aria-label={note ? note.title || 'Nota' : 'Nota'}>
+    <div className={`arvore-root nr-root nw-win nw-dock ${dark ? 'dark-mode' : ''}`} role="dialog" aria-label={note ? note.title || tx('Nota') : tx('Nota')}>
       <div className="nw-head">
         <span className="nw-title">
-          {note && !locked && <NoteIcon note={note} />} {note ? (locked ? '🔒 Nota bloqueada' : note.title || 'Sem título') : 'Nota apagada'}
+          {note && !locked && <NoteIcon note={note} />} {note ? (locked ? tx('🔒 Nota bloqueada') : note.title || tx('Sem título')) : tx('Nota apagada')}
         </span>
         <WindowSizes dockKind={DOCK_KIND} />
-        <button type="button" className="nw-btn" title="Voltar para dentro do programa" aria-label="Fechar" onClick={dockBack}>
+        <button type="button" className="nw-btn" data-tk="Fechar" title={tx('Voltar para dentro do programa')} aria-label={tx('Fechar')} onClick={dockBack}>
           ✕
         </button>
       </div>
       <div className="nw-body">
         {!note ? (
-          <p className="nw-empty">Esta nota não existe mais.</p>
+          <p className="nw-empty">{tx('Esta nota não existe mais.')}</p>
         ) : locked ? (
-          <p className="nw-empty">Esta nota tem senha. Abra no editor de notas do programa para desbloquear.</p>
+          <p className="nw-empty">{tx('Esta nota tem senha. Abra no editor de notas do programa para desbloquear.')}</p>
         ) : (
           <NeuronEditor
             key={note.id}

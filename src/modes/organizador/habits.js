@@ -17,6 +17,7 @@ import { getOrganizerRaw, setOrganizerRaw } from '../../shared/organizerData.js'
 import { bridgeActions } from '../../shared/appBridge.js';
 import { addDays, dowOf, normalize, startOfWeek, todayKey } from './store.js';
 import { emoText } from '../../shared/Emo.jsx';
+import { tx } from '../../i18n/index.jsx';
 
 export const MILESTONES = [
   { n: 7, gems: 1, icon: '🥉', name: '1 semana' },
@@ -100,7 +101,7 @@ export function streakOf(h, today = todayKey(), weekStart = 1) {
       if (c >= (h.times || 1)) n += 1;
       else if (c < weekGoal(h, ws, weekStart)) break; // com folgas, cumpriu o que dava: só segura
     }
-    return { n, unit: n === 1 ? 'semana' : 'semanas' };
+    return { n, unit: n === 1 ? tx('semana') : tx('semanas') };
   }
   let dk = habitDone(h, today) ? today : addDays(today, -1);
   let n = 0;
@@ -112,7 +113,7 @@ export function streakOf(h, today = todayKey(), weekStart = 1) {
     }
     dk = addDays(dk, -1);
   }
-  return { n, unit: n === 1 ? 'dia' : 'dias' };
+  return { n, unit: n === 1 ? tx('dia') : tx('dias') };
 }
 /** Maior sequência (em dias cumpridos seguidos, só para dias fixos; X por semana usa semanas) */
 export function bestStreak(h, today = todayKey(), weekStart = 1) {
@@ -463,11 +464,11 @@ export function habitsMissedDays(habits, today = todayKey(), back = 21) {
 
 export const describeFreq = (h) => {
   const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-  if (h.mode === 'times') return `${h.times || 1}× por semana`;
+  if (h.mode === 'times') return tx('{v1}× por semana', { v1: h.times || 1 });
   const d = h.days || [];
-  if (d.length === 7) return 'Todo dia';
-  if (d.length === 5 && [1, 2, 3, 4, 5].every((x) => d.includes(x))) return 'Dias úteis';
-  return d.map((x) => WD[x]).join(', ');
+  if (d.length === 7) return tx('Todo dia');
+  if (d.length === 5 && [1, 2, 3, 4, 5].every((x) => d.includes(x))) return tx('Dias úteis');
+  return d.map((x) => tx(WD[x])).join(', ');
 };
 
 /** Cria um hábito a partir da missão (solto ou dentro de uma categoria) e já liga os dois */

@@ -15,6 +15,7 @@ import { setOrganizerRaw, useOrganizerExternalSync, useOrganizerRaw } from '../.
 import { bridgeActions, useAppData } from '../../shared/appBridge.js';
 import { normalizeMoney } from './money.js';
 import { isRecurringDueOn, parseDateKey, toDateKey } from '../../atualizacao2_0/TaskUpdate.js';
+import { getLocale, tx } from '../../i18n/index.jsx';
 import { gameNow } from '../../shared/gameDay.js';
 
 export const OG_KEY = 'orbe-organizador-v1';
@@ -123,8 +124,15 @@ export const fmtDur = (min) => {
   const m = min % 60;
   return h && m ? `${h}h${String(m).padStart(2, '0')}` : h ? `${h}h` : `${m}min`;
 };
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** "dez" · "Dec" · "dic": mês curto dentro de uma data, no idioma atual */
+export const monthShort = (d) => {
+  const s = tx(MONTHS[d.getMonth()]).slice(0, 3);
+  return /^(pt|es)/.test(getLocale()) ? s.toLowerCase() : s;
+};
 export const dayLabel = (dk) => {
   const d = parseDateKey(dk);
+  if (!getLocale().startsWith('pt')) return capital(d.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' }));
   return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} de ${MONTHS[d.getMonth()].toLowerCase()}`;
 };
 

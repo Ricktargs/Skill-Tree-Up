@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { fileToIcon } from './NoteIcon.jsx';
+import { tx } from '../../i18n/index.jsx';
 
 // =========================================================
 // ESCOLHER EMOJI (ícone das notas no editor de notas)
@@ -37,7 +38,7 @@ const writeSaved = (list) => {
   }
 };
 
-export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onPick, onReset, onClose, resetLabel = 'Padrão', extra = null, onIcon = null, hostEl = null }) {
+export default function EmojiPicker({ x, y, value, title = tx('Escolher emoji'), onPick, onReset, onClose, resetLabel = tx('Padrão'), extra = null, onIcon = null, hostEl = null }) {
   const ref = useRef(null);
   const fileRef = useRef(null);
   const [all, setAll] = useState(false);
@@ -63,7 +64,7 @@ export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onP
       saveIcon(url);
       onIcon(url);
     } catch (e) {
-      setErr((e && e.message) || 'Não deu para usar essa imagem.');
+      setErr((e && e.message) || tx('Não deu para usar essa imagem.'));
     } finally {
       setBusy(false);
     }
@@ -99,14 +100,14 @@ export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onP
     <div ref={ref} className={`nr-color-pop np-emoji-pop ${all ? 'np-emoji-all' : ''}`} style={{ left, top }} role="dialog" aria-label={title}>
       <div className="nr-color-title">
         {all && (
-          <button type="button" className="np-emoji-back" onClick={() => setAll(false)} title="Voltar">
+          <button type="button" className="np-emoji-back" onClick={() => setAll(false)} title={tx('Voltar')}>
             ←
           </button>
         )}
-        {all ? 'Todos os emojis' : title}
+        {all ? tx('Todos os emojis') : title}
       </div>
       {all ? (
-        <Suspense fallback={<div className="np-emoji-loading">Carregando emojis…</div>}>
+        <Suspense fallback={<div className="np-emoji-loading">{tx('Carregando emojis…')}</div>}>
           <AllEmojis
             onEmojiClick={(d) => onPick(d.emoji)}
             theme={document.querySelector('.dark-mode, [data-ui-dark="true"]') ? 'dark' : 'light'}
@@ -124,21 +125,21 @@ export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onP
               {em}
             </button>
           ))}
-          <button type="button" className="np-emoji-plus" onClick={() => setAll(true)} title="Qualquer emoji (todos, com busca)" aria-label="Mais emojis">
+          <button type="button" className="np-emoji-plus" onClick={() => setAll(true)} title={tx('Qualquer emoji (todos, com busca)')} aria-label={tx('Mais emojis')}>
             ＋
           </button>
         </div>
       )}
       {onIcon && !all && saved.length > 0 && (
         <div className="np-emoji-saved">
-          <small>Ícones salvos</small>
+          <small>{tx('Ícones salvos')}</small>
           <div className="np-emoji-saved-grid">
             {saved.map((url) => (
               <span key={url} className="np-emoji-saved-item">
-                <button type="button" className={value === url ? 'on' : ''} onClick={() => onIcon(url)} title="Usar este ícone">
+                <button type="button" className={value === url ? 'on' : ''} onClick={() => onIcon(url)} title={tx('Usar este ícone')}>
                   <img src={url} alt="" draggable={false} />
                 </button>
-                <button type="button" className="np-emoji-saved-x" onClick={() => removeSaved(url)} title="Tirar dos salvos" aria-label="Tirar dos salvos">
+                <button type="button" className="np-emoji-saved-x" onClick={() => removeSaved(url)} title={tx('Tirar dos salvos')} aria-label={tx('Tirar dos salvos')}>
                   ×
                 </button>
               </span>
@@ -159,8 +160,8 @@ export default function EmojiPicker({ x, y, value, title = 'Escolher emoji', onP
               sendFile(f);
             }}
           />
-          <button type="button" className="btn small" disabled={busy} onClick={() => fileRef.current && fileRef.current.click()} title="Qualquer foto vira um ícone do tamanho de um emoji">
-            {busy ? '⏳ Compactando…' : '🖼 Enviar ícone do PC'}
+          <button type="button" className="btn small" disabled={busy} onClick={() => fileRef.current && fileRef.current.click()} title={tx('Qualquer foto vira um ícone do tamanho de um emoji')}>
+            {busy ? tx('⏳ Compactando…') : tx('🖼 Enviar ícone do PC')}
           </button>
           {err && <small className="np-emoji-err">{err}</small>}
         </div>

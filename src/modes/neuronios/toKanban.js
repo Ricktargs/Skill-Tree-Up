@@ -11,10 +11,11 @@
 import { escapeHtml, plainText } from './store.js';
 import { setKanbanOpen } from '../../shared/kanbanPanel.js';
 import { setNotesPanelOpen } from '../../shared/notesPanel.js';
+import { tx } from '../../i18n/index.jsx';
 
 const PALETTE = ['#447acb', '#a27763', '#c14c8a', '#4f9768', '#d9730d', '#865db0', '#cb912f', '#d44c47', '#8b8b8b'];
 const kid = (p) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const group = (name, i) => ({ id: kid('kg'), name: String(name || 'Grupo').slice(0, 60), color: PALETTE[i % PALETTE.length] });
+const group = (name, i) => ({ id: kid('kg'), name: String(tx(name || 'Grupo')).slice(0, 60), color: PALETTE[i % PALETTE.length] });
 const NO_ORDER = 1e12;
 const ord = (a, b) =>
   (typeof a.pos === 'number' ? a.pos : typeof a.order === 'number' ? a.order : NO_ORDER) - (typeof b.pos === 'number' ? b.pos : typeof b.order === 'number' ? b.order : NO_ORDER) ||
@@ -53,7 +54,7 @@ export function folderToKanban(store, folderId) {
     ['Ideias', 'Esboços', 'Em andamento', 'Concluídos'].forEach((nm, i) => groups.push(group(nm, i)));
     notesIn(folderId).forEach((n) => cards.push({ noteId: n.id, groupId: groups[0].id }));
   }
-  const board = { id: kid('kb'), title: folder.name || 'Quadro', layout: 'board', groups, cards, sourceFolderId: folderId };
+  const board = { id: kid('kb'), title: folder.name || tx('Quadro'), layout: 'board', groups, cards, sourceFolderId: folderId };
   show(store, board);
   return board;
 }
@@ -180,7 +181,7 @@ export function noteToKanban(store, noteId, opts = {}) {
     cards.push({ noteId: note.id, groupId: groups[0].id });
   }
   // grupos vazios (título sem itens) continuam: viram colunas para preencher
-  const board = { id: kid('kb'), title: note.title || 'Quadro', layout: 'board', groups, cards, sourceNoteId: note.id, folderId: opts.folderId || null };
+  const board = { id: kid('kb'), title: note.title || tx('Quadro'), layout: 'board', groups, cards, sourceNoteId: note.id, folderId: opts.folderId || null };
   show(store, board);
   return board;
 }

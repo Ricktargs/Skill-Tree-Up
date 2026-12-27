@@ -55,21 +55,21 @@ const STEPS = [
   },
   {
     mode: 'skills',
-    target: 'button[title^="Tarefas"]',
+    target: 'button[data-tk^="Tarefas"]',
     emoji: '✅',
     title: 'Tarefas (T)',
     text: 'Suas listas de tarefas. Cada tarefa feita dá +2 de XP e terminar uma lista inteira dá 1 diamante.'
   },
   {
     mode: 'skills',
-    target: 'button[title^="Flashcards"]',
+    target: 'button[data-tk^="Flashcards"]',
     emoji: '🎴',
     title: 'Flashcards (F)',
     text: 'Baralhos para estudar com repetição: a carta volta no tempo certo para você não esquecer.'
   },
   {
     mode: 'skills',
-    target: 'button[title^="Pomodoro"]',
+    target: 'button[data-tk^="Pomodoro"]',
     emoji: '🍅',
     title: 'Pomodoro (R) e Missões (M)',
     text: 'Foque com o Pomodoro e cumpra as missões diárias para ganhar diamantes. Essas ferramentas ficam nesta coluna nos três modos.'
@@ -120,7 +120,7 @@ const STEPS = [
   },
   {
     mode: 'skills',
-    target: 'button[title^="Configurações"]',
+    target: 'button[data-tk^="Configurações"]',
     emoji: '⚙️',
     title: 'Configurações (Esc)',
     text: 'Idioma, aparência, sons, o app de PC e este tutorial para rever quando quiser.'
@@ -254,7 +254,7 @@ function Tutorial({ onClose }) {
     else cardStyle = { left: (vw - cardSize.w) / 2, top: vh - cardSize.h - 90 };
   }
 
-  const modeLabel = { skills: 'Habilidades', arvore: 'Santuário', neuronios: 'Neurônios' }[step.mode];
+  const modeLabel = tx({ skills: 'Habilidades', arvore: 'Santuário', neuronios: 'Neurônios' }[step.mode]);
 
   return (
     <div className="ob-layer" role="dialog" aria-modal="true" aria-label={tx('Tutorial')} onMouseDown={(e) => e.preventDefault()}>
@@ -344,7 +344,7 @@ function Welcome({ onTutorial, onSkip }) {
                     downloadFor(id);
                   }}
                 >
-                  {d.icon} {d.label}
+                  {d.icon} {tx(d.label)}
                 </button>
               ))}
             </div>

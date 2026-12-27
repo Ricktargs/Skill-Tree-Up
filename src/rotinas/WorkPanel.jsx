@@ -5,7 +5,7 @@
 // Atualiza em tempo real (não espera a rotina terminar).
 // =========================================================
 import React, { useEffect, useMemo, useState } from 'react';
-import { tx } from '../i18n/index.jsx';
+import { getLocale, weekLetters, tx } from '../i18n/index.jsx';
 import { getActiveProfileId } from '../shared/activeProfile.js';
 import { localDay } from './rotinasStore.js';
 import { readSources } from './rotinasItems.js';
@@ -22,7 +22,7 @@ const mins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(Math.round(m % 60
 const colorOf = (v) => (v === null ? 'transparent' : v >= 0.8 ? '#22c55e' : v >= 0.5 ? '#eab308' : v > 0 ? '#f97316' : '#ef4444');
 const dayName = (dk) => {
   const [y, m, d] = dk.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', day: '2-digit', month: 'long' });
+  return new Date(y, m - 1, d).toLocaleDateString(getLocale(), { weekday: 'long', day: '2-digit', month: 'long' });
 };
 
 export default function WorkPanel({ routines, log, rid = 'all', compact = false, extra = null }) {
@@ -117,7 +117,7 @@ export default function WorkPanel({ routines, log, rid = 'all', compact = false,
             </button>
           </div>
           <div className="wp-cal-grid">
-            {['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((w, i) => (
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => weekLetters()[d]).map((w, i) => (
               <small key={i}>{w}</small>
             ))}
             {Array.from({ length: lead }, (_, i) => (
@@ -149,7 +149,7 @@ export default function WorkPanel({ routines, log, rid = 'all', compact = false,
           {!day.per.length && !day.away.length && <p className="cs-hint">{tx('Nenhuma rotina com checklist neste dia.')}</p>}
           {day.away.map((x) => (
             <p key={x.r.id} className="wp-away">
-              <b className={`rt-folga-badge ${x.kind === 'ferias' ? 'is-fe' : x.kind === 'just' ? 'is-j' : ''}`}>{x.kind === 'ferias' ? 'FE' : x.kind === 'just' ? 'J' : 'F'}</b>
+              <b className={`rt-folga-badge ${x.kind === 'ferias' ? 'is-fe' : x.kind === 'just' ? 'is-j' : ''}`}>{x.kind === 'ferias' ? tx('FE') : x.kind === 'just' ? 'J' : 'F'}</b>
               <Emo value={x.r.emoji} /> <b>{x.r.name}</b>
               <span>{x.kind === 'ferias' ? tx('de férias') : x.kind === 'just' ? tx(reasonOf(x.why).name) : tx('de folga')}</span>
             </p>

@@ -119,7 +119,7 @@ export default function LevelsPanel({ open, onClose, playSound, playerLevel = 1,
                 <div className="lv-step-text">
                   <b>{tx(r.rank)}</b>
                   <small>
-                    {tx('Nível')} {r.level} · {fmt(cum(r.level))} XP
+                    {tx('Nível')} {tx(r.level)} · {fmt(cum(r.level))} XP
                   </small>
                 </div>
                 {state === 'cur' && <span className="lv-tag">{tx('Você está aqui')}</span>}

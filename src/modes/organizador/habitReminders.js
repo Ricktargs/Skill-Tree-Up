@@ -9,6 +9,7 @@ import { getOrganizerRaw } from '../../shared/organizerData.js';
 import { normalize, todayKey } from './store.js';
 import { dueToday, habitDone, isDayOff } from './habits.js';
 import { emoText } from '../../shared/Emo.jsx';
+import { tx } from '../../i18n/index.jsx';
 
 const sent = new Set();
 export function useHabitReminders(pid, playSound) {
@@ -25,7 +26,7 @@ export function useHabitReminders(pid, playSound) {
         sent.add(k);
         try {
           if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            new Notification(`${emoText(h.emoji, '📝')} ${h.name}`, { body: h.goal ? `Meta de hoje: ${h.goal} ${h.unit || ''}`.trim() : 'Hora do seu hábito! Marque na janela de Missões (M).', silent: true });
+            new Notification(`${emoText(h.emoji, '📝')} ${h.name}`, { body: h.goal ? tx('Meta de hoje: {v1} {v2}', { v1: h.goal, v2: h.unit || '' }).trim() : tx('Hora do seu hábito! Marque na janela de Missões (M).'), silent: true });
           }
         } catch {
           /* sem notificação: fica só o som */

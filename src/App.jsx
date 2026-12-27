@@ -109,7 +109,7 @@ const CLOSE_BUTTON_SELECTOR =
 // Janelas soltas (não são .modal-backdrop) que o Esc também fecha, cada uma
 // pelo próprio ✕: notas, janelas extras de nota, Kanban, Planilhas
 const PANEL_WINDOWS = [
-  ['.nw-win', '.nw-btn[aria-label="Fechar"]'],
+  ['.nw-win', '.nw-btn[data-tk="Fechar"]'],
   ['.np-panel', '.np-head .nr-window-close, .nr-window-close'],
   ['.kb-root', '.kb-top .nr-window-close'],
   ['.pl-root', '.pl-top .nr-window-close'],
@@ -1389,7 +1389,7 @@ const handleSaveMiniEdit = (idx, oldText) => {
   // 🍅 Pomodoro terminou (o alarme começou a tocar): hábitos ligados ao Pomodoro
   const pomoRingRef = useRef(false);
   useEffect(() => {
-    if (pomodoro.isAlarmRinging && !pomoRingRef.current) triggerHabits(activeProfileId, 'pomodoro', { label: '🍅 Pomodoro' });
+    if (pomodoro.isAlarmRinging && !pomoRingRef.current) triggerHabits(activeProfileId, 'pomodoro', { label: tx('🍅 Pomodoro') });
     pomoRingRef.current = pomodoro.isAlarmRinging;
   }, [pomodoro.isAlarmRinging, activeProfileId]);
   // Ponte para o Organizador (O): missões, tarefas e habilidades ao vivo
@@ -2408,7 +2408,7 @@ const handleSaveEdit = (e) => {
   useEffect(
     () =>
       registerModeActions('skills', {
-        list: (skillsRef.current || []).map((s) => ({ id: s.id, title: s.title || s.name || 'Habilidade', color: s.color || '#7d9bb8', category: s.category || '' })),
+        list: (skillsRef.current || []).map((s) => ({ id: s.id, title: s.title || s.name || tx('Habilidade'), color: s.color || '#7d9bb8', category: s.category || '' })),
         open: (id) => {
           const skill = (skillsRef.current || []).find((s) => s.id === id);
           if (!skill) return;
@@ -2592,6 +2592,7 @@ if (folderSortOrder === 'a-z') {
   const profileTopButton = (
     <button
       className={rectCls}
+      data-tk="Alternar"
       title={tx("Alternar / Gerenciar Perfis (A)")}
       onClick={() => {
         playSound('click');
@@ -2601,12 +2602,13 @@ if (folderSortOrder === 'a-z') {
       }}
     >
       <AppIcon name="profile" />
-      {rectLabel('Perfil')}
+      {rectLabel(tx('Perfil'))}
     </button>
   );
   const pomodoroTopButton = (
     <button
       className={rectCls}
+      data-tk="Pomodoro (R)"
       title={tx("Pomodoro (R)")}
       onClick={() => {
         playSound('click');
@@ -2614,18 +2616,19 @@ if (folderSortOrder === 'a-z') {
       }}
     >
       <AppIcon name="pomodoro" />
-      {rectLabel('Pomodoro')}
+      {rectLabel(tx('Pomodoro'))}
     </button>
   );
   const missionsTopButton = (
     <button
       className={rectCls}
       onClick={() => { playSound('click'); setIsMissionsModalOpen(true); }}
+      data-tk="Missões Diárias"
       title={tx("Missões Diárias e Diamantes (M)")}
       style={{ position: 'relative' }}
     >
       <AppIcon name={pendingMissionsCount > 0 ? 'missions' : 'missionsDone'} />
-      {rectLabel('Missões')}
+      {rectLabel(tx('Missões'))}
       {pendingMissionsCount > 0 && !missionsBadgeMuted && (
         <span className="subtle-mission-badge" title={tx('{n} missão(ões) para concluir!', { n: pendingMissionsCount })}>
           {pendingMissionsCount}
@@ -2777,6 +2780,7 @@ if (folderSortOrder === 'a-z') {
                   <button
                     type="button"
                     className="top-icon-button tl-rect"
+                    data-tk="Tarefas (T)"
                     title={tx('Tarefas (T)')}
                     onClick={() => {
                       playSound('click');
@@ -2792,6 +2796,7 @@ if (folderSortOrder === 'a-z') {
                   <button
                     type="button"
                     className="top-icon-button tl-rect"
+                    data-tk="Flashcards (F)"
                     title={tx('Flashcards (F)')}
                     onClick={() => {
                       playSound('click');
@@ -2897,6 +2902,7 @@ if (folderSortOrder === 'a-z') {
             <button
               type="button"
               className="top-icon-button dock-tasks"
+              data-tk="Tarefas (T)"
               title={tx("Tarefas (T)")}
               onClick={() => {
                 playSound('click');
@@ -2922,6 +2928,7 @@ if (folderSortOrder === 'a-z') {
             <button
               type="button"
               className="top-icon-button dock-flash"
+              data-tk="Flashcards (F)"
               title={tx("Flashcards (F)")}
               onClick={() => {
                 playSound('click');
@@ -2957,6 +2964,7 @@ if (folderSortOrder === 'a-z') {
         {(inSkills || mode === 'arvore' || mode === 'neuronios') && (
           <button
             className={rectCls}
+            data-tk="Organizar"
             title={inSkills ? tx("Organizar habilidades (L)") : mode === 'arvore' ? tx("Layout do Santuário (L)") : tx("Mapa dos neurônios (L)")}
             onClick={() => {
               playSound('click');
@@ -2966,11 +2974,12 @@ if (folderSortOrder === 'a-z') {
             }}
           >
             <AppIcon name="organize" />
-            {rectLabel('Layout')}
+            {rectLabel(tx('Layout'))}
           </button>
         )}
         <button
           className="top-icon-button"
+          data-tk="Dia e noite"
           title={uiTheme.dark ? tx("Modo diurno") : tx("Modo noturno")}
           onClick={() => { playSound('click'); toggleDark(); }}
         >
@@ -2980,15 +2989,17 @@ if (folderSortOrder === 'a-z') {
         <div className="top-nav-stack">
           <button
             className={`${rectCls} ${updateAvailable ? 'has-update' : ''}`}
+            data-tk="Configurações"
             title={updateAvailable ? `${tx("Configurações (Esc)")} · ${tx('Atualização disponível!')}` : tx("Configurações (Esc)")}
             onClick={() => { playSound('click'); setIsSettingsModalOpen(true); }}
           >
             <AppIcon name="settings" />
-            {rectLabel('Configurações')}
+            {rectLabel(tx('Configurações'))}
             {updateAvailable && <span className="update-dot" aria-label={tx('Atualização disponível!')} />}
           </button>
           <button
             className="top-icon-button"
+            data-tk="Customizar Tema"
             title={tx("Customizar Tema (C)")}
             onClick={() => { playSound('click'); setIsThemeModalOpen(true); }}
           >
@@ -3227,7 +3238,7 @@ if (folderSortOrder === 'a-z') {
                             onClick={() => { playSound('click'); setActiveTasksSkill(skill); }}
                           >
                             {pendingTasks.length > 0
-                              ? `${pendingTasks.length} ${pendingTasks.length === 1 ? 'task pendente' : 'tasks pendentes'}`
+                              ? `${pendingTasks.length} ${pendingTasks.length === 1 ? tx('task pendente') : tx('tasks pendentes')}`
                               : tx("Todas as tasks concluídas")}
                           </button>
                         </div>
@@ -3701,7 +3712,7 @@ editingSkill.miniMissions.map((mm, idx) => {
             <p className="settings-description" style={{ marginBottom: '1rem' }}>
               {tx("Marque a")}{' '}<strong>{tx("caixa de seleção")}</strong>{' '}{tx("de cada pasta para deixar todas as suas habilidades visíveis ou não.")}
               <br />
-              <strong>{tx("Arraste qualquer habilidade com o mouse")}</strong> ou <strong>{tx("pressione e segure o card no telemóvel")}</strong>{' '}{tx("para movê-la de pasta.")}
+              <strong>{tx("Arraste qualquer habilidade com o mouse")}</strong> {tx('ou')} <strong>{tx("pressione e segure o card no telemóvel")}</strong>{' '}{tx("para movê-la de pasta.")}
             </p>
 
             <div className="folder-manager-toolbar">
@@ -4371,7 +4382,7 @@ editingSkill.miniMissions.map((mm, idx) => {
                 setStickerLayoutsOpen(true);
               }}
             >
-              {tx("Layouts de figurinhas")} <small style={{ opacity: 0.6 }}>Shift+F</small>
+              {tx("Layouts de figurinhas")} <small style={{ opacity: 0.6 }}>{tx('Shift+F')}</small>
             </button>
             {hasStickers() && (
               <button
@@ -4941,7 +4952,7 @@ editingSkill.miniMissions.map((mm, idx) => {
                 if (isMobileUi || e.target.closest('button, input, select, textarea')) return;
                 setSkillFull((v) => !v);
               }}
-              title={isMobileUi ? undefined : skillFull ? 'Duplo clique: tamanho normal' : 'Arraste para mover · duplo clique: tela cheia'}
+              title={isMobileUi ? undefined : skillFull ? tx('Duplo clique: tamanho normal') : tx('Arraste para mover · duplo clique: tela cheia')}
             >
               <h2>{tx("Editar Habilidade:")}{' '}{editingSkill.title || editingSkill.name}</h2>
 <div className="header-action-row-right">
@@ -5697,7 +5708,7 @@ editingSkill.miniMissions.map((mm, idx) => {
   rows={10}
   value={writtenDataText}
   onChange={(e) => setWrittenDataText(e.target.value)}
-  placeholder={`[Nível 1]\nMeta: Digite a meta principal aqui\nInfo: Explicação detalhada do nível (opcional)\n- Primeira subtarefa\n- Segunda subtarefa\n\n[Nível 2]\nMeta: Próxima meta do nível 2...`}
+  placeholder={tx(`[Nível 1]\nMeta: Digite a meta principal aqui\nInfo: Explicação detalhada do nível (opcional)\n- Primeira subtarefa\n- Segunda subtarefa\n\n[Nível 2]\nMeta: Próxima meta do nível 2...`)}
   style={{
     width: '100%',
     background: 'rgba(0, 0, 0, 0.4)',

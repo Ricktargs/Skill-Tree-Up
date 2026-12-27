@@ -20,6 +20,7 @@ import { readProfileValue, writeProfileValue, profileKey } from '../atualizacao2
 import { getActiveProfileId, useActiveProfileId } from './activeProfile.js';
 import { rawGetItem } from './imageStore.js';
 import { ask, askText } from './Dialog.jsx';
+import { tx } from '../i18n/index.jsx';
 
 // ---------- dados: vários LAYOUTS de figurinhas (o "Padrão" é a tela limpa) ----------
 // { active: 'default' | id, layouts: [{ id, name, stickers: [...] }] }
@@ -89,7 +90,7 @@ export const hasStickers = () => read().length > 0;
 // ---------- layouts ----------
 export const stickerLayouts = () => {
   const all = loadAll();
-  return { active: all.active, list: [{ id: DEFAULT, name: 'Padrão (limpo)', stickers: [] }, ...all.layouts] };
+  return { active: all.active, list: [{ id: DEFAULT, name: tx('Padrão (limpo)'), stickers: [] }, ...all.layouts] };
 };
 export const setStickerLayout = (id) => {
   const all = loadAll();
@@ -115,7 +116,7 @@ export function cycleStickerLayout() {
 }
 async function newLayout(copy) {
   const all = loadAll();
-  const name = await askText({ title: copy ? 'Duplicar layout' : 'Novo layout de figurinhas', message: 'Nome do layout:', value: copy ? `${(activeLayout(all) || {}).name || 'Layout'} (cópia)` : `Layout ${all.layouts.length + 1}` });
+  const name = await askText({ title: copy ? tx('Duplicar layout') : tx('Novo layout de figurinhas'), message: tx('Nome do layout:'), value: copy ? `${(activeLayout(all) || {}).name || 'Layout'} (cópia)` : `Layout ${all.layouts.length + 1}` });
   if (name === null || name === undefined) return;
   const id = uid('l');
   const stickers = copy ? read().map((s) => ({ ...s, id: uid() })) : [];
@@ -125,7 +126,7 @@ async function renameLayout(id) {
   const all = loadAll();
   const l = all.layouts.find((x) => x.id === id);
   if (!l) return;
-  const name = await askText({ title: 'Renomear layout', message: 'Nome do layout:', value: l.name });
+  const name = await askText({ title: tx('Renomear layout'), message: tx('Nome do layout:'), value: l.name });
   if (name === null || name === undefined) return;
   saveAll({ ...all, layouts: all.layouts.map((x) => (x.id === id ? { ...x, name: String(name).trim() || x.name } : x)) });
 }
@@ -133,7 +134,7 @@ async function deleteLayout(id) {
   const all = loadAll();
   const l = all.layouts.find((x) => x.id === id);
   if (!l) return;
-  const ok = await ask({ title: `Apagar "${l.name}"?`, message: `As ${l.stickers.length} figurinha(s) dele somem. Dá para voltar com Ctrl+Z.`, yes: 'Apagar', danger: true });
+  const ok = await ask({ title: tx('Apagar "{name}"?', { name: l.name }), message: tx('As {length} figurinha(s) dele somem. Dá para voltar com Ctrl+Z.', { length: l.stickers.length }), yes: tx('Apagar'), danger: true });
   if (!ok) return;
   saveAll({ active: all.active === id ? DEFAULT : all.active, layouts: all.layouts.filter((x) => x.id !== id) });
 }
@@ -174,7 +175,7 @@ async function shrink(file) {
     const { w, h } = await sizeOf(src);
     return { src, ratio: h / w };
   }
-  if (animated) throw new Error('GIF grande demais');
+  if (animated) throw new Error(tx('GIF grande demais'));
   const bmp = await createImageBitmap(file);
   const max = 900;
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
@@ -202,8 +203,8 @@ export async function addStickerFile(file) {
     setStickerEditing(true, id);
     return true;
   } catch (err) {
-    if (String(err && err.message).includes('grande')) inform({ title: 'GIF grande demais', message: 'O máximo é 12 MB. Tente um GIF menor.' });
-    else inform({ title: 'Não deu para usar essa imagem', message: 'Esse formato não abriu aqui. Tente PNG, JPG, GIF ou WebP.' });
+    if (String(err && err.message).includes('grande')) inform({ title: tx('GIF grande demais'), message: tx('O máximo é 12 MB. Tente um GIF menor.') });
+    else inform({ title: tx('Não deu para usar essa imagem'), message: tx('Esse formato não abriu aqui. Tente PNG, JPG, GIF ou WebP.') });
     return false;
   }
 }
@@ -266,8 +267,8 @@ function Sticker({ s, edit, sel, onSelect }) {
       <GifPlayer src={s.src} speed={s.speed ?? 1} />
       {edit && sel && (
         <>
-          <span className="stk-h stk-rot" title="Girar (Shift: de 15 em 15°)" onPointerDown={(e) => drag(e, 'rot')} />
-          <span className="stk-h stk-size" title="Tamanho" onPointerDown={(e) => drag(e, 'size')} />
+          <span className="stk-h stk-rot" title={tx('Girar (Shift: de 15 em 15°)')} onPointerDown={(e) => drag(e, 'rot')} />
+          <span className="stk-h stk-size" title={tx('Tamanho')} onPointerDown={(e) => drag(e, 'size')} />
         </>
       )}
     </div>
@@ -425,13 +426,13 @@ export default function Stickers() {
         ))}
         {editing && sel && barPos && (
           <div ref={barRef} className="stk-bar" style={{ left: barPos.left, top: barPos.top }} onPointerDown={(e) => e.stopPropagation()}>
-            <label title="Arredondar os cantos">
-              Cantos
+            <label title={tx('Arredondar os cantos')}>
+              {tx('Cantos')}
               <input type="range" min="0" max="50" value={sel.radius || 0} onChange={(e) => update(sel.id, { radius: Number(e.target.value) })} />
             </label>
             {isAnimatedSrc(sel.src) && canChangeSpeed() && (
-              <label title="Velocidade do GIF">
-                Velocidade
+              <label title={tx('Velocidade do GIF')}>
+                {tx('Velocidade')}
                 <input
                   type="range"
                   min="0"
@@ -443,11 +444,11 @@ export default function Stickers() {
                 <b className="stk-speed">{speedLabel(sel.speed ?? 1)}</b>
               </label>
             )}
-            <button type="button" className={sel.outline ? 'on' : ''} onClick={() => update(sel.id, { outline: !sel.outline })} title="Contorno branco de figurinha">
-              Contorno
+            <button type="button" className={sel.outline ? 'on' : ''} onClick={() => update(sel.id, { outline: !sel.outline })} title={tx('Contorno branco de figurinha')}>
+              {tx('Contorno')}
             </button>
             {sel.outline && (
-              <label title="Espessura do contorno">
+              <label title={tx('Espessura do contorno')}>
                 <input type="range" min="1" max="12" value={sel.ow ?? 3} onChange={(e) => update(sel.id, { ow: Number(e.target.value) })} />
                 <b className="stk-speed">{sel.ow ?? 3}px</b>
               </label>
@@ -456,12 +457,12 @@ export default function Stickers() {
               type="button"
               disabled={isAnimatedSrc(sel.src)}
               onClick={() => setBgEdit(sel.id)}
-              title={isAnimatedSrc(sel.src) ? 'Remover fundo funciona em imagens (não em GIF animado)' : 'Remover o fundo da imagem'}
+              title={isAnimatedSrc(sel.src) ? tx('Remover fundo funciona em imagens (não em GIF animado)') : tx('Remover o fundo da imagem')}
             >
-              ✂️ Fundo
+              {tx('✂️ Fundo')}
             </button>
-            <button type="button" onClick={() => write([...read().filter((s) => s.id !== sel.id), sel])} title="Pôr por cima das outras figurinhas">
-              Frente
+            <button type="button" onClick={() => write([...read().filter((s) => s.id !== sel.id), sel])} title={tx('Pôr por cima das outras figurinhas')}>
+              {tx('Frente')}
             </button>
             <button
               type="button"
@@ -472,16 +473,16 @@ export default function Stickers() {
                 emit();
               }}
             >
-              Remover
+              {tx('Remover')}
             </button>
             <button type="button" className="ok" onClick={() => setStickerEditing(false)}>
-              Pronto
+              {tx('Pronto')}
             </button>
           </div>
         )}
         {editing && (
           <div className="stk-hint">
-            Arraste para mover · bolinha de cima gira · canto muda o tamanho · <b>Esc</b> ou clique fora para terminar
+            {tx('Arraste para mover · bolinha de cima gira · canto muda o tamanho ·')} <b>Esc</b> {tx('ou clique fora para terminar')}
           </div>
         )}
       </div>
@@ -503,15 +504,15 @@ function LayoutsPanel() {
     };
   }, []);
   return createPortal(
-    <div className="stk-layouts" role="dialog" aria-label="Layouts de figurinhas">
+    <div className="stk-layouts" role="dialog" aria-label={tx('Layouts de figurinhas')}>
       <header>
-        <b>🏷️ Layouts de figurinhas</b>
-        <button type="button" className="stk-lx" onClick={() => setStickerLayoutsOpen(false)} aria-label="Fechar">
+        <b>{tx('🏷️ Layouts de figurinhas')}</b>
+        <button type="button" className="stk-lx" onClick={() => setStickerLayoutsOpen(false)} aria-label={tx('Fechar')}>
           ✕
         </button>
       </header>
       <p className="stk-lhint">
-        Escolha qual conjunto de figurinhas aparece. <kbd>Shift</kbd>+<kbd>F</kbd> alterna entre eles.
+        {tx('Escolha qual conjunto de figurinhas aparece.')} <kbd>Shift</kbd>+<kbd>F</kbd> {tx('alterna entre eles.')}
       </p>
       <div className="stk-llist">
         {list.map((l) => (
@@ -520,15 +521,15 @@ function LayoutsPanel() {
               <span className="stk-lradio" />
               <span>
                 {l.name}
-                <small>{l.id === DEFAULT ? 'tela limpa, sem figurinhas' : `${l.stickers.length} figurinha(s)`}</small>
+                <small>{l.id === DEFAULT ? tx('tela limpa, sem figurinhas') : tx('{length} figurinha(s)', { length: l.stickers.length })}</small>
               </span>
             </button>
             {l.id !== DEFAULT && (
               <>
-                <button type="button" className="stk-lic" title="Renomear" onClick={() => renameLayout(l.id)}>
+                <button type="button" className="stk-lic" title={tx('Renomear')} onClick={() => renameLayout(l.id)}>
                   ✏️
                 </button>
-                <button type="button" className="stk-lic" title="Apagar" onClick={() => deleteLayout(l.id)}>
+                <button type="button" className="stk-lic" title={tx('Apagar')} onClick={() => deleteLayout(l.id)}>
                   🗑️
                 </button>
               </>
@@ -538,11 +539,11 @@ function LayoutsPanel() {
       </div>
       <div className="stk-lbtns">
         <button type="button" onClick={() => newLayout(false)}>
-          + Novo layout
+          {tx('+ Novo layout')}
         </button>
         {active !== DEFAULT && (
           <button type="button" onClick={() => newLayout(true)}>
-            Duplicar este
+            {tx('Duplicar este')}
           </button>
         )}
         {active !== DEFAULT && (
@@ -554,7 +555,7 @@ function LayoutsPanel() {
               setStickerEditing(true);
             }}
           >
-            Mexer nas figurinhas
+            {tx('Mexer nas figurinhas')}
           </button>
         )}
       </div>
@@ -596,13 +597,13 @@ function PickerPanel() {
     if (tab !== 'giphy' || !key) return undefined;
     const ctl = new AbortController();
     const t = setTimeout(async () => {
-      setBusy('Procurando…');
+      setBusy(tx('Procurando…'));
       try {
         const base = `https://api.giphy.com/v1/${kind}/${q.trim() ? 'search' : 'trending'}`;
         const url = `${base}?api_key=${encodeURIComponent(key)}&limit=24&rating=g&lang=pt${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`;
         const res = await fetch(url, { signal: ctl.signal });
         if (res.status === 401 || res.status === 403) {
-          setBusy('Essa chave do GIPHY não funcionou. Confira e cole de novo.');
+          setBusy(tx('Essa chave do GIPHY não funcionou. Confira e cole de novo.'));
           setItems([]);
           return;
         }
@@ -611,7 +612,7 @@ function PickerPanel() {
         setItems((d.data || []).map((g) => ({ id: g.id, title: g.title, preview: g.images?.fixed_width_small?.url || g.images?.fixed_width?.url, full: g.images?.downsized_medium?.url || g.images?.original?.url })));
         setBusy('');
       } catch {
-        if (!ctl.signal.aborted) setBusy('Sem internet para buscar agora.');
+        if (!ctl.signal.aborted) setBusy(tx('Sem internet para buscar agora.'));
       }
     }, 400);
     return () => {
@@ -620,26 +621,26 @@ function PickerPanel() {
     };
   }, [tab, key, kind, q]);
   const pick = async (it) => {
-    setBusy('Baixando…');
+    setBusy(tx('Baixando…'));
     try {
       const blob = await (await fetch(it.full)).blob();
       setPickerOpen(false);
       await addStickerFile(new File([blob], `${it.id}.gif`, { type: blob.type || 'image/gif' }));
     } catch {
-      setBusy('Não deu para baixar esse. Tente outro.');
+      setBusy(tx('Não deu para baixar esse. Tente outro.'));
     }
   };
   return createPortal(
-    <div className="stk-picker" role="dialog" aria-label="Colar figurinha">
+    <div className="stk-picker" role="dialog" aria-label={tx('Colar figurinha')}>
       <header>
-        <b>🏷️ Colar figurinha</b>
-        <button type="button" className="stk-lx" onClick={() => setPickerOpen(false)} aria-label="Fechar">
+        <b>{tx('🏷️ Colar figurinha')}</b>
+        <button type="button" className="stk-lx" onClick={() => setPickerOpen(false)} aria-label={tx('Fechar')}>
           ✕
         </button>
       </header>
       <div className="stk-tabs">
         <button type="button" className={tab === 'files' ? 'on' : ''} onClick={() => setTab('files')}>
-          Do aparelho
+          {tx('Do aparelho')}
         </button>
         <button type="button" className={tab === 'giphy' ? 'on' : ''} onClick={() => setTab('giphy')}>
           GIPHY
@@ -647,9 +648,9 @@ function PickerPanel() {
       </div>
       {tab === 'files' && (
         <div className="stk-files">
-          <p>Imagem ou GIF do computador ou do celular (GIF até 12 MB).</p>
+          <p>{tx('Imagem ou GIF do computador ou do celular (GIF até 12 MB).')}</p>
           <button type="button" className="stk-big" onClick={() => fileRef.current && fileRef.current.click()}>
-            📁 Escolher arquivo
+            {tx('📁 Escolher arquivo')}
           </button>
           <input
             ref={fileRef}
@@ -667,9 +668,9 @@ function PickerPanel() {
       {tab === 'giphy' && !key && (
         <div className="stk-files">
           <p>
-            O GIPHY pede uma chave grátis para apps. Crie a sua em <b>developers.giphy.com</b> (botão "Create an API Key", tipo "API"), copie e cole aqui:
+            {tx('O GIPHY pede uma chave grátis para apps. Crie a sua em')} <b>{tx('developers.giphy.com')}</b> {tx('(botão "Create an API Key", tipo "API"), copie e cole aqui:')}
           </p>
-          <input className="stk-key" placeholder="Cole a chave do GIPHY" value={draftKey} onChange={(e) => setDraftKey(e.target.value.trim())} />
+          <input className="stk-key" placeholder={tx('Cole a chave do GIPHY')} value={draftKey} onChange={(e) => setDraftKey(e.target.value.trim())} />
           <button
             type="button"
             className="stk-big"
@@ -683,17 +684,17 @@ function PickerPanel() {
               setKey(draftKey);
             }}
           >
-            Salvar chave
+            {tx('Salvar chave')}
           </button>
         </div>
       )}
       {tab === 'giphy' && key && (
         <>
           <div className="stk-gsearch">
-            <input autoFocus placeholder={kind === 'stickers' ? 'Buscar figurinhas…' : 'Buscar GIFs…'} value={q} onChange={(e) => setQ(e.target.value)} />
+            <input autoFocus placeholder={kind === 'stickers' ? tx('Buscar figurinhas…') : tx('Buscar GIFs…')} value={q} onChange={(e) => setQ(e.target.value)} />
             <select value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="stickers">Figurinhas</option>
-              <option value="gifs">GIFs</option>
+              <option value="stickers">{tx('Figurinhas')}</option>
+              <option value="gifs">{tx('GIFs')}</option>
             </select>
           </div>
           {busy && <p className="stk-busy">{busy}</p>}
@@ -705,7 +706,7 @@ function PickerPanel() {
             ))}
           </div>
           <div className="stk-gfoot">
-            <span>Powered by GIPHY</span>
+            <span>{tx('Powered by GIPHY')}</span>
             <button
               type="button"
               className="stk-link"
@@ -718,7 +719,7 @@ function PickerPanel() {
                 setKey('');
               }}
             >
-              trocar chave
+              {tx('trocar chave')}
             </button>
           </div>
         </>

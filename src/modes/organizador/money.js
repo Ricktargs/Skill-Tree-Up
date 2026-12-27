@@ -13,6 +13,7 @@
 // =========================================================
 import { parseDateKey, toDateKey } from '../../atualizacao2_0/TaskUpdate.js';
 import { gameNow } from '../../shared/gameDay.js';
+import { tx as trad, getLocale } from '../../i18n/index.jsx';
 
 const mk = (id, name, emoji, color, type) => ({ id, name, emoji, color, type });
 export const DEFAULT_MONEY = {
@@ -82,7 +83,7 @@ const splitPixFromPiggy = (accounts, txs) => {
     const id = `t_pixsplit_${a.id}`;
     if (saved > 0 && !txs.some((x) => x && x.id === id)) {
       extra = extra || [];
-      extra.push({ id, type: 'in', amount: saved, note: 'Cofrinho separado do Pix', catId: null, accountId: a.id, date: toDateKey(gameNow()), at: 0, adj: true });
+      extra.push({ id, type: 'in', amount: saved, note: trad('Cofrinho separado do Pix'), catId: null, accountId: a.id, date: toDateKey(gameNow()), at: 0, adj: true });
     }
     return { ...a, pixSplit: true };
   });
@@ -284,7 +285,7 @@ export const billsOn = (money, dk) => {
 
 export const monthLabel = (ym) => {
   const d = parseDateKey(`${ym}-01`);
-  return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return d.toLocaleDateString(getLocale(), { month: 'long', year: 'numeric' });
 };
 export const csvOfMonth = (money, ym) => {
   const acc = (id) => (money.accounts.find((a) => a.id === id) || {}).name || '';
@@ -340,10 +341,10 @@ export function cashEvents(money, fromDk, toDk, { projected = true, accountId = 
     const store = Boolean(t.saleId || t.restockId || t.expenseId);
     if (t.type === 'in' && accOk(t.accountId)) ev.push({ date: t.date, amount: t.amount, label: t.note, catId: t.catId, kind: 'real', tx: t, store });
     else if (t.type === 'out' && !isCreditTx(money, t) && accOk(t.accountId)) ev.push({ date: t.date, amount: -t.amount, label: t.note, catId: t.catId, kind: 'real', tx: t, store });
-    else if (t.type === 'cardpay' && accOk(t.accountId)) ev.push({ date: t.date, amount: -t.amount, label: t.note || 'Pagamento de fatura', kind: 'real', tx: t, card: true });
+    else if (t.type === 'cardpay' && accOk(t.accountId)) ev.push({ date: t.date, amount: -t.amount, label: t.note || trad('Pagamento de fatura'), kind: 'real', tx: t, card: true });
     else if (t.type === 'move' && accountId) {
-      if (t.accountId === accountId) ev.push({ date: t.date, amount: -t.amount, label: t.note || 'Transferência', kind: 'real', tx: t, move: true });
-      if (t.toAccountId === accountId) ev.push({ date: t.date, amount: t.amount, label: t.note || 'Transferência', kind: 'real', tx: t, move: true });
+      if (t.accountId === accountId) ev.push({ date: t.date, amount: -t.amount, label: t.note || trad('Transferência'), kind: 'real', tx: t, move: true });
+      if (t.toAccountId === accountId) ev.push({ date: t.date, amount: t.amount, label: t.note || trad('Transferência'), kind: 'real', tx: t, move: true });
     }
   });
   if (projected && today) {
@@ -359,7 +360,7 @@ export function cashEvents(money, fromDk, toDk, { projected = true, accountId = 
       if (sale.status !== 'pendente' || !accOk(sale.accountId)) return;
       const dk = (sale.dueDate || sale.date) < today ? today : sale.dueDate || sale.date;
       if (!inRange(dk)) return;
-      ev.push({ date: dk, amount: saleTotal(sale), label: `Venda #${sale.n} a receber${sale.customer ? ` · ${sale.customer}` : ''}`, catId: 'm_vendas', kind: 'prev', late: (sale.dueDate || sale.date) < today, store: true });
+      ev.push({ date: dk, amount: saleTotal(sale), label: trad('Venda #{n} a receber{v2}', { n: sale.n, v2: sale.customer ? ` · ${sale.customer}` : '' }), catId: 'm_vendas', kind: 'prev', late: (sale.dueDate || sale.date) < today, store: true });
     });
     // despesas da loja ainda não pagas
     (money.store ? money.store.expenses : []).forEach((x) => {
@@ -367,7 +368,7 @@ export function cashEvents(money, fromDk, toDk, { projected = true, accountId = 
       const due = x.dueDate || x.date;
       const dk = due < today ? today : due;
       if (!inRange(dk)) return;
-      ev.push({ date: dk, amount: -(Number(x.amount) || 0), label: `${x.desc || 'Despesa da loja'} (a pagar)`, catId: 'm_loja', kind: 'prev', late: due < today, store: true });
+      ev.push({ date: dk, amount: -(Number(x.amount) || 0), label: trad('{v1} (a pagar)', { v1: x.desc || trad('Despesa da loja') }), catId: 'm_loja', kind: 'prev', late: due < today, store: true });
     });
     const place = (due) => (due < today ? today : due);
     // o que venceu em meses anteriores e não foi pago continua devendo: entra hoje
@@ -381,7 +382,7 @@ export function cashEvents(money, fromDk, toDk, { projected = true, accountId = 
           ev.push({ date: today, amount: b.type === 'in' ? b.amount : -b.amount, label: `${b.title} (${ym.slice(5)}/${ym.slice(0, 4)})`, catId: b.catId, kind: 'prev', late: true });
         });
         invoicesDueIn(money, ym).forEach((x) => {
-          if (x.left && accOk(x.card.accountId)) ev.push({ date: today, amount: -x.left, label: `Fatura ${x.card.name} (${ym.slice(5)}/${ym.slice(0, 4)})`, kind: 'prev', card: true, late: true });
+          if (x.left && accOk(x.card.accountId)) ev.push({ date: today, amount: -x.left, label: trad('Fatura {name} ({v2}/{v3})', { name: x.card.name, v2: ym.slice(5), v3: ym.slice(0, 4) }), kind: 'prev', card: true, late: true });
         });
       }
     }
@@ -396,7 +397,7 @@ export function cashEvents(money, fromDk, toDk, { projected = true, accountId = 
         if (!x.left || !accOk(x.card.accountId)) return;
         const dk = place(x.due);
         if (!inRange(dk) || (x.due < today && ym !== today.slice(0, 7))) return;
-        ev.push({ date: dk, amount: -x.left, label: `Fatura ${x.card.name}`, kind: 'prev', card: true, late: x.due < today });
+        ev.push({ date: dk, amount: -x.left, label: trad('Fatura {name}', { name: x.card.name }), kind: 'prev', card: true, late: x.due < today });
       });
     });
   }
@@ -460,12 +461,12 @@ export function syncStoreTx(money, kind, item) {
   let txId = null;
   if (kind === 'sale' && item.status === 'pago' && saleTotal(item) > 0) {
     txId = item.txId || `t_sale_${item.id}`;
-    txs = [...txs, { id: txId, type: 'in', amount: saleTotal(item), note: `Venda #${item.n}${item.customer ? ` · ${item.customer}` : ''}`, catId: 'm_vendas', accountId: item.accountId, date: item.paidDate || item.date, at: Date.now(), saleId: item.id }];
+    txs = [...txs, { id: txId, type: 'in', amount: saleTotal(item), note: trad('Venda #{n}{v2}', { n: item.n, v2: item.customer ? ` · ${item.customer}` : '' }), catId: 'm_vendas', accountId: item.accountId, date: item.paidDate || item.date, at: Date.now(), saleId: item.id }];
   }
   if (kind === 'restock' && !item.loss && item.accountId && (Number(item.qty) || 0) * (Number(item.unitCost) || 0) > 0) {
     txId = item.txId || `t_rs_${item.id}`;
     const prod = money.store.products.find((p) => p.id === item.productId);
-    txs = [...txs, { id: txId, type: 'out', amount: Math.round((Number(item.qty) || 0) * (Number(item.unitCost) || 0)), note: `Estoque: ${item.qty}× ${prod ? prod.name : 'produto'}${item.supplier ? ` · ${item.supplier}` : ''}`, catId: 'm_estoque', accountId: item.accountId, date: item.date, at: Date.now(), restockId: item.id }];
+    txs = [...txs, { id: txId, type: 'out', amount: Math.round((Number(item.qty) || 0) * (Number(item.unitCost) || 0)), note: trad('Estoque: {qty}× {v2}{v3}', { qty: item.qty, v2: prod ? prod.name : trad('produto'), v3: item.supplier ? ` · ${item.supplier}` : '' }), catId: 'm_estoque', accountId: item.accountId, date: item.date, at: Date.now(), restockId: item.id }];
   }
   if (kind === 'expense' && item.status === 'pago' && item.accountId && (Number(item.amount) || 0) > 0) {
     txId = item.txId || `t_exp_${item.id}`;
@@ -503,7 +504,7 @@ export const piggyMoves = (money, accId, piggyId) =>
 export function adjustBalance(money, accId, newCents, date) {
   const diff = newCents - balanceOf(money, accId, date); // o saldo de hoje, sem os lançamentos futuros
   if (!diff) return money;
-  const tx = { id: `t_adj_${Date.now().toString(36)}`, type: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: 'Ajuste de saldo', catId: null, accountId: accId, date, at: Date.now(), adj: true };
+  const tx = { id: `t_adj_${Date.now().toString(36)}`, type: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: trad('Ajuste de saldo'), catId: null, accountId: accId, date, at: Date.now(), adj: true };
   return { ...money, txs: [...money.txs, tx] };
 }
 

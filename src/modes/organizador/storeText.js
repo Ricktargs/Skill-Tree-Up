@@ -18,6 +18,7 @@
 // nome/SKU, venda pelo #número, cliente pelo nome) e o resto é adicionado.
 // =========================================================
 import { uid } from './store.js';
+import { tx } from '../../i18n/index.jsx';
 import { PAYMENTS, centsToInput, parseMoney, stockOf, syncStoreTx } from './money.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -212,7 +213,7 @@ export function parseStoreText(text, year) {
       if (st && (st.products || st.sales)) return { ...out, json: st };
     } catch {
       if (src.startsWith('{')) {
-        out.errors.push('O JSON não pôde ser lido.');
+        out.errors.push(tx('O JSON não pôde ser lido.'));
         return out;
       }
     }
@@ -226,10 +227,10 @@ export function parseStoreText(text, year) {
       const n = norm(h[1]);
       const hit = SECTIONS.find(([, re]) => re.test(n));
       sec = hit ? hit[0] : null;
-      if (!hit) out.errors.push(`Linha ${i + 1}: seção “${h[1]}” desconhecida.`);
+      if (!hit) out.errors.push(tx('Linha {v1}: seção “{v2}” desconhecida.', { v1: i + 1, v2: h[1] }));
       return;
     }
-    if (!sec) return out.errors.push(`Linha ${i + 1}: fora de uma seção ([Produtos], [Vendas]…).`);
+    if (!sec) return out.errors.push(tx('Linha {v1}: fora de uma seção ([Produtos], [Vendas]…).', { v1: i + 1 }));
     if (sec === 'loja') {
       const { kv } = fieldsOf(line.replace(/^[-*]\s*/, ''));
       Object.assign(out.loja, kv);
@@ -237,7 +238,7 @@ export function parseStoreText(text, year) {
     }
     const body = line.replace(/^[-*>•]\s*/, '');
     const f = fieldsOf(body);
-    const err = (msg) => out.errors.push(`Linha ${i + 1}: ${msg}`);
+    const err = (msg) => out.errors.push(tx('Linha {v1}: {v2}', { v1: i + 1, v2: tx(msg) }));
     if (sec === 'produtos') {
       let name = f.kv.name || f.pos[0] || '';
       let emoji = f.kv.emoji || '';
@@ -458,12 +459,12 @@ export function applyStoreImport(money, parsed, today) {
 export function summaryText(s) {
   const parts = [];
   const w = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const both = (a, b, f) => [a ? w(a, ...(f ? ['nova', 'novas'] : ['novo', 'novos'])) : '', b ? w(b, ...(f ? ['atualizada', 'atualizadas'] : ['atualizado', 'atualizados'])) : ''].filter(Boolean).join(', ');
-  if (s.prodNew || s.prodUpd) parts.push(`📦 Produtos: ${both(s.prodNew, s.prodUpd)}`);
-  if (s.cliNew || s.cliUpd) parts.push(`👥 Clientes: ${both(s.cliNew, s.cliUpd)}`);
-  if (s.saleNew || s.saleUpd) parts.push(`🧾 Vendas: ${both(s.saleNew, s.saleUpd, true)}`);
-  if (s.stockNew) parts.push(`🏷️ Movimentos de estoque: ${both(s.stockNew, 0)}`);
-  if (s.expNew) parts.push(`💸 Despesas: ${both(s.expNew, 0, true)}`);
-  if (s.skipped) parts.push(`↷ ${s.skipped} iguais às que já existem (puladas)`);
+  const both = (a, b, f) => [a ? w(a, ...(f ? [tx('nova'), tx('novas')] : [tx('novo'), tx('novos')])) : '', b ? w(b, ...(f ? [tx('atualizada'), tx('atualizadas')] : [tx('atualizado'), tx('atualizados')])) : ''].filter(Boolean).join(', ');
+  if (s.prodNew || s.prodUpd) parts.push(tx('📦 Produtos: {v1}', { v1: both(s.prodNew, s.prodUpd) }));
+  if (s.cliNew || s.cliUpd) parts.push(tx('👥 Clientes: {v1}', { v1: both(s.cliNew, s.cliUpd) }));
+  if (s.saleNew || s.saleUpd) parts.push(tx('🧾 Vendas: {v1}', { v1: both(s.saleNew, s.saleUpd, true) }));
+  if (s.stockNew) parts.push(tx('🏷️ Movimentos de estoque: {v1}', { v1: both(s.stockNew, 0) }));
+  if (s.expNew) parts.push(tx('💸 Despesas: {v1}', { v1: both(s.expNew, 0, true) }));
+  if (s.skipped) parts.push(tx('↷ {v1} iguais às que já existem (puladas)', { v1: s.skipped }));
   return parts;
 }

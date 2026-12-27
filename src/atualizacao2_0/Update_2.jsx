@@ -96,6 +96,7 @@ export function PomodoroIconButton({ pomodoro, playSound }) {
         toggleModal();
       }}
       onContextMenu={handleButtonContextMenu}
+      data-tk="Pomodoro (R)"
       title={tx("Pomodoro (R) — clique direito para criar um timer")}
     >
       ⏱️
@@ -447,7 +448,7 @@ function RingFloat({ elRef, position, zIndex, onPointerDown, title, onSnooze, on
         <span>{title}</span>
       </div>
       <button type="button" className="alc-btn ghost" onPointerDown={stop} onClick={onSnooze}>
-        +5 min
+        {tx('+5 min')}
       </button>
       <button type="button" className="alc-btn primary" onPointerDown={stop} onClick={onStop}>
         {tx('Parar')}
@@ -640,8 +641,8 @@ function TimersTab({ pomodoro, click }) {
       ) : (
         <>
           <div className="pomo-timers-summary">
-            {extraTimers.length} {extraTimers.length === 1 ? 'timer' : 'timers'}
-            {runningCount > 0 && <> · <strong>{runningCount} rodando</strong></>}
+            {extraTimers.length} {extraTimers.length === 1 ? tx('timer') : tx('timers')}
+            {runningCount > 0 && <> · <strong>{runningCount} {tx('rodando')}</strong></>}
           </div>
           <div className="pomo-card-list">
             {extraTimers.map((timer) => (

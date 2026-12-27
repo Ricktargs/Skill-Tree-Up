@@ -122,7 +122,7 @@ export default function ColorDeckModal({
                 />
               </label>
               <label className="cd-hex">
-                <span>Hex</span>
+                <span>{tx('Hex')}</span>
                 <input
                   type="text"
                   value={hexDraft}
@@ -165,7 +165,7 @@ export default function ColorDeckModal({
                 disabled={!valid || alreadySaved}
                 onClick={() => {
                   click('train');
-                  onAddCustom(colorName.trim() || 'Nova Cor', safeColor);
+                  onAddCustom(colorName.trim() || tx('Nova Cor'), safeColor);
                   setViewDeck('deck_custom');
                 }}
                 title={alreadySaved ? tx('Essa cor já está no seu deck') : ''}
@@ -268,7 +268,7 @@ export default function ColorDeckModal({
                     disabled={!valid || alreadySaved}
                     onClick={() => {
                       click('train');
-                      onAddCustom(colorName.trim() || 'Nova Cor', safeColor);
+                      onAddCustom(colorName.trim() || tx('Nova Cor'), safeColor);
                     }}
                     title={tx('Salvar no Meu Deck')}
                   >

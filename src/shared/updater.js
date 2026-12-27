@@ -12,6 +12,7 @@
 import { useSyncExternalStore } from 'react';
 import { desktop, isDesktopApp, openLink } from './desktop.js';
 import { ask, inform } from './Dialog.jsx';
+import { tx } from '../i18n/index.jsx';
 
 /* global __APP_VERSION__, __BUILD_ID__ */
 export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';
@@ -203,7 +204,7 @@ export async function installUpdate() {
         // O download roda em background via DownloadManager
         // Quando completa, o BroadcastReceiver abre o intent de instalação
       } else {
-        set({ status: 'error', error: result.message || 'Erro no download' });
+        set({ status: 'error', error: result.message || tx('Erro no download') });
       }
     } catch (e) {
       set({ status: 'error', error: String(e) });
@@ -223,27 +224,27 @@ export async function installUpdate() {
 export async function showIphoneHelp() {
   const inSafari = IS_IOS && !/crios|fxios|edgios/i.test(UA);
   const steps = [
-    'No iPhone o ORBE-G é instalado direto do site: ganha ícone na Tela de Início, abre em tela cheia como app e se atualiza sozinho.',
+    tx('No iPhone o ORBE-G é instalado direto do site: ganha ícone na Tela de Início, abre em tela cheia como app e se atualiza sozinho.'),
     '',
-    `1. Abra no Safari: ${SITE_URL.replace('https://', '')}`,
-    '2. Toque em Compartilhar (o quadrado com a seta ↑).',
-    '3. Toque em “Adicionar à Tela de Início” e depois em “Adicionar”.'
+    tx('1. Abra no Safari: {v1}', { v1: SITE_URL.replace('https://', '') }),
+    tx('2. Toque em Compartilhar (o quadrado com a seta ↑).'),
+    tx('3. Toque em “Adicionar à Tela de Início” e depois em “Adicionar”.')
   ].join('\n');
   if (IS_IOS_HOME) {
-    await inform({ title: '📱 Você já está no app do iPhone', message: 'Este ORBE-G já foi instalado pela Tela de Início. As atualizações chegam sozinhas.' });
+    await inform({ title: tx('📱 Você já está no app do iPhone'), message: tx('Este ORBE-G já foi instalado pela Tela de Início. As atualizações chegam sozinhas.') });
     return;
   }
   if (inSafari) {
-    await inform({ title: '📱 Instalar no iPhone', message: steps });
+    await inform({ title: tx('📱 Instalar no iPhone'), message: steps });
     return;
   }
-  const copy = await ask({ title: '📱 Instalar no iPhone', message: steps, yes: 'Copiar link do site', no: 'Fechar' });
+  const copy = await ask({ title: tx('📱 Instalar no iPhone'), message: steps, yes: tx('Copiar link do site'), no: tx('Fechar') });
   if (!copy) return;
   try {
     await navigator.clipboard.writeText(SITE_URL);
-    await inform({ title: 'Link copiado!', message: `Cole no Safari do iPhone: ${SITE_URL}` });
+    await inform({ title: tx('Link copiado!'), message: tx('Cole no Safari do iPhone: {SITE_URL}', { SITE_URL }) });
   } catch {
-    await inform({ title: 'Link do site', message: SITE_URL });
+    await inform({ title: tx('Link do site'), message: SITE_URL });
   }
 }
 

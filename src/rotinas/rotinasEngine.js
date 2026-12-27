@@ -18,6 +18,7 @@ import { emoText } from '../shared/Emo.jsx';
 import { absentDays, addDays, isExcused } from './faltas.js';
 import { factsOf } from './chefeFatos.js';
 import { absentText, askText, endAskText, hintFor, idleText, missedText, nagText, pausedText, startText, statusText } from './chefeMente.js';
+import { tx } from '../i18n/index.jsx';
 import { bridgeActions } from '../shared/appBridge.js';
 
 // ---------- fila de falas do Chefe ----------
@@ -159,7 +160,7 @@ export function summonChefe(pid) {
   const next = list.filter((x) => x.st.status === 'waiting').sort((a, b) => a.st.start - b.st.start)[0];
   if (next) chefeSay({ kind: 'say', tag: 'status', rid: next.r.id, text: statusText(factsOf(next.r, pid, now), 'waiting'), emoji: next.r.emoji });
   else if (list.length) chefeSay({ kind: 'say', tag: 'status', rid: null, text: idleText(list.map((x) => factsOf(x.r, pid, now))) });
-  else chefeSay({ kind: 'say', tag: 'status', rid: null, text: 'Você ainda não tem rotinas. Crie uma no Início, com horário e atividades, e eu acompanho.' });
+  else chefeSay({ kind: 'say', tag: 'status', rid: null, text: tx('Você ainda não tem rotinas. Crie uma no Início, com horário e atividades, e eu acompanho.') });
 }
 
 /** não fez a rotina no dia: tira os diamantes escolhidos (uma vez por dia) e o Chefe conta o que custou */
@@ -223,7 +224,7 @@ export function useRotinasEngine(pid, playSound) {
           startNow(r, { auto: true });
           setRt(r.id, { lastAsk: now, lastTalk: now, snoozeUntil: now + SNOOZE_MS });
           if (r.notify !== false) {
-            notify(`${emoText(r.emoji) ? `${emoText(r.emoji)} ` : ''}${r.name}`, 'A rotina começou agora. O timer já está rodando.');
+            notify(`${emoText(r.emoji) ? `${emoText(r.emoji)} ` : ''}${r.name}`, tx('A rotina começou agora. O timer já está rodando.'));
             if (playSound) playSound('train');
           }
           if (supervise) chefeSay({ kind: 'nag', rid: r.id, text: startText(factsOf(r, pid, now)), start: true, emoji: r.emoji });

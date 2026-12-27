@@ -203,8 +203,8 @@ export default function ModuleTabs({ skill, setSkill, playSound, tools = null, o
       <div className="mt-head">
         <h3 className="section-label-large">{tx('Metas e Níveis')}</h3>
         {/* nome inteiro do módulo aberto, no meio */}
-        <span className="mt-current" title={(allTabs.find((t) => t.id === active) || {}).name}>
-          {(allTabs.find((t) => t.id === active) || allTabs[0]).name}
+        <span className="mt-current" title={tx((allTabs.find((t) => t.id === active) || {}).name)}>
+          {tx((allTabs.find((t) => t.id === active) || allTabs[0]).name)}
         </span>
         <span className="mt-hint">{tx('Módulos / cursos · duplo clique renomeia · arraste para reordenar')}</span>
         {tools && <div className="mt-tools">{tools}</div>}
@@ -245,7 +245,7 @@ export default function ModuleTabs({ skill, setSkill, playSound, tools = null, o
               }}
               title={`${on ? tx('Clique para renomear') : tx('Abrir este módulo')} · ${tx('segure e arraste para mudar a ordem')}`}
             >
-              <span className="mt-name">{t.name}</span>
+              <span className="mt-name">{tx(t.name)}</span>
               <span className="mt-lv">
                 {lv}/{max}
               </span>

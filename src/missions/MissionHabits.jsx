@@ -34,7 +34,7 @@ export function HabitLink({ m }) {
   const cur = habitOfMission(data, m);
   const h = data.habits.find((x) => x.id === cur);
   return (
-    <label className={`ms-hlink ${h ? 'on' : ''}`} title={h ? `Ao concluir, marca o hábito “${h.name}”` : tx('Ligar a um hábito ou criar um hábito com esta missão')} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+    <label className={`ms-hlink ${h ? 'on' : ''}`} title={h ? tx('Ao concluir, marca o hábito “{name}”', { name: h.name }) : tx('Ligar a um hábito ou criar um hábito com esta missão')} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
       {/* ligado: só o emoji do hábito (o nome aparece ao passar o mouse) */}
       <span aria-label={h ? h.name : undefined}>{h ? <Emo value={h.emoji} fallback="📝" /> : '📝'}</span>
       <select
@@ -121,7 +121,7 @@ export default function MissionHabits({ playSound, burst, setToast }) {
         <div className="ms-card-top">
           <span className="ms-skill">
             {parent ? `↳ ${parent.emoji || ''} ${parent.name} · ` : ''}
-            {describeFreq(h)}
+            {tx(describeFreq(h))}
           </span>
           <span className="ms-hstreak" title={`${tx('Sequência')}: ${st.n} ${st.unit}`}>
             🔥 {st.n}
@@ -153,7 +153,7 @@ export default function MissionHabits({ playSound, burst, setToast }) {
         </div>
         {next && (
           <small className="ms-habit-next">
-            {next.icon} {tx('Faltam {n} para {name}', { n: Math.max(0, next.n - st.n * (h.mode === 'times' ? 7 : 1)), name: next.name })} · +{next.gems} 💎
+            {next.icon} {tx('Faltam {n} para {name}', { n: Math.max(0, next.n - st.n * (h.mode === 'times' ? 7 : 1)), name: next.name })} · +{tx(next.gems)} 💎
           </small>
         )}
         <div className="ms-habit-actions">

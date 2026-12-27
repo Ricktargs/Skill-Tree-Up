@@ -76,7 +76,7 @@ export default function ItemsList({ r, src, click, playSound, onPatch, onRemove,
                 const on = !off && (!Array.isArray(it.wdays) || it.wdays.includes(d));
                 return (
                   <button key={d} type="button" className={on ? 'on' : ''} aria-pressed={on} disabled={off} onClick={() => toggleDay(it, d)} title={off ? `${tx(name)}: ${tx('folga da rotina')}` : tx(name)}>
-                    {l}
+                    {tx(l)}
                   </button>
                 );
               })}

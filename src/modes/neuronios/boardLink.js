@@ -1,3 +1,4 @@
+import { tx } from '../../i18n/index.jsx';
 // =========================================================
 // 🔗 QUADRO DO KANBAN ⇄ PASTA DE NOTAS (match total, em tempo real)
 // Um quadro ligado a uma pasta de notas tem exatamente as mesmas notas:
@@ -86,7 +87,7 @@ const subForGroup = (board, groupId, subs) => {
   return s ? s.id : null;
 };
 
-const ensureGroups = (board) => (board.groups && board.groups.length ? board : { ...board, groups: [{ id: kid('kg'), name: 'Ideias', color: PALETTE[0] }] });
+const ensureGroups = (board) => (board.groups && board.groups.length ? board : { ...board, groups: [{ id: kid('kg'), name: tx('Ideias'), color: PALETTE[0] }] });
 
 /** Primeira ligação (ou ao abrir): junta os dois lados, sem perder nada. */
 function reconcile(board, data, byId) {

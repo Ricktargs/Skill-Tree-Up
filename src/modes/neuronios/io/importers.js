@@ -6,6 +6,7 @@
 // =========================================================
 import JSZip from 'jszip';
 import { cleanHtml, escapeHtml } from '../store.js';
+import { tx } from '../../../i18n/index.jsx';
 
 export const IMPORT_EXTS = ['txt', 'md', 'markdown', 'html', 'htm', 'xhtml', 'docx', 'epub', 'zip'];
 export const IMPORT_ACCEPT = IMPORT_EXTS.map((e) => `.${e}`).join(',');
@@ -221,7 +222,7 @@ async function fromHtml(text, name, { split, resolver } = {}) {
         p.replaceWith(h);
       });
       return {
-        title: a.dataset.orbeNote || 'Nota',
+        title: a.dataset.orbeNote || tx('Nota'),
         emoji: a.dataset.emoji || null,
         tags: a.dataset.tags ? a.dataset.tags.split(',').filter(Boolean) : [],
         folderPath: (a.dataset.folder || '').split(' / ').map((s) => s.trim()).filter(Boolean),
@@ -277,7 +278,7 @@ const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 async function fromDocx(buf, name, { split } = {}) {
   const zip = await JSZip.loadAsync(buf);
   const xml = await zip.file('word/document.xml')?.async('string');
-  if (!xml) throw new Error('Este DOCX não tem o texto principal.');
+  if (!xml) throw new Error(tx('Este DOCX não tem o texto principal.'));
   const parse = (s) => new DOMParser().parseFromString(s, 'application/xml');
   const doc = parse(xml);
   // relações (imagens e links)
@@ -500,7 +501,7 @@ async function fromEpub(buf, name) {
   const container = await zip.file('META-INF/container.xml')?.async('string');
   const opfPath = container && /full-path="([^"]+)"/.exec(container)?.[1];
   const opfXml = opfPath && (await zip.file(opfPath)?.async('string'));
-  if (!opfXml) throw new Error('EPUB sem o arquivo de conteúdo (OPF).');
+  if (!opfXml) throw new Error(tx('EPUB sem o arquivo de conteúdo (OPF).'));
   const opf = new DOMParser().parseFromString(opfXml, 'application/xml');
   const dir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
   const bookTitle = (opf.getElementsByTagName('dc:title')[0]?.textContent || baseOf(name)).trim();
@@ -546,7 +547,7 @@ async function fromEpub(buf, name) {
     if (!root.textContent.trim()) continue;
     await inlineImages(root, resolver);
     const h = root.querySelector('h1, h2, h3');
-    const title = entry ? entry.title : (h?.textContent || doc.querySelector('title')?.textContent || `Capítulo ${notes.length + 1}`).replace(/^📁\s*/, '').trim();
+    const title = entry ? entry.title : (h?.textContent || doc.querySelector('title')?.textContent || tx('Capítulo {n}', { n: notes.length + 1 })).replace(/^📁\s*/, '').trim();
     if (h) h.remove();
     if (entry) root.querySelectorAll('.meta').forEach((m) => m.remove());
     const html = normalizeHtml(root);
@@ -598,7 +599,7 @@ export async function readImportFile(file, opts = {}) {
     }
     return out;
   }
-  throw new Error(`O formato .${ext} não é aceito.`);
+  throw new Error(tx('O formato .{ext} não é aceito.', { ext }));
 }
 
 /** Cria as notas no store, nas pastas certas (cria as pastas que faltam). */
@@ -620,7 +621,7 @@ export function createImported(store, notes, { baseFolderId = null, asNeuron = f
     });
     const note = store.addNote({
       isNeuron: asNeuron,
-      title: n.title || 'Nota importada',
+      title: n.title || tx('Nota importada'),
       content: n.html || '',
       folderId,
       tags: n.tags || [],

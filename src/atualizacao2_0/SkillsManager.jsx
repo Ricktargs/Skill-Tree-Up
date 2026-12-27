@@ -443,7 +443,7 @@ export default function SkillsManager({
             ].map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => (click(), setView(k))}>
                 {k === 'hidden' && <Ico name="eyeOff" />}
-                {label} <b>{counts[k]}</b>
+                {tx(label)} <b>{counts[k]}</b>
               </button>
             ))}
           </div>
@@ -514,7 +514,7 @@ export default function SkillsManager({
               <button type="button" onClick={() => toEnd(selOrdered)} title={tx('Para o fim (Ctrl+Alt+↓)')}>
                 <Ico name="bottom" /> {tx('Fim')}
               </button>
-              <button type="button" className="danger" onClick={() => remove(selOrdered)} title="Delete">
+              <button type="button" className="danger" onClick={() => remove(selOrdered)} title={tx('Delete')}>
                 <Ico name="trash" /> {tx('Excluir')}
               </button>
               <button type="button" className="ghost" onClick={() => (click(), setSelected([]))}>
@@ -584,10 +584,10 @@ export default function SkillsManager({
                   </span>
                   <span className="sm-meta">
                     <span className="sm-chip">
-                      <Ico name="tag" /> {s.category || 'Geral'}
+                      <Ico name="tag" /> {s.category || tx('Geral')}
                     </span>
                     <span className="sm-chip">
-                      <Ico name="folder" /> {s.folder || 'Geral'}
+                      <Ico name="folder" /> {s.folder || tx('Geral')}
                     </span>
                   </span>
                 </span>

@@ -15,6 +15,7 @@ import { IS_TOUCH } from "../../../shared/touch.js";
 import { registerModeActions } from "../../../shared/modeBridge.js";
 import PixelSanctuary from "./PixelSanctuary.jsx";
 import { BranchHandles, BranchLanterns, BranchTools, MainTreeRoots, MainTreeWrap, SanctuaryBack, SanctuaryBackdrop, selectBranch, SanctuaryFront, SanctuaryHero, SanctuaryPanel, WorldGround, sanctuaryWorld, seasonOf, shownLayout, useSanctuary } from "./Sanctuary.jsx";
+import { tx } from '../../../i18n/index.jsx';
 
 const HOLD_MS = 1500;
 const DRAG_THRESHOLD = 6;
@@ -366,9 +367,9 @@ export default function TreeCanvas({ activeIds, onNodeClick, onOpenBranch }) {
       {swapSourceId && (
         <div className="swap-banner" onPointerDown={(e) => e.stopPropagation()}>
           <span>
-            <strong>Modo de troca:</strong> clique em outro galho para trocar de lugar com <strong>{findBranch(tree, swapSourceId)?.name}</strong>.
+            <strong>{tx('Modo de troca:')}</strong> {tx('clique em outro galho para trocar de lugar com')} <strong>{findBranch(tree, swapSourceId)?.name}</strong>.
           </span>
-          <button type="button" className="btn small" onClick={() => setSwapSourceId(null)}>Cancelar</button>
+          <button type="button" className="btn small" onClick={() => setSwapSourceId(null)}>{tx('Cancelar')}</button>
         </div>
       )}
 
@@ -606,7 +607,7 @@ const TreeScene = memo(function TreeScene({
       <g className={`tree-node root-node ${activeIds.has(ROOT_ID) ? "selected" : ""} ${shakingId === ROOT_ID ? "shaking" : ""}`} style={{ opacity: nodeOpacity(ROOT_ID) }} {...nodeEvents(ROOT_ID)}>
         <circle className="main-circle" cx={ROOT_POS.x} cy={ROOT_POS.y} r={rootDims.rx} />
         <text className="main-text" x={ROOT_POS.x} y={ROOT_POS.y + 6} textAnchor="middle">
-          {tree.name || "EU"}
+          {tree.name || tx("EU")}
         </text>
       </g>
 
@@ -617,7 +618,7 @@ const TreeScene = memo(function TreeScene({
         const opacity = hoveredId ? (hoveredId === c.fromId || hoveredId === c.toId ? 0.9 : 0.15) : 0.7;
         return (
           <path key={`cipo-${c.fromId}-${c.toId}`} className="cipo-line" d={createCipoPath(p1, p2)} style={{ opacity }}>
-            <title>{`Cipó: [${c.tag}]`}</title>
+            <title>{tx('Cipó: [{tag}]', { tag: c.tag })}</title>
           </path>
         );
       })}
@@ -640,7 +641,7 @@ const TreeScene = memo(function TreeScene({
           ].join(" ");
           return (
             <g key={id} className={classes} style={{ opacity: nodeOpacity(id) }} {...nodeEvents(id)}>
-              <title>{`${name} • ${noteCounts.get(id) || 0} nota(s)`}</title>
+              <title>{tx('{name} • {v2} nota(s)', { name, v2: noteCounts.get(id) || 0 })}</title>
               <ellipse className="hit-area" cx={node.x} cy={node.y} rx={d.rx + 6} ry={d.ry + 6} />
               <ellipse className={isMain ? "branch-node" : "child-node"} cx={node.x} cy={node.y} rx={d.rx} ry={d.ry} />
               <text className={isMain ? "branch-text" : "child-text"} x={node.x} y={node.y + 4} textAnchor="middle" style={{ fontSize }}>

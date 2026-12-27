@@ -4,6 +4,7 @@
 // pastas e notas na ordem de leitura, cada nota já convertida em blocos.
 // =========================================================
 import JSZip from 'jszip';
+import { tx } from '../../../i18n/index.jsx';
 import { collectScope, formatDate, imageToStandard, noteSections, onWhite, runsText, safeName, stamp, walk } from './model.js';
 
 // ---------- Plano do documento ----------
@@ -16,7 +17,7 @@ export function buildPlan(tree, opts) {
         kind: 'note',
         id: note.id,
         note,
-        title: `${opts.emoji && note.emoji ? `${note.emoji} ` : ''}${note.title || 'Sem título'}`,
+        title: `${opts.emoji && note.emoji ? `${note.emoji} ` : ''}${note.title || tx('Sem título')}`,
         level: depth + 1,
         path,
         sections: noteSections(note, { pages: opts.pages })
@@ -33,8 +34,8 @@ export function buildPlan(tree, opts) {
 const metaLine = (note) => {
   const parts = [];
   if (note.tags && note.tags.length) parts.push(note.tags.map((t) => `#${t}`).join(' '));
-  if (note.createdAt) parts.push(`criada em ${formatDate(note.createdAt)}`);
-  if (note.updatedAt && note.updatedAt !== note.createdAt) parts.push(`editada em ${formatDate(note.updatedAt)}`);
+  if (note.createdAt) parts.push(tx('criada em {v1}', { v1: formatDate(note.createdAt) }));
+  if (note.updatedAt && note.updatedAt !== note.createdAt) parts.push(tx('editada em {v1}', { v1: formatDate(note.updatedAt) }));
   return parts.join(' · ');
 };
 export const notesOf = (plan) => plan.entries.filter((e) => e.kind === 'note');
@@ -49,7 +50,7 @@ export function orbeManifest(plan, opts, keyOf) {
     entries: plan.entries.map((e) => ({
       key: keyOf(e),
       kind: e.kind,
-      title: e.kind === 'note' ? e.note.title || 'Sem título' : e.title,
+      title: e.kind === 'note' ? e.note.title || tx('Sem título') : e.title,
       path: e.path,
       emoji: e.kind === 'note' ? e.note.emoji || null : null,
       tags: e.kind === 'note' ? e.note.tags || [] : []
@@ -122,7 +123,7 @@ export function exportTxt(plan, opts) {
     parts.push(`${plan.title.toUpperCase()}\n${'='.repeat(Math.min(plan.title.length, 60))}${plan.author ? `\n${plan.author}` : ''}\n${formatDate(new Date().toISOString())}`);
     if (opts.toc) {
       const toc = plan.entries.map((e) => `${'  '.repeat(e.level - 1)}${e.kind === 'folder' ? '📁 ' : '• '}${e.title}`).join('\n');
-      parts.push(`SUMÁRIO\n-------\n${toc}`);
+      parts.push(`${tx('Sumário').toUpperCase()}\n-------\n${toc}`);
     }
   }
   plan.entries.forEach((e) => {
@@ -292,7 +293,7 @@ export function exportHtml(plan, opts, { linkNoteOverride } = {}) {
   const body = [];
   if (!single) {
     body.push(`<header class="doc-head"><h1>${esc(plan.title)}</h1><p>${[plan.author, formatDate(new Date().toISOString())].filter(Boolean).map(esc).join(' · ')}</p></header>`);
-    if (opts.toc && plan.entries.length > 1) body.push(`<nav class="toc"><h2>Sumário</h2>${htmlTocList(plan.entries, (e) => `#note-${e.id}`)}</nav>`);
+    if (opts.toc && plan.entries.length > 1) body.push(`<nav class="toc"><h2>${tx('Sumário')}</h2>${htmlTocList(plan.entries, (e) => `#note-${e.id}`)}</nav>`);
   }
   plan.entries.forEach((e) => {
     if (e.kind === 'folder') {
@@ -472,7 +473,7 @@ export async function exportDocx(plan, opts) {
       const end = i === plan.entries.length - 1 ? '<w:r><w:fldChar w:fldCharType="end"/></w:r>' : '';
       return para(begin + run + end, { indent: 360 * (e.level - 1), style: 'TOC1' });
     });
-    body.push(para(textRun('Sumário'), { style: 'TOCHeading', pageBreak: o.cover && !single }));
+    body.push(para(textRun(tx('Sumário')), { style: 'TOCHeading', pageBreak: o.cover && !single }));
     body.push(...items);
   }
   let firstNote = true;
@@ -735,7 +736,7 @@ export async function exportEpub(plan, opts) {
     return `${html}</ol>`;
   })();
   zip.file('OEBPS/orbe.json', JSON.stringify(orbeManifest(plan, opts, (e) => fileOf(e))));
-  zip.file('OEBPS/nav.xhtml', xhtml('Sumário', `<nav epub:type="toc" id="toc"><h1>Sumário</h1>${navList}</nav>`));
+  zip.file('OEBPS/nav.xhtml', xhtml(tx('Sumário'), `<nav epub:type="toc" id="toc"><h1>${tx('Sumário')}</h1>${navList}</nav>`));
   manifest.push('<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>');
   if (opts.toc) spine.splice(o.cover !== 'none' ? 1 : 0, 0, '<itemref idref="nav"/>');
 

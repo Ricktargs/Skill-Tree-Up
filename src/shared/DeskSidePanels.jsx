@@ -185,7 +185,7 @@ export function TasksSide({ taskState, onOpen, onClose }) {
         return (
           <div className="ts-group-pick">
             <button type="button" className={`ts-group-cur ${pickOpen ? 'on' : ''}`} onClick={() => (sfx.play('tick'), setPickOpen((v) => !v))} aria-expanded={pickOpen} title={tx('Trocar o grupo')}>
-              {cur.icon} <b>{cur.name}</b> <small>{cur.n}</small>
+              {cur.icon} <b>{tx(cur.name)}</b> <small>{cur.n}</small>
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d={pickOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
               </svg>
@@ -205,7 +205,7 @@ export function TasksSide({ taskState, onOpen, onClose }) {
                         setPickOpen(false);
                       }}
                     >
-                      {o.icon} <span>{o.name}</span> {o.sub && <em className="ts-group-kind">{o.sub}</em>} <small>{o.n}</small>
+                      {o.icon} <span>{tx(o.name)}</span> {o.sub && <em className="ts-group-kind">{tx(o.sub)}</em>} <small>{o.n}</small>
                     </button>
                   ))}
                 {opts.length === 1 && <small className="ts-group-none">{tx('Só tem este grupo.')}</small>}

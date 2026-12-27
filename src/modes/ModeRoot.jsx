@@ -56,6 +56,7 @@ startDockWatch();
 
 export default function ModeRoot() {
   const mode = useMode();
+  const { lang } = useLanguage();
   const profileId = useActiveProfileId();
   const notesOpen = useNotesPanelOpen();
   const kanbanOpen = useKanbanOpen();
@@ -74,8 +75,8 @@ export default function ModeRoot() {
   // Título da aba conforme o projeto aberto
   useEffect(() => {
     const m = MODES.find((x) => x.id === mode);
-    if (m) document.title = `${m.title} · ORBE-G`;
-  }, [mode]);
+    if (m) document.title = `${tx(m.title)} · ORBE-G`;
+  }, [mode, lang]);
 
   // Deixa os modos e as janelas já carregados (trocar de modo ou abrir o
   // Kanban/notas não passa pela tela de "carregando", que piscava)
@@ -116,12 +117,12 @@ export default function ModeRoot() {
       {/* As Habilidades são a "casca" do programa: fora do modo delas,
           só as ferramentas (Perfil, Pomodoro, Tarefas, Flashcards,
           Configurações e noturno) ficam por cima da Árvore/Neurônios */}
-      <SafeBoundary name="O programa">
+      <SafeBoundary name={tx('O programa')}>
         <App />
       </SafeBoundary>
 
       {mode === 'arvore' && (
-        <SafeBoundary name="A Árvore">
+        <SafeBoundary name={tx('A Árvore')}>
           <Suspense fallback={<div className="mode-loading" />}>
             <ArvoreApp key={profileId} />
           </Suspense>
@@ -129,7 +130,7 @@ export default function ModeRoot() {
       )}
 
       {mode === 'neuronios' && (
-        <SafeBoundary name="Os Neurônios">
+        <SafeBoundary name={tx('Os Neurônios')}>
           <Suspense fallback={<div className="mode-loading" />}>
             <NeuroniosApp key={profileId} />
           </Suspense>
@@ -138,7 +139,7 @@ export default function ModeRoot() {
 
       {kanbanOpen && !kanbanDocked && (
         // sem tela de "carregando" (era ela que piscava branca): a janela aparece em seguida
-        <SafeBoundary name="O Kanban">
+        <SafeBoundary name={tx('O Kanban')}>
           <Suspense fallback={null}>
             <KanbanPage key={profileId} />
           </Suspense>
@@ -146,7 +147,7 @@ export default function ModeRoot() {
       )}
 
       {quadroRefs.length > 0 && (
-        <SafeBoundary name="As referências do Quadro">
+        <SafeBoundary name={tx('As referências do Quadro')}>
           <Suspense fallback={null}>
             <QuadroRefs key={profileId} />
           </Suspense>
@@ -212,7 +213,7 @@ function ModeSwitcher({ mode, kanbanOpen, quadroOpen, organizadorOpen, videogame
   useLanguage();
   const mobile = useMobile();
   return (
-    <nav className={`mode-switcher on-${mode}`} aria-label="Trocar de projeto">
+    <nav className={`mode-switcher on-${mode}`} aria-label={tx('Trocar de projeto')}>
       {/* Ferramentas (em todos os modos): O Organizador · K Kanban · Q Quadro Digital.
           Um grupo próprio à esquerda da barra, com a mesma cara dela;
           a que estiver aberta fica acesa. */}

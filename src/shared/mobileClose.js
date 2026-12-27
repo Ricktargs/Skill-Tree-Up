@@ -6,14 +6,15 @@
 // No PC nada muda.
 // =========================================================
 import { IS_TOUCH } from './touch.js';
+import { tx } from '../i18n/index.jsx';
 import './mobileClose.css';
 
 // botões "fechar janela" que não têm o rótulo "Fechar"
 const CLOSE_CLASSES = ['close-popup-btn', 'close-modal-x-btn', 'dh-close', 'st-close', 'hack-close-btn', 'upd-x', 'px-x', 'od-x', 'ob-x', 'nr-window-close', 'window-close', 'nr-map-float-x', 'sanc-float-x', 'kbt-x', 'bt-x', 'ch-x', 'rn-x', 'stk-lx'];
 const CLOSE_SEL = [...CLOSE_CLASSES.map((c) => `button.${c}`), 'button.th-icon-btn.close', 'button.pomo-icon-btn.close', 'button.ck-icon-btn.close'].join(',');
 // "Fechar…" que não fecha a janela inteira (página, aba, item…)
-const NOT_WINDOW = /\baba\b|refer|\btab\b|aviso/i;
-const LABEL = /^(fechar|close)\b/i;
+const NOT_WINDOW = /\baba\b|refer|\btab\b|pestaña|scheda|aviso|notice/i;
+const LABEL = /^(fechar|close|cerrar|chiudi|关闭|閉じる)/i;
 const DOCK_ID = 'mx-dock';
 
 const labelOf = (b) => (b.getAttribute('aria-label') || b.getAttribute('title') || '').trim();
@@ -132,7 +133,7 @@ function onDock(e) {
   if (t) {
     // subjanela com "Fechar tudo" (ex.: seções das Configurações): o ✕ só volta
     // um passo, como o "Voltar" dela
-    const back = /tudo/i.test(labelOf(t.b)) && [...t.b.parentElement.querySelectorAll('button')].find((x) => x !== t.b && /^(voltar|back)\b/i.test(x.getAttribute('aria-label') || x.getAttribute('title') || ''));
+    const back = /tudo|\ball\b|todo|everything|tutto|全/i.test(labelOf(t.b)) && [...t.b.parentElement.querySelectorAll('button')].find((x) => x !== t.b && /^(voltar|back|volver|indietro|返回|戻)/i.test(x.getAttribute('aria-label') || x.getAttribute('title') || ''));
     (back || t.b).click();
   }
   setTimeout(schedule, 60);
@@ -147,7 +148,7 @@ export function installMobileClose() {
     dock.type = 'button';
     dock.id = DOCK_ID;
     dock.hidden = true;
-    dock.setAttribute('aria-label', 'Fechar');
+    dock.setAttribute('aria-label', tx('Fechar'));
     dock.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
     dock.addEventListener('click', onDock);
     // o toque no ✕ não conta como "clicar fora" (isso fecharia duas janelas de uma vez)

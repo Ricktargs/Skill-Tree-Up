@@ -8,6 +8,7 @@
 // =========================================================
 import { jsPDF } from 'jspdf';
 import { formatDate, imageToStandard, onWhite } from './model.js';
+import { tx } from '../../../i18n/index.jsx';
 import { notesOf } from './exporters.js';
 
 const MARGINS = { narrow: 36, normal: 56, wide: 85 }; // pt (1,27 / 2 / 3 cm)
@@ -72,7 +73,7 @@ export async function exportPdf(plan, opts) {
     let lines = doc.splitTextToSize(pdfSafe(`${num}. ${msg}`), W);
     const max = Math.max(3, Math.floor(((BOTTOM - M) * 0.35) / FN_LH));
     if (lines.length > max) {
-      lines = [...lines.slice(0, max - 1), `(continua em "Notas", no fim do documento)`];
+      lines = [...lines.slice(0, max - 1), tx('(continua em "Notas", no fim do documento)')];
       endNotes.push({ num, msg });
     }
     return lines;
@@ -427,19 +428,19 @@ export async function exportPdf(plan, opts) {
     if (opts.meta) {
       const parts = [];
       if (e.note.tags && e.note.tags.length) parts.push(e.note.tags.map((t) => `#${t}`).join(' '));
-      if (e.note.updatedAt) parts.push(`editada em ${formatDate(e.note.updatedAt)}`);
+      if (e.note.updatedAt) parts.push(tx('editada em {v1}', { v1: formatDate(e.note.updatedAt) }));
       if (parts.length) drawRuns([{ text: parts.join('  ·  '), i: true }], { size: base * 0.82, color: MUTED, after: base * 0.6 });
     }
     for (let i = 0; i < e.sections.length; i += 1) {
       const s = e.sections[i];
-      if (i > 0) heading([{ text: `Página: ${s.title}` }], Math.min(6, lvl + 1), { color: '#374151', anchor: s.pageId, outlineTitle: s.title });
+      if (i > 0) heading([{ text: `${tx('Página')}: ${s.title}` }], Math.min(6, lvl + 1), { color: '#374151', anchor: s.pageId, outlineTitle: s.title });
       await blocks(s.blocks, { offset: lvl });
     }
   }
 
   // ---------- Notas longas: inteiras no fim ----------
   if (endNotes.length) {
-    heading([{ text: 'Notas' }], 1, { anchor: '__notas', outlineTitle: 'Notas' });
+    heading([{ text: tx('Notas') }], 1, { anchor: '__notas', outlineTitle: tx('Notas') });
     endNotes.forEach((n) => {
       const runs = [{ text: `${n.num}. `, b: true }];
       n.msg.split('\n').forEach((line, i) => {
@@ -459,7 +460,7 @@ export async function exportPdf(plan, opts) {
     doc.setFont(FONT, 'bold');
     doc.setFontSize(base * 1.7);
     doc.setTextColor(...hexRgb(TEXT));
-    doc.text('Sumário', M, ty + base * 1.7);
+    doc.text(tx('Sumário'), M, ty + base * 1.7);
     ty += base * 4;
     tocEntries.forEach((e) => {
       if (ty + tocLH > BOTTOM) {

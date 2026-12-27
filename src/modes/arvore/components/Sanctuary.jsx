@@ -39,6 +39,7 @@ import { findBranch } from "../lib/tree";
 import { TEXT_FEATURES } from "../lib/standby";
 import { DEFAULT_LAYOUT_ITEMS } from "../lib/sanctuaryDefaults";
 import { useFloatingWindow, useIsMobile } from "../../../shared/useFloatingWindow.js";
+import { tx as trad } from '../../../i18n/index.jsx';
 
 /* ---------------- objetos do mundo ---------------- */
 export const ITEM_TYPES = {
@@ -564,7 +565,7 @@ function Draggable({ item, world, children, transform, pokeAt }) {
       transform={transform}
       onPointerDown={onPointerDown}
     >
-      {editing && <title>{`Arraste ${ITEM_TYPES[item.type].label} · Delete remove · + e − mudam o tamanho`}</title>}
+      {editing && <title>{trad('Arraste {label} · Delete remove · + e − mudam o tamanho', { label: trad(ITEM_TYPES[item.type].label) })}</title>}
       {children}
       {!editing && poked === item.id && pokeAt && (
         <g
@@ -576,7 +577,7 @@ function Draggable({ item, world, children, transform, pokeAt }) {
             randomizeItem(item);
           }}
         >
-          <title>Aleatorizar esta árvore</title>
+          <title>{trad('Aleatorizar esta árvore')}</title>
           <circle r="30" />
           <text y="10" textAnchor="middle">🎲</text>
         </g>
@@ -1510,7 +1511,7 @@ export function SanctuaryHero({ groupRef, containerRef, world, onPan }) {
     <div
       ref={boxRef}
       className={`sanc-hero pose-${pose} ${pose === "walk" ? "walking" : ""} ${editing ? "is-editing" : ""}`}
-      title="A D (ou ← →) para andar · Espaço ou W para pular"
+      title={trad('A D (ou ← →) para andar · Espaço ou W para pular')}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={jump}
     >
@@ -1606,10 +1607,10 @@ export function BranchTools() {
     const subs = node ? countBranches(node) : 0;
     const ok = await ask({
       icon: "🌿",
-      title: "Remover este galho?",
-      message: subs ? `Os ${subs} galho(s) que saem dele também saem.\n\nCtrl+Z desfaz.` : "Ctrl+Z desfaz.",
-      yes: "Remover",
-      no: "Cancelar",
+      title: trad("Remover este galho?"),
+      message: subs ? trad('Os {subs} galho(s) que saem dele também saem.\n\nCtrl+Z desfaz.', { subs }) : trad("Ctrl+Z desfaz."),
+      yes: trad("Remover"),
+      no: trad("Cancelar"),
       danger: true,
     });
     if (!ok) return;
@@ -1618,24 +1619,24 @@ export function BranchTools() {
   }
 
   return (
-    <div className="sanc-branch-bar" onPointerDown={(e) => e.stopPropagation()} title="Clique numa bolinha para selecionar · arraste para mover · segure para trocar de lugar · Esc sai">
-      <span className="sanc-branch-title">🌿 Galhos</span>
-      <button type="button" onClick={() => add(ROOT_ID)} title="Um galho novo saindo do tronco">
-        + Galho
+    <div className="sanc-branch-bar" onPointerDown={(e) => e.stopPropagation()} title={trad('Clique numa bolinha para selecionar · arraste para mover · segure para trocar de lugar · Esc sai')}>
+      <span className="sanc-branch-title">{trad('🌿 Galhos')}</span>
+      <button type="button" onClick={() => add(ROOT_ID)} title={trad('Um galho novo saindo do tronco')}>
+        {trad('+ Galho')}
       </button>
-      <button type="button" disabled={!sel} onClick={() => sel && add(sel.id)} title={sel ? "Um galho saindo do galho selecionado" : "Selecione um galho primeiro"}>
-        + Galho nele
+      <button type="button" disabled={!sel} onClick={() => sel && add(sel.id)} title={sel ? trad("Um galho saindo do galho selecionado") : trad("Selecione um galho primeiro")}>
+        {trad('+ Galho nele')}
       </button>
-      <button type="button" disabled={!sel} onClick={removeSelected} title={sel ? "Remover o galho selecionado" : "Selecione um galho primeiro"}>
-        🗑 Remover
+      <button type="button" disabled={!sel} onClick={removeSelected} title={sel ? trad("Remover o galho selecionado") : trad("Selecione um galho primeiro")}>
+        {trad('🗑 Remover')}
       </button>
-      <button type="button" onClick={() => getModeActions("arvore")?.shuffle?.()} title="Embaralhar os galhos e redesenhar a árvore (Ctrl+M)">
-        🎲 Aleatorizar
+      <button type="button" onClick={() => getModeActions("arvore")?.shuffle?.()} title={trad('Embaralhar os galhos e redesenhar a árvore (Ctrl+M)')}>
+        {trad('🎲 Aleatorizar')}
       </button>
       <button type="button" className="done" onClick={exitBranchMode}>
-        ✓ Pronto
+        {trad('✓ Pronto')}
       </button>
-      <span className="sanc-branch-hint">Clique numa bolinha para selecionar · arraste para mover · segure para trocar de lugar · Esc sai</span>
+      <span className="sanc-branch-hint">{trad('Clique numa bolinha para selecionar · arraste para mover · segure para trocar de lugar · Esc sai')}</span>
     </div>
   );
 }
@@ -1646,7 +1647,7 @@ export function exportLayout(index) {
   const s = get();
   const layout = s.layouts[index];
   const payload = { app: LAYOUT_FILE, version: 1, kind: layout.kind, exportedAt: new Date().toISOString(), items: layout.items };
-  saveTextFile(`${LAYOUT_FILE}-${layout.kind}.json`, JSON.stringify(payload, null, 2), { question: "Onde salvar o layout?" });
+  saveTextFile(`${LAYOUT_FILE}-${layout.kind}.json`, JSON.stringify(payload, null, 2), { question: trad("Onde salvar o layout?") });
 }
 export async function importLayout(index, file) {
   let data = null;
@@ -1656,7 +1657,7 @@ export async function importLayout(index, file) {
     data = null;
   }
   if (!data || data.app !== LAYOUT_FILE || !Array.isArray(data.items)) {
-    await inform({ title: "Arquivo não reconhecido", message: "Escolha um arquivo de layout exportado pelo Santuário (.json)." });
+    await inform({ title: trad("Arquivo não reconhecido"), message: trad("Escolha um arquivo de layout exportado pelo Santuário (.json).") });
     return;
   }
   const s = get();
@@ -1664,10 +1665,10 @@ export async function importLayout(index, file) {
   const from = LAYOUT_KINDS[data.kind]?.name;
   const ok = await ask({
     icon: "🗺️",
-    title: `Importar para "${target.name}"?`,
-    message: `As decorações deste layout serão trocadas pelas do arquivo${from && from !== target.name ? ` (feito em "${from}")` : ""}.\n\nDá para exportar antes, se quiser guardar o atual.`,
-    yes: "Importar",
-    no: "Cancelar",
+    title: trad('Importar para "{name}"?', { name: trad(target.name) }),
+    message: trad('As decorações deste layout serão trocadas pelas do arquivo{v1}.\n\nDá para exportar antes, se quiser guardar o atual.', { v1: from && from !== target.name ? trad(' (feito em "{from}")', { from: trad(from) }) : "" }),
+    yes: trad("Importar"),
+    no: trad("Cancelar"),
   });
   if (!ok) return;
   const layouts = s.layouts.map((l, i) => (i === index ? { ...l, items: cleanItems(data.items) } : l));
@@ -1756,8 +1757,8 @@ export function SanctuaryPanel({ prefs }) {
   if (!prefs.on) {
     return (
       <div className="sanc-panel collapsed" onPointerDown={(e) => e.stopPropagation()}>
-        <button type="button" className="sanc-toggle-btn" onClick={() => setSanctuary({ on: true, editing: false, viewing: null })} title="Ver o mundo do personagem">
-          🏕️ Santuário
+        <button type="button" className="sanc-toggle-btn" onClick={() => setSanctuary({ on: true, editing: false, viewing: null })} title={trad('Ver o mundo do personagem')}>
+          {trad('🏕️ Santuário')}
         </button>
       </div>
     );
@@ -1788,22 +1789,22 @@ export function SanctuaryPanel({ prefs }) {
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
       role="dialog"
-      aria-label="Layout do Santuário"
+      aria-label={trad('Layout do Santuário')}
     >
       <div
         className="sanc-float-bar"
         onPointerDown={(e) => fw.start(e, "move", panelRef.current)}
         onDoubleClick={() => fw.reset()}
-        title={isMobile ? undefined : "Arraste para mover · duplo clique volta ao lugar"}
+        title={isMobile ? undefined : trad("Arraste para mover · duplo clique volta ao lugar")}
       >
-        <span>🗺️ Layout do Santuário</span>
-        <button type="button" className="sanc-float-x" onClick={close} title="Fechar (Esc)" aria-label="Fechar">
+        <span>{trad('🗺️ Layout do Santuário')}</span>
+        <button type="button" className="sanc-float-x" onClick={close} title={trad('Fechar (Esc)')} aria-label={trad('Fechar')}>
           ✕
         </button>
       </div>
       {view === "layouts" && (
         <div className="sanc-panel-body sanc-layouts">
-          <div className="sanc-panel-title">Editor de layout</div>
+          <div className="sanc-panel-title">{trad('Editor de layout')}</div>
           <div className="sanc-slots">
             {prefs.layouts.map((l, i) => {
               const k = LAYOUT_KINDS[l.kind];
@@ -1825,21 +1826,21 @@ export function SanctuaryPanel({ prefs }) {
                 >
                   <LayoutPreview layout={l} />
                   <span className="sanc-slot-name">
-                    {k.icon} {k.name}
+                    {k.icon} {trad(k.name)}
                   </span>
-                  {prefs.active === i && <span className="sanc-slot-active">Ativo</span>}
+                  {prefs.active === i && <span className="sanc-slot-active">{trad('Ativo')}</span>}
                 </button>
               );
             })}
           </div>
           <div className="sanc-transfer">
-            <span>Baixador de layout · {LAYOUT_KINDS[prefs.layouts[slot].kind].name}</span>
+            <span>{trad('Baixador de layout ·')} {trad(LAYOUT_KINDS[prefs.layouts[slot].kind].name)}</span>
             <div className="sanc-transfer-row">
-              <button type="button" className="sanc-action" onClick={() => exportLayout(slot)} title="Baixar este layout num arquivo">
-                ⬇ Exportar
+              <button type="button" className="sanc-action" onClick={() => exportLayout(slot)} title={trad('Baixar este layout num arquivo')}>
+                {trad('⬇ Exportar')}
               </button>
-              <label className="sanc-action" title="Carregar um layout de um arquivo">
-                ⬆ Importar
+              <label className="sanc-action" title={trad('Carregar um layout de um arquivo')}>
+                {trad('⬆ Importar')}
                 <input
                   type="file"
                   accept="application/json,.json"
@@ -1862,7 +1863,7 @@ export function SanctuaryPanel({ prefs }) {
                 setView("decor");
               }}
             >
-              ✏️ Editar layout
+              {trad('✏️ Editar layout')}
             </button>
             <button
               type="button"
@@ -1870,12 +1871,12 @@ export function SanctuaryPanel({ prefs }) {
               disabled={prefs.active === slot}
               onClick={() => setSanctuary({ active: slot, viewing: null })}
             >
-              {prefs.active === slot ? "✓ Ativo" : "Definir como ativo"}
+              {prefs.active === slot ? trad("✓ Ativo") : trad("Definir como ativo")}
             </button>
           </div>
           {TEXT_FEATURES && (
             <button type="button" className="sanc-back-btn" onClick={() => setSanctuary({ on: false, editing: false, selected: null, viewing: null })}>
-              🌳 Ver como Árvore (galhos e notas)
+              {trad('🌳 Ver como Árvore (galhos e notas)')}
             </button>
           )}
         </div>
@@ -1884,22 +1885,22 @@ export function SanctuaryPanel({ prefs }) {
       {view === "decor" && (
         <div className="sanc-panel-body sanc-decor">
           <div className="sd-head">
-            <button type="button" className="sd-back" onClick={finishEditing} title="Voltar aos layouts">
+            <button type="button" className="sd-back" onClick={finishEditing} title={trad('Voltar aos layouts')}>
               ←
             </button>
             <div className="sd-title">
-              <small>Decorando</small>
+              <small>{trad('Decorando')}</small>
               <b>
-                {editingKind.icon} {editingKind.name}
+                {editingKind.icon} {trad(editingKind.name)}
               </b>
             </div>
             <button type="button" className="sd-done" onClick={finishEditing}>
-              ✓ Pronto
+              {trad('✓ Pronto')}
             </button>
           </div>
 
-          <label className={`sd-switch ${prefs.editing ? "on" : ""}`} title="Com isto ligado você arrasta, muda o tamanho e remove">
-            <span>✏️ Mover e editar</span>
+          <label className={`sd-switch ${prefs.editing ? "on" : ""}`} title={trad('Com isto ligado você arrasta, muda o tamanho e remove')}>
+            <span>{trad('✏️ Mover e editar')}</span>
             <input type="checkbox" checked={Boolean(prefs.editing)} onChange={() => setSanctuary({ editing: !prefs.editing, selected: null })} />
             <i aria-hidden="true" />
           </label>
@@ -1912,12 +1913,12 @@ export function SanctuaryPanel({ prefs }) {
                     <div className="sd-card-head">
                       <span className="sd-ico big">{type.icon}</span>
                       <b>{type.name}</b>
-                      <button type="button" className="sd-x" onClick={() => setSanctuary({ selected: null })} title="Soltar (Esc)">
+                      <button type="button" className="sd-x" onClick={() => setSanctuary({ selected: null })} title={trad('Soltar (Esc)')}>
                         ✕
                       </button>
                     </div>
                     <label className="sd-size">
-                      <span>Tamanho</span>
+                      <span>{trad('Tamanho')}</span>
                       <input
                         type="range"
                         min={type.min}
@@ -1929,45 +1930,45 @@ export function SanctuaryPanel({ prefs }) {
                       <b>{Math.round((selected.size || 1) * 100)}%</b>
                     </label>
                     {type.bg && (
-                      <div className="sd-seg" role="group" aria-label="Camada">
+                      <div className="sd-seg" role="group" aria-label={trad('Camada')}>
                         {[1, 2, 3].map((L) => (
                           <button
                             key={L}
                             type="button"
                             className={(selected.layer || 2) === L ? "on" : ""}
                             onClick={() => updateItem(selected.id, { layer: L })}
-                            title={L === 1 ? "Mais perto e mais escura" : L === 3 ? "Mais longe e mais clara" : "No meio"}
+                            title={L === 1 ? trad("Mais perto e mais escura") : L === 3 ? trad("Mais longe e mais clara") : trad("No meio")}
                           >
-                            {L === 1 ? "Perto" : L === 2 ? "Meio" : "Longe"}
+                            {L === 1 ? trad("Perto") : L === 2 ? trad("Meio") : trad("Longe")}
                           </button>
                         ))}
                       </div>
                     )}
                     <div className="sd-actions">
                       {type.flip && (
-                        <button type="button" onClick={() => updateItem(selected.id, { flip: !selected.flip })} title="Espelhar para o outro lado">
-                          ↔ Virar
+                        <button type="button" onClick={() => updateItem(selected.id, { flip: !selected.flip })} title={trad('Espelhar para o outro lado')}>
+                          {trad('↔ Virar')}
                         </button>
                       )}
                       {type.random && (
-                        <button type="button" onClick={() => randomizeItem(selected)} title="Sortear outro desenho">
-                          🎲 Sortear
+                        <button type="button" onClick={() => randomizeItem(selected)} title={trad('Sortear outro desenho')}>
+                          {trad('🎲 Sortear')}
                         </button>
                       )}
                       {selected.type !== "main" && (
-                        <button type="button" className="danger" onClick={() => removeItem(selected.id)} title="Remover (Delete)">
-                          🗑 Remover
+                        <button type="button" className="danger" onClick={() => removeItem(selected.id)} title={trad('Remover (Delete)')}>
+                          {trad('🗑 Remover')}
                         </button>
                       )}
                     </div>
                   </>
                 ) : (
-                  <div className="sd-empty">Clique em algo no mundo para editar. Arraste para mover.</div>
+                  <div className="sd-empty">{trad('Clique em algo no mundo para editar. Arraste para mover.')}</div>
                 )}
               </div>
             )}
 
-            <div className="sd-label">No chão</div>
+            <div className="sd-label">{trad('No chão')}</div>
             <div className="sd-grid">
               {ADDABLE.map((t) => (
                 <button
@@ -1975,64 +1976,64 @@ export function SanctuaryPanel({ prefs }) {
                   type="button"
                   className="sd-tile"
                   onClick={() => addItem(t)}
-                  title={t === "land" ? "Levanta o chão e, nas ilhas, cria chão novo" : t === "grass" ? "Tufos que nascem da terra (seguem o relevo)" : `Adicionar ${ITEM_TYPES[t].label}`}
+                  title={t === "land" ? trad("Levanta o chão e, nas ilhas, cria chão novo") : t === "grass" ? trad("Tufos que nascem da terra (seguem o relevo)") : trad('Adicionar {label}', { label: trad(ITEM_TYPES[t].label) })}
                 >
                   <span className="sd-ico">{ITEM_TYPES[t].icon}</span>
-                  <span>{ITEM_TYPES[t].name}</span>
+                  <span>{trad(ITEM_TYPES[t].name)}</span>
                 </button>
               ))}
             </div>
 
-            <div className="sd-label">Fundo (em camadas)</div>
+            <div className="sd-label">{trad('Fundo (em camadas)')}</div>
             <div className="sd-grid two">
               {BG_ADDABLE.map((t) => (
-                <button key={t} type="button" className="sd-tile" onClick={() => addItem(t)} title={`Adicionar ${ITEM_TYPES[t].label} — arraste para qualquer lugar`}>
+                <button key={t} type="button" className="sd-tile" onClick={() => addItem(t)} title={trad('Adicionar {label} — arraste para qualquer lugar', { label: trad(ITEM_TYPES[t].label) })}>
                   <span className="sd-ico">{ITEM_TYPES[t].icon}</span>
-                  <span>{ITEM_TYPES[t].name}</span>
+                  <span>{trad(ITEM_TYPES[t].name)}</span>
                 </button>
               ))}
             </div>
 
-            <div className="sd-label">Ambiente</div>
+            <div className="sd-label">{trad('Ambiente')}</div>
             <label className={`sd-switch small ${prefs.lanterns ? "on" : ""}`}>
-              <span>🏮 Lanternas nos galhos</span>
+              <span>{trad('🏮 Lanternas nos galhos')}</span>
               <input type="checkbox" checked={Boolean(prefs.lanterns)} onChange={() => setSanctuary({ lanterns: !prefs.lanterns })} />
               <i aria-hidden="true" />
             </label>
-            <label className={`sd-switch small ${prefs.grass !== false ? "on" : ""}`} title="Capim, moitas, samambaias, trevos e juncos espalhados pela terra">
-              <span>🌿 Matos espalhados pela terra</span>
+            <label className={`sd-switch small ${prefs.grass !== false ? "on" : ""}`} title={trad('Capim, moitas, samambaias, trevos e juncos espalhados pela terra')}>
+              <span>{trad('🌿 Matos espalhados pela terra')}</span>
               <input type="checkbox" checked={prefs.grass !== false} onChange={() => setSanctuary({ grass: prefs.grass === false })} />
               <i aria-hidden="true" />
             </label>
-            <div className="sd-seasons" role="group" aria-label="Estação">
+            <div className="sd-seasons" role="group" aria-label={trad('Estação')}>
               {SEASONS.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   className={prefs.season === s.id ? "on" : ""}
                   onClick={() => setSanctuary({ season: s.id })}
-                  title={s.id === "auto" ? `Segue o calendário (agora: ${SEASONS.find((x) => x.id === current)?.label})` : s.label}
+                  title={s.id === "auto" ? trad('Segue o calendário (agora: {label})', { label: trad(SEASONS.find((x) => x.id === current)?.label) }) : trad(s.label)}
                 >
                   <span>{s.icon}</span>
-                  <small>{s.id === "auto" ? "Auto" : s.label}</small>
+                  <small>{s.id === "auto" ? trad("Auto") : trad(s.label)}</small>
                 </button>
               ))}
             </div>
 
             <div className="sd-keys">
-              <span><kbd>Delete</kbd> remove</span>
-              <span><kbd>+</kbd><kbd>−</kbd> tamanho</span>
-              <span><kbd>Esc</kbd> solta</span>
-              <span><kbd>A</kbd> <kbd>D</kbd> anda · <kbd>Espaço</kbd> pula</span>
+              <span><kbd>Delete</kbd> {trad('remove')}</span>
+              <span><kbd>+</kbd><kbd>−</kbd> {trad('tamanho')}</span>
+              <span><kbd>Esc</kbd> {trad('solta')}</span>
+              <span><kbd>A</kbd> <kbd>D</kbd> {trad('anda ·')} <kbd>{trad('Espaço')}</kbd> {trad('pula')}</span>
             </div>
             <button type="button" className="sd-reset" onClick={() => resetLayout(layout.kind)}>
-              ↺ Voltar este layout ao começo
+              {trad('↺ Voltar este layout ao começo')}
             </button>
           </div>
         </div>
       )}
 
-      {prefs.editing && view !== "decor" && <div className="sanc-edit-hint">✏️ Arraste o que quiser · Delete remove · + − tamanho</div>}
+      {prefs.editing && view !== "decor" && <div className="sanc-edit-hint">{trad('✏️ Arraste o que quiser · Delete remove · + − tamanho')}</div>}
     </div>
   );
 }

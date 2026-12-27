@@ -4,6 +4,7 @@ import { pagelinkHtml } from './store.js';
 import { putMedia, shrinkImage, useMediaUrl } from '../../shared/mediaStore.js';
 import { askText } from '../../shared/Dialog.jsx';
 import EmojiPicker from './EmojiPicker.jsx';
+import { tx } from '../../i18n/index.jsx';
 
 // =========================================================
 // PRESSETS — modelos de nota do editor de notas
@@ -33,7 +34,7 @@ export const emptyPreset = () => ({
   name: 'Novo presset',
   emoji: '📋',
   folderId: null,
-  title: '{data} — ',
+  title: tx('{data} — '),
   content: '',
   tags: [],
   asNeuron: false,
@@ -59,10 +60,10 @@ export const fillTokens = (text, p, ctx = {}) => {
   const map = {
     '{data}': `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`,
     '{hora}': `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-    '{semana}': WEEKDAYS[d.getDay()],
+    '{semana}': tx(WEEKDAYS[d.getDay()]),
     '{dia}': pad(d.getDate()),
     '{mes}': pad(d.getMonth() + 1),
-    '{mes-nome}': MONTHS[d.getMonth()],
+    '{mes-nome}': tx(MONTHS[d.getMonth()]),
     '{ano}': String(d.getFullYear()),
     '{data-iso}': `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
     '{n}': String(ctx.n || 1),
@@ -219,7 +220,7 @@ const imageToDataUrl = (file) =>
     r.onload = () => {
       if (/gif/i.test(file.type) && file.size < 1.2 * 1024 * 1024) return resolve(r.result);
       const img = new Image();
-      img.onerror = () => reject(new Error('imagem inválida'));
+      img.onerror = () => reject(new Error(tx('imagem inválida')));
       img.onload = () => {
         const k = Math.min(1, 1400 / Math.max(img.width, img.height));
         const c = document.createElement('canvas');
@@ -330,7 +331,7 @@ function RichPresetText({ html, onChange }) {
   const link = async () => {
     const sel = window.getSelection();
     const range = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
-    const url = await askText({ title: 'Link', message: 'Endereço do link', value: 'https://' });
+    const url = await askText({ title: tx('Link'), message: tx('Endereço do link'), value: 'https://' });
     if (!url || /^javascript:/i.test(url)) return;
     ref.current?.focus();
     if (range) {
@@ -348,64 +349,64 @@ function RichPresetText({ html, onChange }) {
   return (
     <div className="np-rt">
       <div className="np-rt-bar" onMouseDown={(e) => e.target.closest('button') && e.preventDefault()}>
-        <select className="np-rt-select" defaultValue="" onChange={(e) => (cmd('formatBlock', e.target.value), (e.target.value = ''))} title="Estilo do bloco">
+        <select className="np-rt-select" defaultValue="" onChange={(e) => (cmd('formatBlock', e.target.value), (e.target.value = ''))} title={tx('Estilo do bloco')}>
           <option value="" disabled>
-            Estilo…
+            {tx('Estilo…')}
           </option>
           {BLOCK_OPTS.map(([v, l]) => (
             <option key={v} value={v}>
-              {l}
+              {tx(l)}
             </option>
           ))}
         </select>
-        <B title="Negrito (Ctrl+B)" onClick={() => cmd('bold')} cls="b">
+        <B title={tx('Negrito (Ctrl+B)')} onClick={() => cmd('bold')} cls="b">
           B
         </B>
-        <B title="Itálico (Ctrl+I)" onClick={() => cmd('italic')} cls="i">
+        <B title={tx('Itálico (Ctrl+I)')} onClick={() => cmd('italic')} cls="i">
           I
         </B>
-        <B title="Sublinhado (Ctrl+U)" onClick={() => cmd('underline')} cls="u">
+        <B title={tx('Sublinhado (Ctrl+U)')} onClick={() => cmd('underline')} cls="u">
           U
         </B>
-        <B title="Riscado" onClick={() => cmd('strikeThrough')} cls="s">
+        <B title={tx('Riscado')} onClick={() => cmd('strikeThrough')} cls="s">
           S
         </B>
         <span className="np-rt-sep" />
-        <B title="Cor do texto" onClick={() => setPal(pal === 'ink' ? null : 'ink')} cls={pal === 'ink' ? 'on' : ''}>
+        <B title={tx('Cor do texto')} onClick={() => setPal(pal === 'ink' ? null : 'ink')} cls={pal === 'ink' ? 'on' : ''}>
           <span style={{ borderBottom: '3px solid #e5484d' }}>A</span>
         </B>
-        <B title="Marca-texto" onClick={() => setPal(pal === 'mark' ? null : 'mark')} cls={pal === 'mark' ? 'on' : ''}>
+        <B title={tx('Marca-texto')} onClick={() => setPal(pal === 'mark' ? null : 'mark')} cls={pal === 'mark' ? 'on' : ''}>
           🖍
         </B>
         <span className="np-rt-sep" />
-        <B title="Lista" onClick={() => cmd('insertUnorderedList')}>
+        <B title={tx('Lista')} onClick={() => cmd('insertUnorderedList')}>
           •
         </B>
-        <B title="Lista numerada" onClick={() => cmd('insertOrderedList')}>
+        <B title={tx('Lista numerada')} onClick={() => cmd('insertOrderedList')}>
           1.
         </B>
-        <B title="Lista de tarefas" onClick={checklist}>
+        <B title={tx('Lista de tarefas')} onClick={checklist}>
           ☐
         </B>
         <span className="np-rt-sep" />
-        <B title="Alinhar à esquerda" onClick={() => cmd('justifyLeft')}>
+        <B title={tx('Alinhar à esquerda')} onClick={() => cmd('justifyLeft')}>
           ⇤
         </B>
-        <B title="Centralizar" onClick={() => cmd('justifyCenter')}>
+        <B title={tx('Centralizar')} onClick={() => cmd('justifyCenter')}>
           ↔
         </B>
-        <B title="Alinhar à direita" onClick={() => cmd('justifyRight')}>
+        <B title={tx('Alinhar à direita')} onClick={() => cmd('justifyRight')}>
           ⇥
         </B>
         <span className="np-rt-sep" />
-        <B title="Link" onClick={link}>
+        <B title={tx('Link')} onClick={link}>
           🔗
         </B>
-        <B title="Linha" onClick={() => insertHtml('<hr><p><br></p>')}>
+        <B title={tx('Linha')} onClick={() => insertHtml('<hr><p><br></p>')}>
           ―
         </B>
         <B
-          title="Imagem (ou cole com Ctrl+V / arraste do PC para o texto)"
+          title={tx('Imagem (ou cole com Ctrl+V / arraste do PC para o texto)')}
           onClick={() => {
             keepCaret();
             fileRef.current && fileRef.current.click();
@@ -425,7 +426,7 @@ function RichPresetText({ html, onChange }) {
             insertImages(files);
           }}
         />
-        <B title="Limpar formatação" onClick={() => (cmd('removeFormat'), cmd('formatBlock', 'p'))}>
+        <B title={tx('Limpar formatação')} onClick={() => (cmd('removeFormat'), cmd('formatBlock', 'p'))}>
           ⌫
         </B>
       </div>
@@ -447,7 +448,7 @@ function RichPresetText({ html, onChange }) {
           <button
             type="button"
             className="np-rt-none"
-            title="Sem cor"
+            title={tx('Sem cor')}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               cmd(pal === 'ink' ? 'foreColor' : 'hiliteColor', pal === 'ink' ? 'inherit' : 'transparent');
@@ -467,22 +468,22 @@ function RichPresetText({ html, onChange }) {
             ['wrap-left', '▧≡', 'Texto ao lado (foto à esquerda)'],
             ['wrap-right', '≡▨', 'Texto ao lado (foto à direita)']
           ].map(([v, icon, label]) => (
-            <button key={v} type="button" title={label} className={fig.el.dataset.align === v ? 'on' : ''} onClick={() => figDo('align', v)}>
+            <button key={v} type="button" title={tx(label)} className={fig.el.dataset.align === v ? 'on' : ''} onClick={() => figDo('align', v)}>
               {icon}
             </button>
           ))}
           <span className="nr-fig-sep" />
-          <button type="button" title="Diminuir" onClick={() => figDo('grow', -10)}>
+          <button type="button" title={tx('Diminuir')} onClick={() => figDo('grow', -10)}>
             −
           </button>
-          <span className="nr-fig-size" title="Arraste os cantos da foto para mudar o tamanho">
+          <span className="nr-fig-size" title={tx('Arraste os cantos da foto para mudar o tamanho')}>
             {parseInt(fig.el.style.width, 10) || 70}%
           </span>
-          <button type="button" title="Aumentar" onClick={() => figDo('grow', 10)}>
+          <button type="button" title={tx('Aumentar')} onClick={() => figDo('grow', 10)}>
             ＋
           </button>
           <span className="nr-fig-sep" />
-          <button type="button" title="Tirar a foto" className="danger" onClick={() => figDo('delete')}>
+          <button type="button" title={tx('Tirar a foto')} className="danger" onClick={() => figDo('delete')}>
             🗑
           </button>
         </div>
@@ -494,8 +495,8 @@ function RichPresetText({ html, onChange }) {
           const ir = (img || fig.el).getBoundingClientRect();
           return (
             <>
-              <span className="nr-fig-handle" style={{ position: 'fixed', left: ir.right - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'right')} title="Arraste para mudar o tamanho" />
-              <span className="nr-fig-handle" style={{ position: 'fixed', left: ir.left - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'left')} title="Arraste para mudar o tamanho" />
+              <span className="nr-fig-handle" style={{ position: 'fixed', left: ir.right - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'right')} title={tx('Arraste para mudar o tamanho')} />
+              <span className="nr-fig-handle" style={{ position: 'fixed', left: ir.left - 7, top: ir.bottom - 7 }} onPointerDown={(e) => startFigResize(e, 'left')} title={tx('Arraste para mudar o tamanho')} />
               <span className="nr-fig-outline" style={{ position: 'fixed', left: ir.left, top: ir.top, width: ir.width, height: ir.height }} />
             </>
           );
@@ -506,7 +507,7 @@ function RichPresetText({ html, onChange }) {
         contentEditable
         suppressContentEditableWarning
         spellCheck
-        data-placeholder="Escreva aqui como a nota vai nascer… use a barra acima para formatar"
+        data-placeholder={tx('Escreva aqui como a nota vai nascer… use a barra acima para formatar')}
         onInput={changed}
         onBlur={() => {
           keepCaret();
@@ -565,14 +566,14 @@ function PresetImage({ id, round, label, onPick, onRemove }) {
   const url = useMediaUrl(id || null);
   return (
     <div className={`np-pf-img ${round ? 'round' : ''}`}>
-      <button type="button" className="np-pf-img-box" onClick={onPick} title={`Escolher ${label.toLowerCase()}`}>
+      <button type="button" className="np-pf-img-box" onClick={onPick} title={tx('Escolher {v1}', { v1: label.toLowerCase() })}>
         {url ? <img src={url} alt="" /> : <span>＋</span>}
       </button>
       <span className="np-pf-img-label">
         {label}
         {id && (
           <button type="button" onClick={onRemove}>
-            remover
+            {tx('remover')}
           </button>
         )}
       </span>
@@ -638,10 +639,10 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
 
   return (
     <div className="np-preset-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="np-preset-window" role="dialog" aria-label="Editar presset">
+      <div className="np-preset-window" role="dialog" aria-label={tx('Editar presset')}>
         <div className="np-preset-head">
-          <h3>{preset.id ? 'Editar presset' : 'Novo presset'}</h3>
-          <button type="button" className="nr-window-close" onClick={onClose} aria-label="Fechar">
+          <h3>{preset.id ? tx('Editar presset') : tx('Novo presset')}</h3>
+          <button type="button" className="nr-window-close" onClick={onClose} aria-label={tx('Fechar')}>
             ✕
           </button>
         </div>
@@ -649,13 +650,13 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
         <div className="np-preset-body">
           <div className="np-pf-row">
             <label className="np-pf" style={{ flex: 1 }}>
-              <span>Nome do presset</span>
+              <span>{tx('Nome do presset')}</span>
               <input className="search-input" autoFocus value={p.name} onChange={(e) => set({ name: e.target.value })} onFocus={(e) => e.target.select()} />
             </label>
             <label className="np-pf">
-              <span>Pasta de destino</span>
+              <span>{tx('Pasta de destino')}</span>
               <select className="search-input" value={p.folderId || ''} onChange={(e) => set({ folderId: e.target.value || null })}>
-                <option value="">Sem pasta</option>
+                <option value="">{tx('Sem pasta')}</option>
                 {paths.map((f) => (
                   <option key={f.id} value={f.id}>
                     📁 {f.label}
@@ -666,7 +667,7 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
           </div>
 
           <div className="np-pf">
-            <span>Emoji</span>
+            <span>{tx('Emoji')}</span>
             <div className="np-pf-emojis">
               {EMOJI_CHOICES.map((em) => (
                 <button key={em} type="button" className={p.emoji === em ? 'on' : ''} onClick={() => set({ emoji: em })}>
@@ -681,7 +682,7 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
               <button
                 type="button"
                 className="np-pf-emoji-plus"
-                title="Qualquer emoji"
+                title={tx('Qualquer emoji')}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
                   setEmojiAt({ x: r.left - 120, y: r.bottom + 6 });
@@ -695,7 +696,7 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
             <EmojiPicker
               x={emojiAt.x}
               y={emojiAt.y}
-              title="Emoji do presset"
+              title={tx('Emoji do presset')}
               value={p.emoji}
               hostEl={document.querySelector('.np-preset-window')}
               onPick={(em) => {
@@ -707,14 +708,14 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
           )}
 
           <div className="np-pf">
-            <span>Visual da nota</span>
+            <span>{tx('Visual da nota')}</span>
             <div className="np-pf-visual">
-              <PresetImage id={p.cover} label="Capa" onPick={() => pickImg('cover')} onRemove={() => set({ cover: null })} />
-              <PresetImage id={p.avatar} round label="Imagem ícone" onPick={() => pickImg('avatar')} onRemove={() => set({ avatar: null })} />
+              <PresetImage id={p.cover} label={tx('Capa')} onPick={() => pickImg('cover')} onRemove={() => set({ cover: null })} />
+              <PresetImage id={p.avatar} round label={tx('Imagem ícone')} onPick={() => pickImg('avatar')} onRemove={() => set({ avatar: null })} />
               <div className="np-pf-colors">
-                <small>Cor (no mapa)</small>
+                <small>{tx('Cor (no mapa)')}</small>
                 <div>
-                  <button type="button" className={`np-pf-color none ${!p.color ? 'on' : ''}`} onClick={() => set({ color: null })} title="Cor automática">
+                  <button type="button" className={`np-pf-color none ${!p.color ? 'on' : ''}`} onClick={() => set({ color: null })} title={tx('Cor automática')}>
                     ✕
                   </button>
                   {NOTE_COLORS.map((c) => (
@@ -736,40 +737,40 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
           </div>
 
           <label className="np-pf">
-            <span>Título da nota</span>
-            <input className="search-input" value={p.title} onChange={(e) => set({ title: e.target.value })} placeholder="Ex.: Diário {data}" />
+            <span>{tx('Título da nota')}</span>
+            <input className="search-input" value={p.title} onChange={(e) => set({ title: e.target.value })} placeholder={tx('Ex.: Diário {data}')} />
             <small className="np-pf-preview">
-              Vai ficar: <b>{previewTitle}</b>
+              {tx('Vai ficar:')} <b>{previewTitle}</b>
             </small>
           </label>
 
           <div className="np-pf-row">
             <label className="np-pf">
-              <span>Data usada</span>
+              <span>{tx('Data usada')}</span>
               <select className="search-input" value={String(p.dateOffset || 0)} onChange={(e) => set({ dateOffset: Number(e.target.value) })}>
-                <option value="-1">Ontem</option>
-                <option value="0">Hoje (dia de criar)</option>
-                <option value="1">Amanhã</option>
-                <option value="7">Daqui a 1 semana</option>
-                <option value="30">Daqui a 30 dias</option>
+                <option value="-1">{tx('Ontem')}</option>
+                <option value="0">{tx('Hoje (dia de criar)')}</option>
+                <option value="1">{tx('Amanhã')}</option>
+                <option value="7">{tx('Daqui a 1 semana')}</option>
+                <option value="30">{tx('Daqui a 30 dias')}</option>
               </select>
             </label>
             <label className="np-pf">
-              <span>Hora</span>
+              <span>{tx('Hora')}</span>
               <span className="np-pf-time">
                 <input className="search-input" type="time" value={p.time || ''} onChange={(e) => set({ time: e.target.value })} />
                 {p.time && (
-                  <button type="button" className="btn small" onClick={() => set({ time: '' })} title="Usar a hora em que a nota for criada">
-                    Agora
+                  <button type="button" className="btn small" onClick={() => set({ time: '' })} title={tx('Usar a hora em que a nota for criada')}>
+                    {tx('Agora')}
                   </button>
                 )}
               </span>
-              <small className="np-pf-preview">{p.time ? 'Hora fixa' : 'Vazio = hora em que criar'}</small>
+              <small className="np-pf-preview">{p.time ? tx('Hora fixa') : tx('Vazio = hora em que criar')}</small>
             </label>
           </div>
 
           <div className="np-pf">
-            <span>Texto inicial (do jeito que a nota vai nascer)</span>
+            <span>{tx('Texto inicial (do jeito que a nota vai nascer)')}</span>
             <RichPresetText html={p.contentHtml} onChange={(contentHtml) => set({ contentHtml })} />
           </div>
           <div className="np-pf-tokens">
@@ -777,7 +778,7 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
               <button
                 key={tk}
                 type="button"
-                title={label}
+                title={tx(label)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   // entra onde está o cursor do texto
@@ -796,14 +797,14 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
                   if (area) set({ contentHtml: sanitizeHtml(area.innerHTML) });
                 }}
               >
-                {tk}
+                {tx(tk)}
               </button>
             ))}
-            <small>Clique para colocar no texto, onde está o cursor. Na hora de criar a nota, vira a data, a hora…</small>
+            <small>{tx('Clique para colocar no texto, onde está o cursor. Na hora de criar a nota, vira a data, a hora…')}</small>
           </div>
 
           <div className="np-pf">
-            <span>Páginas que já nascem com a nota (+Pag)</span>
+            <span>{tx('Páginas que já nascem com a nota (+Pag)')}</span>
             <div className="np-pf-pages">
               {(p.pages || []).map((pg, i) => (
                 <div key={i} className="np-pf-page">
@@ -811,21 +812,21 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
                   <input
                     className="search-input"
                     value={pg.title}
-                    placeholder="Nome da página (ex.: Tarefas de {dia-semana})"
+                    placeholder={tx('Nome da página (ex.: Tarefas de {dia-semana})')}
                     onChange={(e) => set({ pages: (p.pages || []).map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })}
                   />
                   <button
                     type="button"
                     className={`np-pf-page-place ${String(p.contentHtml || '').includes(`{pagina-${i + 1}}`) ? 'is-placed' : ''}`}
-                    title={`Põe o marcador {pagina-${i + 1}} onde está o cursor no texto: o link da página entra ali`}
+                    title={tx('Põe o marcador {pagina-{v1}} onde está o cursor no texto: o link da página entra ali', { v1: i + 1 })}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => insertAtCursor(`{pagina-${i + 1}}`, set)}
                   >
-                    {String(p.contentHtml || '').includes(`{pagina-${i + 1}}`) ? '📍 No texto ✓' : '📍 Pôr no texto'}
+                    {String(p.contentHtml || '').includes(`{pagina-${i + 1}}`) ? tx('📍 No texto ✓') : tx('📍 Pôr no texto')}
                   </button>
                   <button
                     type="button"
-                    title="Tirar esta página"
+                    title={tx('Tirar esta página')}
                     onClick={() =>
                       // some a página e o marcador dela; os das seguintes andam uma casa
                       set({
@@ -841,23 +842,23 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
                 </div>
               ))}
               <button type="button" className="np-pf-page-add" onClick={() => set({ pages: [...(p.pages || []), { title: '' }] })}>
-                ＋ Página com nome próprio
+                {tx('＋ Página com nome próprio')}
               </button>
-              <small>Cada uma vira uma página dentro da nota. Com “📍 Pôr no texto” o link entra onde está o cursor no texto inicial; sem isso, vai para o fim. Dá para usar {'{data}'}, {'{n}'}… no nome.</small>
+              <small>{tx('Cada uma vira uma página dentro da nota. Com “📍 Pôr no texto” o link entra onde está o cursor no texto inicial; sem isso, vai para o fim. Dá para usar')} {tx('{data}')}, {'{n}'}{tx('… no nome.')}</small>
             </div>
           </div>
 
           <label className="np-pf">
-            <span>Tags (separadas por vírgula)</span>
-            <input className="search-input" value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder="diario, {mes-nome}" />
+            <span>{tx('Tags (separadas por vírgula)')}</span>
+            <input className="search-input" value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder={tx('diario, {mes-nome}')} />
           </label>
 
           <div className="np-pf-checks">
             <label>
-              <input type="checkbox" checked={Boolean(p.asNeuron)} onChange={(e) => set({ asNeuron: e.target.checked })} /> Já nasce como neurônio (aparece no mapa)
+              <input type="checkbox" checked={Boolean(p.asNeuron)} onChange={(e) => set({ asNeuron: e.target.checked })} /> {tx('Já nasce como neurônio (aparece no mapa)')}
             </label>
             <label>
-              <input type="checkbox" checked={p.openAfter !== false} onChange={(e) => set({ openAfter: e.target.checked })} /> Abrir a nota depois de criar
+              <input type="checkbox" checked={p.openAfter !== false} onChange={(e) => set({ openAfter: e.target.checked })} /> {tx('Abrir a nota depois de criar')}
             </label>
           </div>
         </div>
@@ -865,15 +866,15 @@ export function PresetEditor({ preset, folders, onSave, onDelete, onClose }) {
         <div className="np-preset-foot">
           {preset.id && (
             <button type="button" className="btn small danger" onClick={() => onDelete(preset)}>
-              🗑 Excluir presset
+              {tx('🗑 Excluir presset')}
             </button>
           )}
           <span style={{ flex: 1 }} />
           <button type="button" className="btn small" onClick={onClose}>
-            Cancelar
+            {tx('Cancelar')}
           </button>
           <button type="button" className="btn small btn-primary" onClick={save}>
-            Salvar presset
+            {tx('Salvar presset')}
           </button>
         </div>
       </div>

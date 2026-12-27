@@ -14,6 +14,7 @@ import { OG_KEY, normalize } from '../modes/organizador/store.js';
 import { habitDone, isHeld, plannedOn } from '../modes/organizador/habits.js';
 import { peekNeuronios } from '../modes/neuronios/store.js';
 import { gameNow } from '../shared/gameDay.js';
+import { tx } from '../i18n/index.jsx';
 
 export const ESPELHO_KEY = 'orbe-espelho-v1';
 export const REFLEXAO_TAG = 'reflexão';
@@ -150,25 +151,25 @@ export function questionsForToday(pid = getActiveProfileId()) {
   const out = [];
   const prof = safe(() => readProfile(pid), {});
   const skills = Array.isArray(prof.skills) ? prof.skills : [];
-  const name = (s) => s.title || s.name || 'essa habilidade';
+  const name = (s) => s.title || s.name || tx('essa habilidade');
   const now = Date.now();
   const ups = safe(() => lastLevelUps(skills, prof.xpHistory), new Map());
 
   // 1) muitas tarefas atrasadas
   const late = safe(() => overdueTasks(pid), 0);
-  if (late >= 3) out.push({ id: 'late', text: `Você tem ${late} tarefas atrasadas. O que está te travando de verdade?`, why: `${late} tarefas atrasadas`, skillIds: [] });
+  if (late >= 3) out.push({ id: 'late', text: tx('Você tem {late} tarefas atrasadas. O que está te travando de verdade?', { late }), why: tx('{late} tarefas atrasadas', { late }), skillIds: [] });
 
   // 2) habilidade concluída há pouco
   skills.forEach((s) => {
     const max = Number(s.maxLevel) || 10;
     const u = ups.get(name(s));
     if ((Number(s.level) || 0) >= max && u && u.level >= max && now - u.date.getTime() < 8 * DAY)
-      out.push({ id: `done:${s.id}`, text: `Você concluiu ${name(s)}! O que mudou em você desde o começo dessa jornada?`, why: 'Habilidade concluída nesta semana', skillIds: [s.id] });
+      out.push({ id: `done:${s.id}`, text: tx('Você concluiu {s}! O que mudou em você desde o começo dessa jornada?', { s: name(s) }), why: tx('Habilidade concluída nesta semana'), skillIds: [s.id] });
   });
 
   // 3) hábito que ficou para trás ontem
   const miss = safe(() => missedHabitYesterday(pid), null);
-  if (miss) out.push({ id: `habit:${miss.id}`, text: `${miss.emoji ? `${miss.emoji} ` : ''}“${miss.name}” ficou para trás ontem. O que atrapalhou — e o que deixaria mais fácil amanhã?`, why: 'Hábito de ontem não marcado', skillIds: [] });
+  if (miss) out.push({ id: `habit:${miss.id}`, text: tx('{v1}“{name}” ficou para trás ontem. O que atrapalhou — e o que deixaria mais fácil amanhã?', { v1: miss.emoji ? `${miss.emoji} ` : '', name: miss.name }), why: tx('Hábito de ontem não marcado'), skillIds: [] });
 
   // 4) habilidade parada há mais de 30 dias
   const stalled = skills
@@ -180,7 +181,7 @@ export function questionsForToday(pid = getActiveProfileId()) {
     })
     .filter((x) => x.days >= 30)
     .sort((a, b) => b.days - a.days)[0];
-  if (stalled) out.push({ id: `stalled:${stalled.s.id}`, text: `Faz ${stalled.days} dias que ${name(stalled.s)} não sobe de nível. Ainda quer aprender isso, ou é hora de arquivar sem culpa?`, why: 'Habilidade parada', skillIds: [stalled.s.id] });
+  if (stalled) out.push({ id: `stalled:${stalled.s.id}`, text: tx('Faz {days} dias que {v2} não sobe de nível. Ainda quer aprender isso, ou é hora de arquivar sem culpa?', { days: stalled.days, v2: name(stalled.s) }), why: tx('Habilidade parada'), skillIds: [stalled.s.id] });
 
   // 5) quase concluindo uma habilidade
   const near = skills.find((s) => {
@@ -188,7 +189,7 @@ export function questionsForToday(pid = getActiveProfileId()) {
     const lv = Number(s.level) || 0;
     return max >= 3 && lv < max && lv >= max - 1;
   });
-  if (near) out.push({ id: `near:${near.id}`, text: `Falta pouco para concluir ${name(near)}. Como você quer usar o que aprendeu?`, why: 'Quase no nível máximo', skillIds: [near.id] });
+  if (near) out.push({ id: `near:${near.id}`, text: tx('Falta pouco para concluir {near}. Como você quer usar o que aprendeu?', { near: name(near) }), why: tx('Quase no nível máximo'), skillIds: [near.id] });
 
   // 6) foco da semana (muito ou nenhum)
   const act = safe(() => readActivity(pid), { days: {} });
@@ -200,14 +201,14 @@ export function questionsForToday(pid = getActiveProfileId()) {
     week += f;
     if (i < 3) last3 += f;
   }
-  if (week >= 300) out.push({ id: 'focus-high', text: `Você focou ${Math.round(week / 60)} horas nesta semana. Do que você mais se orgulha?`, why: 'Semana de muito foco', skillIds: [] });
+  if (week >= 300) out.push({ id: 'focus-high', text: tx('Você focou {v1} horas nesta semana. Do que você mais se orgulha?', { v1: Math.round(week / 60) }), why: tx('Semana de muito foco'), skillIds: [] });
   else if (last3 === 0 && Object.keys(act.days || {}).length > 3)
-    out.push({ id: 'focus-none', text: 'Faz alguns dias sem foco. Do que você está precisando agora: descanso ou um recomeço?', why: 'Dias sem Pomodoro', skillIds: [] });
+    out.push({ id: 'focus-none', text: tx('Faz alguns dias sem foco. Do que você está precisando agora: descanso ou um recomeço?'), why: tx('Dias sem Pomodoro'), skillIds: [] });
 
   // 7) rotinas de hoje ainda abertas (à noite)
   if (new Date().getHours() >= 19) {
     const left = safe(() => todayRecurringLeft(pid), 0);
-    if (left >= 2) out.push({ id: 'routine', text: `Ainda tem ${left} rotinas de hoje em aberto. O que fica para amanhã — e tudo bem?`, why: 'Rotinas do dia em aberto', skillIds: [] });
+    if (left >= 2) out.push({ id: 'routine', text: tx('Ainda tem {left} rotinas de hoje em aberto. O que fica para amanhã — e tudo bem?', { left }), why: tx('Rotinas do dia em aberto'), skillIds: [] });
   }
 
   // gerais, numa ordem que muda a cada dia (mas é a mesma o dia todo)

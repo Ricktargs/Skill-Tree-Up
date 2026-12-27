@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { sfx } from "../lib/sound";
+import { tx } from '../../../i18n/index.jsx';
 
 const HEADER_KEEP_VISIBLE = 80;
 
@@ -103,8 +104,8 @@ export default function FloatingWindow({
           type="button"
           className="icon-button window-close"
           onClick={handleClose}
-          title="Fechar (Ctrl+Clique fecha todas as janelas)"
-          aria-label="Fechar"
+          title={tx('Fechar (Ctrl+Clique fecha todas as janelas)')}
+          aria-label={tx('Fechar')}
         >
           ×
         </button>

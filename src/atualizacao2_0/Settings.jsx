@@ -265,7 +265,7 @@ export function SettingsModal({
             onPick(v);
           }}
         >
-          {label}
+          {tx(label)}
         </button>
       ))}
     </div>
@@ -714,14 +714,14 @@ export function SettingsModal({
                   key={dl}
                   type="button"
                   className={`st-download ${visitorSystem === dl ? 'mine' : ''}`}
-                  title={d.file}
+                  title={tx(d.file)}
                   onClick={() => {
                     click();
                     downloadFor(dl);
                   }}
                 >
                   <span className="st-download-ico">{d.icon}</span>
-                  <span>{d.label}</span>
+                  <span>{tx(d.label)}</span>
                   {visitorSystem === dl && <small>{PLATFORM === dl || (dl === 'iphone' && IS_IOS_HOME) ? tx('este app') : tx('seu sistema')}</small>}
                 </button>
               ))}
@@ -881,7 +881,7 @@ export function SettingsModal({
               </span>
               <span className="st-tile-text">
                 <strong>{tx(name)}</strong>
-                <small>{summary[id]}</small>
+                <small>{tx(summary[id])}</small>
               </span>
               <span className="st-tile-go" aria-hidden="true">
                 ›
@@ -894,7 +894,7 @@ export function SettingsModal({
           <button type="button" className="st-link" onClick={open(onOpenCommands)}>
             ⌨️ {tx('Ver os atalhos de {mode}', { mode: tx(modeName) })}
           </button>
-          <span>Feito por Ricardo Bezerra :D</span>
+          <span>{tx('Feito por Ricardo Bezerra :D')}</span>
         </div>
       </div>
 
@@ -913,7 +913,7 @@ export function SettingsModal({
                 ‹
               </button>
               <h3>
-                {current[1]} {tx(current[2])}
+                {tx(current[1])} {tx(current[2])}
               </h3>
               <button type="button" className="st-close" onClick={close} title={tx('Fechar tudo')}>
                 ✕

@@ -1,3 +1,4 @@
+import { tx } from '../i18n/index.jsx';
 // =========================================================
 // 📑 COPIAR BLOCO DE CÓDIGO / CITAÇÃO (editores de notas e neurônios)
 // O ícone é desenhado só por CSS (::after no canto direito do bloco),
@@ -10,7 +11,7 @@ const HIT = 24; // px do canto superior direito que contam como o ícone
 const flash = (x, y, ok) => {
   const tip = document.createElement('div');
   tip.className = 'block-copy-tip';
-  tip.textContent = ok ? 'Copiado!' : 'Não deu para copiar';
+  tip.textContent = ok ? tx('Copiado!') : tx('Não deu para copiar');
   tip.style.left = `${x}px`;
   tip.style.top = `${y}px`;
   document.body.appendChild(tip);

@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { KINDS, dateLabel, datesOf, keyFor, kindOf, monthOfWeek, sourceOf, weeksOfMonth } from './chartDates.js';
 import RtIcon from '../../rotinas/RtIcon.jsx';
+import { tx } from '../../i18n/index.jsx';
 
 const MARK = { own: 'tem dados', sum: 'soma das partes', '': 'sem dados' };
 
@@ -25,23 +26,23 @@ export default function DatePick({ m, onPick }) {
   };
   const years = y - ((y - 4) % 9);
   const keys = kind === 'week' ? weeksOfMonth(seen) : kind === 'month' ? [...Array(12)].map((_, i) => `${y}-${String(i + 1).padStart(2, '0')}`) : [...Array(9)].map((_, i) => String(years + i));
-  const head = kind === 'week' ? dateLabel(seen) : kind === 'month' ? String(y) : `${years} a ${years + 8}`;
+  const head = kind === 'week' ? dateLabel(seen) : kind === 'month' ? String(y) : tx('{a} a {b}', { a: years, b: years + 8 });
   const today = keyFor(kind);
   return (
     <div className="ch-dates">
-      <div className="ch-seg ch-dates-kinds" role="group" aria-label="Ver por">
+      <div className="ch-seg ch-dates-kinds" role="group" aria-label={tx('Ver por')}>
         {KINDS.map(([id, name]) => (
           <button key={id} type="button" className={kind === id ? 'on' : ''} aria-pressed={kind === id} onClick={() => setKind(id)}>
-            {name}
+            {tx(name)}
           </button>
         ))}
       </div>
       <div className="ch-dates-nav">
-        <button type="button" onClick={() => go(-1)} aria-label="Anterior">
+        <button type="button" onClick={() => go(-1)} aria-label={tx('Anterior')}>
           <RtIcon name="left" size={14} />
         </button>
         <b>{head}</b>
-        <button type="button" onClick={() => go(1)} aria-label="Próximo">
+        <button type="button" onClick={() => go(1)} aria-label={tx('Próximo')}>
           <RtIcon name="right" size={14} />
         </button>
       </div>
@@ -50,14 +51,14 @@ export default function DatePick({ m, onPick }) {
           const src = sourceOf(m, k);
           return (
             <button key={k} type="button" className={`${m.date === k ? 'on' : ''} ${src ? `has-${src}` : ''} ${k === today ? 'today' : ''}`} aria-pressed={m.date === k} title={`${dateLabel(k)} (${MARK[src]})`} onClick={() => onPick(k)}>
-              <span>{dateLabel(k, true)}</span>
+              <span>{tx(dateLabel(k, true))}</span>
               <i />
             </button>
           );
         })}
       </div>
       <button type="button" className={`ch-dates-all ${m.date ? '' : 'on'}`} aria-pressed={!m.date} onClick={() => onPick('')}>
-        Geral (sem data)
+        {tx('Geral (sem data)')}
       </button>
     </div>
   );

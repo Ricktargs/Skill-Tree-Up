@@ -8,6 +8,7 @@ import { openNoteInPanel } from '../shared/notesPanel.js';
 import { moodByDay, moodInsights, readMoodLog } from './moodLog.js';
 import { addThought, deleteThought, recentThoughts, thoughtTo, thoughtToNeuron } from './thoughts.js';
 import { gameNow } from '../shared/gameDay.js';
+import { weekLetters, tx } from '../i18n/index.jsx';
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const hhmm = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -47,11 +48,11 @@ export function ThoughtCapture({ mood, onSaved, playSound }) {
       <input
         value={text}
         maxLength={500}
-        placeholder={ok ? 'Anotado em 💭 Pensamentos!' : 'No que você está pensando?'}
+        placeholder={ok ? tx('Anotado em 💭 Pensamentos!') : tx('No que você está pensando?')}
         onChange={(e) => setText(e.target.value)}
-        aria-label="Anotar um pensamento"
+        aria-label={tx('Anotar um pensamento')}
       />
-      <button type="submit" disabled={!text.trim()} title="Guardar (Enter)">
+      <button type="submit" disabled={!text.trim()} title={tx('Guardar (Enter)')}>
         ↵
       </button>
     </form>
@@ -68,12 +69,12 @@ export function ThoughtsView({ rev, playSound }) {
   const list = useMemo(() => recentThoughts(40), [rev, tick]);
   const again = () => setTick((t) => t + 1);
   const click = () => playSound && playSound('click');
-  const KIND = { task: '✅ tarefa', neuron: '🧠 neurônio', flash: '🎴 flashcard' };
+  const KIND = { task: tx('✅ tarefa'), neuron: tx('🧠 neurônio'), flash: tx('🎴 flashcard') };
 
   if (!list.length)
     return (
       <p className="tb-empty tb-th-empty">
-        Escreva no campo acima e aperte <b>Enter</b>: a ideia fica guardada na pasta <b>💭 Pensamentos</b> das Notas, sem tirar você do que está fazendo.
+        {tx('Escreva no campo acima e aperte')} <b>Enter</b>{tx(': a ideia fica guardada na pasta')} <b>{tx('💭 Pensamentos')}</b> {tx('das Notas, sem tirar você do que está fazendo.')}
       </p>
     );
   return (
@@ -86,33 +87,33 @@ export function ThoughtsView({ rev, playSound }) {
           </div>
           <div className="tb-th-meta">
             <small>
-              {dayKey(gameNow(t.at)) === dayKey() ? `hoje ${hhmm(t.at)}` : `${brDate(dayKey(gameNow(t.at))).slice(0, 5)} ${hhmm(t.at)}`}
+              {dayKey(gameNow(t.at)) === dayKey() ? tx('hoje {v1}', { v1: hhmm(t.at) }) : `${brDate(dayKey(gameNow(t.at))).slice(0, 5)} ${hhmm(t.at)}`}
             </small>
             <div className="tb-th-btns">
-              <button type="button" title="Virar tarefa (na lista aberta do Checklist)" disabled={t.done.includes('task')} onClick={() => (click(), thoughtTo('task', t.id, t.text), again())}>
+              <button type="button" title={tx('Virar tarefa (na lista aberta do Checklist)')} disabled={t.done.includes('task')} onClick={() => (click(), thoughtTo('task', t.id, t.text), again())}>
                 ✅
               </button>
-              <button type="button" title="Virar neurônio (vai para o mapa)" disabled={t.isNeuron} onClick={() => (click(), thoughtToNeuron(t.id), again())}>
+              <button type="button" title={tx('Virar neurônio (vai para o mapa)')} disabled={t.isNeuron} onClick={() => (click(), thoughtToNeuron(t.id), again())}>
                 🧠
               </button>
-              <button type="button" title="Virar flashcard" disabled={t.done.includes('flash')} onClick={() => (click(), setBack(''), setFlashFor(flashFor === t.id ? null : t.id))}>
+              <button type="button" title={tx('Virar flashcard')} disabled={t.done.includes('flash')} onClick={() => (click(), setBack(''), setFlashFor(flashFor === t.id ? null : t.id))}>
                 🎴
               </button>
-              <button type="button" title="Abrir a nota" onClick={() => (click(), openNoteInPanel(t.id))}>
+              <button type="button" title={tx('Abrir a nota')} onClick={() => (click(), openNoteInPanel(t.id))}>
                 📝
               </button>
               {delFor === t.id ? (
                 <button type="button" className="tb-th-del" onClick={() => (click(), deleteThought(t.id), setDelFor(null), again())}>
-                  Apagar?
+                  {tx('Apagar?')}
                 </button>
               ) : (
-                <button type="button" title="Apagar" onClick={() => (click(), setDelFor(t.id))}>
+                <button type="button" title={tx('Apagar')} onClick={() => (click(), setDelFor(t.id))}>
                   ✕
                 </button>
               )}
             </div>
           </div>
-          {t.done.length > 0 && <small className="tb-th-done">✓ Virou {t.done.map((k) => KIND[k]).join(', ')}</small>}
+          {t.done.length > 0 && <small className="tb-th-done">{tx('✓ Virou')} {t.done.map((k) => KIND[k]).join(', ')}</small>}
           {flashFor === t.id && (
             <form
               className="tb-prow tb-th-flash"
@@ -125,8 +126,8 @@ export function ThoughtsView({ rev, playSound }) {
                 again();
               }}
             >
-              <input autoFocus value={back} maxLength={300} placeholder="Verso da carta (a resposta)…" onChange={(e) => setBack(e.target.value)} />
-              <button type="submit" disabled={!back.trim()} title="Criar a carta no deck 💭 Pensamentos">
+              <input autoFocus value={back} maxLength={300} placeholder={tx('Verso da carta (a resposta)…')} onChange={(e) => setBack(e.target.value)} />
+              <button type="submit" disabled={!back.trim()} title={tx('Criar a carta no deck 💭 Pensamentos')}>
                 ＋
               </button>
             </form>
@@ -178,18 +179,18 @@ export function MoodDiary({ moods }) {
   return (
     <div className="tb-diary">
       <div className="tb-cal-head">
-        <button type="button" onClick={() => go(-1)} aria-label="Mês anterior">
+        <button type="button" onClick={() => go(-1)} aria-label={tx('Mês anterior')}>
           ‹
         </button>
         <b>
-          {MONTHS[month.m]} {month.y}
+          {tx(MONTHS[month.m])} {month.y}
         </b>
-        <button type="button" onClick={() => go(1)} disabled={isNow} aria-label="Próximo mês">
+        <button type="button" onClick={() => go(1)} disabled={isNow} aria-label={tx('Próximo mês')}>
           ›
         </button>
       </div>
       <div className="tb-cal">
-        {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((w, i) => (
+        {weekLetters().map((w, i) => (
           <small key={i}>{w}</small>
         ))}
         {cells.map((k, i) =>
@@ -211,7 +212,7 @@ export function MoodDiary({ moods }) {
       </div>
 
       <div className="tb-day">
-        <b>{sel === today ? 'Hoje' : brDate(sel)}</b>
+        <b>{sel === today ? tx('Hoje') : brDate(sel)}</b>
         {day ? (
           <>
             {/* linha do tempo do humor no dia: horário, emoji e quanto tempo durou */}
@@ -228,24 +229,24 @@ export function MoodDiary({ moods }) {
               ))}
             </ol>
             <small className="tb-day-main">
-              Humor do dia: <MoodIcon value={day.e} /> {nameOf(day.e, day.name)} · o que ficou mais tempo
+              {tx('Humor do dia:')} <MoodIcon value={day.e} /> {nameOf(day.e, day.name)} {tx('· o que ficou mais tempo')}
             </small>
           </>
         ) : (
-          <small className="tb-day-none">{sel === today ? 'Escolha um humor na aba Humor para marcar o dia.' : 'Nenhum humor marcado neste dia.'}</small>
+          <small className="tb-day-none">{sel === today ? tx('Escolha um humor na aba Humor para marcar o dia.') : tx('Nenhum humor marcado neste dia.')}</small>
         )}
         {(st.focus || st.tasks || st.flash) > 0 && (
           <small className="tb-day-stats">
-            {st.focus ? `⏱ ${st.focus} min de foco` : ''}
-            {st.tasks ? ` · ✅ ${st.tasks} tarefa${st.tasks > 1 ? 's' : ''}` : ''}
-            {st.flash ? ` · 🎴 ${st.flash} carta${st.flash > 1 ? 's' : ''}` : ''}
+            {st.focus ? tx('⏱ {focus} min de foco', { focus: st.focus }) : ''}
+            {st.tasks ? tx(' · ✅ {tasks} tarefa{v2}', { tasks: st.tasks, v2: st.tasks > 1 ? 's' : '' }) : ''}
+            {st.flash ? tx(' · 🎴 {flash} carta{v2}', { flash: st.flash, v2: st.flash > 1 ? 's' : '' }) : ''}
           </small>
         )}
       </div>
 
       {top.length > 0 && (
         <>
-          <small className="tb-label">Mais comum no mês</small>
+          <small className="tb-label">{tx('Mais comum no mês')}</small>
           <div className="tb-top">
             {top.map(([e, n]) => (
               <span key={e.slice(-24)}>
@@ -256,7 +257,7 @@ export function MoodDiary({ moods }) {
         </>
       )}
 
-      <small className="tb-label">O que os seus dias mostram</small>
+      <small className="tb-label">{tx('O que os seus dias mostram')}</small>
       {insights.length ? (
         <ul className="tb-insights">
           {insights.map((x, i) => (
@@ -269,7 +270,7 @@ export function MoodDiary({ moods }) {
           ))}
         </ul>
       ) : (
-        <p className="tb-empty">Marque seu humor por alguns dias: com 3 dias de um mesmo humor, aparecem aqui comparações com o seu foco, tarefas e estudos.</p>
+        <p className="tb-empty">{tx('Marque seu humor por alguns dias: com 3 dias de um mesmo humor, aparecem aqui comparações com o seu foco, tarefas e estudos.')}</p>
       )}
     </div>
   );

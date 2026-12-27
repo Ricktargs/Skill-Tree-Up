@@ -9,6 +9,7 @@ import { lookupWord, looksAdjective, looksVerb } from './dictionaryOrbe.js';
 import { useFloatingWindow, useIsMobile } from '../useFloatingWindow.js';
 import { raiseWindow } from '../windowManager.js';
 import './DictionaryWindow.css';
+import { tx } from '../../i18n/index.jsx';
 
 export const openDictionary = (word) => window.dispatchEvent(new CustomEvent('orbe-dictionary', { detail: { word } }));
 
@@ -24,7 +25,7 @@ function Chips({ words, onOpen, kind = '' }) {
   return (
     <div className="dic-chips">
       {words.map((w) => (
-        <button key={w} type="button" className={`dic-chip ${kind}`} onClick={() => onOpen(w)} title={`Abrir “${w}” no dicionário`}>
+        <button key={w} type="button" className={`dic-chip ${kind}`} onClick={() => onOpen(w)} title={tx('Abrir “{w}” no dicionário', { w })}>
           {w}
         </button>
       ))}
@@ -37,12 +38,12 @@ function Empty({ children }) {
 }
 
 function Meaning({ entry }) {
-  if (!entry.classes.length) return <Empty>Sem significado registrado para esta palavra.</Empty>;
+  if (!entry.classes.length) return <Empty>{tx('Sem significado registrado para esta palavra.')}</Empty>;
   return entry.classes.map((c, ci) => (
     <section key={ci} className="dic-class">
       <h4>
-        <span className="dic-class-name">{c.name}</span>
-        {c.info && <small>{c.info}</small>}
+        <span className="dic-class-name">{tx(c.name)}</span>
+        {c.info && <small>{tx(c.info)}</small>}
       </h4>
       <ol>
         {c.defs.slice(0, 8).map((d, i) => (
@@ -61,16 +62,16 @@ function Meaning({ entry }) {
 }
 
 function Synonyms({ entry, onOpen }) {
-  if (!entry.synonyms.length && !entry.antonyms.length) return <Empty>Nenhum sinônimo registrado para esta palavra.</Empty>;
+  if (!entry.synonyms.length && !entry.antonyms.length) return <Empty>{tx('Nenhum sinônimo registrado para esta palavra.')}</Empty>;
   return (
     <>
       {entry.synonyms.length > 0 && (
         <section className="dic-class">
           <h4>
-            <span className="dic-class-name">Sinônimos</span>
+            <span className="dic-class-name">{tx('Sinônimos')}</span>
             {entry.synonymsVia && (
               <small>
-                {entry.synonymsHow === 'significado' ? 'pelo significado' : 'pela família da palavra'} (“{entry.synonymsVia}”)
+                {entry.synonymsHow === 'significado' ? tx('pelo significado') : tx('pela família da palavra')} (“{entry.synonymsVia}”)
               </small>
             )}
           </h4>
@@ -80,7 +81,7 @@ function Synonyms({ entry, onOpen }) {
       {entry.antonyms.length > 0 && (
         <section className="dic-class">
           <h4>
-            <span className="dic-class-name anti">Antônimos</span>
+            <span className="dic-class-name anti">{tx('Antônimos')}</span>
           </h4>
           <Chips words={entry.antonyms} onOpen={onOpen} kind="anti" />
         </section>
@@ -99,15 +100,15 @@ function Verbs({ entry, onOpen }) {
     .map((c) => (c.defs[0]?.text.match(/do verbo\s+([\p{L}-]+)/u) || [])[1])
     .filter(Boolean);
   const related = (entry.relatedVerbs || entry.derived.filter(looksVerb)).filter((w) => !formOfVerb.includes(w));
-  if (!conj && !formOfVerb.length && !related.length) return <Empty>Nenhum verbo encontrado para esta palavra.</Empty>;
+  if (!conj && !formOfVerb.length && !related.length) return <Empty>{tx('Nenhum verbo encontrado para esta palavra.')}</Empty>;
   const t = tempos[Math.min(ti, tempos.length - 1)];
   return (
     <>
       {conj && (
         <section className="dic-class">
           <h4>
-            <span className="dic-class-name">Conjugação</span>
-            {conj.generated && <small>conjugação regular</small>}
+            <span className="dic-class-name">{tx('Conjugação')}</span>
+            {conj.generated && <small>{tx('conjugação regular')}</small>}
           </h4>
           <div className="dic-imp">
             {Object.entries(conj.impessoal)
@@ -124,8 +125,8 @@ function Verbs({ entry, onOpen }) {
               <select className="dic-tense" value={ti} onChange={(e) => setTi(Number(e.target.value))}>
                 {tempos.map((x, i) => (
                   <option key={i} value={i}>
-                    {x.modo ? `${x.modo} · ` : ''}
-                    {x.tempo}
+                    {x.modo ? `${tx(x.modo)} · ` : ''}
+                    {tx(x.tempo)}
                   </option>
                 ))}
               </select>
@@ -133,7 +134,7 @@ function Verbs({ entry, onOpen }) {
                 <tbody>
                   {t.formas.map((f, i) => (
                     <tr key={i}>
-                      <th>{PERSONS[i]}</th>
+                      <th>{tx(PERSONS[i])}</th>
                       <td>{f || '—'}</td>
                     </tr>
                   ))}
@@ -146,7 +147,7 @@ function Verbs({ entry, onOpen }) {
       {formOfVerb.length > 0 && (
         <section className="dic-class">
           <h4>
-            <span className="dic-class-name">Também é forma do verbo</span>
+            <span className="dic-class-name">{tx('Também é forma do verbo')}</span>
           </h4>
           <Chips words={[...new Set(formOfVerb)]} onOpen={onOpen} />
         </section>
@@ -154,7 +155,7 @@ function Verbs({ entry, onOpen }) {
       {related.length > 0 && (
         <section className="dic-class">
           <h4>
-            <span className="dic-class-name">{conj ? 'Verbos da mesma família' : 'Verbos relacionados'}</span>
+            <span className="dic-class-name">{conj ? tx('Verbos da mesma família') : tx('Verbos relacionados')}</span>
           </h4>
           <Chips words={related} onOpen={onOpen} />
         </section>
@@ -166,13 +167,13 @@ function Verbs({ entry, onOpen }) {
 function Adjectives({ entry, onOpen }) {
   const adj = entry.classes.find((c) => /^Adjetivo/.test(c.name));
   const related = entry.relatedAdjs || [...entry.derived, ...entry.synonyms].filter(looksAdjective);
-  if (!adj && !related.length) return <Empty>Nenhum adjetivo encontrado para esta palavra.</Empty>;
+  if (!adj && !related.length) return <Empty>{tx('Nenhum adjetivo encontrado para esta palavra.')}</Empty>;
   return (
     <>
       {adj && (
         <section className="dic-class">
           <h4>
-            <span className="dic-class-name">Como adjetivo</span>
+            <span className="dic-class-name">{tx('Como adjetivo')}</span>
           </h4>
           {entry.flexions.length > 0 && (
             <div className="dic-flex">
@@ -201,7 +202,7 @@ function Adjectives({ entry, onOpen }) {
       {related.length > 0 && (
         <section className="dic-class">
           <h4>
-            <span className="dic-class-name">{adj ? 'Outros adjetivos parecidos' : 'Adjetivos relacionados'}</span>
+            <span className="dic-class-name">{adj ? tx('Outros adjetivos parecidos') : tx('Adjetivos relacionados')}</span>
           </h4>
           <Chips words={[...new Set(related)]} onOpen={onOpen} />
         </section>
@@ -277,29 +278,29 @@ export function DictionaryHost() {
   const title = r && r.base ? r.base : (r && r.word) || word;
 
   return createPortal(
-    <div ref={ref} className="dic-window" style={fw.style} role="dialog" aria-label="Dicionário ORBE">
+    <div ref={ref} className="dic-window" style={fw.style} role="dialog" aria-label={tx('Dicionário ORBE')}>
       <header className="dic-head" onPointerDown={(e) => fw.start(e, 'move', ref.current)} onDoubleClick={() => fw.reset()}>
         <div className="dic-brand">
           {history.length > 0 && (
-            <button type="button" className="dic-icon" onClick={back} title="Voltar para a palavra anterior">
+            <button type="button" className="dic-icon" onClick={back} title={tx('Voltar para a palavra anterior')}>
               ←
             </button>
           )}
-          <span>📖 Dicionário ORBE</span>
-          <button type="button" className="dic-icon" onClick={() => setWord(null)} title="Fechar (Esc)" aria-label="Fechar">
+          <span>{tx('📖 Dicionário ORBE')}</span>
+          <button type="button" className="dic-icon" onClick={() => setWord(null)} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
             ✕
           </button>
         </div>
         <h3 className="dic-word">{title}</h3>
         {r && r.base && (
           <p className="dic-formof">
-            “{r.word}” é {r.formInfo ? r.formInfo.replace(/\s*do verbo\s+[\p{L}-]+$/u, '') : 'uma forma'} de <b>{r.base}</b>
+            “{r.word}” é {r.formInfo ? r.formInfo.replace(/\s*do verbo\s+[\p{L}-]+$/u, '') : tx('uma forma')} {tx('de')} <b>{r.base}</b>
           </p>
         )}
         {entry && entry.classes.length > 0 && (
           <div className="dic-tags">
             {[...new Set(entry.classes.map((c) => c.name))].map((n) => (
-              <span key={n}>{n}</span>
+              <span key={n}>{tx(n)}</span>
             ))}
             {entry.lang !== 'Português' && <span className="lang">{entry.lang}</span>}
           </div>
@@ -309,7 +310,7 @@ export function DictionaryHost() {
       <nav className="dic-tabs" role="tablist">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
-            {label}
+            {tx(label)}
           </button>
         ))}
       </nav>
@@ -318,11 +319,11 @@ export function DictionaryHost() {
         {state.loading && (
           <div className="dic-loading">
             <span className="dic-spin" aria-hidden="true" />
-            Procurando “{word}”…
+            {tx('Procurando “')}{word}”…
           </div>
         )}
-        {state.error && <Empty>Não deu para buscar agora. Confira a internet e tente de novo.</Empty>}
-        {r && r.missing && <Empty>“{word}” não foi encontrada no dicionário.</Empty>}
+        {state.error && <Empty>{tx('Não deu para buscar agora. Confira a internet e tente de novo.')}</Empty>}
+        {r && r.missing && <Empty>“{word}{tx('” não foi encontrada no dicionário.')}</Empty>}
         {entry && tab === 'meaning' && <Meaning entry={entry} />}
         {entry && tab === 'syn' && <Synonyms entry={entry} onOpen={openWord} />}
         {entry && tab === 'verbs' && <Verbs key={title} entry={entry} onOpen={openWord} />}
@@ -330,11 +331,11 @@ export function DictionaryHost() {
       </div>
 
       <footer className="dic-foot">
-        Fonte:{' '}
+        {tx('Fonte:')}{' '}
         <a href={`https://pt.wiktionary.org/wiki/${encodeURIComponent(title)}`} target="_blank" rel="noreferrer">
-          Wikcionário
+          {tx('Wikcionário')}
         </a>{' '}
-        (CC BY-SA)
+        {tx('(CC BY-SA)')}
       </footer>
     </div>,
     document.body

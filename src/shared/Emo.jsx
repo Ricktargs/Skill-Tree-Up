@@ -8,6 +8,7 @@
 //   ícones salvos e "Enviar ícone do PC")
 // =========================================================
 import React, { Suspense, lazy, useState } from 'react';
+import { tx } from '../i18n/index.jsx';
 import '../modes/neuronios/NoteIcon.css';
 
 const EmojiPicker = lazy(() => import('../modes/neuronios/EmojiPicker.jsx'));
@@ -22,7 +23,7 @@ export default function Emo({ value, fallback = '' }) {
 export const emoText = (value, fallback = '') => (isIconUrl(value) ? fallback : value || fallback);
 
 /** Botão que mostra o ícone atual e abre o seletor do "Ícone da nota" */
-export function IconPickButton({ value, onChange, className = '', title = 'Escolher ícone', fallback = '☺', playSound = null, onReset = null, resetLabel = 'Padrão', children = null }) {
+export function IconPickButton({ value, onChange, className = '', title = tx('Escolher ícone'), fallback = '☺', playSound = null, onReset = null, resetLabel = tx('Padrão'), children = null }) {
   const [at, setAt] = useState(null);
   return (
     <>

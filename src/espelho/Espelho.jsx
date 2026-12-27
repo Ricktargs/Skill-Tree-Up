@@ -11,6 +11,7 @@ import { dayKey, readProfile } from '../shared/activity.js';
 import { openNoteInPanel } from '../shared/notesPanel.js';
 import { reward } from '../shared/rewards.js';
 import { sfx } from '../modes/arvore/lib/sound.js';
+import { tx, getLocale } from '../i18n/index.jsx';
 
 const play = (n) => {
   try {
@@ -19,7 +20,7 @@ const play = (n) => {
     /* sem som */
   }
 };
-const brDate = (d) => d.toLocaleDateString('pt-BR');
+const brDate = (d) => d.toLocaleDateString(getLocale());
 // separa a pergunta (citação) da resposta (parágrafos) de uma reflexão
 const splitReflection = (html) => {
   try {
@@ -100,7 +101,7 @@ function EspelhoWindow() {
     const skillLine = linked.length ? `<p><small>🎯 ${linked.map((s) => escapeHtml(s.title || s.name)).join(' · ')}</small></p>` : '';
     // fica no editor de notas, na pasta "🪞 Reflexões" (fora do mapa dos Neurônios)
     const note = store.addNote({
-      title: `Reflexão · ${brDate(new Date())}`,
+      title: tx('Reflexão · {v1}', { v1: brDate(new Date()) }),
       emoji: '🪞',
       tags: [REFLEXAO_TAG],
       isNeuron: false,
@@ -110,8 +111,8 @@ function EspelhoWindow() {
     store.updateNote(note.id, { keepNote: true, ...(linked[0] ? { skillId: linked[0].id } : {}) });
     const cur = readEspelho();
     const first = !cur.days[today];
-    writeEspelho({ ...cur, days: { ...cur.days, [today]: { q: q.text, noteId: note.id, at: new Date().toISOString(), n: ((cur.days[today] && cur.days[today].n) || 0) + 1 } } });
-    if (first) reward({ tickets: 3, reason: '🪞 Reflexão do dia', key: `espelho-${today}` });
+    writeEspelho({ ...cur, days: { ...cur.days, [today]: { q: tx(q.text), noteId: note.id, at: new Date().toISOString(), n: ((cur.days[today] && cur.days[today].n) || 0) + 1 } } });
+    if (first) reward({ tickets: 3, reason: tx('🪞 Reflexão do dia'), key: `espelho-${today}` });
     play('coin');
     setSaved({ id: note.id, first });
     setText('');
@@ -128,15 +129,15 @@ function EspelhoWindow() {
 
   return (
     <div className="es-backdrop" onPointerDown={(e) => e.target === e.currentTarget && setEspelhoOpen(false)}>
-      <div className="es-window" role="dialog" aria-label="Espelho">
+      <div className="es-window" role="dialog" aria-label={tx('Espelho')}>
         <header className="es-top">
-          <span className="es-title">🪞 Espelho</span>
+          <span className="es-title">{tx('🪞 Espelho')}</span>
           {streak > 0 && (
-            <span className="es-streak" title="Dias seguidos com reflexão">
-              🔥 {streak} {streak === 1 ? 'dia' : 'dias'}
+            <span className="es-streak" title={tx('Dias seguidos com reflexão')}>
+              🔥 {streak} {streak === 1 ? tx('dia') : tx('dias')}
             </span>
           )}
-          <button type="button" className="es-close nr-window-close" onClick={() => setEspelhoOpen(false)} title="Fechar (Esc)" aria-label="Fechar">
+          <button type="button" className="es-close nr-window-close" onClick={() => setEspelhoOpen(false)} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
             ✕
           </button>
         </header>
@@ -144,10 +145,10 @@ function EspelhoWindow() {
         <div className="es-body">
           {saved && (
             <div className="es-saved">
-              ✨ Reflexão guardada nos Neurônios com a tag <b>#{REFLEXAO_TAG}</b>
+              {tx('✨ Reflexão guardada nos Neurônios com a tag')} <b>#{REFLEXAO_TAG}</b>
               {saved.first ? ' · 🎟️ +3' : ''}.
               <button type="button" className="es-link" onClick={() => openNote(saved.id)}>
-                Abrir a nota
+                {tx('Abrir a nota')}
               </button>
             </div>
           )}
@@ -155,17 +156,17 @@ function EspelhoWindow() {
           {asking && q ? (
             <section className="es-ask">
               <div className="es-q-head">
-                <small>{doneToday ? 'Mais uma reflexão' : 'Pergunta de hoje'}</small>
+                <small>{doneToday ? tx('Mais uma reflexão') : tx('Pergunta de hoje')}</small>
                 {q.why && <span className="es-why">{q.why}</span>}
                 {qSkill && <span className="es-skill">🎯 {qSkill.title || qSkill.name}</span>}
               </div>
-              <h3 className="es-q">{q.text}</h3>
+              <h3 className="es-q">{tx(q.text)}</h3>
               <textarea
                 ref={taRef}
                 className="es-answer"
                 rows={5}
                 value={text}
-                placeholder="Escreva com calma, do seu jeito. Só você vai ler."
+                placeholder={tx('Escreva com calma, do seu jeito. Só você vai ler.')}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -174,18 +175,18 @@ function EspelhoWindow() {
                   }
                 }}
               />
-              {mentioned.length > 0 && <small className="es-mention">Também vai ligar a: {mentioned.map((s) => s.title || s.name).join(', ')}</small>}
+              {mentioned.length > 0 && <small className="es-mention">{tx('Também vai ligar a:')} {mentioned.map((s) => s.title || s.name).join(', ')}</small>}
               <div className="es-actions">
-                <button type="button" className="es-btn ghost" onClick={another} title="Trocar a pergunta">
-                  🔄 Outra pergunta
+                <button type="button" className="es-btn ghost" onClick={another} title={tx('Trocar a pergunta')}>
+                  {tx('🔄 Outra pergunta')}
                 </button>
                 {doneToday && (
                   <button type="button" className="es-btn ghost" onClick={() => (setExtra(false), setText(''))}>
-                    Cancelar
+                    {tx('Cancelar')}
                   </button>
                 )}
-                <button type="button" className="es-btn primary" disabled={!text.trim()} onClick={save} title="Guardar (Ctrl+Enter)">
-                  🪞 Guardar reflexão
+                <button type="button" className="es-btn primary" disabled={!text.trim()} onClick={save} title={tx('Guardar (Ctrl+Enter)')}>
+                  {tx('🪞 Guardar reflexão')}
                 </button>
               </div>
             </section>
@@ -193,26 +194,26 @@ function EspelhoWindow() {
             <section className="es-done">
               <div className="es-done-ico">🌙</div>
               <p>
-                <b>Reflexão de hoje feita.</b> Volte amanhã para uma nova pergunta.
+                <b>{tx('Reflexão de hoje feita.')}</b> {tx('Volte amanhã para uma nova pergunta.')}
               </p>
               <small>“{doneToday && doneToday.q}”</small>
               <div className="es-actions center">
                 {doneToday && doneToday.noteId && store.byId.get(doneToday.noteId) && (
                   <button type="button" className="es-btn" onClick={() => openNote(doneToday.noteId)}>
-                    Ver a minha resposta
+                    {tx('Ver a minha resposta')}
                   </button>
                 )}
                 <button type="button" className="es-btn ghost" onClick={() => (play('tick'), setExtra(true), setSaved(null))}>
-                  ✍️ Responder mais uma
+                  {tx('✍️ Responder mais uma')}
                 </button>
               </div>
             </section>
           )}
 
           <section className="es-history">
-            <h4>Reflexões anteriores {history.length > 0 && <em>{history.length}</em>}</h4>
+            <h4>{tx('Reflexões anteriores')} {history.length > 0 && <em>{history.length}</em>}</h4>
             {history.length === 0 ? (
-              <p className="es-empty">As suas respostas aparecem aqui — e também nos Neurônios, com a tag #{REFLEXAO_TAG}.</p>
+              <p className="es-empty">{tx('As suas respostas aparecem aqui — e também nos Neurônios, com a tag #')}{REFLEXAO_TAG}.</p>
             ) : (
               <ul>
                 {history.map((n) => {

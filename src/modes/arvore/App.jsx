@@ -15,6 +15,7 @@ import { ROOT_ID } from "./lib/constants";
 import { findBranch, shuffleTrunkBranches } from "./lib/tree";
 import { hashString } from "./lib/ids";
 import { sfx } from "./lib/sound";
+import { tx } from '../../i18n/index.jsx';
 
 export default function App() {
   return (
@@ -217,7 +218,7 @@ function AppShell() {
           <div className="top-left" />
 
           <div className="top-center">
-            <h1>SANTUÁRIO</h1>
+            <h1>{tx('SANTUÁRIO')}</h1>
             {TEXT_FEATURES && (
             <div className="row center">
               <button
@@ -229,11 +230,11 @@ function AppShell() {
                   setSearchOpen(true);
                   bringToFront("search");
                 }}
-                title="Pesquisar notas"
+                title={tx('Pesquisar notas')}
               >
                 🔍
               </button>
-              <button type="button" className="icon-button" onClick={() => setModal("quick")} title="Nova nota rápida (no Tronco)">📝</button>
+              <button type="button" className="icon-button" onClick={() => setModal("quick")} title={tx('Nova nota rápida (no Tronco)')}>📝</button>
             </div>
             )}
           </div>
@@ -243,7 +244,7 @@ function AppShell() {
 
         {storageError && (
           <div className="storage-warning">
-            ⚠️ O navegador recusou salvar as últimas alterações (espaço cheio). Faça um backup em Configurações e remova imagens grandes das notas.
+            {tx('⚠️ O navegador recusou salvar as últimas alterações (espaço cheio). Faça um backup em Configurações e remova imagens grandes das notas.')}
           </div>
         )}
 

@@ -1,6 +1,7 @@
 import './WindowSizes.css';
 import { useEffect, useState } from 'react';
 import { DOCK_KIND, canDock, dockBack, dockOut } from './dockWindows.js';
+import { tx } from '../i18n/index.jsx';
 
 // =========================================================
 // Botões de tamanho da janela: Pequena · Grande · Tela cheia
@@ -43,7 +44,7 @@ export default function WindowSizes({ view, onChange, fullLabel = 'Tela cheia (C
   // 🪟 esta janela está solta no desktop: tela cheia (F11) e voltar para o programa
   if (dockKind && DOCK_KIND === dockKind) return <DockButtons />;
   return (
-    <div className="win-sizes" role="group" aria-label="Tamanho da janela">
+    <div className="win-sizes" role="group" aria-label={tx('Tamanho da janela')}>
       {dockKind && canDock() && (
         <button
           type="button"
@@ -53,14 +54,14 @@ export default function WindowSizes({ view, onChange, fullLabel = 'Tela cheia (C
             const r = panel ? panel.getBoundingClientRect() : null;
             dockOut(dockKind, r ? { x: window.screenX + r.left, y: window.screenY + r.top, width: r.width, height: r.height } : {});
           }}
-          title="Soltar no desktop (ou arraste a barra de cima para fora do programa)"
-          aria-label="Soltar no desktop"
+          title={tx('Soltar no desktop (ou arraste a barra de cima para fora do programa)')}
+          aria-label={tx('Soltar no desktop')}
         >
           {DOCK_OUT}
         </button>
       )}
       {['small', 'large', 'full'].map((m) => (
-        <button key={m} type="button" className={`win-size ${view === m ? 'on' : ''}`} onClick={() => onChange(m)} title={labels[m]} aria-label={labels[m]} aria-pressed={view === m}>
+        <button key={m} type="button" className={`win-size ${view === m ? 'on' : ''}`} onClick={() => onChange(m)} title={tx(labels[m])} aria-label={tx(labels[m])} aria-pressed={view === m}>
           {ICONS[m]}
         </button>
       ))}
@@ -100,18 +101,18 @@ function DockButtons() {
     };
   }, []);
   return (
-    <div className="win-sizes" role="group" aria-label="Janela solta">
+    <div className="win-sizes" role="group" aria-label={tx('Janela solta')}>
       <button
         type="button"
         className={`win-size ${full ? 'on' : ''}`}
         onClick={() => toggleFull(setFull)}
-        title={full ? 'Sair da tela cheia (F11)' : 'Tela cheia (F11)'}
-        aria-label={full ? 'Sair da tela cheia' : 'Tela cheia'}
+        title={full ? tx('Sair da tela cheia (F11)') : tx('Tela cheia (F11)')}
+        aria-label={full ? tx('Sair da tela cheia') : tx('Tela cheia')}
         aria-pressed={full}
       >
         {ICONS.full}
       </button>
-      <button type="button" className="win-size win-dock" onClick={dockBack} title="Voltar para dentro do programa" aria-label="Voltar para dentro do programa">
+      <button type="button" className="win-size win-dock" onClick={dockBack} title={tx('Voltar para dentro do programa')} aria-label={tx('Voltar para dentro do programa')}>
         {DOCK_IN}
       </button>
     </div>
@@ -131,8 +132,8 @@ export function DockToggle({ kind, className = '' }) {
         const r = panel ? panel.getBoundingClientRect() : null;
         dockOut(kind, r ? { x: window.screenX + r.left, y: window.screenY + r.top, width: r.width, height: r.height } : {});
       }}
-      title="Soltar no desktop (ou arraste a janela para fora do programa)"
-      aria-label="Soltar no desktop"
+      title={tx('Soltar no desktop (ou arraste a janela para fora do programa)')}
+      aria-label={tx('Soltar no desktop')}
     >
       {DOCK_OUT}
     </button>

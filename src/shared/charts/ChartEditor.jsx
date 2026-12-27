@@ -11,6 +11,7 @@ import { parseRows } from './chartParse.js';
 import { GIF_MAX, chartImage, isGif } from './chartSelection.js';
 import RtIcon from '../../rotinas/RtIcon.jsx';
 import './charts.css';
+import { tx } from '../../i18n/index.jsx';
 
 const UNITS = [
   ['', '', 'Número'],
@@ -81,11 +82,11 @@ function PalettePick({ value, onPick }) {
   return (
     <PopButton
       width={260}
-      popLabel="Cores do gráfico"
-      title="Escolher as cores do gráfico (para mudar só uma, clique no quadradinho do item)"
+      popLabel={tx('Cores do gráfico')}
+      title={tx('Escolher as cores do gráfico (para mudar só uma, clique no quadradinho do item)')}
       label={
         <>
-          <Swatches colors={now[2]} /> {now[1]}
+          <Swatches colors={now[2]} /> {tx(now[1])}
         </>
       }
     >
@@ -102,7 +103,7 @@ function PalettePick({ value, onPick }) {
                 close();
               }}
             >
-              <Swatches colors={colors} /> {name}
+              <Swatches colors={colors} /> {tx(name)}
             </button>
           ))}
         </div>
@@ -118,20 +119,20 @@ function ChartList({ charts, cid, onPick, onSplit }) {
   const list = charts.filter((c) => !term || `${c.name} ${c.places.join(' ')}`.toLowerCase().includes(term));
   return (
     <div className="ch-list">
-      <input className="ch-in" autoFocus value={q} placeholder="Buscar pelo nome…" aria-label="Buscar gráfico" onChange={(e) => setQ(e.target.value)} />
-      {list.length === 0 && <small>{charts.length ? 'Nenhum gráfico com esse nome.' : 'Nenhum gráfico nas notas ainda.'}</small>}
+      <input className="ch-in" autoFocus value={q} placeholder={tx('Buscar pelo nome…')} aria-label={tx('Buscar gráfico')} onChange={(e) => setQ(e.target.value)} />
+      {list.length === 0 && <small>{charts.length ? tx('Nenhum gráfico com esse nome.') : tx('Nenhum gráfico nas notas ainda.')}</small>}
       {list.map((c) => (
         <button key={c.model.cid || `${c.noteId}:${c.pageId || ''}:${c.index}`} type="button" className={cid && c.model.cid === cid ? 'on' : ''} onClick={() => onPick(c)}>
           <RtIcon name={(TYPES.find(([id]) => id === c.model.type) || TYPES[0])[1]} size={16} />
           <span>
             <b>{c.name}</b>
-            <small>{c.places.length > 1 ? `${c.places.length} notas: ${c.places.join(', ')}` : c.places[0]}</small>
+            <small>{c.places.length > 1 ? tx('{length} notas: {v2}', { length: c.places.length, v2: c.places.join(', ') }) : c.places[0]}</small>
           </span>
         </button>
       ))}
       {onSplit && (
-        <button type="button" className="ch-split" onClick={onSplit} title="Este lugar fica com uma cópia só dele; as outras notas não mudam mais junto">
-          <RtIcon name="cutLink" size={14} /> Separar este das outras notas
+        <button type="button" className="ch-split" onClick={onSplit} title={tx('Este lugar fica com uma cópia só dele; as outras notas não mudam mais junto')}>
+          <RtIcon name="cutLink" size={14} /> {tx('Separar este das outras notas')}
         </button>
       )}
     </div>
@@ -149,12 +150,12 @@ function StatsPick({ m, st, onChange }) {
   return (
     <PopButton
       width={300}
-      popLabel="Estatísticas no gráfico"
-      title="Escolher quais estatísticas aparecem no gráfico"
+      popLabel={tx('Estatísticas no gráfico')}
+      title={tx('Escolher quais estatísticas aparecem no gráfico')}
       className={count ? 'has' : ''}
       label={
         <>
-          <RtIcon name="chart" size={14} /> Estatísticas no gráfico <small className="ch-count">{count ? `${count} de ${STATS.length}` : 'nenhuma'}</small>
+          <RtIcon name="chart" size={14} /> {tx('Estatísticas no gráfico')} <small className="ch-count">{count ? tx('{count} de {length}', { count: tx(count), length: STATS.length }) : tx('nenhuma')}</small>
         </>
       }
     >
@@ -169,10 +170,10 @@ function StatsPick({ m, st, onChange }) {
           ))}
           <div className="ch-stat-all">
             <button type="button" className="ch-link" disabled={count === STATS.length} onClick={() => apply(() => true)}>
-              Ligar todas
+              {tx('Ligar todas')}
             </button>
             <button type="button" className="ch-link" disabled={!count} onClick={() => apply(() => false)}>
-              Desligar todas
+              {tx('Desligar todas')}
             </button>
           </div>
         </div>
@@ -330,21 +331,21 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
 
   return createPortal(
     <div className="ch-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="ch-window" role="dialog" aria-label="Editar gráfico">
+      <div className="ch-window" role="dialog" aria-label={tx('Editar gráfico')}>
         <header className="ch-head">
           <span className="ch-icon">
             <RtIcon name="columns" size={18} />
           </span>
-          <input className="ch-title" value={m.title} placeholder="Título do gráfico (opcional)" maxLength={80} onChange={(e) => set({ title: e.target.value })} />
+          <input className="ch-title" value={m.title} placeholder={tx('Título do gráfico (opcional)')} maxLength={80} onChange={(e) => set({ title: e.target.value })} />
           {charts && (
             <PopButton
               width={300}
-              popLabel="Meus gráficos"
-              title={isNew ? 'Colocar aqui um gráfico que já existe em outra nota (na nota, também dá para escrever [[ e o nome dele)' : 'Abrir outro gráfico'}
+              popLabel={tx('Meus gráficos')}
+              title={isNew ? tx('Colocar aqui um gráfico que já existe em outra nota (na nota, também dá para escrever [[ e o nome dele)') : tx('Abrir outro gráfico')}
               className="ch-mine"
               label={
                 <>
-                  <RtIcon name="list" size={14} /> Meus gráficos
+                  <RtIcon name="list" size={14} /> {tx('Meus gráficos')}
                 </>
               }
             >
@@ -365,7 +366,7 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
               )}
             </PopButton>
           )}
-          <button type="button" className="ch-x" onClick={onCancel} title="Fechar (Esc)" aria-label="Fechar">
+          <button type="button" className="ch-x" onClick={onCancel} title={tx('Fechar (Esc)')} aria-label={tx('Fechar')}>
             <RtIcon name="x" />
           </button>
         </header>
@@ -376,30 +377,30 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
             <div className="ch-types" role="tablist">
               {TYPES.map(([id, icon, name]) => (
                 <button key={id} type="button" className={m.type === id ? 'on' : ''} onClick={() => (click(), set({ type: id }))}>
-                  <RtIcon name={icon} size={16} /> {name}
+                  <RtIcon name={icon} size={16} /> {tx(name)}
                 </button>
               ))}
             </div>
             {/* vertical ou horizontal (e, nas imagens, como a foto aparece) */}
             <div className="ch-opts">
-              <div className="ch-seg" role="group" aria-label="Direção do gráfico">
+              <div className="ch-seg" role="group" aria-label={tx('Direção do gráfico')}>
                 {[
                   ['v', 'vertical', 'Vertical'],
                   ['h', 'horizontal', 'Horizontal']
                 ].map(([id, icon, name]) => (
                   <button key={id} type="button" className={orient === id ? 'on' : ''} aria-pressed={orient === id} onClick={() => (click(), setM((x) => setOrient(x, id)))}>
-                    <RtIcon name={icon} size={14} /> {name}
+                    <RtIcon name={icon} size={14} /> {tx(name)}
                   </button>
                 ))}
               </div>
               <PopButton
                 width={268}
-                popLabel="Datas do gráfico"
-                title="Dados por data: cada semana, mês ou ano com os próprios valores"
+                popLabel={tx('Datas do gráfico')}
+                title={tx('Dados por data: cada semana, mês ou ano com os próprios valores')}
                 className={`ch-dates-btn ${m.date ? 'has' : ''}`}
                 label={
                   <>
-                    <RtIcon name="calendar" size={14} /> {m.date ? dateLabel(m.date) : 'Datas'}
+                    <RtIcon name="calendar" size={14} /> {m.date ? tx(dateLabel(m.date)) : tx('Datas')}
                   </>
                 }
               >
@@ -414,13 +415,13 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                 )}
               </PopButton>
               {m.type === 'image' && (
-                <div className="ch-seg" role="group" aria-label="Como a imagem aparece">
+                <div className="ch-seg" role="group" aria-label={tx('Como a imagem aparece')}>
                   {[
                     ['cover', 'Preencher'],
                     ['contain', 'Imagem inteira']
                   ].map(([id, name]) => (
                     <button key={id} type="button" className={m.fit === id ? 'on' : ''} aria-pressed={m.fit === id} onClick={() => (click(), set({ fit: id }))}>
-                      {name}
+                      {tx(name)}
                     </button>
                   ))}
                 </div>
@@ -433,19 +434,19 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
               <div className="ch-adjust">
                 <span>
                   <b>{picItem.label}</b>
-                  <small>Arraste a imagem para mover · rodinha do mouse para o tamanho</small>
+                  <small>{tx('Arraste a imagem para mover · rodinha do mouse para o tamanho')}</small>
                 </span>
-                <input type="range" min={PIC_ZOOM[0]} max={PIC_ZOOM[1]} step="0.05" value={picItem.zoom} aria-label="Tamanho da imagem dentro do quadro" onChange={(e) => setItem(adjust, { zoom: Number(e.target.value) })} />
+                <input type="range" min={PIC_ZOOM[0]} max={PIC_ZOOM[1]} step="0.05" value={picItem.zoom} aria-label={tx('Tamanho da imagem dentro do quadro')} onChange={(e) => setItem(adjust, { zoom: Number(e.target.value) })} />
                 <em>{Math.round(picItem.zoom * 100)}%</em>
                 <button type="button" className="ch-btn" onClick={() => (click(), setItem(adjust, { zoom: 1, px: 0.5, py: 0.5 }))}>
-                  Centralizar
+                  {tx('Centralizar')}
                 </button>
                 <button type="button" className="ch-btn primary" onClick={() => (click(), setAdjust(-1))}>
-                  Pronto
+                  {tx('Pronto')}
                 </button>
               </div>
             ) : (
-              items.some((it) => it.img) && <small className="ch-tip">Clique numa imagem do gráfico para ajustar a posição e o tamanho dela no quadro.</small>
+              items.some((it) => it.img) && <small className="ch-tip">{tx('Clique numa imagem do gráfico para ajustar a posição e o tamanho dela no quadro.')}</small>
             )}
           </section>
 
@@ -453,14 +454,14 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
           <section className="ch-side">
             <div className="ch-block">
               <header>
-                <h4>{m.date ? `Dados · ${dateLabel(m.date)}` : 'Dados'}</h4>
+                <h4>{m.date ? tx('Dados · {v1}', { v1: tx(dateLabel(m.date)) }) : tx('Dados')}</h4>
                 <button type="button" className="ch-link" onClick={() => (click(), setPaste(paste === null ? '' : null))}>
                   {paste === null ? (
                     <>
-                      <RtIcon name="paste" size={14} /> Colar do Excel/Planilhas
+                      <RtIcon name="paste" size={14} /> {tx('Colar do Excel/Planilhas')}
                     </>
                   ) : (
-                    'Voltar'
+                    tx('Voltar')
                   )}
                 </button>
               </header>
@@ -468,17 +469,17 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                 <div className="ch-date-note">
                   <small>
                     {
-                      {
+                      tx({
                         own: 'Valores, detalhes e itens só desta data. As fotos são as mesmas em todas, a não ser que você troque aqui.',
                         sum: 'Soma automática das datas de dentro. Mudou um valor aqui, esta data passa a ter dados próprios.',
                         '': 'Esta data ainda não tem dados: escreva os valores abaixo.'
-                      }[sourceOf(m, m.date)]
+                      }[sourceOf(m, m.date)])
                     }
                   </small>
                   <span>
                     <select
                       value="-"
-                      aria-label="Copiar os dados de outra data"
+                      aria-label={tx('Copiar os dados de outra data')}
                       onChange={(e) => {
                         const from = e.target.value;
                         click();
@@ -486,29 +487,29 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                       }}
                     >
                       <option value="-" disabled>
-                        Copiar de…
+                        {tx('Copiar de…')}
                       </option>
-                      <option value="">Geral</option>
+                      <option value="">{tx('Geral')}</option>
                       {datesOf(m)
                         .filter((k) => k !== m.date)
                         .map((k) => (
                           <option key={k} value={k}>
-                            {dateLabel(k)}
+                            {tx(dateLabel(k))}
                           </option>
                         ))}
                     </select>
                     {m.dates[m.date] && (
                       <button type="button" className="ch-link danger" onClick={() => (click(), setAdjust(-1), setM((x) => clearDate(x, x.date)))}>
-                        <RtIcon name="trash" size={13} /> Apagar esta data
+                        <RtIcon name="trash" size={13} /> {tx('Apagar esta data')}
                       </button>
                     )}
                   </span>
                 </div>
               )}
-              {gifNote && <small className="ch-warn">Esse GIF tem mais de {GIF_MAX / 1048576} MB, então entrou parado. Com um menor, ele fica animado.</small>}
+              {gifNote && <small className="ch-warn">{tx('Esse GIF tem mais de')} {GIF_MAX / 1048576} {tx('MB, então entrou parado. Com um menor, ele fica animado.')}</small>}
               {paste !== null ? (
                 <div className="ch-paste">
-                  <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'Uma linha por item:\nVendas Jan\t120\nVendas Fev; 98'} rows={7} />
+                  <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={tx('Uma linha por item:\nVendas Jan\t120\nVendas Fev; 98')} rows={7} />
                   <button
                     type="button"
                     className="ch-btn primary"
@@ -520,7 +521,7 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                       click();
                     }}
                   >
-                    Usar {parsePasted(paste).length} itens
+                    {tx('Usar')} {parsePasted(paste).length} {tx('itens')}
                   </button>
                 </div>
               ) : (
@@ -550,14 +551,14 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                       }}
                     >
                       <div className="ch-row">
-                        <label className="ch-color" style={{ background: it.color }} title="Cor deste item">
+                        <label className="ch-color" style={{ background: it.color }} title={tx('Cor deste item')}>
                           <input type="color" value={it.color} onChange={(e) => setItem(i, { color: e.target.value })} />
                         </label>
                         <button
                           type="button"
                           className={`ch-img ${it.img ? 'has' : ''}`}
-                          title={it.img ? 'Trocar a imagem' : 'Colocar imagem ou GIF (ou arraste/cole aqui)'}
-                          aria-label={it.img ? 'Trocar a imagem' : 'Colocar imagem'}
+                          title={it.img ? tx('Trocar a imagem') : tx('Colocar imagem ou GIF (ou arraste/cole aqui)')}
+                          aria-label={it.img ? tx('Trocar a imagem') : tx('Colocar imagem')}
                           onClick={() => {
                             fileFor.current = i;
                             fileRef.current?.click();
@@ -565,29 +566,29 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                         >
                           {it.img ? <img src={it.img} alt="" draggable={false} /> : <RtIcon name="image" size={16} />}
                         </button>
-                        <input className="ch-in name" value={it.label} placeholder="Nome" onChange={(e) => setItem(i, { label: e.target.value })} />
+                        <input className="ch-in name" value={it.label} placeholder={tx('Nome')} onChange={(e) => setItem(i, { label: e.target.value })} />
                         <input className="ch-in num" type="number" step="any" value={it.value} onChange={(e) => changeValue(i, e.target.value)} />
                         <span className="ch-pct">{Math.round(st.pct[i] || 0)}%</span>
                         <span className="ch-row-tools">
-                          <button type="button" title="Detalhes do item" aria-label="Detalhes do item" onClick={() => toggleDetail(i)}>
+                          <button type="button" title={tx('Detalhes do item')} aria-label={tx('Detalhes do item')} onClick={() => toggleDetail(i)}>
                             <RtIcon name="note" size={13} />
                           </button>
-                          <button type="button" title="Subir" aria-label="Subir" onClick={() => move(i, -1)} disabled={i === 0}>
+                          <button type="button" title={tx('Subir')} aria-label={tx('Subir')} onClick={() => move(i, -1)} disabled={i === 0}>
                             <RtIcon name="up" size={13} />
                           </button>
-                          <button type="button" title="Descer" aria-label="Descer" onClick={() => move(i, 1)} disabled={i === items.length - 1}>
+                          <button type="button" title={tx('Descer')} aria-label={tx('Descer')} onClick={() => move(i, 1)} disabled={i === items.length - 1}>
                             <RtIcon name="down" size={13} />
                           </button>
-                          <button type="button" title={m.date ? 'Tirar desta data' : 'Apagar (de todas as datas)'} aria-label={m.date ? 'Tirar desta data' : 'Apagar'} onClick={() => (click(), setOpenDetail(new Set()), setAdjust(-1), setM((x) => removeItem(x, it.id)))}>
+                          <button type="button" title={m.date ? tx('Tirar desta data') : tx('Apagar (de todas as datas)')} aria-label={m.date ? tx('Tirar desta data') : tx('Apagar')} onClick={() => (click(), setOpenDetail(new Set()), setAdjust(-1), setM((x) => removeItem(x, it.id)))}>
                             <RtIcon name="x" size={13} />
                           </button>
                         </span>
                       </div>
                       {it.extra && (
                         <div className="ch-only">
-                          <small>Item só de algumas datas</small>
+                          <small>{tx('Item só de algumas datas')}</small>
                           <button type="button" className="ch-link" onClick={() => (click(), setM((x) => shareItem(x, it.id)))}>
-                            Colocar em todas
+                            {tx('Colocar em todas')}
                           </button>
                         </div>
                       )}
@@ -597,10 +598,10 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                         const put = (patch) => setItem(i, { detail: list.map((y, j) => (j === k ? { ...y, ...patch } : y)) });
                         return (
                           <div key={k} className="ch-detail">
-                            <input className="ch-in" value={x.t} maxLength={60} placeholder="Título" aria-label={`Título do detalhe ${k + 1} de ${it.label}`} onChange={(e) => put({ t: e.target.value })} />
-                            <textarea className="ch-in" rows={Math.max(1, Math.min(4, x.d.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 22)), 0)))} maxLength={600} value={x.d} placeholder="Detalhe" aria-label={`Detalhe ${k + 1} de ${it.label}`} onChange={(e) => put({ d: e.target.value })} />
+                            <input className="ch-in" value={x.t} maxLength={60} placeholder={tx('Título')} aria-label={tx('Título do detalhe {v1} de {label}', { v1: k + 1, label: it.label })} onChange={(e) => put({ t: e.target.value })} />
+                            <textarea className="ch-in" rows={Math.max(1, Math.min(4, x.d.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 22)), 0)))} maxLength={600} value={x.d} placeholder={tx('Detalhe')} aria-label={tx('Detalhe {v1} de {label}', { v1: k + 1, label: it.label })} onChange={(e) => put({ d: e.target.value })} />
                             {it.detail.length > 0 && (
-                              <button type="button" className="ch-detail-x" title="Tirar este detalhe" aria-label="Tirar este detalhe" onClick={() => (click(), setItem(i, { detail: list.filter((_, j) => j !== k) }))}>
+                              <button type="button" className="ch-detail-x" title={tx('Tirar este detalhe')} aria-label={tx('Tirar este detalhe')} onClick={() => (click(), setItem(i, { detail: list.filter((_, j) => j !== k) }))}>
                                 <RtIcon name="x" size={12} />
                               </button>
                             )}
@@ -619,15 +620,15 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                             setItem(i, { detail: [...shown, { t: '', d: '' }] });
                           }}
                         >
-                          <RtIcon name="plus" size={12} /> Detalhe
+                          <RtIcon name="plus" size={12} /> {tx('Detalhe')}
                         </button>
-                        <label title="Data deste item (para ordenar do mais novo ao mais antigo)">
+                        <label title={tx('Data deste item (para ordenar do mais novo ao mais antigo)')}>
                           <RtIcon name="calendar" size={13} />
-                          <input type="date" className="ch-in" value={it.when} aria-label={`Data de ${it.label}`} onChange={(e) => setItem(i, { when: e.target.value })} />
+                          <input type="date" className="ch-in" value={it.when} aria-label={tx('Data de {label}', { label: it.label })} onChange={(e) => setItem(i, { when: e.target.value })} />
                         </label>
                         {it.img && (
                           <button type="button" className="ch-link" onClick={() => (click(), setItem(i, { img: '' }))}>
-                            {it.ownPic ? 'Voltar à foto de sempre' : 'Tirar imagem'}
+                            {it.ownPic ? tx('Voltar à foto de sempre') : tx('Tirar imagem')}
                           </button>
                         )}
                       </div>
@@ -643,14 +644,14 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                       e.target.value = '';
                     }}
                   />
-                  <button type="button" className="ch-add" onClick={() => (click(), setM((x) => normalizeChart(addItem(x, { id: newId(), label: `Item ${String.fromCharCode(65 + (x.items.length % 26))}`, value: 10, color: colorFor(x.items.length, x.palette), ...inherited(viewChart(x).items) }))))}>
-                    <RtIcon name="plus" size={14} /> {m.date ? 'Adicionar item só nesta data' : 'Adicionar item'}
+                  <button type="button" className="ch-add" onClick={() => (click(), setM((x) => normalizeChart(addItem(x, { id: newId(), label: tx('Item {v1}', { v1: String.fromCharCode(65 + (x.items.length % 26)) }), value: 10, color: colorFor(x.items.length, x.palette), ...inherited(viewChart(x).items) }))))}>
+                    <RtIcon name="plus" size={14} /> {m.date ? tx('Adicionar item só nesta data') : tx('Adicionar item')}
                   </button>
                   {hiddenItems(m).length > 0 && (
                     <div className="ch-hidden">
-                      <small>Fora desta data:</small>
+                      <small>{tx('Fora desta data:')}</small>
                       {hiddenItems(m).map((it) => (
-                        <button key={it.id} type="button" title="Trazer de volta para esta data" onClick={() => (click(), setM((x) => restoreItem(x, it.id)))}>
+                        <button key={it.id} type="button" title={tx('Trazer de volta para esta data')} onClick={() => (click(), setM((x) => restoreItem(x, it.id)))}>
                           <RtIcon name="plus" size={11} /> {it.label}
                         </button>
                       ))}
@@ -661,10 +662,10 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
             </div>
 
             <div className="ch-block">
-              <h4>Formato</h4>
+              <h4>{tx('Formato')}</h4>
               <div className="ch-grid2">
                 <label>
-                  <span>Unidade</span>
+                  <span>{tx('Unidade')}</span>
                   <select
                     value={unitKey}
                     onChange={(e) => {
@@ -679,13 +680,13 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                   >
                     {UNITS.map(([p, s, name]) => (
                       <option key={name} value={p === 'custom' ? 'custom' : `${p}|${s}`}>
-                        {name}
+                        {tx(name)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  <span>Casas decimais</span>
+                  <span>{tx('Casas decimais')}</span>
                   <select value={m.decimals} onChange={(e) => set({ decimals: Number(e.target.value) })}>
                     {[0, 1, 2, 3].map((d) => (
                       <option key={d} value={d}>
@@ -697,27 +698,27 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                 {unitCustom && (
                   <>
                     <label>
-                      <span>Antes do número</span>
-                      <input className="ch-in" value={m.prefix} maxLength={6} placeholder="ex.: US$ " onChange={(e) => set({ prefix: e.target.value })} />
+                      <span>{tx('Antes do número')}</span>
+                      <input className="ch-in" value={m.prefix} maxLength={6} placeholder={tx('ex.: US$ ')} onChange={(e) => set({ prefix: e.target.value })} />
                     </label>
                     <label>
-                      <span>Depois do número</span>
-                      <input className="ch-in" value={m.suffix} maxLength={10} placeholder="ex.: pts" onChange={(e) => set({ suffix: e.target.value })} />
+                      <span>{tx('Depois do número')}</span>
+                      <input className="ch-in" value={m.suffix} maxLength={10} placeholder={tx('ex.: pts')} onChange={(e) => set({ suffix: e.target.value })} />
                     </label>
                   </>
                 )}
                 <label>
-                  <span>Ordem</span>
+                  <span>{tx('Ordem')}</span>
                   <select value={m.sort} onChange={(e) => set({ sort: e.target.value })}>
-                    <option value="none">Como na lista</option>
-                    <option value="desc">Maior → menor</option>
-                    <option value="asc">Menor → maior</option>
-                    <option value="newest">Mais novo → mais antigo</option>
-                    <option value="oldest">Mais antigo → mais novo</option>
+                    <option value="none">{tx('Como na lista')}</option>
+                    <option value="desc">{tx('Maior → menor')}</option>
+                    <option value="asc">{tx('Menor → maior')}</option>
+                    <option value="newest">{tx('Mais novo → mais antigo')}</option>
+                    <option value="oldest">{tx('Mais antigo → mais novo')}</option>
                   </select>
                 </label>
                 <div className="ch-field">
-                  <span>Cores</span>
+                  <span>{tx('Cores')}</span>
                   <PalettePick
                     value={m.palette}
                     onPick={(id) => {
@@ -736,13 +737,13 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
                 ].map(([k, name]) => (
                   <button key={k} type="button" className={`ch-toggle ${m.show[k] ? 'on' : ''}`} onClick={() => (click(), setShow(k, !m.show[k]))} aria-pressed={m.show[k]}>
                     <i />
-                    {name}
+                    {tx(name)}
                   </button>
                 ))}
               </div>
               {sizable && (
                 <label className="ch-size">
-                  <span>Tamanho na nota</span>
+                  <span>{tx('Tamanho na nota')}</span>
                   <input type="range" min="25" max="100" step="5" value={m.size} onChange={(e) => set({ size: Number(e.target.value) })} />
                   <b>{m.size}%</b>
                 </label>
@@ -755,21 +756,21 @@ export default function ChartEditor({ initial, isNew = !initial, replaceText = n
         <footer className="ch-foot">
           {onDelete && (
             <button type="button" className="ch-btn danger" onClick={onDelete}>
-              <RtIcon name="trash" size={14} /> Apagar gráfico
+              <RtIcon name="trash" size={14} /> {tx('Apagar gráfico')}
             </button>
           )}
           {replaceText && (
-            <button type="button" className={`ch-toggle ${swap ? 'on' : ''}`} aria-pressed={swap} onClick={() => (click(), setSwap((v) => !v))} title="Ligado: o gráfico entra no lugar do que você selecionou. Desligado: entra embaixo.">
+            <button type="button" className={`ch-toggle ${swap ? 'on' : ''}`} aria-pressed={swap} onClick={() => (click(), setSwap((v) => !v))} title={tx('Ligado: o gráfico entra no lugar do que você selecionou. Desligado: entra embaixo.')}>
               <i />
-              Trocar o texto pelo gráfico
+              {tx('Trocar o texto pelo gráfico')}
             </button>
           )}
           <span />
           <button type="button" className="ch-btn" onClick={onCancel}>
-            Cancelar
+            {tx('Cancelar')}
           </button>
           <button type="button" className="ch-btn primary" onClick={() => onSave(normalizeChart(trimDetails(normalizeChart(m))), { swap, from })}>
-            {isNew ? 'Inserir gráfico' : 'Salvar'}
+            {isNew ? tx('Inserir gráfico') : tx('Salvar')}
           </button>
         </footer>
       </div>

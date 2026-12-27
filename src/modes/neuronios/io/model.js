@@ -16,6 +16,7 @@
 //   ou { text: '', fn: 'mensagem do balão' } (nota de rodapé)
 // =========================================================
 import { pagesIn } from '../store.js';
+import { getLocale } from '../../../i18n/index.jsx';
 
 // ---------- Cores (rgb, rgba, nomes) → { hex, a } ----------
 let colorCtx = null;
@@ -301,7 +302,7 @@ export const stamp = () => {
 };
 export const formatDate = (iso) => {
   try {
-    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
+    return new Date(iso).toLocaleDateString(getLocale(), { day: '2-digit', month: 'long', year: 'numeric' });
   } catch {
     return '';
   }

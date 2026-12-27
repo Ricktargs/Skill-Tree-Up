@@ -6,14 +6,13 @@
 // =========================================================
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { tx } from '../i18n/index.jsx';
+import { getLocale, weekLetters, tx } from '../i18n/index.jsx';
 import { ALARM_SOUNDS, getAlarmRepeatMs, playWebAudioAlarm, soundLabel, useDraggable } from './Update_2.js';
 import { FloatShell, FloatMenu, setFloatScale } from '../shared/FloatShell.jsx';
 import { canPopout, popOut, popIn, usePopped, usePopoutFeed, themeColors } from '../shared/popouts.js';
 import './AlarmClock.css';
 
 const KEY = 'orbe-alarms-v1';
-const DAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']; // domingo..sábado
 const DAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 // ---------- guarda (compartilhada entre a aba e o aviso) ----------
@@ -342,7 +341,7 @@ export function AlarmClockHost() {
             <span>{r.label}</span>
           </div>
           <button type="button" className="alc-btn ghost" onClick={() => snooze(r.id)}>
-            +5 min
+            {tx('+5 min')}
           </button>
           <button type="button" className="alc-btn primary" onClick={() => stopRinging(r.id)}>
             {tx('Parar')}
@@ -407,7 +406,7 @@ export function ClockTab({ click }) {
           {pad(now.getHours())}:{pad(now.getMinutes())}
           <small>:{pad(now.getSeconds())}</small>
         </span>
-        <span className="alc-now-date">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        <span className="alc-now-date">{now.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</span>
       </div>
 
       {draft ? (
@@ -425,7 +424,7 @@ export function ClockTab({ click }) {
             />
           </div>
           <div className="alc-days" role="group" aria-label={tx('Repetir nos dias')}>
-            {DAYS.map((d, i) => (
+            {weekLetters().map((d, i) => (
               <button
                 key={i}
                 type="button"
