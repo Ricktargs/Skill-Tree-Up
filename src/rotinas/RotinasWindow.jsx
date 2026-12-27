@@ -55,6 +55,8 @@ import {
   runOf,
   skipToday,
   startNow,
+  routineDay,
+  slotsOn,
   statusOf,
   stopRun,
   takeFocusId,
@@ -70,7 +72,7 @@ import { markHabit } from '../modes/organizador/habits.js';
 import { daysFrom, justOf, periods, reasonOf } from './faltas.js';
 import AnchoredPop from './AnchoredPop.jsx';
 import TimePick from './TimePick.jsx';
-import { moveStart } from './timeText.js';
+import { moveStart, spanOf, withNight } from './timeText.js';
 import FreqCal from './FreqCal.jsx';
 import ItemsList from './ItemsList.jsx';
 import JustPick from './JustPick.jsx';
@@ -364,6 +366,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
   const upd = (patch) => updateRoutine(r.id, patch);
   const run = runOf(r.id);
   const st = statusOf(r, now, run);
+  const rday = routineDay(r, now); // o dia de hoje desta rotina
   const [calView, setCalView] = useState('week'); // 'week' | 'month'
   // 'board' (Kanban) | 'day' | 'week' | 'month' — lembra a última escolha
   const [itemsView, setItemsViewRaw] = useState(() => {
@@ -387,10 +390,9 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
   // eslint-disable-next-line react-hooks/exhaustive-deps -- log muda quando o Chefe anota
   const todayAnswers = useMemo(() => new Map((r.items || []).map((i) => [i.id, answeredToday(r.id, i.id)])), [r, log]);
 
-  const s = hmToMin(r.start);
-  const e = hmToMin(r.end);
-  const badTime = s === null || e === null || e <= s;
-  const total = !badTime ? (e - s) * 60000 : 0;
+  const span = spanOf(r);
+  const badTime = !span;
+  const total = span ? span.len * 60000 : 0;
   const live = st.status === 'running' || st.status === 'paused';
   const left = live ? st.end - now : st.status === 'waiting' ? st.start - now : 0;
   const progress = live && total ? Math.min(1, Math.max(0, (now - st.start) / total)) : st.status === 'done' ? 1 : 0;
@@ -418,17 +420,17 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
   // ---------- Kanban da Parte da rotina (hoje) ----------
   const itemState = (it) => {
     const ans = (todayAnswers.get(it.id) || []).filter((a) => a.ans || a.type === 'doing');
-    return { done: itemInfo(it, src).done === true, last: ans[ans.length - 1] };
+    return { done: itemInfo(it, src, rday).done === true, last: ans[ans.length - 1] };
   };
   const columnOf = (it) => {
-    if (!itemOn(r, it, localDay())) return 'off';
+    if (!itemOn(r, it, rday)) return 'off';
     const { done, last } = itemState(it);
     if (done || (last && last.ans === 'sim')) return 'done';
     if (last && last.ans === 'nao') return 'no';
     return last && last.type === 'doing' ? 'doing' : 'todo';
   };
   const moveCard = (it, col, before) => {
-    const today = localDay();
+    const today = rday;
     const was = columnOf(it);
     upd((x) => {
       const items = [...x.items];
@@ -454,12 +456,12 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
     });
     if (col === was) return;
     if (was !== 'off' || (todayAnswers.get(it.id) || []).length) clearToday(r.id, it.id);
-    const note = { rid: r.id, rname: r.name, itemId: it.id, label: itemInfo(it, src).label, type: it.type };
+    const note = { rid: r.id, rname: r.name, itemId: it.id, label: itemInfo(it, src, rday).label, type: it.type };
     if (col === 'doing') logAnswer({ ...note, type: 'doing' });
     if (col === 'no') logAnswer({ ...note, ans: 'nao', checked: true });
     if (col === 'done') {
       logAnswer({ ...note, ans: 'sim', checked: true });
-      if (it.type === 'habit' && it.ref) markHabit(pid, it.ref, `Rotina: ${r.name}`);
+      if (it.type === 'habit' && it.ref) markHabit(pid, it.ref, `Rotina: ${r.name}`, rday);
     }
     if (playSound) playSound(col === 'done' ? 'success' : 'drop');
   };
@@ -527,7 +529,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
           <div className="rt-clock">{live ? fmtClock(left) : st.status === 'waiting' ? fmtClock(left) : st.status === 'done' || st.status === 'stopped' ? fmtHours(worked) : '—'}</div>
           <div className="rt-timer-info">
             <b>
-              {st.status === 'off' && justOf(r, localDay()) ? tx('Justificado hoje: {m}', { m: tx(reasonOf(justOf(r, localDay()).why).name) }) : st.status === 'off' && (r.feriasDates || []).includes(localDay()) ? tx('De férias hoje (não conta falta)') : st.status === 'off' && (r.folgaDates || []).includes(localDay()) ? tx('Folga extra hoje (não cobra nada)') : tx(STATUS_TEXT[st.status] || '')}
+              {st.status === 'off' && justOf(r, rday) ? tx('Justificado hoje: {m}', { m: tx(reasonOf(justOf(r, rday).why).name) }) : st.status === 'off' && (r.feriasDates || []).includes(rday) ? tx('De férias hoje (não conta falta)') : st.status === 'off' && (r.folgaDates || []).includes(rday) ? tx('Folga extra hoje (não cobra nada)') : tx(STATUS_TEXT[st.status] || '')}
               {(live || st.status === 'done' || st.status === 'stopped') && r.countDelay !== false && todayDelay && todayDelay.delayMin > 0 && (
                 <span
                   className="rt-delay-tag"
@@ -771,14 +773,15 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
         <div className="rt-times">
           <span className="rt-times-f">
             <small>{tx('Começa')}</small>
-            <TimePick label={tx('Começa')} value={r.start} onChange={(v) => upd((x) => moveStart(x.start, x.end, v))} title={tx('Hora de começar (o fim anda junto, com a mesma duração)')} />
+            <TimePick label={tx('Começa')} value={r.start} onChange={(v) => upd((x) => withNight(x, moveStart(x.start, x.end, v), localDay()))} title={tx('Hora de começar (o fim anda junto, com a mesma duração)')} />
           </span>
           <span className="rt-arrow">→</span>
           <span className="rt-times-f">
             <small>{tx('Termina')}</small>
-            <TimePick label={tx('Termina')} value={r.end} from={r.start} onChange={(v) => upd({ end: v })} title={tx('Hora de terminar')} />
+            <TimePick label={tx('Termina')} value={r.end} from={r.start} onChange={(v) => upd((x) => withNight(x, { end: v }, localDay()))} title={tx('Hora de terminar')} />
           </span>
-          <span className={`rt-dur ${badTime ? 'bad' : ''}`}>{badTime ? tx('o fim precisa ser depois do começo') : tx('{t} por dia', { t: fmtHours(total) })}</span>
+          <span className={`rt-dur ${badTime ? 'bad' : ''}`}>{badTime ? tx('escolha de novo a hora de terminar') : tx('{t} por dia', { t: fmtHours(total) })}</span>
+          {span && span.night && <span className="rt-night"><RtIcon name="moon" size={12} /> {tx('termina no dia seguinte')}</span>}
         </div>
         <div className="rt-toggles">
           <label className="rt-switch">
@@ -811,7 +814,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
       {/* 📊 resumo do trabalho hoje (o checklist da rotina) */}
       {todayItems.length > 0 && (() => {
         const doneN = todayItems.filter((it) => {
-          const info = itemInfo(it, src);
+          const info = itemInfo(it, src, rday);
           const ans = todayAnswers.get(it.id) || [];
           const last = ans[ans.length - 1];
           return info.done === true || (last && last.ans === 'sim');
@@ -858,11 +861,11 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
           <ItemsBoard
             r={r}
             src={src}
-            dayOff={!dayOn(r, localDay())}
+            dayOff={!dayOn(r, rday)}
             columnOf={columnOf}
-            isAuto={(it) => itemInfo(it, src).done === true}
+            isAuto={(it) => itemInfo(it, src, rday).done === true}
             onMove={moveCard}
-            overtime={(!dayOn(r, localDay()) || r.items.some((i) => (i.addDates || []).includes(localDay()))) && <OvertimeBar r={r} run={run} now={now} click={click} />}
+            overtime={(!dayOn(r, rday) || r.items.some((i) => (i.addDates || []).includes(rday))) && <OvertimeBar r={r} run={run} now={now} click={click} />}
             onPatch={setItem}
             onRemove={removeItem}
             renderLinks={(it) => <ItemLinks rid={r.id} it={it} src={src} click={click} onChange={(patch) => setItem(it.id, patch)} />}
@@ -896,11 +899,11 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
         <div className="rt-items">
           {r.items.length === 0 && <p className="rt-muted">{tx('Escreva uma atividade ou ligue hábitos, tarefas, flashcards, notas, Kanban e Pomodoro.')}</p>}
           {r.items.map((it, idx) => {
-            const info = itemInfo(it, src);
+            const info = itemInfo(it, src, rday);
             const ans = todayAnswers.get(it.id) || [];
             const last = ans[ans.length - 1];
             const state = info.done === true || (last && last.ans === 'sim') ? 'yes' : last && last.ans === 'nao' ? 'no' : '';
-            const notToday = !itemOn(r, it, localDay());
+            const notToday = !itemOn(r, it, rday);
             return (
               <div
                 key={it.id}
@@ -944,7 +947,7 @@ function RoutineEditor({ pid, r, now, src, log, prefs, playSound, onClose, onDel
                     if (playSound) playSound('success');
                     logAnswer({ rid: r.id, rname: r.name, itemId: it.id, label: info.label, type: it.type, ans: 'sim', checked: true });
                     // hábito ligado: marcar aqui já marca o hábito de hoje
-                    if (it.type === 'habit' && it.ref) markHabit(pid, it.ref, `Rotina: ${r.name}`);
+                    if (it.type === 'habit' && it.ref) markHabit(pid, it.ref, `Rotina: ${r.name}`, rday);
                   }}
                 >
                   {state === 'yes' ? <RtIcon name="check" size={14} /> : null}
@@ -1194,21 +1197,16 @@ function RoutineSheet({ routines, now, click, onOpen, initialScope = 'week' }) {
     return { dk: localDay(d.getTime()), wd: d.getDay(), n: d.getDate() };
   });
   const list = routines.filter((r) => !badTimeOf(r));
-  const mins = list.flatMap((r) => [hmToMin(r.start), hmToMin(r.end)]);
+  const mins = list.flatMap((r) => (spanOf(r).night ? [0, 1440] : [hmToMin(r.start), hmToMin(r.end)]));
   const first = mins.length ? Math.floor(Math.min(...mins) / 60) : 8;
   const last = mins.length ? Math.ceil(Math.max(...mins) / 60) : 18;
   const hours = Array.from({ length: Math.max(1, last - first) }, (_, i) => first + i);
   // rotinas que acontecem naquele dia e encostam naquela hora
   const at = (dk, h) =>
-    list.filter((r) => {
-      if (r.disabled || !dayOn(r, dk)) return false;
-      const s = hmToMin(r.start);
-      const e = hmToMin(r.end);
-      return s < (h + 1) * 60 && e > h * 60;
-    });
+    list.flatMap((r) => slotsOn(r, dk)).filter((x) => x.start < (h + 1) * 60 && x.end > h * 60);
   const nowMin = new Date(now).getHours() * 60 + new Date(now).getMinutes();
   const weekLabel = `${days[0].n}/${String(monday.getMonth() + 1).padStart(2, '0')} – ${days[6].n}`;
-  const totalWeek = (r) => days.filter((d) => !r.disabled && dayOn(r, d.dk)).length * (hmToMin(r.end) - hmToMin(r.start));
+  const totalWeek = (r) => days.filter((d) => !r.disabled && dayOn(r, d.dk)).length * spanOf(r).len;
   // mês
   const mBase = new Date(base.getFullYear(), base.getMonth() + mOffset, 1);
   const mDays = Array.from({ length: new Date(mBase.getFullYear(), mBase.getMonth() + 1, 0).getDate() }, (_, i) => {
@@ -1217,7 +1215,7 @@ function RoutineSheet({ routines, now, click, onOpen, initialScope = 'week' }) {
   });
   const mLead = (mBase.getDay() + 6) % 7;
   const monthLabel = `${tx(MONTH_NAMES[mBase.getMonth()])} ${mBase.getFullYear()}`;
-  const totalMonth = (r) => mDays.filter((d) => !r.disabled && dayOn(r, d.dk)).length * (hmToMin(r.end) - hmToMin(r.start));
+  const totalMonth = (r) => mDays.filter((d) => !r.disabled && dayOn(r, d.dk)).length * spanOf(r).len;
   const onDay = (dk) => list.filter((r) => !r.disabled && dayOn(r, dk)).sort((a, b) => String(a.start).localeCompare(String(b.start)));
   const isWeek = scope === 'week';
 
@@ -1297,10 +1295,10 @@ function RoutineSheet({ routines, now, click, onOpen, initialScope = 'week' }) {
                       const isNow = d.dk === today && nowMin >= h * 60 && nowMin < (h + 1) * 60;
                       return (
                         <td key={d.dk} className={`${d.dk === today ? 'today' : ''} ${isNow ? 'now' : ''}`}>
-                          {here.map((r) => {
-                            const startsHere = Math.floor(hmToMin(r.start) / 60) === h;
+                          {here.map(({ r, start, tail }) => {
+                            const startsHere = !tail && Math.floor(start / 60) === h;
                             return (
-                              <button key={r.id} type="button" className={`rt-cell ${startsHere ? 'start' : ''}`} style={{ '--rt': r.color }} onClick={() => (click(), onOpen(r.id))} title={`${r.name} · ${r.start}–${r.end}`}>
+                              <button key={`${r.id}${tail ? '-t' : ''}`} type="button" className={`rt-cell ${startsHere ? 'start' : ''}`} style={{ '--rt': r.color }} onClick={() => (click(), onOpen(r.id))} title={`${r.name} · ${r.start}–${r.end}`}>
                                 {startsHere ? (
                                   <>
                                     <span><Emo value={r.emoji} /></span> {r.name} <small>{r.start}</small>
@@ -1347,7 +1345,7 @@ function RoutineSheet({ routines, now, click, onOpen, initialScope = 'week' }) {
                     <td>{tx(daysText(r.days))}</td>
                     <td>{r.start}</td>
                     <td>{r.end}</td>
-                    <td>{fmtHours((hmToMin(r.end) - hmToMin(r.start)) * 60000)}</td>
+                    <td>{fmtHours(spanOf(r).len * 60000)}</td>
                     <td>{fmtHours((isWeek ? totalWeek(r) : totalMonth(r)) * 60000)}</td>
                     <td>{(r.items || []).length}</td>
                   </tr>
@@ -1359,11 +1357,7 @@ function RoutineSheet({ routines, now, click, onOpen, initialScope = 'week' }) {
     </div>
   );
 }
-const badTimeOf = (r) => {
-  const s = hmToMin(r.start);
-  const e = hmToMin(r.end);
-  return s === null || e === null || e <= s;
-};
+const badTimeOf = (r) => !spanOf(r);
 
 const WD_LABEL = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const itemLabel = (it, src) => itemInfo(it, src).label || it.label || '';
@@ -1906,11 +1900,11 @@ function FeriasPick({ r, click }) {
 }
 
 function FolgaDays({ r, credits, click }) {
-  const today = localDay();
+  const today = routineDay(r);
   // os próximos 21 dias em que a rotina acontece (ou que já viraram folga extra)
   const days = [];
   for (let i = 0; i < 28 && days.length < 14; i += 1) {
-    const d = new Date();
+    const d = new Date(`${today}T12:00:00`);
     d.setDate(d.getDate() + i);
     const dk = localDay(d.getTime());
     const extra = (r.folgaDates || []).includes(dk);
@@ -1975,15 +1969,15 @@ function FolgaDays({ r, credits, click }) {
 function BankUsePick({ r, left, click, onDone }) {
   const [dk, setDk] = useState(null);
   const [min, setMin] = useState(Math.min(60, Math.floor(left)));
-  const today = localDay();
+  const today = routineDay(r);
   const days = [];
   for (let i = 0; i < 28 && days.length < 14; i += 1) {
-    const d = new Date();
+    const d = new Date(`${today}T12:00:00`);
     d.setDate(d.getDate() + i);
     const k = localDay(d.getTime());
     if (dayOn(r, k)) days.push({ dk: k, d, short: Math.round(Number((r.shortDates || {})[k]) || 0) });
   }
-  const dur = Math.max(0, (hmToMin(r.end) || 0) - (hmToMin(r.start) || 0));
+  const dur = (spanOf(r) || { len: 0 }).len;
   return (
     <div className="rt-bank-pick">
       <p>{tx('Escolha o dia e quanto tempo usar: a rotina termina mais cedo nesse dia (se cobrir tudo, vira folga).')}</p>

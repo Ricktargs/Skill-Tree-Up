@@ -26,6 +26,9 @@ export const LANGUAGES = [
 
 const DICTIONARIES = { en, es, it, 'zh-CN': zhCN, ja };
 
+// ainda sem tradução nestes idiomas: mostra em inglês (no espanhol, o português se entende melhor)
+const FALLBACK_EN = new Set(['it', 'zh-CN', 'ja']);
+
 const LOCALES = { pt: 'pt-BR', en: 'en-US', es: 'es-ES', it: 'it-IT', 'zh-CN': 'zh-CN', ja: 'ja-JP' };
 
 const STORAGE_KEY = 'rpg_language_v1';
@@ -50,7 +53,7 @@ export function tx(text, vars) {
   if (text === null || text === undefined) return text;
   const source = String(text);
   const dict = DICTIONARIES[currentLang];
-  let out = (dict && dict[source]) || source;
+  let out = (dict && dict[source]) || (FALLBACK_EN.has(currentLang) && en[source]) || source;
   if (vars) out = out.replace(/\{(\w+)\}/g, (match, key) => (key in vars ? String(vars[key]) : match));
   return out;
 }

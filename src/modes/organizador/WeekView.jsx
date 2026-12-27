@@ -9,7 +9,7 @@ import { MONTHS, WD_SHORT, addDays, blockXp, blocksOn, catOf, colorOf, dowOf, ev
 import { TaskChip } from './Editors.jsx';
 import { bridgeActions, useAppData } from '../../shared/appBridge.js';
 import { parseDateKey } from '../../atualizacao2_0/TaskUpdate.js';
-import { openRoutine, routinesOn, useRotinas } from '../../rotinas/rotinasStore.js';
+import { openRoutine, slotsOn, useRotinas } from '../../rotinas/rotinasStore.js';
 import Emo from '../../shared/Emo.jsx';
 import { sfx } from '../arvore/lib/sound.js';
 
@@ -255,7 +255,7 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
                   .map((b) => ({ b, start: b.start, end: b.end }));
                 if (drag && drag.kind !== 'create' && drag.dk === dk) items.push({ b: drag.block, start: drag.start, end: drag.end, ghost: true });
                 // ⏱️ as Rotinas do dia (abrem a janela das Rotinas)
-                routinesOn(rotinas.routines, dk).forEach((x) => items.push({ b: { id: `rt_${x.r.id}`, title: x.r.name, routine: x.r }, start: x.start, end: x.end }));
+                (rotinas.routines || []).flatMap((r) => slotsOn(r, dk)).forEach((x) => items.push({ b: { id: `rt_${x.r.id}${x.tail ? '_t' : ''}`, title: x.r.name, routine: x.r }, start: x.start, end: x.end }));
                 const laid = layoutDay(items);
                 return (
                   <div
@@ -278,7 +278,7 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
                             style={{ top, height: Math.max(14, h - 2), left: `calc(${(it.lane / it.lanes) * 100}% + 2px)`, width: `calc(${100 / it.lanes}% - 4px)`, '--c': b.routine.color }}
                             onPointerDown={(e) => e.stopPropagation()}
                             onClick={() => (sfx.play('tick'), openRoutine(b.routine.id))}
-                            title={`Rotina: ${b.title} · ${fmtMin(it.start)}–${fmtMin(it.end)} (abrir nas Rotinas)`}
+                            title={`Rotina: ${b.title} · ${b.routine.start}–${b.routine.end} (abrir nas Rotinas)`}
                           >
                             <div className="og-block-in">
                               <b>
@@ -289,7 +289,7 @@ export default function WeekView({ data, update, tasks, cursor, onEditBlock, onE
                               </b>
                               {!short && (
                                 <small>
-                                  {fmtMin(it.start)}–{fmtMin(it.end)} · rotina
+                                  {b.routine.start}–{b.routine.end} · rotina
                                 </small>
                               )}
                             </div>

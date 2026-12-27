@@ -10,9 +10,10 @@
 // =========================================================
 import { useEffect, useSyncExternalStore } from 'react';
 import { markHabit } from '../modes/organizador/habits.js';
-import { closeOldDay, closeSeg, delayLoggedToday, localDay, waitingCheckIn, dayOn, windowOf, itemsOn, answeredToday, getRotinas, hmToMin, logAnswer, logRun, onRoutineFinished, routineFinished, runOf, setRun, startNow, statusOf } from './rotinasStore.js';
+import { closeOldDay, closeSeg, delayLoggedToday, localDay, waitingCheckIn, dayOn, itemsOn, answeredToday, getRotinas, nowMinOf, routineDay, windowOn, logAnswer, logRun, onRoutineFinished, routineFinished, runOf, setRun, startNow, statusOf } from './rotinasStore.js';
 import { triggerHabits } from '../modes/organizador/habits.js';
 import { itemInfo, readSources } from './rotinasItems.js';
+import { clockIn } from './timeText.js';
 import { emoText } from '../shared/Emo.jsx';
 import { absentDays, addDays, isExcused } from './faltas.js';
 import { factsOf } from './chefeFatos.js';
@@ -39,7 +40,8 @@ export const chefeSay = (msg) => {
   if (msg.kind === 'nag' && queue.some((q) => q.kind === 'nag' && q.rid === msg.rid)) return;
   // a fala nova sobre o mesmo assunto troca a velha (nada de recado vencido acumulado)
   if (msg.tag) queue = queue.filter((q) => !(q.rid === msg.rid && q.tag === msg.tag));
-  queue = [...queue, { id: ++seq, day: localDay(), ...msg }];
+  const own = msg.rid && getRotinas().data.routines.find((x) => x.id === msg.rid);
+  queue = [...queue, { id: ++seq, day: own ? routineDay(own) : localDay(), ...msg }];
   emit();
 };
 export const chefeDismiss = (id) => {
@@ -91,10 +93,11 @@ const notify = (title, body) => {
 /** Itens que o Chefe pergunta agora (os que você ainda não confirmou hoje) */
 export function pendingItems(r, pid, { all = false } = {}) {
   const src = readSources(pid);
-  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const day = routineDay(r);
+  const nowMin = nowMinOf(r);
   const out = [];
   itemsOn(r).forEach((item) => {
-    const info = itemInfo(item, src);
+    const info = itemInfo(item, src, day);
     if (info.missing) return;
     const answers = answeredToday(r.id, item.id);
     if (answers.some((a) => a.ans === 'sim')) return;
@@ -104,7 +107,7 @@ export function pendingItems(r, pid, { all = false } = {}) {
       return;
     }
     // atividade com horário que ainda não chegou: pergunta depois
-    const t = hmToMin(item.time);
+    const t = clockIn(r, item.time);
     if (!all && t !== null && t > nowMin) return;
     out.push({ item, label: info.label, icon: info.icon });
   });
@@ -116,7 +119,7 @@ export function answerChefe(msg, done, pid) {
   const r = getRotinas().data.routines.find((x) => x.id === msg.rid);
   done.forEach(({ item, label }) => {
     logAnswer({ rid: msg.rid, rname: r ? r.name : '', itemId: item.id, label, type: item.type, ans: 'sim' });
-    if (item.type === 'habit' && item.ref) markHabit(pid, item.ref, r ? `Rotina: ${r.name}` : 'Rotina');
+    if (item.type === 'habit' && item.ref) markHabit(pid, item.ref, r ? `Rotina: ${r.name}` : 'Rotina', r ? routineDay(r) : undefined);
   });
   chefeDismiss(msg.id);
 }
@@ -162,7 +165,7 @@ export function summonChefe(pid) {
 /** não fez a rotina no dia: tira os diamantes escolhidos (uma vez por dia) e o Chefe conta o que custou */
 function routineMissed(r, st, pid, supervise) {
   const n = Math.round(Number(r.gemsMiss) || 0);
-  const day = localDay(st.start);
+  const day = localDay(st.start); // o dia em que ela começou
   if (isExcused(r, day)) return; // folga, férias ou justificado
   let gems = 0;
   if (n > 0 && rtOf(r.id).penaltyOn !== day && bridgeActions.takeDiamonds) {
@@ -182,7 +185,7 @@ function routineMissed(r, st, pid, supervise) {
  * Só conta daqui para a frente (faltaTo = até que dia já foi conferido neste aparelho).
  */
 function countAbsences(r, supervise, pid) {
-  const yesterday = addDays(localDay(), -1);
+  const yesterday = addDays(routineDay(r), -1);
   const { faltaTo } = rtOf(r.id);
   if (faltaTo && faltaTo >= yesterday) return;
   setRt(r.id, { faltaTo: yesterday });
@@ -190,7 +193,7 @@ function countAbsences(r, supervise, pid) {
   const noon = (dk) => new Date(`${dk}T12:00:00`).getTime();
   const created = r.createdOn && r.createdOn > faltaTo ? addDays(r.createdOn, 1) : addDays(faltaTo, 1);
   const days = absentDays(r, getRotinas().log, created, yesterday, (dk) => dayOn(r, dk), (dk) => {
-    const w = windowOf(r, noon(dk));
+    const w = windowOn(r, dk);
     return w ? (w.end - w.start) / 60000 : 0;
   });
   days.forEach((d) => logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: d.min, missed: true, closed: true, date: d.date, at: noon(d.date) }));
@@ -212,6 +215,7 @@ export function useRotinasEngine(pid, playSound) {
         const run = runOf(r.id);
         const st = statusOf(r, now, run);
         const rt = rtOf(r.id);
+        const today = routineDay(r, now);
         const supervise = chefeOn && r.chefe !== false;
         countAbsences(r, supervise, pid);
         // começou sozinha no horário
@@ -256,9 +260,9 @@ export function useRotinasEngine(pid, playSound) {
         // no horário e sem começar: até 3 cobranças por dia, cada uma com outra informação
         if (st.status === 'ready' || (st.status === 'running' && waitingCheckIn(run))) {
           if ((rt.snoozeUntil || 0) > now || now - st.start < NAG_AFTER_MS) return;
-          const n = rt.nagOn === localDay() ? (rt.nagN || 0) + 1 : 1;
+          const n = rt.nagOn === today ? (rt.nagN || 0) + 1 : 1;
           if (n > NAG_MAX) return;
-          setRt(r.id, { snoozeUntil: now + SNOOZE_MS * n, nagOn: localDay(), nagN: n });
+          setRt(r.id, { snoozeUntil: now + SNOOZE_MS * n, nagOn: today, nagN: n });
           chefeSay({ kind: 'nag', rid: r.id, text: nagText(factsOf(r, pid, now), n), start: true, skip: n > 1 && st.status === 'ready', emoji: r.emoji });
           return;
         }
@@ -273,10 +277,10 @@ export function useRotinasEngine(pid, playSound) {
           // uma dica, só quando tem o que dizer (cada uma, uma vez por dia)
           if (now - Math.max(rt.lastHint || 0, startedAt) < 60000) return;
           setRt(r.id, { lastHint: now }); // confere uma vez por minuto
-          const used = rt.hintOn === localDay() ? rt.hints || [] : [];
+          const used = rt.hintOn === today ? rt.hints || [] : [];
           const hint = hintFor(factsOf(r, pid, now), used);
           if (!hint || (!hint.key.startsWith('item:') && now - Math.max(rt.lastTalk || 0, startedAt) < QUIET_MS)) return;
-          setRt(r.id, { lastTalk: now, hintOn: localDay(), hints: [...used, hint.key] });
+          setRt(r.id, { lastTalk: now, hintOn: today, hints: [...used, hint.key] });
           chefeSay({ kind: 'say', tag: 'hint', rid: r.id, text: hint.text, acts: hint.acts, emoji: r.emoji });
           return;
         }
@@ -288,9 +292,9 @@ export function useRotinasEngine(pid, playSound) {
     };
     // ✔ rotina concluída: hábitos com o gatilho "Concluir rotina"
     const offFinish = onRoutineFinished((r) => {
-      triggerHabits(pid, 'routine', { routineId: r.id, label: `Rotina: ${r.name}` });
+      triggerHabits(pid, 'routine', { routineId: r.id, label: `Rotina: ${r.name}`, day: routineDay(r) });
       // 💎 concluiu: os diamantes escolhidos (uma vez por dia)
-      const today = localDay();
+      const today = routineDay(r);
       const gems = Math.round(Number(r.gemsDone) || 0);
       if (gems > 0 && rtOf(r.id).gemsOn !== today && bridgeActions.grantDiamonds) {
         setRt(r.id, { gemsOn: today });

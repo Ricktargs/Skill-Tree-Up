@@ -107,7 +107,7 @@ export const DRY_RATE = 0.5; // na terra seca cresce na metade da velocidade
 export const CROPS = {
   cenoura: { id: "cenoura", name: "Cenoura", icon: "🥕", grow: 10 * MIN, seed: 8, sell: 10 },
   batata: { id: "batata", name: "Batata-doce", icon: "🍠", grow: 20 * MIN, seed: 12, sell: 16 },
-  trigo: { id: "trigo", name: "Trigo", icon: "🌾", grow: 15 * MIN, seed: 10, sell: 13, drop: [2, 4] },
+  trigo: { id: "trigo", name: "Trigo", icon: "🌾", grow: 15 * MIN, seed: 10, sell: 7, drop: [2, 4] },
   batatinha: { id: "batatinha", name: "Batata", icon: "🥔", grow: 25 * MIN, seed: 15, sell: 20 },
   tomate: { id: "tomate", name: "Tomate", icon: "🍅", grow: 30 * MIN, seed: 18, sell: 24 },
   melao: { id: "melao", name: "Melão", icon: "🍈", grow: 26 * MIN, seed: 17, sell: 23 },
@@ -1438,12 +1438,14 @@ export const nextSeed = (g) => {
 export function sell(g, cropId, n = 1) {
   return sellItem(g, `crop:${cropId}`, n);
 }
+// o picado vale metade: a planta com estrela rende 2, e picar para vender dava mais que a planta inteira
+const prepSell = (whole) => Math.max(1, Math.floor(whole * 0.5));
 export const priceOf = (itemId) => {
   if (isStar(itemId)) return starPrice(String(itemId).split(":")[1], priceOf(plainId(itemId)));
   const [kind, cid] = String(itemId).split(":");
   if (FRUITS[itemId]) return FRUITS[itemId].sell;
   if (oreOf(itemId)) return oreOf(itemId).sell;
-  if (kind === "prep") return PREPS[cid] ? Math.ceil((FRUITS[`food:${cid}`] || CROPS[cid]).sell * 1.2) : 0;
+  if (kind === "prep") return PREPS[cid] ? prepSell((FRUITS[`food:${cid}`] || CROPS[cid]).sell) : 0;
   if (kind === "essence") return ESSENCES[cid] ? ESSENCES[cid].sell : 0;
   if (kind === "potion") return POTIONS[cid] ? potionSell(cid, starsOf(itemId)) : 0;
   if (kind === "wood") return WOODS[cid] ? WOODS[cid].sell : 0;

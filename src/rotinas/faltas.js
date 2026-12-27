@@ -109,6 +109,7 @@ const scheduled = (r, dk) => {
  * Um dia da rotina: { kind, min, late, missed, why }
  * extra trabalhou num dia que não era dela · done fez · late fez com atraso · missed faltou · just justificado · ferias · folga (F) · off (folga marcada)
  * skip pulou · next ainda vem · blank dia da rotina sem registro · none não é dia dela
+ * today: o dia de hoje, ou uma função que diz o dia de hoje de cada rotina
  */
 export function dayStatus(r, dk, idx, today) {
   const own = idx.get(key(r.id, dk)) || [];
@@ -129,7 +130,7 @@ export function dayStatus(r, dk, idx, today) {
   if (own.some((a) => a.type === 'skip')) return { ...base, kind: 'skip' };
   if (miss) return { ...base, kind: 'missed', missed: miss.delayMin || 0 };
   if (!scheduled(r, dk) || (r.createdOn && dk < r.createdOn)) return { ...base, kind: 'none' };
-  return { ...base, kind: dk >= today ? 'next' : 'blank' };
+  return { ...base, kind: dk >= (typeof today === 'function' ? today(r) : today) ? 'next' : 'blank' };
 }
 /** soma de um período: quantos dias de cada tipo, tempo feito e presença (feitos ÷ feitos + faltas) */
 export function countDays(routines, idx, from, to, today) {

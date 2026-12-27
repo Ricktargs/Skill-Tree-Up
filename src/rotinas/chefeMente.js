@@ -19,6 +19,8 @@ const toMin = (hm) => {
   const x = /^(\d{1,2}):(\d{2})$/.exec(hm || '');
   return x ? Number(x[1]) * 60 + Number(x[2]) : null;
 };
+/** a hora da atividade (at: já na conta da rotina que passa da meia-noite) */
+const atOf = (p) => p.at ?? toMin(p.time);
 const say = (...parts) => parts.filter(Boolean).join(' ');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -32,8 +34,8 @@ export function names(list, max = 2, last = 'e') {
 
 /** a próxima atividade que faz sentido: a do horário que já chegou, depois as sem horário */
 export function nextUp(f) {
-  const timed = f.pending.filter((p) => toMin(p.time) !== null).sort((a, b) => toMin(a.time) - toMin(b.time));
-  return timed.find((p) => toMin(p.time) <= f.nowMin) || f.pending.find((p) => toMin(p.time) === null) || timed[0] || null;
+  const timed = f.pending.filter((p) => atOf(p) !== null).sort((a, b) => atOf(a) - atOf(b));
+  return timed.find((p) => atOf(p) <= f.nowMin) || f.pending.find((p) => atOf(p) === null) || timed[0] || null;
 }
 const stuckTip = (f) => (f.stuck ? `${f.stuck.label} ficou de fora em ${f.stuck.n} das últimas ${f.stuck.of} vezes: vale dividir em partes menores ou mudar o horário.` : '');
 
@@ -87,7 +89,7 @@ export function hintFor(f, used = []) {
   }
   // chegou o horário de uma atividade
   const now = f.pending.find((p) => {
-    const t = toMin(p.time);
+    const t = atOf(p);
     return t !== null && f.nowMin >= t && f.nowMin - t <= 10 && fresh(`item:${p.id}`);
   });
   if (now) return { key: `item:${now.id}`, text: `${now.time}: hora de ${now.label}.` };

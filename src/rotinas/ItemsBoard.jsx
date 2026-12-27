@@ -11,7 +11,7 @@ import Emo from '../shared/Emo.jsx';
 import RtIcon from './RtIcon.jsx';
 import TimePick from './TimePick.jsx';
 import { itemInfo } from './rotinasItems.js';
-import { itemWhen } from './rotinasStore.js';
+import { itemWhen, routineDay } from './rotinasStore.js';
 
 export const COLS = [
   ['off', 'Outros dias', '#94a3b8'],
@@ -28,7 +28,7 @@ export default function ItemsBoard({ r, src, dayOff, columnOf, isAuto, onMove, o
   const [editing, setEditing] = useState(null);
   const [open, setOpen] = useState(() => new Set()); // colunas mostrando todas
   const root = useRef(null);
-  const cards = r.items.map((it) => ({ it, info: itemInfo(it, src), col: columnOf(it) }));
+  const cards = r.items.map((it) => ({ it, info: itemInfo(it, src, routineDay(r)), col: columnOf(it) }));
 
   const start = (e, it) => {
     if (e.button !== 0 || isAuto(it) || e.target.closest('button, input, select, a, .rt-links, .rt-pomo-slot')) return;

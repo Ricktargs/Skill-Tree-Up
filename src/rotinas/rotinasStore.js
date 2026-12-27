@@ -13,7 +13,8 @@
 //  • orbe-chefe-log-v1    → as respostas dadas ao Chefe Cérebro
 // =========================================================
 import { bridgeActions } from '../shared/appBridge.js';
-import { isAway, isExcused, missedList, splitDebt, workedOn } from './faltas.js';
+import { addDays, isAway, isExcused, missedList, splitDebt, workedOn } from './faltas.js';
+import { spanOf, toMin } from './timeText.js';
 import { useSyncExternalStore } from 'react';
 import { getActiveProfileId, onActiveProfileChange } from '../shared/activeProfile.js';
 import { DOCK_KIND, focusDock, isDocked } from '../shared/dockWindows.js';
@@ -95,6 +96,9 @@ const load = (pid) => {
   };
   if (!Array.isArray(cache.log)) cache.log = [];
   if (!cache.day || typeof cache.day !== 'object' || !cache.day.runs) cache.day = { date: '', runs: {} };
+  // cada rotina guarda o dia dela (a que passa da meia-noite continua no dia em que começou)
+  const { date, runs } = cache.day;
+  cache.day = { date, runs: Object.fromEntries(Object.entries(runs).filter(([, x]) => x).map(([rid, x]) => [rid, { ...x, day: x.day || date }])) };
 };
 const ensure = () => {
   const pid = getActiveProfileId();
@@ -140,83 +144,110 @@ export const localDay = (t = Date.now()) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const dayState = () => {
-  const c = ensure();
-  const today = localDay();
-  return c.day.date === today ? c.day : { date: today, runs: carryRuns(c.day, today) };
+const NIGHT_GRACE = 180; // depois do fim, o dia da rotina ainda vale até 3 h (fechar as contas, ver o resumo)
+/**
+ * O dia da rotina neste momento. Quase sempre é o dia do calendário; na que passa
+ * da meia-noite, a madrugada ainda é o dia em que ela começou.
+ */
+export const routineDay = (r, t = Date.now()) => {
+  const today = localDay(t);
+  const sp = spanOf(r);
+  if (!sp || !sp.night) return today;
+  const over = sp.end - 1440;
+  const d = new Date(t);
+  if (d.getHours() * 60 + d.getMinutes() >= over + Math.min(NIGHT_GRACE, Math.floor((sp.start - over) / 2))) return today;
+  const prev = addDays(today, -1);
+  const run = ensure().day.runs[r.id];
+  if (run && run.status && run.day === today) return today;
+  if (run && run.status && run.day === prev) return prev;
+  // criada (ou passou a virar a noite) só hoje: a noite de ontem não era dela
+  if (prev < String(r.nightOn) || (r.createdOn && prev < r.createdOn)) return today;
+  return dayOn(r, prev) ? prev : today;
 };
-/** virou meia-noite com a hora extra (ou o pagamento de atraso) ligada: o cronômetro continua */
-export const carryRuns = (day, today) => {
-  const out = {};
-  const [y, m, d] = today.split('-').map(Number);
-  if (!day || day.date !== localDay(new Date(y, m - 1, d - 1).getTime())) return out; // de dias atrás: foi esquecido ligado
-  Object.entries(day.runs || {}).forEach(([rid, run]) => {
-    const keep = {};
-    if (run && run.extraAt) keep.extraAt = run.extraAt;
-    if (run && run.payAt) keep.payAt = run.payAt;
-    if (Object.keys(keep).length) out[rid] = keep;
-  });
-  return out;
+const dayOfRid = (rid, t) => {
+  const r = ensure().data.routines.find((x) => x.id === rid);
+  return r ? routineDay(r, t) : localDay(t);
+};
+/** minutos de agora na conta da rotina (01:00 da madrugada dela = 25 h) */
+export const nowMinOf = (r, t = Date.now()) => {
+  const d = new Date(t);
+  return d.getHours() * 60 + d.getMinutes() + (routineDay(r, t) < localDay(t) ? 1440 : 0);
+};
+/** virou o dia com a hora extra (ou o pagamento de atraso) ligada: o cronômetro continua */
+const carryRun = (run, day) => {
+  if (!run || run.day !== addDays(day, -1)) return null; // de dias atrás: foi esquecido ligado
+  if (!run.extraAt && !run.payAt) return null;
+  return { day, ...(run.extraAt ? { extraAt: run.extraAt } : {}), ...(run.payAt ? { payAt: run.payAt } : {}) };
 };
 /** fechou o programa no meio da rotina e só voltou outro dia: anota o tempo dela, como se voltasse no mesmo dia */
 export const closeOldDay = () => {
   const c = ensure();
-  const today = localDay();
-  const old = c.day;
-  if (!c.pid || !old.date || old.date >= today) return;
-  const day = { date: today, runs: carryRuns(old, today) };
+  if (!c.pid) return;
+  const old = c.day.runs;
+  const closed = [];
+  const runs = {};
+  Object.entries(old).forEach(([rid, run]) => {
+    const r = c.data.routines.find((x) => x.id === rid);
+    const day = r ? routineDay(r) : localDay();
+    if (run.day >= day) {
+      runs[rid] = run;
+      return;
+    }
+    const keep = carryRun(run, day);
+    if (keep) runs[rid] = keep;
+    closed.push([r, run]);
+  });
+  if (!closed.length) return;
+  const day = { date: localDay(), runs };
   cache = { ...c, day };
   writeJSON(k(RT_DAY_KEY, c.pid), day);
-  const [y, m, d] = old.date.split('-').map(Number);
-  const noon = new Date(y, m - 1, d, 12).getTime();
-  c.data.routines.forEach((r) => {
-    const run = old.runs[r.id];
-    const w = windowOf(r, noon);
-    if (!w || !run || !run.startedAt || waitingCheckIn(run) || !['running', 'paused'].includes(run.status)) return;
+  closed.forEach(([r, run]) => {
+    const w = r && windowOn(r, run.day);
+    if (!w || !run.startedAt || waitingCheckIn(run) || !['running', 'paused'].includes(run.status)) return;
     const paused = run.status === 'paused' && run.pausedAt ? Math.max(0, w.end - run.pausedAt) : 0;
-    const when = { date: old.date, at: w.end, hour: new Date(w.end).getHours() };
+    const when = { date: run.day, at: w.end, hour: new Date(w.end).getHours() };
     const min = Math.round(Math.max(0, w.end - run.startedAt - (run.pausedMs || 0) - paused) / 60000);
     if (run.status === 'running' && run.segFrom && w.end > run.segFrom) logAnswer({ type: 'seg', rid: r.id, rname: r.name, label: r.name, from: run.segFrom, to: w.end, ...when });
     if (min > 0) logAnswer({ type: 'run', rid: r.id, rname: r.name, label: r.name, workedMin: min, ...when });
   });
   emit();
 };
-export const runOf = (rid) => dayState().runs[rid] || null;
+export const runOf = (rid) => {
+  const run = ensure().day.runs[rid];
+  if (!run) return null;
+  const day = dayOfRid(rid);
+  return run.day === day ? run : carryRun(run, day);
+};
 export const setRun = (rid, patch) => {
   const c = ensure();
   if (!c.pid) return;
-  const d = dayState();
-  const prev = d.runs[rid] || {};
-  const next = patch === null ? null : { ...prev, ...patch };
-  const runs = { ...d.runs };
-  if (next) runs[rid] = next;
-  else delete runs[rid];
-  const day = { date: d.date, runs };
+  const runs = { ...c.day.runs };
+  if (patch === null) delete runs[rid];
+  else runs[rid] = { ...(runOf(rid) || {}), ...patch, day: dayOfRid(rid) };
+  const day = { date: localDay(), runs };
   cache = { ...c, day };
   writeJSON(k(RT_DAY_KEY, c.pid), day);
   emit();
 };
 
 // ---------- horário ----------
-export const hmToMin = (s) => {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ''));
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-};
+export const hmToMin = toMin;
 const atMin = (min, base = Date.now()) => {
   const d = new Date(base);
   d.setHours(0, 0, 0, 0);
   return d.getTime() + min * 60000;
 };
-export const windowOf = (r, base = Date.now()) => {
-  const s = hmToMin(r.start);
-  let e = hmToMin(r.end);
-  if (s === null || e === null || e <= s) return null;
+/** o começo e o fim da rotina que começa no dia dk */
+export const windowOn = (r, dk) => {
+  const sp = spanOf(r);
+  if (!sp) return null;
   // ⏳ hora extra usada neste dia: a rotina termina mais cedo (cobriu tudo = folga)
-  const short = Math.round(Number((r.shortDates || {})[localDay(base)]) || 0);
-  if (short > 0) e -= short;
-  if (e <= s) return null;
-  return { start: atMin(s, base), end: atMin(e, base) };
+  const end = sp.end - Math.max(0, Math.round(Number((r.shortDates || {})[dk]) || 0));
+  if (end <= sp.start) return null;
+  const base = new Date(`${dk}T12:00:00`).getTime();
+  return { start: atMin(sp.start, base), end: atMin(end, base) };
 };
+export const windowOf = (r, t = Date.now()) => windowOn(r, routineDay(r, t));
 /** a rotina acontece neste dia? (dias da semana + folgas e dias extras marcados no mês) */
 export const dayOn = (r, dk) => {
   if (isAway(r, dk)) return false; // folga, férias ou justificado
@@ -224,7 +255,7 @@ export const dayOn = (r, dk) => {
   const [y, m, d] = dk.split('-').map(Number);
   return (r.days || []).includes(new Date(y, m - 1, d).getDay());
 };
-export const isToday = (r, t = Date.now()) => dayOn(r, localDay(t));
+export const isToday = (r, t = Date.now()) => dayOn(r, routineDay(r, t));
 /**
  * O item da rotina acontece neste dia? Em folga, só se você trouxe no Kanban
  * (freeDates: trabalhar num dia que não é da rotina). Regra da semana (wdays:
@@ -240,7 +271,7 @@ export const itemOn = (r, it, dk) => {
   return it.wdays.includes(new Date(y, m - 1, d).getDay());
 };
 /** os itens de hoje (os que não são de hoje ficam de fora do checklist do dia) */
-export const itemsOn = (r, dk = localDay()) => (r.items || []).filter((it) => itemOn(r, it, dk));
+export const itemsOn = (r, dk = routineDay(r)) => (r.items || []).filter((it) => itemOn(r, it, dk));
 const WD_S = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 /** "todo dia" · "seg e qua" · "+2 datas" */
 export const itemWhen = (it) => {
@@ -316,7 +347,7 @@ export const startNow = (r, { auto = false } = {}) => {
   // clicou em Começar numa rotina que já tinha ligado sozinha: agora começou de verdade
   if (waitingCheckIn(run)) {
     const late = r.countDelay !== false ? delayNow(r) : 0;
-    const today = localDay();
+    const today = routineDay(r);
     const already = ensure().log.some((a) => a.type === 'delay' && !a.missed && a.rid === r.id && a.date === today);
     if (late >= DELAY_TOLERANCE_MIN && !already) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: late });
     setRun(r.id, { status: 'running', checkedIn: true, startedAt: Date.now(), segFrom: Date.now(), pausedAt: null, pausedMs: 0, delayMin: late >= DELAY_TOLERANCE_MIN ? late : 0 });
@@ -325,7 +356,7 @@ export const startNow = (r, { auto = false } = {}) => {
   // começou depois do horário (à mão): anota o atraso para o Chefe Cérebro
   const late = !auto && r.countDelay !== false && !(run && run.startedAt) ? delayNow(r) : 0;
   // um atraso por dia: recomeçar no mesmo dia não anota de novo
-  const today = localDay();
+  const today = routineDay(r);
   const already = ensure().log.some((a) => a.type === 'delay' && !a.missed && a.rid === r.id && a.date === today);
   if (late >= DELAY_TOLERANCE_MIN && !already) logAnswer({ type: 'delay', rid: r.id, rname: r.name, label: r.name, delayMin: late });
   setRun(r.id, {
@@ -466,7 +497,7 @@ export const routineFinished = (r) => finishListeners.forEach((fn) => fn(r));
  */
 /** o atraso de hoje já foi anotado? (só conta uma vez por dia) */
 export const delayLoggedToday = (rid, log = ensure().log) => {
-  const today = localDay();
+  const today = dayOfRid(rid);
   return log.some((a) => a.type === 'delay' && !a.missed && a.rid === rid && a.date === today);
 };
 export const uniqueDelays = (log) => {
@@ -491,7 +522,7 @@ export const uniqueDelays = (log) => {
     });
 };
 /** o atraso de hoje de uma rotina (já ajustado), ou null */
-export const delayTodayOf = (rid, log = ensure().log) => uniqueDelays(log).find((a) => a.rid === rid && !a.missed && a.date === localDay()) || null;
+export const delayTodayOf = (rid, log = ensure().log) => uniqueDelays(log).find((a) => a.rid === rid && !a.missed && a.date === dayOfRid(rid)) || null;
 /** as faltas que valem (dia inteiro sem começar), das rotinas que existem */
 export const missedOf = (log = ensure().log) => missedList(log, ensure().data.routines);
 /** o que a rotina deve: atrasos + faltas, menos o que já pagou (left; leftLate e leftMissed separam) */
@@ -538,13 +569,13 @@ export const skipToday = (r) => {
   logAnswer({ type: 'skip', rid: r.id, rname: r.name, label: r.name }); // pulou de propósito: não é falta
 };
 export const reactivateToday = (r) => {
+  const today = routineDay(r);
   setRun(r.id, null);
-  const today = localDay();
   removeLog(ensure().log.filter((a) => a.type === 'skip' && a.rid === r.id && a.date === today).map((a) => a.id));
 };
 /** anota que a rotina começou hoje (fechou o programa antes do fim? mesmo assim não é falta) */
 const markStarted = (r) => {
-  const today = localDay();
+  const today = routineDay(r);
   if (!ensure().log.some((a) => a.type === 'start' && a.rid === r.id && a.date === today)) logAnswer({ type: 'start', rid: r.id, rname: r.name, label: r.name });
 };
 // ---------- férias: dias escolhidos em que a rotina não acontece nem conta falta ----------
@@ -596,7 +627,7 @@ export const logAnswer = (entry) => {
   if (!c.pid) return;
   const at = Date.now();
   const d = new Date(at);
-  const item = { id: rtUid('a'), at, date: localDay(at), hour: d.getHours(), ...entry };
+  const item = { id: rtUid('a'), at, date: entry.rid ? dayOfRid(entry.rid, at) : localDay(at), hour: d.getHours(), ...entry };
   const log = trimLog([...c.log, item]);
   cache = { ...c, log };
   writeJSON(k(CHEFE_LOG_KEY, c.pid), log);
@@ -626,14 +657,14 @@ export const purgeRoutineLog = (rid) => {
 export const clearToday = (rid, itemId) => {
   const c = ensure();
   if (!c.pid) return;
-  const today = localDay();
+  const today = dayOfRid(rid);
   const log = c.log.filter((a) => !(a.rid === rid && a.itemId === itemId && a.date === today));
   cache = { ...c, log };
   writeJSON(k(CHEFE_LOG_KEY, c.pid), log);
   emit();
 };
 export const answeredToday = (rid, itemId) => {
-  const today = localDay();
+  const today = dayOfRid(rid);
   return ensure().log.filter((a) => a.rid === rid && a.itemId === itemId && a.date === today);
 };
 
@@ -688,13 +719,22 @@ export const TEMPLATES = [
 ];
 export const newRoutine = (base = {}) => normRoutine({ id: rtUid('r'), name: 'Nova rotina', createdOn: localDay(), createdAt: Date.now(), ...base });
 
-/** ⏱️ as rotinas de um dia (para o Organizador, calendários…): { r, start, end } em minutos */
+/** ⏱️ as rotinas que começam num dia: { r, start, end } em minutos (fim acima de 1440 = passa da meia-noite) */
 export const routinesOn = (routines, dk) =>
   (routines || [])
     .filter((r) => !r.disabled && dayOn(r, dk))
-    .map((r) => ({ r, start: hmToMin(r.start), end: hmToMin(r.end) }))
-    .filter((x) => x.start !== null && x.end !== null && x.end > x.start)
+    .map((r) => ({ r, ...spanOf(r) }))
+    .filter((x) => x.len)
     .sort((a, b) => a.start - b.start);
+/** os pedaços da rotina dentro do dia dk: o que começa nele e a madrugada da que veio de ontem (tail) */
+export const slotsOn = (r, dk) => {
+  const sp = spanOf(r);
+  if (!sp || r.disabled) return [];
+  const out = [];
+  if (sp.night && dayOn(r, addDays(dk, -1))) out.push({ r, start: 0, end: sp.end - 1440, tail: true });
+  if (dayOn(r, dk)) out.push({ r, start: sp.start, end: Math.min(1440, sp.end), tail: false });
+  return out.filter((x) => x.end > x.start);
+};
 /** abre a janela das Rotinas já na Planilha (semana ou mês) */
 export const openRotinasSheet = (mode = 'week') => {
   setRotinasOpen(true, `__sheet__${mode}`);
@@ -720,7 +760,7 @@ export const addFolgaCredits = (n) => {
 /** usa uma folga num dia da rotina (hoje, depois ou um dia perdido). true = usou */
 export const spendFolgaDay = (r, dk) => {
   if (folgaCredits() <= 0 || !dayOn(r, dk)) return false;
-  if (dk < localDay() && !missedOf().some((a) => a.rid === r.id && a.date === dk)) return false;
+  if (dk < routineDay(r) && !missedOf().some((a) => a.rid === r.id && a.date === dk)) return false;
   updateRotinas((d) => ({
     ...d,
     prefs: { ...d.prefs, folgaCredits: Math.max(0, folgaCredits() - 1) },

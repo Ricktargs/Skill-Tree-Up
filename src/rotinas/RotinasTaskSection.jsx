@@ -8,7 +8,7 @@ import { tx } from '../i18n/index.jsx';
 import { getActiveProfileId } from '../shared/activeProfile.js';
 import { markHabit } from '../modes/organizador/habits.js';
 import Emo from '../shared/Emo.jsx';
-import { answeredToday, clearToday, isToday, itemsOn, logAnswer, openRoutine, statusOf, useRotinas } from './rotinasStore.js';
+import { answeredToday, clearToday, isToday, itemsOn, logAnswer, openRoutine, routineDay, statusOf, useRotinas } from './rotinasStore.js';
 import { itemInfo, readSources } from './rotinasItems.js';
 import RtIcon from './RtIcon.jsx';
 
@@ -22,7 +22,7 @@ export function useRotinaTasksToday() {
       .map((r) => ({
         r,
         items: itemsOn(r).map((it) => {
-          const info = itemInfo(it, src);
+          const info = itemInfo(it, src, routineDay(r));
           const ans = answeredToday(r.id, it.id);
           const last = ans[ans.length - 1];
           return { it, info, done: info.done === true || Boolean(last && last.ans === 'sim') };
@@ -45,7 +45,7 @@ export default function RotinasTaskSection({ playSound, onlyRid = null, compact 
     }
     if (playSound) playSound('train');
     logAnswer({ rid: r.id, rname: r.name, itemId: x.it.id, label: x.info.label, type: x.it.type, ans: 'sim', checked: true });
-    if (x.it.type === 'habit' && x.it.ref) markHabit(getActiveProfileId(), x.it.ref, `Rotina: ${r.name}`);
+    if (x.it.type === 'habit' && x.it.ref) markHabit(getActiveProfileId(), x.it.ref, `Rotina: ${r.name}`, routineDay(r));
   };
   // compacto (preview de Tarefas): linhas iguais às das tarefas, com o nome da rotina embaixo
   if (compact)

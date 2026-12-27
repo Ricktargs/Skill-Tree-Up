@@ -1,20 +1,21 @@
 // =========================================================
 // OS FATOS QUE O CHEFE CÉREBRO USA PARA FALAR (lidos na hora)
 // =========================================================
-import { delayDebt, delayNow, delayTodayOf, dayOn, extraBank, getRotinas, itemOn, localDay, runOf, statusOf, uniqueDelays, windowOf, workedMs } from './rotinasStore.js';
+import { delayDebt, delayNow, delayTodayOf, dayOn, extraBank, getRotinas, itemOn, localDay, nowMinOf, routineDay, runOf, statusOf, uniqueDelays, windowOf, workedMs } from './rotinasStore.js';
 import { readSources } from './rotinasItems.js';
 import { dayWork } from './rotinasStats.js';
 import { addDays, dayStatus, indexLog } from './faltas.js';
+import { clockIn } from './timeText.js';
 
 const WD = ['no domingo', 'na segunda', 'na terça', 'na quarta', 'na quinta', 'na sexta', 'no sábado'];
 
 /** o próximo dia desta rotina, depois de hoje */
-function nextOf(r, today) {
+function nextOf(r, today, now) {
   for (let i = 1; i <= 30; i += 1) {
     const dk = addDays(today, i);
     if (dayOn(r, dk)) {
       const wd = new Date(`${dk}T12:00`).getDay();
-      return { in: i, start: r.start, when: i === 1 ? 'amanhã' : i < 7 ? WD[wd] : `dia ${dk.slice(8)}/${dk.slice(5, 7)}` };
+      return { in: i, start: r.start, when: dk === localDay(now) ? 'hoje' : i === 1 ? 'amanhã' : i < 7 ? WD[wd] : `dia ${dk.slice(8)}/${dk.slice(5, 7)}` };
     }
   }
   return null;
@@ -22,7 +23,7 @@ function nextOf(r, today) {
 
 export function factsOf(r, pid, now = Date.now()) {
   const { log } = getRotinas();
-  const today = localDay(now);
+  const today = routineDay(r, now);
   const own = log.filter((a) => a.rid === r.id);
   const idx = indexLog(own);
   const w = windowOf(r, now);
@@ -31,7 +32,7 @@ export function factsOf(r, pid, now = Date.now()) {
   const d = dayWork([r], own, today, { rid: r.id, src: readSources(pid) });
   const items = d.per[0] ? d.per[0].items : [];
   const timeOf = new Map((r.items || []).map((i) => [i.id, i.time || '']));
-  const pending = items.filter((i) => !i.done).map((i) => ({ id: i.id, label: i.label || 'atividade', time: timeOf.get(i.id) || '' }));
+  const pending = items.filter((i) => !i.done).map((i) => ({ id: i.id, label: i.label || 'atividade', time: timeOf.get(i.id) || '', at: clockIn(r, timeOf.get(i.id)) }));
 
   // atraso de costume (as últimas 10 vezes, com pelo menos 3)
   const delays = uniqueDelays(own).filter((a) => !a.missed && a.date !== today).slice(-10);
@@ -63,7 +64,7 @@ export function factsOf(r, pid, now = Date.now()) {
     name: r.name,
     start: r.start,
     end: r.end,
-    nowMin: new Date(now).getHours() * 60 + new Date(now).getMinutes(),
+    nowMin: nowMinOf(r, now),
     leftMin: w ? (w.end - now) / 60000 : 0,
     elapsedMin: w ? (now - w.start) / 60000 : 0,
     workedMin: run ? workedMs(run, now, w ? w.end : Infinity) / 60000 : 0,
@@ -77,6 +78,6 @@ export function factsOf(r, pid, now = Date.now()) {
     stuck,
     debtMin: r.countDelay === false ? 0 : delayDebt(r.id, log).left,
     bankMin: extraBank(r.id, log).left,
-    next: nextOf(r, today)
+    next: nextOf(r, today, now)
   };
 }

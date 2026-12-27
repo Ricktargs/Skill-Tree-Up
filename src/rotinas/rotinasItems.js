@@ -58,20 +58,19 @@ export const itemLinks = (item) => [
 ];
 
 /** com o nome e o ícone escolhidos na rotina (a ligação em si não muda) */
-export function itemInfo(item, src) {
-  const base = baseInfo(item, src);
+export function itemInfo(item, src, day = todayKey()) {
+  const base = baseInfo(item, src, day);
   const out = { ...base, linkLabel: base.label };
   if (item.name && String(item.name).trim()) out.label = String(item.name).trim();
   if (item.emoji) out.icon = item.emoji;
   // ligações extras: feito quando alguma delas está feita (hábito, tarefa…)
-  if (out.done !== true && Array.isArray(item.links) && item.links.some((l) => baseInfo(l, src).done === true)) out.done = true;
+  if (out.done !== true && Array.isArray(item.links) && item.links.some((l) => baseInfo(l, src, day).done === true)) out.done = true;
   return out;
 }
 
-function baseInfo(item, src) {
+function baseInfo(item, src, today) {
   const type = ITEM_TYPES[item.type] || ITEM_TYPES.activity;
   const base = { icon: type.icon, label: item.label || type.name, sub: type.name, done: null, missing: false };
-  const today = todayKey();
   switch (item.type) {
     case 'habit': {
       const h = src.habits.find((x) => x.id === item.ref);

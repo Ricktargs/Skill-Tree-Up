@@ -114,6 +114,31 @@ jobs:
             exit "$status"
           fi
           cp app/build/outputs/apk/release/app-release.apk ../ORBE-G-Android.apk
+      # A chave antiga ficou pública. Com a chave nova nos Secrets, o APK sai assinado pelas duas: o
+      # Android 9 ou mais novo passa a confiar só na nova; os mais antigos seguem com a antiga.
+      # Sem os Secrets, nada muda. (scripts/nova-chave-android.ps1 cria a chave)
+      - name: Trocar para a chave nova
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          NEW_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEY_B64" ] || [ -z "$NEW_PASS" ]; then echo "Sem chave nova nos Secrets: segue a de sempre."; exit 0; fi
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          NEW="$RUNNER_TEMP/nova.p12"; LIN="$RUNNER_TEMP/linhagem"; OLD=android/app/orbe-g.keystore
+          trap 'rm -f "$NEW" "$LIN"' EXIT
+          printf '%s' "$KEY_B64" | base64 -d > "$NEW"
+          export NEW_PASS
+          export OLD_STORE="$(sed -nE "s/^ *storePassword +['\"](.*)['\"].*/\1/p" android/app/build.gradle)"
+          export OLD_KEY="$(sed -nE "s/^ *keyPassword +['\"](.*)['\"].*/\1/p" android/app/build.gradle)"
+          "$BT/apksigner" rotate --out "$LIN" \
+            --old-signer --ks "$OLD" --ks-key-alias orbe-g --ks-pass env:OLD_STORE --key-pass env:OLD_KEY \
+            --new-signer --ks "$NEW" --ks-key-alias orbe-g-nova --ks-pass env:NEW_PASS
+          "$BT/apksigner" sign --lineage "$LIN" --rotation-min-sdk-version 28 \
+            --ks "$OLD" --ks-key-alias orbe-g --ks-pass env:OLD_STORE --key-pass env:OLD_KEY \
+            --next-signer --ks "$NEW" --ks-key-alias orbe-g-nova --ks-pass env:NEW_PASS \
+            ORBE-G-Android.apk
+          "$BT/apksigner" verify --verbose --print-certs ORBE-G-Android.apk
       - uses: actions/upload-artifact@v7
         with:
           name: android

@@ -4,7 +4,7 @@
 // mês. Hoje conta também o que o programa já sabe (hábito marcado, tarefa
 // concluída, missão feita) e o tempo que está rodando agora.
 // =========================================================
-import { dayOn, delayNow, missedOf, waitingCheckIn, itemOn, localDay, runOf, statusOf, uniqueDelays, windowOf, workedMs } from './rotinasStore.js';
+import { dayOn, delayNow, missedOf, routineDay, waitingCheckIn, itemOn, localDay, runOf, statusOf, uniqueDelays, windowOf, workedMs } from './rotinasStore.js';
 import { itemInfo } from './rotinasItems.js';
 import { dayStatus, indexLog } from './faltas.js';
 
@@ -25,17 +25,18 @@ export function dayWork(routines, log, dk, { rid = 'all', src = null } = {}) {
   const idx = indexLog(dayLog);
   const away = routines
     .filter((r) => rid === 'all' || r.id === rid)
-    .map((r) => ({ r, ...dayStatus(r, dk, idx, today) }))
+    .map((r) => ({ r, ...dayStatus(r, dk, idx, routineDay) }))
     .filter((x) => ['folga', 'off', 'ferias', 'just'].includes(x.kind));
   const per = list.map((r) => {
+    const live = dk === routineDay(r); // o dia de hoje desta rotina
     const items = r.items.filter((it) => itemOn(r, it, dk)).map((it) => {
       const ans = dayLog.filter((a) => a.rid === r.id && a.itemId === it.id && (a.ans === 'sim' || a.ans === 'nao'));
       const last = ans[ans.length - 1];
       let done = Boolean(last && last.ans === 'sim');
       let label = (last && last.label) || it.label || '';
       // hoje: o que o programa já sabe (hábito marcado, tarefa concluída…)
-      if (dk === today && src) {
-        const info = itemInfo(it, src);
+      if (live && src) {
+        const info = itemInfo(it, src, dk);
         label = info.label;
         if (info.done === true) done = true;
       }
@@ -44,12 +45,12 @@ export function dayWork(routines, log, dk, { rid = 'all', src = null } = {}) {
     const doneN = items.filter((i) => i.done).length;
     let delay = uniqueDelays(dayLog).filter((a) => a.rid === r.id).reduce((n, a) => n + (a.missed ? 0 : a.delayMin || 0), 0);
     // hoje, no horário e sem começar: o atraso de agora (ao vivo)
-    if (dk === today && !delay && r.countDelay !== false && (statusOf(r).status === 'ready' || waitingCheckIn(runOf(r.id)))) delay = delayNow(r);
+    if (live && !delay && r.countDelay !== false && (statusOf(r).status === 'ready' || waitingCheckIn(runOf(r.id)))) delay = delayNow(r);
     const falta = absent.find((a) => a.rid === r.id);
     const missed = falta ? falta.delayMin || 0 : 0;
     let runMin = dayLog.filter((a) => a.rid === r.id && a.type === 'run').reduce((n, a) => n + (a.workedMin || 0), 0);
     // rodando agora: o tempo de hoje entra na hora
-    if (dk === today) {
+    if (live) {
       const run = runOf(r.id);
       if (run && (run.status === 'running' || run.status === 'paused')) {
         const w = windowOf(r);

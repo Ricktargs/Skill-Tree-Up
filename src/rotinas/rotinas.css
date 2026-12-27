@@ -121,6 +121,7 @@
 .rt-arrow { padding-bottom: 8px; color: var(--tx3, #94a3b8); }
 .rt-dur { padding-bottom: 9px; font-size: 12.5px; font-weight: 800; color: var(--tx2, #cbd5e1); }
 .rt-dur.bad { color: #f87171; }
+.rt-night { display: inline-flex; align-items: center; gap: 5px; padding-bottom: 9px; font-size: 12.5px; color: var(--tx2, #cbd5e1); }
 .rt-toggles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 @media (max-width: 760px) { .rt-toggles { grid-template-columns: minmax(0, 1fr); } }
 .rt-switch { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--tx1, #fff) 7%, transparent); cursor: pointer; }
@@ -726,6 +727,7 @@ html[data-ui-light='true'] .rt-just-date input { color-scheme: light; }
 .rt-link-pop .rt-time-head input { width: 92px; padding: 6px 8px; font-size: 19px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
 .rt-time-head input:focus { outline: none; border-color: var(--rt, #38bdf8); }
 .rt-time-head input.is-bad { border-color: #f87171; }
+.rt-time-note { margin: 0; font-size: 12px; opacity: .75; }
 .rt-time-bad { margin: 0; font-size: 12px; color: #f87171; }
 .rt-time-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .rt-time-grid button, .rt-time-durs button { height: 30px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: color-mix(in srgb, currentColor 7%, transparent); color: inherit; font: inherit; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }

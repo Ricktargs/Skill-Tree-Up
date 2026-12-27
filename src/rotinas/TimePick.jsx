@@ -24,7 +24,7 @@ export default function TimePick({ value, onChange, label, title, optional = fal
   const [draft, setDraft] = useState(null); // o que está sendo digitado
   const cur = toMin(value);
   const min = from ? toMin(from) : null;
-  const allowed = (t) => t !== null && (min === null || t > min);
+  const allowed = (t) => t !== null && t !== min;
   const close = () => {
     setAnchor(null);
     setDraft(null);
@@ -94,13 +94,14 @@ export default function TimePick({ value, onChange, label, title, optional = fal
               }}
             />
           </div>
-          {bad && <p className="rt-time-bad">{typed !== null && min !== null ? tx('Precisa ser depois de {t}', { t: from }) : tx('Escreva como 8, 830 ou 14:30')}</p>}
+          {bad && <p className="rt-time-bad">{typed !== null && min !== null ? tx('Precisa ser diferente de {t}', { t: from }) : tx('Escreva como 8, 830 ou 14:30')}</p>}
           {min !== null && (
             <>
+              <p className="rt-time-note">{tx('Antes de {t}: termina no dia seguinte', { t: from })}</p>
               <small>{tx('Duração')}</small>
               <div className="rt-time-durs">
-                {DURATIONS.filter((d) => min + d < 1440).map((d) => (
-                  <button key={d} type="button" className={cur === min + d ? 'on' : ''} onClick={() => (pick(min + d), close())}>
+                {DURATIONS.map((d) => (
+                  <button key={d} type="button" className={cur === (min + d) % 1440 ? 'on' : ''} onClick={() => (pick((min + d) % 1440), close())}>
                     {durLabel(d)}
                   </button>
                 ))}

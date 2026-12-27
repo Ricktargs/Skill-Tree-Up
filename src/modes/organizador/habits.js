@@ -320,9 +320,9 @@ export function triggerMatches(h, kind, { skillId, taskId, listId, deckIds = [],
 }
 /** Algo aconteceu no app (kind: skill/task/pomodoro/flashcards): marca os hábitos ligados. */
 export function triggerHabits(pid, kind, info = {}) {
-  const { label } = info;
+  const { label, day } = info; // day: o dia da rotina (a que passa da meia-noite)
   const data = normalize(getOrganizerRaw(pid));
-  const today = todayKey();
+  const today = day || todayKey();
   data.habits
     .filter((h) => triggerMatches(h, kind, info))
     .forEach((h) => {
@@ -502,9 +502,8 @@ export function createHabit(pid, { name, emoji = '📖', color = '#7c5cff' }) {
   return id;
 }
 /** Marca o hábito hoje (se ainda não estiver feito). true = marcou */
-export function markHabit(pid, id, label) {
+export function markHabit(pid, id, label, today = todayKey()) {
   const h = normalize(getOrganizerRaw(pid)).habits.find((x) => x.id === id);
-  const today = todayKey();
   if (!h || (habitDone(h, today) && !h.goal)) return false;
   changeHabit(pid, id, today, { src: label });
   return true;

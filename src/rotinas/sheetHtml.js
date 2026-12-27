@@ -3,7 +3,8 @@
 // O bloco guarda só o modo (semana ou mês); o conteúdo é refeito com as
 // rotinas atuais toda vez que a nota/quadro aparece.
 // =========================================================
-import { dayOn, getRotinas, hmToMin, localDay } from './rotinasStore.js';
+import { dayOn, getRotinas, localDay, slotsOn } from './rotinasStore.js';
+import { spanOf } from './timeText.js';
 import { isIconUrl } from '../shared/Emo.jsx';
 import './sheetHtml.css';
 
@@ -16,11 +17,7 @@ const esc = (s) =>
 const emo = (v) => (isIconUrl(v) ? `<img class="note-icon-img" src="${esc(v)}" alt="">` : esc(v || ''));
 const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-const valid = (r) => {
-  const s = hmToMin(r.start);
-  const e = hmToMin(r.end);
-  return !r.disabled && s !== null && e !== null && e > s;
-};
+const valid = (r) => !r.disabled && Boolean(spanOf(r));
 
 /** o miolo da planilha (semana: horários × dias · mês: calendário) */
 export function rotinasSheetInner(mode = 'week', routines = getRotinas().data.routines) {
@@ -53,7 +50,7 @@ export function rotinasSheetInner(mode = 'week', routines = getRotinas().data.ro
     d.setDate(mon.getDate() + i);
     return { dk: localDay(d.getTime()), wd: d.getDay(), n: d.getDate() };
   });
-  const mins = list.flatMap((r) => [hmToMin(r.start), hmToMin(r.end)]);
+  const mins = list.map(spanOf).flatMap((x) => (x.night ? [0, 1440] : [x.start, x.end]));
   const first = Math.floor(Math.min(...mins) / 60);
   const last = Math.ceil(Math.max(...mins) / 60);
   let html = `<div class="rts-title">Rotinas · semana de ${days[0].n} a ${days[6].n}</div><table class="rts-week"><thead><tr><th></th>${days
@@ -62,10 +59,10 @@ export function rotinasSheetInner(mode = 'week', routines = getRotinas().data.ro
   for (let h = first; h < last; h += 1) {
     html += `<tr><th>${String(h).padStart(2, '0')}:00</th>`;
     days.forEach((d) => {
-      const here = list.filter((r) => dayOn(r, d.dk) && hmToMin(r.start) < (h + 1) * 60 && hmToMin(r.end) > h * 60);
+      const here = list.flatMap((r) => slotsOn(r, d.dk)).filter((x) => x.start < (h + 1) * 60 && x.end > h * 60);
       html += `<td class="${d.dk === today ? 'today' : ''}">${here
-        .map((r) => {
-          const startsHere = Math.floor(hmToMin(r.start) / 60) === h;
+        .map(({ r, start, tail }) => {
+          const startsHere = !tail && Math.floor(start / 60) === h;
           return `<span class="rts-chip${startsHere ? '' : ' cont'}" style="--rt:${esc(r.color)}">${emo(r.emoji)}${startsHere ? ` ${esc(r.name)}` : ''}</span>`;
         })
         .join('')}</td>`;

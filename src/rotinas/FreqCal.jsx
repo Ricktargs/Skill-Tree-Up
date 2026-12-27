@@ -9,7 +9,7 @@ import { tx } from '../i18n/index.jsx';
 import Emo from '../shared/Emo.jsx';
 import RtIcon from './RtIcon.jsx';
 import { JUST_REASONS, countDays, dayStatus, indexLog, reasonOf } from './faltas.js';
-import { fmtHours, localDay, setJust } from './rotinasStore.js';
+import { fmtHours, localDay, routineDay, setJust } from './rotinasStore.js';
 import { monthKeys } from './rotinasStats.js';
 import './rotinas.css';
 
@@ -40,8 +40,8 @@ export default function FreqCal({ routines, log, click = () => {} }) {
   const dks = monthKeys(base.y, base.m);
   const sum = useMemo(() => {
     const keys = monthKeys(base.y, base.m);
-    return countDays(routines, idx, keys[0], keys[keys.length - 1], today);
-  }, [routines, idx, base, today]);
+    return countDays(routines, idx, keys[0], keys[keys.length - 1], routineDay);
+  }, [routines, idx, base]);
   const count = { ...sum, folga: sum.folga + sum.off };
   const one = routines.length === 1 ? routines[0] : null;
   const lead = (new Date(base.y, base.m, 1).getDay() + 6) % 7;
@@ -53,7 +53,7 @@ export default function FreqCal({ routines, log, click = () => {} }) {
       return { y: d.getFullYear(), m: d.getMonth() };
     });
   };
-  const dayRows = sel ? routines.map((r) => ({ r, s: dayStatus(r, sel, idx, today) })).filter((x) => one || x.s.kind !== 'none') : [];
+  const dayRows = sel ? routines.map((r) => ({ r, s: dayStatus(r, sel, idx, routineDay) })).filter((x) => one || x.s.kind !== 'none') : [];
 
   return (
     <div className="rt-freq">
@@ -90,7 +90,7 @@ export default function FreqCal({ routines, log, click = () => {} }) {
           <span key={`e${i}`} />
         ))}
         {dks.map((dk) => {
-          const list = routines.map((r) => ({ r, s: dayStatus(r, dk, idx, today) })).filter((x) => x.s.kind !== 'none');
+          const list = routines.map((r) => ({ r, s: dayStatus(r, dk, idx, routineDay) })).filter((x) => x.s.kind !== 'none');
           const s = one && list.length ? list[0].s : null;
           const kind = s ? s.kind : 'none';
           const mark = s ? KINDS[kind][2] || (s.missed ? `−${shortMin(s.missed)}` : s.min + s.over ? shortMin(s.min + s.over) : '') : '';

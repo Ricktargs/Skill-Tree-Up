@@ -13,7 +13,7 @@ import { JUST_REASONS, countDays, indexLog, reasonOf } from './faltas.js';
 import { factsOf } from './chefeFatos.js';
 import { closingText } from './chefeMente.js';
 import FreqCal from './FreqCal.jsx';
-import { delayDebt, finishRun, setJust, skipToday, delayLoggedToday, delayNow, missedOf, runOf, waitingCheckIn, getRotinas, localDay, resumeRun, startNow, statusOf, uniqueDelays, useRotinas } from './rotinasStore.js';
+import { delayDebt, finishRun, setJust, skipToday, delayLoggedToday, delayNow, missedOf, runOf, waitingCheckIn, getRotinas, localDay, routineDay, resumeRun, startNow, statusOf, uniqueDelays, useRotinas } from './rotinasStore.js';
 import WorkPanel from './WorkPanel.jsx';
 import RtIcon from './RtIcon.jsx';
 import Emo from '../shared/Emo.jsx';
@@ -112,7 +112,7 @@ export function ChefeOverlay({ pid, playSound }) {
     queue.forEach((q) => {
       // recado de outro dia ou dica de uma rotina que já parou: não vale mais
       const own = rot.data.routines.find((x) => x.id === q.rid);
-      if ((q.rid && !own) || (q.day && q.day !== localDay() && !q.just) || (q.tag === 'hint' && own && statusOf(own).status !== 'running')) return chefeDismiss(q.id);
+      if ((q.rid && !own) || (q.day && q.day !== (own ? routineDay(own) : localDay()) && !q.just) || (q.tag === 'hint' && own && statusOf(own).status !== 'running')) return chefeDismiss(q.id);
       if (q.kind !== 'nag') return undefined;
       const rr = rot.data.routines.find((x) => x.id === q.rid);
       const st = rr ? statusOf(rr).status : 'off';
@@ -436,7 +436,7 @@ export function ChefeStats({ onClose, playSound, embedded = false }) {
   const freq = useMemo(() => {
     const today = localDay();
     const first = log.reduce((m, a) => (a.date && a.date < m ? a.date : m), today);
-    return countDays(shown, indexLog(log), days ? localDay(Date.now() - (days - 1) * 86400000) : first, today, today);
+    return countDays(shown, indexLog(log), days ? localDay(Date.now() - (days - 1) * 86400000) : first, today, routineDay);
   }, [shown, log, days]);
   const mins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)}min`);
   const recent = answers.slice(-30).reverse();

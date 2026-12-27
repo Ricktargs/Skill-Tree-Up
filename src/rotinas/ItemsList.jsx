@@ -10,6 +10,7 @@ import { startLongPressReorder } from '../shared/longPressReorder.js';
 import RtIcon from './RtIcon.jsx';
 import TimePick from './TimePick.jsx';
 import { itemInfo } from './rotinasItems.js';
+import { routineDay } from './rotinasStore.js';
 
 const DAYS = [[1, 'S', 'Segunda'], [2, 'T', 'Terça'], [3, 'Q', 'Quarta'], [4, 'Q', 'Quinta'], [5, 'S', 'Sexta'], [6, 'S', 'Sábado'], [0, 'D', 'Domingo']];
 
@@ -25,7 +26,7 @@ export default function ItemsList({ r, src, click, playSound, onPatch, onRemove,
   return (
     <div className="rt-list">
       {r.items.map((it) => {
-        const info = itemInfo(it, src);
+        const info = itemInfo(it, src, routineDay(r));
         const own = it.type === 'activity'; // escrita à mão: o nome é dela
         return (
           <div key={it.id} className={`rt-list-row ${info.missing ? 'is-missing' : ''}`} data-item-id={it.id}>
