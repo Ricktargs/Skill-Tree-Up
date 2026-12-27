@@ -1,17 +1,20 @@
 // =========================================================
 // BLOQUEIO COM SENHA (🔒) — quadros, pastas de quadros, notas e pastas
-// A senha nunca é guardada: só a "impressão digital" dela (SHA-256 com sal).
-// O item guarda lock: { salt, hash }. Desbloquear vale até fechar a janela
+// A senha nunca é guardada: só a "impressão digital" dela, feita com um cálculo
+// lento de propósito (PBKDF2, 600 mil voltas), para não dar para testar milhões
+// de senhas por segundo com o arquivo de dados na mão.
+// O item guarda lock: { salt, hash, it }. Cadeado sem "it" é o antigo (SHA-256):
+// continua abrindo e é trocado pelo novo ao digitar a senha certa. Desbloquear vale até fechar a janela
 // (Kanban ou notas) ou até clicar em "Trancar agora".
-// Senha: de 4 a 10 letras e/ou números.
+// Senha: de 4 a 64 caracteres (letras, números, símbolos e espaços no meio).
 // =========================================================
 import { useSyncExternalStore } from 'react';
 import { askPassword } from './Dialog.jsx';
 import { captureVault, forgetVault } from './vault.js';
 import { rememberKey } from './noteCrypto.js';
 
-export const PW_RULE = /^[\p{L}\p{N}]{4,10}$/u;
-export const PW_HINT = 'De 4 a 10 caracteres: só letras, só números ou os dois.';
+export const PW_RULE = /^[^\s\p{C}](?:[^\p{C}]{2,62})[^\s\p{C}]$/u;
+export const PW_HINT = 'De 4 a 64 caracteres. Quanto maior, mais difícil de descobrir: prefira uma frase curta.';
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -47,15 +50,47 @@ const newSalt = () => {
   }
 };
 
+export const LOCK_ITER = 600000;
+// o sal é diferente do usado na chave das notas (|orbe-enc): o que fica guardado
+// aqui não serve para abrir o texto
+async function slowDigest(pw, salt, it) {
+  const s = globalThis.crypto && crypto.subtle;
+  if (!s) return null;
+  const te = new TextEncoder();
+  const base = await s.importKey('raw', te.encode(String(pw)), 'PBKDF2', false, ['deriveBits']);
+  return `p${hex(await s.deriveBits({ name: 'PBKDF2', salt: te.encode(`${salt}|orbe-check`), iterations: it, hash: 'SHA-256' }, base, 256))}`;
+}
+
 export async function makeLock(pw) {
   const salt = newSalt();
-  return { salt, hash: await digest(pw, salt) };
+  const strong = await slowDigest(pw, salt, LOCK_ITER).catch(() => null);
+  return strong ? { salt, hash: strong, it: LOCK_ITER } : { salt, hash: await digest(pw, salt) };
 }
 
 export async function checkLock(lock, pw) {
   if (!lock || !lock.hash) return true;
+  if (lock.it) return (await slowDigest(pw, lock.salt, lock.it).catch(() => null)) === lock.hash;
   const h = await digest(pw, lock.salt);
   return h === lock.hash;
+}
+
+// ---------- Cadeado antigo → novo (a mesma senha) ----------
+const upgraders = new Set();
+export const onLockUpgrade = (fn) => {
+  upgraders.add(fn);
+  return () => upgraders.delete(fn);
+};
+async function upgradeLock(id, lock, pw) {
+  if (!lock || !lock.hash || lock.it) return;
+  try {
+    const next = await makeLock(pw);
+    if (!next.it) return; // sem criptografia neste aparelho: fica como está
+    await rememberKey(next, pw); // a chave nova antes da troca: o texto nunca fica sem chave
+    await captureVault(id, next.hash, pw);
+    upgraders.forEach((fn) => fn(lock.hash, next));
+  } catch {
+    /* continua com o antigo: tenta de novo na próxima vez */
+  }
 }
 
 // ---------- O que está desbloqueado agora (só na memória) ----------
@@ -119,6 +154,7 @@ export async function askUnlock(item, what, scope) {
   captureVault(item.id, item.lock.hash, pw); // guarda no cofre (se existir)
   await rememberKey(item.lock, pw); // 🔐 abre o texto criptografado das notas dele
   unlockId(item.id, scope);
+  await upgradeLock(item.id, item.lock, pw);
   return true;
 }
 

@@ -46,7 +46,7 @@ export const askText = (opts = {}) => push({ kind: 'text', yes: tx('Ok'), no: tx
 export const choose = (opts = {}) => push({ kind: 'choose', no: tx('Cancelar'), options: [], ...opts });
 
 // Senha: await askPassword({ title, message, isNew, check }) -> senha ou null
-//   isNew: pede duas vezes e confere a regra (4 a 10 letras/números)
+//   isNew: pede duas vezes e confere a regra (4 a 64 caracteres)
 //   check(senha): async true/false — senha errada mantém a janela aberta
 export const askPassword = (opts = {}) => push({ kind: 'password', yes: tx('Ok'), no: tx('Cancelar'), ...opts });
 let pwSubmit = null; // o Enter da janela de senha
@@ -185,7 +185,7 @@ export function DialogHost() {
 }
 
 // Campos da janela de senha (com aviso de erro sem fechar a janela)
-const PW_OK = /^[\p{L}\p{N}]{4,10}$/u;
+const PW_OK = /^[^\s\p{C}](?:[^\p{C}]{2,62})[^\s\p{C}]$/u; // igual a PW_RULE (locks.js)
 // Segurança: 5 senhas erradas seguidas → espera 30 s para tentar de novo
 const pwGuard = { fails: 0, until: 0 };
 const pwWait = () => Math.max(0, Math.ceil((pwGuard.until - Date.now()) / 1000));
@@ -195,11 +195,13 @@ function PasswordFields({ dialog, yesRef }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  const autoT = useRef(null);
+  useEffect(() => () => clearTimeout(autoT.current), []);
   const submit = async () => {
     if (busy) return;
     const v = (a.current && a.current.value) || '';
     if (dialog.isNew) {
-      if (!PW_OK.test(v)) return setErr(tx('A senha precisa ter de 4 a 10 letras e/ou números (sem espaços nem símbolos).'));
+      if (!PW_OK.test(v)) return setErr(tx('A senha precisa ter de 4 a 64 caracteres, sem espaço no começo nem no fim.'));
       if (v !== ((b.current && b.current.value) || '')) return setErr(tx('As duas senhas não são iguais.'));
     } else if (!v) return setErr(tx('Digite a senha.'));
     if (dialog.check) {
@@ -243,7 +245,7 @@ function PasswordFields({ dialog, yesRef }) {
           ref={a}
           className="ui-dialog-input"
           type={show ? 'text' : 'password'}
-          maxLength={dialog.isNew ? 10 : 64}
+          maxLength={64}
           placeholder={dialog.isNew ? tx('Nova senha') : tx('Senha')}
           autoComplete={dialog.isNew ? 'new-password' : 'current-password'}
           onInput={(e) => {
@@ -251,12 +253,17 @@ function PasswordFields({ dialog, yesRef }) {
             // desbloquear: colou (ou digitou) a senha certa → abre sozinho
             const v = e.currentTarget.value;
             if (!dialog.auto || !dialog.check || dialog.isNew || busy || pwWait() || v.length < 4) return;
-            Promise.resolve(dialog.check(v)).then((ok) => {
-              if (ok && a.current && a.current.value === v) {
-                pwGuard.fails = 0;
-                settle(v);
-              }
-            });
+            // conferir é lento de propósito: espera a pessoa parar de digitar
+            clearTimeout(autoT.current);
+            autoT.current = setTimeout(() => {
+              if (!a.current || a.current.value !== v) return;
+              Promise.resolve(dialog.check(v)).then((ok) => {
+                if (ok && a.current && a.current.value === v) {
+                  pwGuard.fails = 0;
+                  settle(v);
+                }
+              });
+            }, 250);
           }}
         />
         {dialog.isNew && (
@@ -264,7 +271,7 @@ function PasswordFields({ dialog, yesRef }) {
             ref={b}
             className="ui-dialog-input"
             type={show ? 'text' : 'password'}
-            maxLength={10}
+            maxLength={64}
             placeholder={tx('Repita a senha')}
             autoComplete="new-password"
             onInput={() => err && setErr('')}

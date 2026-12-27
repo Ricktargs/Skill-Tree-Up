@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
     ipcRenderer.on('orbe:window-visibility', h);
     return () => ipcRenderer.removeListener('orbe:window-visibility', h);
   },
+  isWindowVisible: () => ipcRenderer.invoke('orbe:window-visible'),
   getInfo: () => ipcRenderer.invoke('orbe:info'),
   // versões antigas do ORBE-G instaladas em outra pasta (para remover)
   oldInstalls: () => ipcRenderer.invoke('orbe:old-installs'),

@@ -6,7 +6,7 @@
 // guardado CRIPTOGRAFADO (AES-GCM 256, chave tirada da senha com PBKDF2).
 //
 // Como fica guardado:  { ...nota, content: '', pages: {..sem texto..},
-//   enc: { v, lock: {salt, hash}, iv, ct, refs } }
+//   enc: { v, lock: {salt, hash, it?}, iv, ct, refs } }
 //   lock = o cadeado que trancou (para pedir a senha certa mesmo se o
 //          cadeado mudar ou sumir) · refs = fotos/arquivos citados no texto
 //          (à vista, para a limpeza de fotos não apagar nada).
@@ -15,7 +15,7 @@
 // =========================================================
 import { decodeImages, encodeImages, imageIdsIn } from './imageStore.js';
 
-const ITER = 150000;
+const ITER = 150000; // cadeado antigo; o novo diz quantas voltas usa (lock.it)
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const subtle = () => (globalThis.crypto && globalThis.crypto.subtle) || null;
@@ -56,7 +56,7 @@ export const hasKey = (lock) => Boolean(lock && keys.has(lock.hash));
 
 export async function deriveKey(pw, lock) {
   const base = await subtle().importKey('raw', enc.encode(String(pw)), 'PBKDF2', false, ['deriveKey']);
-  return subtle().deriveKey({ name: 'PBKDF2', salt: enc.encode(`${lock.salt}|orbe-enc`), iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return subtle().deriveKey({ name: 'PBKDF2', salt: enc.encode(`${lock.salt}|orbe-enc`), iterations: lock.it || ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 /** Chamado quando a pessoa digita (ou cria) a senha de um cadeado. */
 export async function rememberKey(lock, pw) {
@@ -110,7 +110,7 @@ export async function encryptBundle(bundleText, lock) {
   const packed = encodeImages(bundleText); // fotos viram referências (continuam no depósito de fotos)
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
   const ct = await subtle().encrypt({ name: 'AES-GCM', iv }, key, enc.encode(packed));
-  return { v: 1, lock: { salt: lock.salt, hash: lock.hash }, iv: b64(iv), ct: b64(ct), refs: refsOf(packed) };
+  return { v: 1, lock: { salt: lock.salt, hash: lock.hash, ...(lock.it ? { it: lock.it } : {}) }, iv: b64(iv), ct: b64(ct), refs: refsOf(packed) };
 }
 export async function decryptBundle(e) {
   const key = keys.get(e.lock.hash);

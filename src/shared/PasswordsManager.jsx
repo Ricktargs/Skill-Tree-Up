@@ -46,7 +46,7 @@ export default function PasswordsManager({ click = () => {} }) {
     const pw = await askPassword({
       icon: '🔐',
       title: tx('Criar a senha do cofre'),
-      message: tx('Ela abre o cofre e mostra as senhas guardadas. De 4 a 10 letras e/ou números. Guarde bem: sem ela, as cópias do cofre não podem ser lidas.'),
+      message: tx('Ela abre o cofre e mostra as senhas guardadas. De 4 a 64 caracteres. Guarde bem: sem ela, as cópias do cofre não podem ser lidas.'),
       yes: tx('Criar cofre'),
       isNew: true
     });

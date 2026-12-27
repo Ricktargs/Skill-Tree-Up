@@ -547,7 +547,7 @@ export default function Graph({ nodes, links, activeId, openIds, onOpen, onCreat
   const showAllLabels = view.k >= 0.75;
 
   return (
-    <div className="nr-graph">
+    <div className={`nr-graph ${nodes.length > 150 ? 'nr-still' : ''}`}>
       <svg
         ref={svgRef}
         data-pinch-zoom="0.0015"

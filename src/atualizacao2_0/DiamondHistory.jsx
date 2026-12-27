@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { loadGarden, saveGarden } from '../modes/arvore/lib/garden.js';
+import { COINS_PER_DIAMOND } from './exchangeUndo.js';
 import LedgerWindow from '../shared/LedgerWindow.jsx';
 import EmojiTableButton from '../shared/EmojiTableButton.jsx';
 import useDragReorder from '../shared/useDragReorder.js';
@@ -402,7 +403,7 @@ function StreakCard({ diamonds, onSpend, playSound }) {
 
 
 // 🪙 moedas do Santuário → diamantes (500 = 1)
-export const COINS_PER_DIAMOND = 500;
+export { COINS_PER_DIAMOND };
 function useCoins() {
   const [n, setN] = useState(() => loadGarden().coins || 0);
   useEffect(() => {

@@ -8,7 +8,7 @@
 // Zoom: rodinha do mouse (ou pinça no celular)
 // Shift + arrastar no vazio: selecionar vários
 // =========================================================
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSaveLater } from '../../shared/useSaveLater.js';
 import { IS_TOUCH } from '../../shared/touch.js';
 import { useActiveProfileId } from '../../shared/activeProfile.js';
@@ -529,7 +529,8 @@ function QdRotinas({ it }) {
   );
 }
 
-export function Item({ it, editing }) {
+// memo: ao mover ou dar zoom, os itens são os mesmos e não precisam ser refeitos
+export const Item = memo(function Item({ it, editing }) {
   const stroke = colorOf(it.color);
   if (it.type === 'pen' && it.hl) {
     const d = penPath(it.points);
@@ -690,7 +691,7 @@ export function Item({ it, editing }) {
     );
   }
   return null;
-}
+});
 
 // Kanban dentro do quadro: faz parte do quadro (zoom igual a tudo, sem janela).
 // O nome em cima arrasta; o cantinho muda o tamanho quando está selecionado.
@@ -1007,7 +1008,7 @@ export default function QuadroDigital() {
     setBoardsMenu(false);
     if (id === activeId) return;
     sfx.play('tick');
-    past.current = [];
+    past.current = past.current.filter((p) => p.gone); // quadro apagado continua dando para voltar
     future.current = [];
     setSelected([]);
     setEditing(null);
@@ -1034,24 +1035,38 @@ export default function QuadroDigital() {
   };
   const deleteQuadro = async (id) => {
     const cur = boardList.find((b) => b.id === id);
-    const ok = await ask({ title: `Apagar “${cur ? cur.name : 'quadro'}”?`, message: 'Tudo o que está nele sai junto. Os quadros do Kanban que estavam nele continuam no Kanban.', yes: 'Apagar', danger: true });
+    const ok = await ask({ title: `Apagar “${cur ? cur.name : 'quadro'}”?`, message: 'Tudo o que está nele sai junto. Os quadros do Kanban que estavam nele continuam no Kanban. Dá para voltar com Ctrl+Z enquanto o Quadro Digital estiver aberto.', yes: 'Apagar', danger: true });
     if (!ok) return;
     sfx.play('delete');
     const d = syncCurrent();
+    const at = d.boards.findIndex((b) => b.id === id);
+    const gone = d.boards[at];
     let rest = d.boards.filter((b) => b.id !== id);
-    if (!rest.length) rest = [{ id: uid(), name: 'Quadro 1', items: [], view: null, bg: 'dots' }];
+    const filler = rest.length ? null : uid(); // era o único: entra um vazio no lugar
+    if (filler) rest = [{ id: filler, name: 'Quadro 1', items: [], view: null, bg: 'dots' }];
     d.boards = rest;
     setBoardList(rest.map(({ id: i, name }) => ({ id: i, name })));
     if (id === activeId) {
       const b = rest[0];
-      past.current = [];
-      future.current = [];
+      past.current = past.current.filter((p) => p.gone);
       setSelected([]);
       setItems(b.items || []);
       setView(b.view || centerView());
       setBg(b.bg || 'dots');
       setActiveId(b.id);
     }
+    if (gone) past.current.push({ gone, at, filler, wasOpen: id === activeId });
+    future.current = [];
+  };
+  // Ctrl+Z depois de apagar um quadro: ele volta para o mesmo lugar (e abre, se estava aberto)
+  const bringBack = ({ gone, at, filler, wasOpen }) => {
+    const d = syncCurrent();
+    const boards = d.boards.filter((b) => b.id !== filler || (b.items || []).length);
+    boards.splice(Math.min(at, boards.length), 0, gone);
+    d.boards = boards;
+    setBoardList(boards.map(({ id, name }) => ({ id, name })));
+    if (wasOpen || !boards.some((b) => b.id === activeId)) openBoard(gone.id);
+    else sfx.play('drop');
   };
 
   // ---------- desfazer ----------
@@ -1133,6 +1148,7 @@ export default function QuadroDigital() {
   const undo = () => {
     const prev = past.current.pop();
     if (!prev) return;
+    if (prev.gone) return bringBack(prev);
     future.current.push(itemsRef.current);
     setItems(prev);
     setSelected([]);

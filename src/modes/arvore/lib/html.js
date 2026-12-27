@@ -42,26 +42,54 @@ export function stripHtml(text) {
   ).replace(/\n{3,}/g, "\n\n").trim();
 }
 
-const BLOCKED_TAGS = ["script", "style", "iframe", "object", "embed", "link", "meta", "base", "form", "input", "button", "textarea", "select"];
+// Nada disto faz parte de uma nota: roda código, abre outra página dentro da nota ou
+// muda de sentido quando o HTML é lido de novo (math, noscript, template…).
+const BLOCKED_TAGS = new Set(
+  "script style iframe frame frameset object embed applet portal link meta base form input button textarea select math annotation-xml noscript noembed noframes template xmp plaintext foreignobject animate animatetransform animatemotion animatecolor set handler listener".split(" ")
+);
+const URL_ATTRS = new Set(["href", "src", "xlink:href", "action", "formaction", "poster", "background", "data", "cite", "ping", "to", "from", "values"]);
 
-/** Remove scripts, handlers on* e URLs javascript: de HTML vindo de notas/importação. */
-export function sanitizeHtml(html) {
-  if (!html) return "";
+/** Endereço que roda código. O disfarce mais comum é um caractere invisível no meio da
+ *  palavra: todos saem antes de olhar o começo do endereço. */
+export function isUnsafeUrl(url) {
+  const v = String(url ?? "")
+    .replace(/[\p{C}\p{Z}\s]+/gu, "")
+    .toLowerCase();
+  if (/^(javascript|vbscript|livescript|mocha):/.test(v)) return true;
+  // data: só de foto, som ou vídeo (uma página inteira cabe num data:text/html)
+  return v.startsWith("data:") && !/^data:(image|audio|video)\//.test(v);
+}
+
+function cleanOnce(html) {
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
   const root = doc.body.firstElementChild;
   if (!root) return "";
-  root.querySelectorAll(BLOCKED_TAGS.join(",")).forEach((el) => el.remove());
+  const comments = doc.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  const drop = [];
+  while (comments.nextNode()) drop.push(comments.currentNode);
+  drop.forEach((c) => c.remove());
   root.querySelectorAll("*").forEach((el) => {
+    if (BLOCKED_TAGS.has(el.localName.toLowerCase())) {
+      el.remove();
+      return;
+    }
     for (const attr of [...el.attributes]) {
       const name = attr.name.toLowerCase();
-      const value = attr.value.trim().toLowerCase();
-      if (name.startsWith("on")) el.removeAttribute(attr.name);
-      else if ((name === "href" || name === "src" || name === "xlink:href") && value.startsWith("javascript:")) {
-        el.removeAttribute(attr.name);
-      } else if (name === "contenteditable") el.removeAttribute(attr.name);
+      if (name.startsWith("on") || name === "contenteditable" || name === "srcdoc") el.removeAttribute(attr.name);
+      else if (URL_ATTRS.has(name) && isUnsafeUrl(attr.value)) el.removeAttribute(attr.name);
     }
+    // nota não cobre a tela do programa (daria para imitar uma janela dele)
+    if (el.style && el.style.position === "fixed") el.style.removeProperty("position");
   });
   return root.innerHTML;
+}
+
+/** Remove scripts, handlers on* e endereços que rodam código de HTML vindo de notas/importação. */
+export function sanitizeHtml(html) {
+  if (!html) return "";
+  const out = cleanOnce(html);
+  // desenho (svg) mal fechado pode virar outra coisa na segunda leitura: limpa de novo
+  return /<svg/i.test(out) ? cleanOnce(out) : out;
 }
 
 /** Texto digitado em <textarea> -> HTML (evita que "<b>" digitado vire tag). */

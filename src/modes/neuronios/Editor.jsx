@@ -174,6 +174,7 @@ import { askOpenVideo, isVideoUrl, linkifyVideos } from '../../shared/videoLinks
 import { isNewWindowClick, openNoteWindow } from '../../shared/noteWindows.js';
 import { isImageFile } from '../../shared/dropAnywhere.js';
 import { popOpenPage, pushOpenPage } from '../../shared/openPage.js';
+import { sanitizeHtml } from '../arvore/lib/html.js';
 import { askUnlock, noteLockerAll, useLocks } from '../../shared/locks.js';
 
 // Cores do marca-texto (a escolhida fica lembrada)
@@ -594,7 +595,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
   useLayoutEffect(() => {
     const el = editorRef.current;
     if (!el) return;
-    el.innerHTML = doc.content || '';
+    el.innerHTML = sanitizeHtml(doc.content);
     // Ligações mostram o título atual do neurônio citado
     el.querySelectorAll('a.wikilink').forEach((a) => {
       a.setAttribute('contenteditable', 'false');
@@ -614,7 +615,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     const el = editorRef.current;
     if (!el || saveTimer.current || el.contains(document.activeElement)) return;
     if (cleanHtml(el.innerHTML) === (doc.content || '')) return;
-    el.innerHTML = doc.content || '';
+    el.innerHTML = sanitizeHtml(doc.content);
     el.querySelectorAll('a.wikilink').forEach((a) => {
       a.setAttribute('contenteditable', 'false');
       const target = store.byId.get(a.dataset.id);
@@ -923,7 +924,7 @@ function NeuronEditorBody({ note, store, onOpen, onDelete, page = null, onCloseP
     const own = c.noteId === note.id && (c.pageId || null) === (page ? page.id : null);
     const src = peekNeuronios().notes.find((n) => n.id === c.noteId);
     const el = own ? editorRef.current : document.createElement('div');
-    if (!own) el.innerHTML = (c.pageId ? src?.pages?.[c.pageId]?.content : src?.content) || '';
+    if (!own) el.innerHTML = sanitizeHtml(c.pageId ? src?.pages?.[c.pageId]?.content : src?.content);
     const f = el.querySelectorAll('[data-chart]')[c.index];
     if (!f) return model;
     f.setAttribute('data-chart', encodeChart(model));

@@ -111,14 +111,21 @@ function applyLogin() {
 }
 
 // ---------- Janela ----------
+let shownOnce = false;
 function showWindow() {
   if (!win) return createWindow(true);
+  // iniciou escondido com o PC: a primeira vez abre maximizado, como sempre
+  if (!shownOnce) {
+    shownOnce = true;
+    win.maximize();
+  }
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
 }
 
 function createWindow(show = true) {
+  shownOnce = show;
   win = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -487,6 +494,7 @@ function updateSettings(patch) {
 }
 
 // ---------- Conversa com a página (Configurações) ----------
+ipcMain.handle('orbe:window-visible', () => Boolean(win && !win.isDestroyed() && win.isVisible()));
 ipcMain.handle('orbe:get-settings', () => ({ ...settings, canStartWithPc: app.isPackaged }));
 ipcMain.handle('orbe:set-settings', (_e, patch) => {
   const clean = {};
@@ -792,10 +800,10 @@ ipcMain.handle('orbe:remove-old-install', async (_e, id) => {
     "$sh = New-Object -ComObject WScript.Shell",
     "foreach ($p in @(\"$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\", \"$env:PUBLIC\\Desktop\")) { Get-ChildItem $p -Recurse -Filter *.lnk | ForEach-Object { $t = $sh.CreateShortcut($_.FullName).TargetPath; if ($t -and $t.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $_.FullName -Force } } }"
   ].join('\r\n');
-  const file = path.join(os.tmpdir(), 'orbe-remove-old.ps1');
   try {
-    fs.writeFileSync(file, '\ufeff' + script, 'utf8');
-    const args = `-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ${q(file)}`;
+    // o comando vai direto, sem passar por um arquivo temporário: como pode rodar como
+    // administrador, outro programa poderia trocar o arquivo antes da hora
+    const args = `-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand ${Buffer.from(script, 'utf16le').toString('base64')}`;
     const ps = `Start-Process powershell.exe -ArgumentList ${q(args)} -WindowStyle Hidden -Wait${it.allUsers ? ' -Verb RunAs' : ''}`;
     await new Promise((resolve) => {
       const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', ps], { windowsHide: true });
@@ -807,12 +815,6 @@ ipcMain.handle('orbe:remove-old-install', async (_e, id) => {
     return { ok: !still, cancelled: still };
   } catch {
     return { ok: false };
-  } finally {
-    try {
-      fs.unlinkSync(file);
-    } catch {
-      /* ok */
-    }
   }
 });
 
@@ -931,9 +933,9 @@ app.whenReady().then(() => {
   loadSettings();
   createTray();
   setupUpdater();
-  // Iniciou junto com o PC: fica quietinho na bandeja (a janela — e a
-  // abertura com som — só aparece quando clicar no ícone)
-  if (!STARTED_HIDDEN) createWindow(true);
+  // Iniciou junto com o PC: a página abre invisível, para alarmes, nuvem e backup
+  // funcionarem. A janela — e a abertura com som — só aparece ao clicar no ícone.
+  createWindow(!STARTED_HIDDEN);
 });
 // Com a bandeja ligada o app continua rodando sem janela
 app.on('window-all-closed', () => {

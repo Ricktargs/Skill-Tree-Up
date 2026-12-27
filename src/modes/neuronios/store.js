@@ -10,7 +10,7 @@ import { sanitizeHtml } from '../arvore/lib/html.js';
 import { profileKey, readProfileRaw } from '../../atualizacao2_0/ProfileStorage.js';
 import { getActiveProfileId, useActiveProfileId } from '../../shared/activeProfile.js';
 import { closeInMemory, hasKey, onKeyAdded, openWithKeys, settle, toMemory, toStorage } from '../../shared/noteCrypto.js';
-import { noteLockerAll, onLocksChange } from '../../shared/locks.js';
+import { noteLockerAll, onLocksChange, onLockUpgrade } from '../../shared/locks.js';
 
 export const STORAGE_KEY = 'neuronios-v1';
 export const THEME_KEY = 'eu-sou-arvore-theme'; // mesmo tema da Árvore
@@ -51,8 +51,9 @@ export const linksIn = (html) => {
 };
 
 export const plainText = (html) => {
-  const div = document.createElement('div');
-  div.innerHTML = html || '';
+  if (!html) return '';
+  // documento à parte: ler o texto não pode carregar imagem nem rodar nada da nota
+  const div = new DOMParser().parseFromString(html, 'text/html').body;
   // gráfico (📊): só um marcador, sem os números do desenho
   div.querySelectorAll('svg').forEach((s) => s.replaceWith(' 📊 '));
   return (div.textContent || '').replace(/\s+/g, ' ').trim();
@@ -247,6 +248,18 @@ const lockOwner = (note, data) => {
   }
   return null;
 };
+/** Os mesmos dados com o cadeado `oldHash` trocado por `lock` (ou os mesmos, se não houver). */
+export const upgradeLocks = (data, oldHash, lock) => {
+  const has = (x) => Boolean(x && x.lock && x.lock.hash === oldHash);
+  const out = { ...data };
+  let changed = false;
+  ['notes', 'folders', 'boards', 'boardFolders'].forEach((k) => {
+    if (!(data[k] || []).some(has)) return;
+    out[k] = data[k].map((x) => (has(x) ? { ...x, lock } : x));
+    changed = true;
+  });
+  return changed ? out : data;
+};
 /** Cadeado que protege a nota (dela, de pasta acima, de quadro onde é cartão) ou null. */
 export const noteLockOf = (note, data) => (note ? lockOwner(note, data) : null);
 const replaceNotes = (notes) => {
@@ -300,6 +313,13 @@ if (typeof window !== 'undefined') {
   });
   onLocksChange(() => {
     closeLocked().catch(() => {});
+  });
+  // cadeado antigo (conferência fraca) acabou de ser aberto: troca pelo novo, com a mesma
+  // senha. O texto é criptografado de novo sozinho, como ao trocar a senha.
+  onLockUpgrade((oldHash, lock) => {
+    const { data } = getSnapshot();
+    const next = upgradeLocks(data, oldHash, lock);
+    if (next !== data) setData(next);
   });
 }
 

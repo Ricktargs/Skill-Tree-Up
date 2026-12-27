@@ -252,7 +252,7 @@ function RichPresetText({ html, onChange }) {
     };
   }, [fig]);
   useEffect(() => {
-    if (ref.current) ref.current.innerHTML = html || '';
+    if (ref.current) ref.current.innerHTML = sanitizeHtml(html);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const changed = () => ref.current && onChange(sanitizeHtml(ref.current.innerHTML));

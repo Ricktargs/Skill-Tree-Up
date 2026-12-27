@@ -71,7 +71,21 @@ function makeAudio() {
   }
 }
 
+// App de PC que iniciou escondido com o Windows: a abertura (e o som) espera a janela aparecer
 export default function Splash() {
+  const desk = typeof window !== 'undefined' ? window.orbeDesktop : null;
+  const [ready, setReady] = useState(!(desk && desk.isWindowVisible && desk.onWindowVisibility));
+  useEffect(() => {
+    if (ready) return undefined;
+    const off = desk.onWindowVisibility((v) => v && setReady(true));
+    // já está na tela (o normal) ou não deu para saber: segue
+    desk.isWindowVisible().then((v) => v && setReady(true), () => setReady(true));
+    return off;
+  }, [ready, desk]);
+  return ready ? <SplashScreen /> : <div className="orbe-splash" style={{ animation: 'none' }} aria-hidden="true" />;
+}
+
+function SplashScreen() {
   const [show, setShow] = useState(true);
   const audio = useRef(null);
 

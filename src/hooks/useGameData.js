@@ -4,6 +4,7 @@ import { DAILY_DEFAULT_ODDS, MILESTONE_DEFAULT_ODDS, rollOdds, normalizeOdds } f
 import { STARTER_FOLDERS, seedStarterProfile, starterSkills } from '../shared/starterProfile.js';
 import { publishActiveProfile } from '../shared/activeProfile.js';
 import { useUndoRestore } from '../atualizacao2_0/GlobalUndo.js';
+import { settleExchange } from '../atualizacao2_0/exchangeUndo.js';
 import { DAY_START_HOUR, gameDayKey } from '../shared/gameDay.js';
 
 export const PRESET_DECKS = [
@@ -497,7 +498,7 @@ export function useGameData() {
 
   const recordState = (newSkills, newHidden) => {
     setHistory((prev) => [
-      ...prev,
+      ...prev.slice(-49), // guarda as últimas 50 (cada uma é uma cópia completa)
       {
         skills: JSON.parse(JSON.stringify(skills)),
         hiddenSkillIds: [...hiddenSkillIds]
@@ -1410,6 +1411,8 @@ const trainSkill = (skillId) => {
         setFolders(d.folders || ['Geral']);
         setSkills(d.skills || []);
         setDiamonds(d.diamonds || 0);
+        // troca de moedas por diamante: as moedas voltam (ou saem de novo) junto
+        if (targetId === activeProfileId) settleExchange(diamondLog, d.diamondLog || []);
         setDiamondLog(backfillDiamondLog(d.diamondLog, d.dailyMissions));
         setDailyMissions(d.dailyMissions || []);
         setDailyMissionsQuota(d.dailyMissionsQuota || 5);

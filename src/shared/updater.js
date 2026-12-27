@@ -166,6 +166,7 @@ export async function checkForUpdate() {
     // Android nativo: usa plugin para verificar release
     if (PLATFORM === 'android' && InAppUpdatePlugin) {
       const result = await InAppUpdatePlugin.checkUpdate();
+      if (result.status === 'error') throw new Error(result.message || 'sem resposta'); // antes aparecia como "está atualizado"
       set({
         status: result.status === 'available' ? 'available' : 'none',
         version: result.latestVersion,

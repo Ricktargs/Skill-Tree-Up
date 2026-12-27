@@ -209,15 +209,17 @@ const restartSound = () => {
   playWebAudioAlarm(snd);
   soundTimer = setInterval(() => playWebAudioAlarm(snd), getAlarmRepeatMs(snd));
 };
-const ring = (alarm) => {
+const ring = (alarm, late = false) => {
   if (ringing.some((r) => r.id === alarm.id)) return;
-  ringing = [...ringing, { id: alarm.id, label: alarm.label || tx('Alarme'), time: alarm.time, sound: alarm.sound || 'musicbox' }];
+  ringing = [...ringing, { id: alarm.id, label: alarm.label || tx('Alarme'), time: alarm.time, sound: alarm.sound || 'musicbox', late }];
   restartSound();
   emit();
   // aviso do sistema (se o programa estiver na bandeja / em outra janela)
   try {
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      new Notification(`⏰ ${alarm.time} · ${alarm.label || tx('Alarme')}`, { body: tx('ORBE-G — alarme do relógio'), silent: true });
+      const n = new Notification(`⏰ ${alarm.time} · ${alarm.label || tx('Alarme')}`, { body: late ? tx('Atrasado: o computador estava dormindo ou desligado.') : tx('ORBE-G — alarme do relógio'), silent: true });
+      // app de PC: clicar no aviso abre o programa (ele pode estar só na bandeja)
+      n.onclick = () => window.orbeDesktop?.dock?.focusMain?.();
     }
   } catch {
     /* sem notificações */
@@ -236,11 +238,28 @@ const snooze = (id, min = 5) => {
 };
 
 // Verifica a cada segundo (funciona com o programa em segundo plano também)
+// Se o PC dormiu (ou o programa estava fechado) na hora certa, o alarme toca
+// atrasado, até LATE_MS depois.
+export const LATE_MS = 30 * 60000;
+const minuteKeyOf = (d) => `${d.toDateString()} ${nowHM(d)}`;
+/** O horário deste alarme que já chegou e ainda não tocou (Date), ou null. */
+export const dueAt = (a, now = new Date()) => {
+  if (!a || !a.enabled || !/^\d{2}:\d{2}$/.test(a.time || '')) return null;
+  const [h, m] = a.time.split(':').map(Number);
+  const at = new Date(now);
+  at.setHours(h, m, 0, 0);
+  if (at > now) at.setDate(at.getDate() - 1); // 23:55 conferido às 00:05
+  if (now - at > LATE_MS) return null;
+  const days = Array.isArray(a.days) ? a.days : [];
+  if (days.length && !days.includes(at.getDay())) return null;
+  if (a.lastFired === minuteKeyOf(at)) return null;
+  if ((a.armedAt || 0) > at.getTime()) return null; // criado, mudado ou ligado depois do horário
+  return at;
+};
 let lastCheckedMinute = '';
 const check = () => {
   const d = new Date();
-  const hm = nowHM(d);
-  const minuteKey = `${d.toDateString()} ${hm}`;
+  const minuteKey = minuteKeyOf(d);
   const now = Date.now();
   // soneca vencida
   alarms.forEach((a) => {
@@ -252,12 +271,12 @@ const check = () => {
   if (minuteKey === lastCheckedMinute) return;
   lastCheckedMinute = minuteKey;
   alarms.forEach((a) => {
-    if (!a.enabled || a.time !== hm || a.lastFired === minuteKey) return;
+    const at = dueAt(a, d);
+    if (!at) return;
     const days = Array.isArray(a.days) ? a.days : [];
-    if (days.length && !days.includes(d.getDay())) return;
     // sem dias marcados: toca uma vez e desliga
-    setAlarms((list) => list.map((x) => (x.id === a.id ? { ...x, lastFired: minuteKey, enabled: days.length ? x.enabled : false } : x)));
-    ring(a);
+    setAlarms((list) => list.map((x) => (x.id === a.id ? { ...x, lastFired: minuteKeyOf(at), enabled: days.length ? x.enabled : false } : x)));
+    ring(a, d - at >= 60000);
   });
 };
 let started = false;
@@ -319,7 +338,7 @@ export function AlarmClockHost() {
             ⏰
           </span>
           <div className="alc-ring-text">
-            <b>{r.time}</b>
+            <b>{r.late ? tx('Atrasado: {h}', { h: r.time }) : r.time}</b>
             <span>{r.label}</span>
           </div>
           <button type="button" className="alc-btn ghost" onClick={() => snooze(r.id)}>
@@ -368,8 +387,8 @@ export function ClockTab({ click }) {
   const save = () => {
     if (!draft || !/^\d{2}:\d{2}$/.test(draft.time)) return;
     click('train');
-    if (draft.id) setAlarms((l) => l.map((a) => (a.id === draft.id ? { ...a, ...draft, enabled: true, lastFired: null } : a)));
-    else setAlarms((l) => [...l, { ...draft, id: newId(), enabled: true }]);
+    if (draft.id) setAlarms((l) => l.map((a) => (a.id === draft.id ? { ...a, ...draft, enabled: true, lastFired: null, armedAt: Date.now() } : a)));
+    else setAlarms((l) => [...l, { ...draft, id: newId(), enabled: true, armedAt: Date.now() }]);
     setDraft(null);
   };
   const daysText = (days) => {
@@ -483,7 +502,7 @@ export function ClockTab({ click }) {
                 checked={Boolean(a.enabled)}
                 onChange={() => {
                   click();
-                  setAlarms((l) => l.map((x) => (x.id === a.id ? { ...x, enabled: !x.enabled, lastFired: null, snoozeUntil: null } : x)));
+                  setAlarms((l) => l.map((x) => (x.id === a.id ? { ...x, enabled: !x.enabled, lastFired: null, snoozeUntil: null, armedAt: Date.now() } : x)));
                 }}
               />
               <span />

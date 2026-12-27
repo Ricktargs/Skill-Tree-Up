@@ -4,6 +4,8 @@
 // #dock=notes|kanban: Notas ou Kanban soltos numa janela própria (app de PC).
 import { installImageStore } from './shared/imageStore.js'
 import { installLsdb } from './shared/lsdb.js'
+import { installCsp } from './shared/csp.js'
+installCsp()
 // pede ao navegador para não apagar os dados quando faltar espaço
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})
 
