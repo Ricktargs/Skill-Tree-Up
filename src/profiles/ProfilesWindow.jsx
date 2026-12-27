@@ -15,6 +15,7 @@ import { FloatingEmojis } from '../missions/MissionsPanel.jsx';
 import MoodIcon, { isImgIcon } from '../shared/MoodIcon.jsx';
 import ProfilePhoto, { PIX_PORTRAITS, PixPortrait, importPhoto } from './ProfilePhoto.jsx';
 import './Profiles.css';
+import { autoSnapshot } from '../shared/autoBackup.js';
 import { IS_TOUCH } from '../shared/touch.js';
 
 const QUICK_AVATARS = ['🛡️', '🧙‍♂️', '🦊', '🐉', '🦁', '🐺', '🦄', '🤖', '👾', '🥷', '🧑‍🚀', '🧑‍🎓', '🦸', '🐼', '🦀', '🌟'];
@@ -126,6 +127,8 @@ export default function ProfilesWindow({
       danger: true
     });
     if (!ok) return;
+    // antes, uma cópia completa (Configurações → cópias automáticas)
+    await autoSnapshot({ force: true }).catch(() => {});
     playSound && playSound('delete');
     onDelete(p.id);
   };

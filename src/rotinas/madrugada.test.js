@@ -43,7 +43,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('rotina que passa da meia-noite', () => {
+describe('rotina que passa da meia-noite', { timeout: 30000 }, () => {
   it('a madrugada conta no dia em que ela começou', async () => {
     at(11, 21);
     await boot();

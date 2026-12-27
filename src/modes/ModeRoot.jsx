@@ -84,7 +84,10 @@ export default function ModeRoot() {
       [() => import('./neuronios/Kanban.jsx'), () => import('./neuronios/NotesPanel.jsx'), () => import('./neuronios/Neuronios.jsx'), () => import('./arvore/App.jsx')].reduce(
         (p, load) => p.then(() => load().catch(() => {})),
         Promise.resolve()
-      );
+      )
+        // e o cenário do Santuário já desenhado, em segundo plano (entrar lá travava)
+        .then(() => import('./arvore/components/prewarm.js').then((m) => m.prewarmSanctuary()))
+        .catch(() => {});
     }, 1500);
     return () => clearTimeout(t);
   }, []);

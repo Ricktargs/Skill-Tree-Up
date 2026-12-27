@@ -70,6 +70,7 @@ import { RING_HEAD, ownLand } from "./clearingScenes.js";
 import { previewFile } from "./scenePreview.js";
 import { FT, bedIndex, buildFarm, drawBigCrop, drawCrop, drawLevelSign, drawOutsidePlants, drawPuff, puffsInside, puffsOutside, drawSoilState, farmLayout, farmSolid, isFarmSign, isGate, isWell, tileOfIndex } from "./farmWorld.js";
 import { art, clearArt } from "./artCache.js";
+import { warmOutside, warmPlaces } from "./sceneWarm.js";
 import { windowVars } from "./windowArt.js";
 import { BLOOMS } from "./houseTree.js";
 import { WOOD_H, WOOD_W } from "./woodTree.js";
@@ -781,6 +782,8 @@ export default function PixelSanctuary({ prefs }) {
     const pause = () => new Promise((r) => setTimeout(r, 0));
     (async () => {
       const key = `${kind}|${season}`;
+      // em segundo plano; o que não vier pronto de lá é desenhado aqui embaixo
+      await warmOutside(kind, season);
       await pause();
       if (!alive) return;
       const house = art("house", season, () => buildInterior(season));
@@ -845,6 +848,17 @@ export default function PixelSanctuary({ prefs }) {
       get alchemyFront() { return art("alchemyFront", "", buildAlchemyFront); }
     };
   }, [season, kind]);
+  // já do lado de fora: adianta a horta, a vila, a mina… (senão entrar em cada uma travava)
+  const { cauldron, forge } = garden;
+  const ready = Boolean(bases);
+  useEffect(() => {
+    if (!ready) return undefined;
+    let alive = true;
+    warmPlaces({ kind, season, farm: farmLv, mine: mineLv, woods: woodsLv, cauldron, forge }, () => alive).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [ready, kind, season, farmLv, mineLv, woodsLv, cauldron, forge, artVer]);
   const villageGrids = useMemo(() => ({ village: villageSolid(), shop: shopSolid(), mage: mageSolid(), canopy: canopySolid(), cellar: cellarSolid(), kitchen: kitchenSolid() }), []);
   const [sitting, setSitting] = useState(false);
   const [gazing, setGazing] = useState(false);
@@ -919,9 +933,9 @@ export default function PixelSanctuary({ prefs }) {
     get cellarArt() {
       const { cauldron, forge } = gardenRef.current;
       return art("cellar", `${cauldron}|${forge}`, () => {
-        const { c, lights } = buildCellar({ cauldron, forge });
+        const { c, lights } = art("cellarRaw", `${cauldron}|${forge}`, () => buildCellar({ cauldron, forge }));
         let last = null;
-        return { c, dark: buildCellarDark(), lights: (house) => (last && last.house === house ? last : (last = { house, all: [...house, ...lights] })).all };
+        return { c, dark: art("cellarDark", "", buildCellarDark), lights: (house) => (last && last.house === house ? last : (last = { house, all: [...house, ...lights] })).all };
       });
     },
     get canopyArt() { return art("canopy", season, () => buildCanopy(season)); }
@@ -5442,7 +5456,7 @@ function skyPic(night) {
   if (!skyPics[night]) {
     const c = document.createElement("canvas");
     c.width = c.height = 35;
-    const g = c.getContext("2d");
+    const g = c.getContext("2d", { willReadFrequently: true });
     if (night) {
       disc(g, 17, 18, 13, "#fef9c3");
       g.globalCompositeOperation = "destination-out";

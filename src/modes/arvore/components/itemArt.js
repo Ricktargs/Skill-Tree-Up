@@ -1,7 +1,7 @@
 // =========================================================
 // ITENS DO INVENTÁRIO (24 × 24, contorno escuro, luz de cima à esquerda)
 // No mesmo capricho do cenário: metal, madeira e folhas com volume.
-// Cada função pinta numa grade; pixelIcons.jsx transforma em imagem.
+// Cada função pinta numa grade; iconArt.js transforma em imagem.
 // =========================================================
 import { STONE } from './stoneTones.js';
 import { paintSapling } from './saplingArt.js';

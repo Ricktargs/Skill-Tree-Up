@@ -2,10 +2,11 @@
 // ☁️ Testes da sincronização inteira, com um Drive e um navegador de mentira.
 // Nasceram da auditoria 6.0.1: cada um é uma perda de dados que já aconteceu num teste.
 // =========================================================
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const drive = { files: new Map(), n: 0, failRead: null, log: [] };
 let account = null;
+const realNow = Date.now.bind(Date); // o relógio do Google
 vi.mock('./cloudAuth.js', () => ({
   cloudAccount: () => account,
   setCloudAccount: (a) => (account = a),
@@ -28,7 +29,7 @@ vi.mock('./drive.js', () => ({
   driveWrite: async (_t, { id, name, data }) => {
     const key = id || `f${(drive.n += 1)}`;
     const bytes = data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
-    drive.files.set(key, { id: key, name, version: String((drive.n += 1)), size: bytes.length, data: bytes });
+    drive.files.set(key, { id: key, name, version: String((drive.n += 1)), size: bytes.length, data: bytes, modifiedTime: new Date(realNow()).toISOString() });
     drive.log.push(`grava ${name}`);
     return drive.files.get(key);
   },
@@ -155,6 +156,10 @@ const back = (d) => {
   ({ idb, sync, auth, account } = d);
 };
 const starter = { nickname: 'Seu Nick', extraXp: 0, diamonds: 1, diamondLog: [], skills: [{ id: 'skill_java', level: 0 }] };
+
+// o envio automático (4 s depois de mexer) de um teste não pode cair no meio do seguinte
+const realTimeout = globalThis.setTimeout;
+vi.stubGlobal('setTimeout', (fn, ms, ...a) => (ms >= 1400 ? 0 : realTimeout(fn, ms, ...a)));
 
 beforeEach(async () => {
   drive.files.clear();
@@ -323,5 +328,95 @@ describe('dois aparelhos ligados', () => {
     put('k', 'um');
     await new Promise((r) => setTimeout(r, 900));
     expect(localStorage.getItem('orbe-sync-mtime')).toBe(null);
+  });
+});
+
+describe('relógio errado', () => {
+  const HOUR = 36e5;
+  const skew = (ms) => vi.spyOn(Date, 'now').mockImplementation(() => realNow() + ms);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  afterEach(() => vi.restoreAllMocks());
+  // o PC1 muda primeiro; o PC2, depois: tem que valer o do PC2, com qualquer relógio
+  const run = async (skew1, skew2) => {
+    skew(skew1);
+    sync.installCloudSync();
+    put('k', 'um');
+    await connect('merge');
+    const pc1 = swap();
+    skew(skew2);
+    await newDevice();
+    sync.installCloudSync();
+    await connect('merge');
+    const mid = swap();
+    skew(skew1);
+    back(pc1);
+    put('k', 'primeiro');
+    await sync.syncNow({ apply: true });
+    await wait(20);
+    const pc1b = swap();
+    skew(skew2);
+    back(mid);
+    put('k', 'depois');
+    await sync.syncNow({ apply: true });
+    expect(localStorage.getItem('k')).toBe('depois');
+    skew(skew1);
+    back(pc1b);
+    await sync.syncNow({ apply: true });
+    expect(localStorage.getItem('k')).toBe('depois');
+  };
+  it('o que mudou antes está com o relógio adiantado 5 h', () => run(5 * HOUR, 0));
+  it('o que mudou depois está com o relógio atrasado 5 h', () => run(0, -5 * HOUR));
+  it('hora no futuro que uma versão antiga deixou na nuvem não vence para sempre', async () => {
+    sync.installCloudSync();
+    put('k', 'um');
+    await connect('merge');
+    const f = cloudFile('orbe-state.json.gz');
+    const st = JSON.parse(new TextDecoder().decode(f.data));
+    Object.assign(st.units['ls:k'], { h: 'outro', v: 'futuro', t: realNow() + 48 * HOUR });
+    Object.assign(drive.files.get(f.id), { data: new TextEncoder().encode(JSON.stringify(st)), version: 'x1', modifiedTime: new Date(realNow()).toISOString() });
+    await wait(20);
+    put('k', 'novo');
+    await sync.syncNow({ apply: true });
+    expect(localStorage.getItem('k')).toBe('novo');
+  });
+});
+
+describe('Santuário nos dois aparelhos', () => {
+  const G = 'eu-sou-arvore-canteiro__profile_default';
+  const g0 = { coins: 10, inv: ['trigo'], chest: {}, tickets: 100, tiles: [0], apples: [0] };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const play = async (pc1Change, pc2Change) => {
+    sync.installCloudSync();
+    put(G, g0);
+    await connect('merge');
+    const pc1 = swap();
+    await newDevice();
+    sync.installCloudSync();
+    await connect('merge');
+    expect(get(G)).toEqual(g0);
+    put(G, { ...g0, ...pc2Change });
+    await sync.syncNow({ apply: true });
+    await wait(20);
+    const pc2 = swap();
+    back(pc1);
+    put(G, { ...g0, ...pc1Change });
+    await sync.syncNow({ apply: true });
+    const a = get(G);
+    back(pc2);
+    await sync.syncNow({ apply: true });
+    expect(get(G)).toEqual(a);
+    return a;
+  };
+  it('vender aqui e comprar lá não mistura moedas de um com a bolsa do outro', async () => {
+    const out = await play({ coins: 5, chest: { semente: 1 } }, { coins: 17, inv: [] });
+    expect(out).toEqual({ ...g0, coins: 5, chest: { semente: 1 } });
+  });
+  it('quem jogou vence quem só deixou o Santuário aberto (mesmo aberto por último)', async () => {
+    const out = await play({ apples: [1], tiles: [9] }, { coins: 17, inv: [] });
+    expect(out).toEqual({ ...g0, coins: 17, inv: [] });
+  });
+  it('tickets: soma os ganhos num aparelho e os gastos no outro', async () => {
+    const out = await play({ tickets: 101 }, { tickets: 0, coins: 20 });
+    expect(out).toEqual({ ...g0, tickets: 1, coins: 20 });
   });
 });

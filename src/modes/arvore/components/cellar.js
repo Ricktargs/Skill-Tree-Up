@@ -12,7 +12,7 @@ import { beam, lamp, post, wall } from "./entrances.js";
 import { drawCauldron, paintCauldron } from "./mageTower.js";
 import { WOOD } from "./mineEntrance.js";
 import { metalOf } from "./itemArt.js";
-import { iconGrid } from "./pixelIcons.jsx";
+import { iconGrid } from "./iconArt.js";
 import { BOT, CELLAR, CELLAR_R, CELLAR_TOP, CELLAR_W, CELLAR_X, FLOOR1, IN_W, VH, px, rect, rng } from "./pixelWorld.js";
 import { glow, mk, planks } from "./shops.js";
 

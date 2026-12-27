@@ -115,6 +115,10 @@ function treeSprite(type, stage, season) {
   treeCache.set(key, c);
   return c;
 }
+/** Árvores (todas as espécies e fases) que ainda não foram desenhadas nesta estação: [[tipo, fase]…] */
+export const missingTrees = (season) => ALL_TREES.flatMap((type) => [-1, 0, 1, 2, 3, PICKED].filter((st) => !treeCache.has(`${type}|${st}|${season}`)).map((st) => [type, st]));
+/** Árvore que veio pronta do segundo plano (sceneWarm.js). */
+export const giveTree = (type, stage, season, img) => treeCache.has(`${type}|${stage}|${season}`) || treeCache.set(`${type}|${stage}|${season}`, img);
 /** Desenho pronto de uma árvore (para a pasta _originais). */
 export const treeSpriteFor = (type, stage, season = "verao") => treeSprite(type, stage, season);
 

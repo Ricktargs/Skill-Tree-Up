@@ -518,14 +518,7 @@ export default function App() {
     window.addEventListener('orbe-open-hero-menu', onHero);
     window.addEventListener('orbe-open-notes', onNotes);
     window.addEventListener('orbe-open-pomodoro', onPomodoro);
-    const onHack = () => {
-      setIsCommandsModalOpen(false);
-      setIsSettingsModalOpen(false);
-      setIsHackModalOpen(true);
-    };
-    window.addEventListener('orbe-open-hack', onHack);
     return () => {
-      window.removeEventListener('orbe-open-hack', onHack);
       window.removeEventListener('orbe-open-hero-menu', onHero);
       window.removeEventListener('orbe-open-notes', onNotes);
       window.removeEventListener('orbe-open-pomodoro', onPomodoro);
@@ -1108,7 +1101,7 @@ const handleSaveMiniEdit = (idx, oldText) => {
       const isCtrlOrCmd = e.ctrlKey || e.metaKey;
       const keyLower = e.key ? e.key.toLowerCase() : '';
 
-      // Menu Hack: Ctrl+Shift+H em qualquer modo (também nos atalhos das Configurações)
+      // Menu Hack: Ctrl+Shift+H em qualquer modo (de propósito, não aparece na lista de comandos)
       const isHackTrigger = isCtrlOrCmd && e.shiftKey && (e.code === 'KeyH' || keyLower === 'h');
 
       if (isHackTrigger) {

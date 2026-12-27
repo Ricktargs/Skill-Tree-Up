@@ -299,6 +299,9 @@ export function shrub(g, x, y, i, season) {
 const MW = 384;
 const MH = 256;
 const tiles = new Map();
+/** A mata que veio pronta do segundo plano (sceneWarm.js). */
+export const hasCanopyTile = (season) => tiles.has(season);
+export const giveCanopyTile = (season, img) => tiles.has(season) || tiles.set(season, img);
 /** Pedaço da mata que emenda nos quatro lados; mais escuro que a clareira. */
 export function canopyTile(season) {
   if (tiles.has(season)) return tiles.get(season);

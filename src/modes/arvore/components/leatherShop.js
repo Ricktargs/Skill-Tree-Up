@@ -5,7 +5,7 @@
 import { barrel, beam, lamp, post } from "./entrances.js";
 import { WOOD } from "./mineEntrance.js";
 import { BOT, FLOOR1, IN_W, PAL, VH, disc, px, rect } from "./pixelWorld.js";
-import { iconGrid } from "./pixelIcons.jsx";
+import { iconGrid } from "./iconArt.js";
 import { exitDoor, floor, mk, planks, porthole } from "./shops.js";
 import { hash } from "./villageTree.js";
 

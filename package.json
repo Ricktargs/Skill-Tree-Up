@@ -1,7 +1,7 @@
 {
   "name": "skill-tree-rpg",
   "private": true,
-  "version": "6.0.4",
+  "version": "6.0.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -32,7 +32,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "build": "^0.1.4",
     "canvas-confetti": "^1.9.4",
-    "electron": "^45.4.1",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "emoji-picker-react": "^4.22.3",
     "hunspell-asm": "^4.0.2",

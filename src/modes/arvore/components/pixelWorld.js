@@ -916,6 +916,12 @@ export function groveSprite({ type, big }, season = 'verao') {
   if (!groveCache.has(key)) groveCache.set(key, big ? purpleTree(PAL[season] || PAL.verao, 'fruit') : woodTree(type, season, 1, 'fruit'));
   return groveCache.get(key);
 }
+/** O mesmo, vindo pronto do segundo plano (sceneWarm.js). */
+export const missingGroves = (kind, season) => groveTrees(kind).filter(({ type, big }, i, all) => all.findIndex((q) => q.type === type && q.big === big) === i && !groveCache.has(`${big ? 'big' : type}|${season}`));
+export const giveGrove = ({ type, big }, season, img) => {
+  const key = `${big ? 'big' : type}|${season}`;
+  if (!groveCache.has(key)) groveCache.set(key, img);
+};
 /** Só as frutas (ou flores) dessa árvore, para desenhar por cima do mundo quando ela está carregada. */
 export function groveFruit(g, tree, season, ox) {
   const img = seasonImg(`plantas/frutas-${tree.type}${tree.big ? '-grande' : ''}.png`, season) || groveSprite(tree, season);

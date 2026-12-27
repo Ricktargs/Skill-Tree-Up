@@ -65,6 +65,9 @@ if (location.hash.startsWith('#dock=')) {
     // 🛟 dado que não abre: guarda o original à parte antes de o programa usar o inicial
     .then(() => import('./shared/rescue.js').then((m) => m.runRescue()))
     .catch(() => {})
+    // 🧹 perfis excluídos da última vez: apaga o que sobrou deles
+    .then(() => import('./shared/purgeProfiles.js').then((m) => m.purgeDeletedProfiles()))
+    .catch(() => {})
     .then(() => import('./shared/cloud/cloudSync.js').then((m) => m.cloudBoot()).catch(() => {}))
     .finally(() => import('./boot.jsx'))
 }

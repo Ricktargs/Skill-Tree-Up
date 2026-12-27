@@ -23,7 +23,7 @@
 // =========================================================
 import { getImageById, imageIdsIn, putImagesById, rawGetItem, rawSetItem, flushImageStore } from '../imageStore.js';
 import { cloudAccount, cloudHasFreshToken, cloudPlatform, cloudSignIn, cloudSignOut, cloudToken, preloadCloudAuth, setCloudAccount } from './cloudAuth.js';
-import { decideUnit, isFreshDevice, isIdListValue } from './cloudMerge.js';
+import { decideBlocks, decideUnit, isCounterField, isFreshDevice, isIdListValue } from './cloudMerge.js';
 import { MEDIA_DEL_KEY, RECOVER_KEY } from '../rescue.js';
 import { isLogKey } from '../logMerge.js';
 import { driveAbout, driveDelete, driveList, driveMeta, driveRead, driveWrite, gunzip, gzip } from './drive.js';
@@ -32,6 +32,7 @@ const STATE = 'orbe-state.json.gz';
 const SNAP = 'orbe-snap-';
 const IMG = 'img-';
 const BLOB = 'blob-';
+const CLOCK = 'orbe-clock';
 const META_KEY = 'orbe-sync-meta';
 const MTIME_KEY = 'orbe-sync-mtime';
 // 💾 restaurou um backup: na próxima sincronização a nuvem fica igual a este
@@ -89,6 +90,36 @@ const setStatus = (p) => {
     }
   });
 };
+
+// ---------- a hora certa (a do Google) ----------
+// O relógio do aparelho pode estar errado; então as horas que vão para a nuvem
+// (e decidem quem mudou por último) usam a diferença para o relógio do Google.
+let clockOff = 0;
+let clockAt = null; // [Date.now(), performance.now()] da última medida
+const serverNow = () => Date.now() + clockOff;
+const noteClock = (modifiedTime, before, after) => {
+  const t = Date.parse(modifiedTime || '');
+  if (!Number.isFinite(t)) return;
+  const off = Math.round(t - (before + after) / 2);
+  clockOff = Math.abs(off) < 5000 ? 0 : off; // poucos segundos é só a demora da internet
+};
+async function measureClock(token, byName) {
+  // mede ao abrir, a cada 6 h e quando alguém acerta o relógio com o programa aberto
+  if (clockAt) {
+    const dt = Date.now() - clockAt[0];
+    if (dt < 6 * 36e5 && Math.abs(dt - (performance.now() - clockAt[1])) < 30000) return;
+  }
+  const f = byName.get(CLOCK);
+  const before = Date.now();
+  const mono = performance.now();
+  try {
+    const w = await driveWrite(token, { id: f && f.id, name: CLOCK, mime: 'text/plain', data: new TextEncoder().encode(String(before)) });
+    noteClock(w && w.modifiedTime, before, before + (performance.now() - mono));
+    clockAt = [Date.now(), performance.now()];
+  } catch {
+    /* fica com a última medida */
+  }
+}
 
 // ---------- quando cada chave mudou (vigia o localStorage) ----------
 let mtimes = {};
@@ -199,7 +230,7 @@ async function collectLocal(base, now) {
     if (k == null || isLocalOnly(k)) continue;
     const raw = rawGetItem(k);
     if (raw == null) continue;
-    const t = mtimes[k] || 0;
+    const t = mtimes[k] ? Math.min(mtimes[k] + clockOff, now) : 0;
     let obj = null;
     if (raw.length > 1 && raw[0] === '{') {
       try {
@@ -532,7 +563,7 @@ async function remoteCache(op, value) {
 
 // ---------- faxina: fotos/áudios na nuvem que nada mais usa ----------
 // Só apaga depois de 15 dias sem uso (as cópias diárias guardam 14 dias e podem precisar delas).
-async function cleanOrphans(token, files, remote, meta) {
+async function cleanOrphans(token, files, remote, meta, now) {
   const imgs = new Set();
   const blobs = new Set();
   Object.entries(remote.units).forEach(([id, u]) => {
@@ -540,7 +571,6 @@ async function cleanOrphans(token, files, remote, meta) {
     if (id.startsWith('mb:')) blobs.add(id.slice(3));
     else if (u.v) imageIdsIn(u.v).forEach((x) => imgs.add(x));
   });
-  const now = Date.now();
   const seen = { ...(meta.orphans || {}) };
   const next = {};
   for (const f of files) {
@@ -623,7 +653,11 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
       });
       const meta = readMeta();
       const base = Object.fromEntries(Object.entries(meta.base || {}).filter(([id]) => !skipId(id)));
-      const now = Date.now();
+      await measureClock(token, byName);
+      const now = serverNow();
+      // nada na nuvem pode ter mudado depois da última gravação dela (aparelho com o relógio adiantado)
+      const top = Date.parse((stFile && stFile.modifiedTime) || '') || now;
+      Object.values(remote.units).forEach((u) => u.t > top && (u.t = top));
       // primeira vez neste aparelho: vale o que você escolheu, mesmo se a internet caiu no meio
       const first = !remoteOverride && meta.firstMode ? meta.firstMode : null;
       if (first && mode === 'merge') mode = first;
@@ -639,6 +673,7 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
       const baseVals = await loadBaseVals();
       // (decidido aqui, sem nenhuma espera até começar a gravar: ao abrir, se o programa já começou, fica esperando)
       const doApply = apply === true || (apply === 'boot' && booting);
+      const blocks = decideBlocks({ ids, local, base, remote: remote.units, now, mode, first });
       ids.forEach((id) => {
         const L = local.get(id);
         const B = base[id];
@@ -661,7 +696,8 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
           if (alive && mode === 'merge' && !local.dbs.includes(name)) return incoming.push(id);
         }
         if (recover.has(keyOf(id)) && alive && mode === 'merge' && /^(ls|lo|lf):/.test(id)) return (!L || L.h !== R.h) && incoming.push(id);
-        const take = decideUnit({ L, B, R, mode, now, first: fresh && !/^(ls|lo|lf):orbe-vault/.test(id) ? fresh : fresh && 'fresh', baseVal: baseVals.get(id) ?? null, log: isLogKey(id) ? { key: keyOf(id), field: id.startsWith('lf:') ? id.slice(id.indexOf(SEP) + 1) : '' } : null });
+        const block = blocks.get(id);
+        const take = block ? ((L ? L.h : null) === (alive ? R.h : null) ? 'same' : block) : decideUnit({ L, B, R, mode, now, first: fresh && !/^(ls|lo|lf):orbe-vault/.test(id) ? fresh : fresh && 'fresh', baseVal: baseVals.get(id) ?? null, counter: isCounterField(id), log: isLogKey(id) ? { key: keyOf(id), field: id.startsWith('lf:') ? id.slice(id.indexOf(SEP) + 1) : '' } : null });
         if (take === 'same') {
           if (L) newBase[id] = [L.h, (R && R.t) || L.t || 0];
           else delete newBase[id];
@@ -732,22 +768,22 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
         const u = remote.units[id];
         // texto que bate com a última sincronização; se nenhum lado bate (mudança esperando), mantém o antigo
         const v = u && !u.d && u.h === newBase[id][0] ? u.v : local.get(id) && local.get(id).h === newBase[id][0] ? local.get(id).v : baseVals.get(id) || null;
-        if (v && isIdListValue(v)) vals.set(id, v);
+        if (v && (isCounterField(id) || isIdListValue(v))) vals.set(id, v);
       });
       await saveBaseVals(vals).catch(() => {});
       // uma vez por dia: apaga da nuvem fotos/áudios que nada mais usa
       if (!meta.lastClean || now - meta.lastClean > 864e5) {
-        await cleanOrphans(token, files, remote, meta).catch(() => {});
+        await cleanOrphans(token, files, remote, meta, now).catch(() => {});
         meta.lastClean = now;
       }
       const { firstMode, ...rest } = meta;
-      writeMeta({ ...rest, ...(firstMode && held ? { firstMode } : {}), base: newBase, lastSync: now });
+      writeMeta({ ...rest, ...(firstMode && held ? { firstMode } : {}), base: newBase, lastSync: Date.now() });
       if (!held) localStorage.removeItem(RECOVER_KEY);
       const delLeft = Object.fromEntries(Object.entries(readJson(MEDIA_DEL_KEY, {})).filter(([k]) => !mediaDel[k]));
       if (Object.keys(delLeft).length) localStorage.setItem(MEDIA_DEL_KEY, JSON.stringify(delLeft));
       else localStorage.removeItem(MEDIA_DEL_KEY);
       if (pushRestore) localStorage.removeItem(PUSH_DEVICE_KEY);
-      setStatus({ state: 'idle', busy: false, lastSync: now, pending: held, retry, error: '', remoteAt: remote.at || 0, remoteDev: remote.dev || '' });
+      setStatus({ state: 'idle', busy: false, lastSync: Date.now(), pending: held, retry, error: '', remoteAt: remote.at || 0, remoteDev: remote.dev || '' });
       return { incoming: incoming.length, outgoing: outgoing.length, applied: doApply && incoming.length > notApplied.size, retry };
     }
     throw new Error('A nuvem mudou várias vezes seguidas. Tente de novo.');
@@ -906,7 +942,8 @@ export async function restoreCloudSnapshot(id) {
   const token = await cloudToken({ interactive: true });
   if (!token) throw new Error('Conecte de novo ao Google.');
   const snap = JSON.parse(await gunzip(await driveRead(token, id)));
-  const now = Date.now();
+  await measureClock(token, new Map((await driveList(token)).map((f) => [f.name, f])));
+  const now = serverNow();
   const units = {};
   Object.entries(snap.units || {}).forEach(([k, u]) => (units[k] = u.d ? u : { ...u, t: now }));
   // o que existe agora e não existia na cópia: sai

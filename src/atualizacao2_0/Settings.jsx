@@ -946,8 +946,7 @@ const SHARED_GROUPS = [
       { keys: ['F'], text: 'Flashcards.' },
       { keys: ['R'], text: 'Pomodoro.' },
       { keys: ['Esc'], text: 'Fecha a janela da frente.' },
-      { keys: ['Enter'], alt: ['Esc'], text: 'Numa pergunta: Sim / Não.' },
-      { keys: ['Ctrl', 'Shift', 'H'], text: 'Menu Hack: XP, diamantes e moedas do Santuário.', action: 'hack', button: 'Abrir' }
+      { keys: ['Enter'], alt: ['Esc'], text: 'Numa pergunta: Sim / Não.' }
     ]
   }
 ];
@@ -1210,18 +1209,6 @@ export function CommandsModal({ isOpen, onClose, playSound }) {
                     </span>
                     <span className="cm-text">
                       {tx(item.text)}
-                      {item.action && (
-                        <button
-                          type="button"
-                          className="cm-action"
-                          onClick={() => {
-                            if (playSound) playSound('click');
-                            window.dispatchEvent(new Event(`orbe-open-${item.action}`));
-                          }}
-                        >
-                          {tx(item.button || 'Abrir')}
-                        </button>
-                      )}
                     </span>
                   </div>
                 ))}

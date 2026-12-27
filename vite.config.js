@@ -124,4 +124,6 @@ export default defineConfig({
   // carregava na abertura. Agora cada modo/janela grande é um arquivo à parte
   // e só carrega quando é aberto.
   plugins: [react(), versionFile(), skinsPlugin()],
+  // o que roda em segundo plano (desenhos do Santuário) também precisa da lista de skins
+  worker: { format: 'es', plugins: () => [skinsPlugin()] },
 })

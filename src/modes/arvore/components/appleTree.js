@@ -8,6 +8,7 @@
      ponta pega as mangas que encostar.
 ========================================================= */
 import { SPRITES, skinImg } from "../../../shared/skins.js";
+import { stamp } from "./artCache.js";
 import { bloomOpen } from "../lib/garden.js";
 import { BLOOMS, FRINGE } from "./houseTree.js";
 import { GROUND, TREE_BLOBS, TX, px, rect } from "./pixelWorld.js";
@@ -75,7 +76,9 @@ function drawMango(g, x, y) {
     g.drawImage(img, Math.round(x - 5), Math.round(y - 5), 11, 11);
     return;
   }
-  MANGO_PX.forEach((row, j) => [...row].forEach((ch, i) => MANGO_COL[ch] && px(g, x - 4 + i, y - 5 + j, MANGO_COL[ch])));
+  // carimbo: pintar pixel por pixel, a cada quadro, pesava
+  const pic = stamp("manga", 9, 10, (q) => MANGO_PX.forEach((row, j) => [...row].forEach((ch, i) => MANGO_COL[ch] && px(q, i, j, MANGO_COL[ch]))));
+  g.drawImage(pic, Math.round(x - 4), Math.round(y - 5));
 }
 
 /** As mangas penduradas na copa. */
@@ -93,7 +96,7 @@ const BLOOM_COL = { o: "#8f5408", y: "#ffdc3c", w: "#fffbd0", c: "#d2600c", d: "
 export function drawBloom(g, x, y) {
   const img = skinImg(SPRITES.treeBloom);
   if (img) g.drawImage(img, x - 3, y - 3, 7, 7);
-  else BLOOM_PX.forEach((row, j) => [...row].forEach((ch, i) => BLOOM_COL[ch] && px(g, x - 3 + i, y - 3 + j, BLOOM_COL[ch])));
+  else g.drawImage(stamp("flor-da-copa", 7, 7, (q) => BLOOM_PX.forEach((row, j) => [...row].forEach((ch, i) => BLOOM_COL[ch] && px(q, i, j, BLOOM_COL[ch])))), Math.round(x - 3), Math.round(y - 3));
 }
 /** As florzinhas abertas da copa inteira. */
 export function drawBlooms(g, ox, garden, cw, now) {

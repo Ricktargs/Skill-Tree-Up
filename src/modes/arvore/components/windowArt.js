@@ -242,7 +242,7 @@ export function drawWindowPiece(id, night = false) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  const g = c.getContext("2d");
+  const g = c.getContext("2d", { willReadFrequently: true });
   paint((x, y, col) => {
     g.clearRect(x, y, 1, 1);
     g.fillStyle = !night ? col : /^(forja|bigorna|caldeirao|livro)-/.test(id) ? dusk(col) : cold(col);
@@ -252,13 +252,23 @@ export function drawWindowPiece(id, night = false) {
 }
 
 const vars = {};
+const urls = new Map(); // peças já viradas em imagem: "moldura|false" → PNG
+const pieceUrl = (id, night) => {
+  const k = `${id}|${Boolean(night)}`;
+  if (!urls.has(k)) urls.set(k, drawWindowPiece(id, night).toDataURL("image/png"));
+  return urls.get(k);
+};
+const ownPiece = (id, night) => [windowSkin(id, night), windowSkin(id, false)].find(hasSkin);
+/** Peças que o segundo plano ainda pode adiantar (sceneWarm.js): [[peça, noite]…] */
+export const missingPieces = () => [false, true].flatMap((n) => WINDOW_PIECES.filter((id) => !ownPiece(id, n) && !urls.has(`${id}|${n}`)).map((id) => [id, n]));
+export const givePieces = (list) => Object.entries(list).forEach(([k, url]) => urls.has(k) || urls.set(k, url));
 /** Variáveis de CSS com as texturas (--pw-ui-moldura, --pw-ui-espaco…). */
 export function windowVars(night) {
   if (!vars[night])
     vars[night] = Object.fromEntries(
       WINDOW_PIECES.map((id) => {
-        const own = [windowSkin(id, night), windowSkin(id, false)].find(hasSkin);
-        return [`--pw-ui-${id}`, `url("${own ? skinUrl(own) : drawWindowPiece(id, night).toDataURL("image/png")}")`];
+        const own = ownPiece(id, night);
+        return [`--pw-ui-${id}`, `url("${own ? skinUrl(own) : pieceUrl(id, night)}")`];
       })
     );
   return vars[night];

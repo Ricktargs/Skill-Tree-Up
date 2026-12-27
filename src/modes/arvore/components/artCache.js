@@ -35,6 +35,21 @@ export function art(name, key, build) {
   made.set(name, { key, value });
   return value;
 }
+/** Este cenário já está pronto? */
+export const hasArt = (name, key) => made.get(name)?.key === key;
+/** Guarda um cenário que veio pronto do segundo plano (sceneWarm.js). `rest` = luzes, tochas… (null: o desenho é só a tela). */
+export function putArt(name, key, image, rest = null) {
+  let value = null;
+  if (image) {
+    const c = document.createElement("canvas");
+    c.width = image.width;
+    c.height = image.height;
+    c.getContext("2d").drawImage(image, 0, 0);
+    image.close();
+    value = rest ? { ...rest, c } : c;
+  }
+  made.set(name, { key, value });
+}
 const stamps = new Map();
 /** Carimbo: desenho pequeno que se repete a cada quadro (nuvem, folha do lago…), pintado uma vez só. */
 export function stamp(key, w, h, draw) {

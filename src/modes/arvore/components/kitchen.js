@@ -3,7 +3,7 @@
 // Fogão a lenha, bancada com a tábua e a faca, e o pilão. Pintada junto com a casa (houseInterior.js).
 // =========================================================
 import { barrel, beam, lamp, post, wall } from "./entrances.js";
-import { drawItem, iconGrid } from "./pixelIcons.jsx";
+import { drawItem, iconGrid } from "./iconArt.js";
 import { itemSkinPath, skinImg } from "../../../shared/skins.js";
 import { WOOD } from "./mineEntrance.js";
 import { BOARD_X, FLOOR1, IN_W, KITCHEN_R, MORTAR_X, disc, px, rect, rng } from "./pixelWorld.js";

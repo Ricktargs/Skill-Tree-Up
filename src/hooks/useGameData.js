@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { rewardLevel } from '../shared/rewards.js';
 import { DAILY_DEFAULT_ODDS, MILESTONE_DEFAULT_ODDS, rollOdds, normalizeOdds } from '../shared/missionOdds.js';
 import { STARTER_FOLDERS, seedStarterProfile, starterSkills } from '../shared/starterProfile.js';
+import { markDeletedProfile } from '../shared/purgeProfiles.js';
 import { publishActiveProfile } from '../shared/activeProfile.js';
 import { useUndoRestore } from '../atualizacao2_0/GlobalUndo.js';
 import { settleExchange } from '../atualizacao2_0/exchangeUndo.js';
@@ -671,6 +672,7 @@ export function useGameData() {
     if (profiles.length <= 1) return;
     const updatedProfiles = profiles.filter((p) => p.id !== profileIdToDelete);
     localStorage.removeItem(getProfileStorageKey(profileIdToDelete));
+    markDeletedProfile(profileIdToDelete); // tarefas, notas, Santuário…: saem na próxima abertura (até lá, Ctrl+Z traz tudo)
     setProfiles(updatedProfiles);
     if (activeProfileId === profileIdToDelete) {
       switchProfile(updatedProfiles[0].id);

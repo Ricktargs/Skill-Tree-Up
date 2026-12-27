@@ -45,6 +45,8 @@ if (typeof Image !== 'undefined') FILES.forEach((p) => {
 let bypass = false;
 /** O exportador desliga as skins para gerar os desenhos originais. */
 export const setSkinBypass = (v) => (bypass = Boolean(v));
+/** Em segundo plano não existe <img>: as texturas chegam prontas (sceneWorker.js). */
+export const giveSkin = (path, img) => loaded.set(path, img);
 export const skinImg = (path) => (!bypass && path && loaded.get(path)) || null;
 /** Imagem → tela (canvas) do tamanho dela. */
 export function imageToCanvas(img, w, h) {
