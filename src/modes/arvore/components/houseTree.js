@@ -1,16 +1,37 @@
 /* =========================================================
-   ÁRVORE-CASA (de fora), no estilo da árvore da vila
+   ÁRVORE-CASA (de fora): uma mangueira gigante misturada com ipê-amarelo,
+   no estilo da árvore da vila
    Mesmos lugares de antes: porta no meio, varanda à direita,
-   janelas e galhos; as maçãs continuam usando TREE_BLOBS.
+   janelas e galhos; as mangas continuam usando TREE_BLOBS.
 ========================================================= */
 import { beam, greens, lamp, moss, post, roof, vine, wall } from "./entrances.js";
+import { BLOOM_MAX } from "../lib/garden.js";
 import { CUT, WOOD } from "./mineEntrance.js";
 import { disc, px, rect, rng } from "./pixelWorld.js";
-import { treeTools } from "./villageTree.js";
+import { hash, treeTools } from "./villageTree.js";
+import { homeMix, mangoBark, mangoPal } from "./woodTree.js";
 
-// até onde vão as folhas em cada coluna (0 = sem folhas ali): as maçãs nascem no meio delas
+// até onde vão as folhas em cada coluna (0 = sem folhas ali): as mangas nascem no meio delas
 export const FRINGE = [];
-function measureFringe(c, top, leaves) {
+/** Onde nascem as florzinhas de ipê: metade embaixo (a vara alcança) e metade no alto da copa. */
+export const BLOOMS = [];
+function measureBlooms(leaf, width, top, ox) {
+  const tuft = [-5, 0, 5].flatMap((dx) => [-5, 0, 5].map((dy) => [dx, dy]));
+  [[40, 100], [-top + 8, 24]].forEach(([y0, y1], part) => {
+    const got = [];
+    for (let k = 0; got.length < BLOOM_MAX / 2 && k < 9000; k++) {
+      const x = Math.round(20 + hash(k, part, 61) * (width - 40));
+      const y = Math.round(y0 + hash(k, part, 62) * (y1 - y0));
+      // longe do tronco e das janelas, no meio das folhas e sem encostar em outra flor
+      if (y > 20 && Math.abs(x - width / 2) < 126) continue;
+      if (got.some((q) => Math.hypot(q.x + ox - x, q.y - y) < (part ? 24 : 15))) continue;
+      if (tuft.every(([dx, dy]) => leaf(x + dx, y + top + dy))) got.push({ x: x - ox, y });
+    }
+    // primeiro as de baixo; se faltar lugar, o espaço fica vazio
+    for (let i = 0; i < BLOOM_MAX / 2; i++) BLOOMS[part * (BLOOM_MAX / 2) + i] = got[i] || null;
+  });
+}
+function measureFringe(c, top, ox, leaves) {
   if (FRINGE.length) return;
   const { data, width, height } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
   const green = new Set(leaves.map((h) => parseInt(h.slice(1), 16)));
@@ -18,6 +39,7 @@ function measureFringe(c, top, leaves) {
     const i = (y * width + x) * 4;
     return x >= 0 && x < width && y >= 0 && y < height && green.has((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
   };
+  measureBlooms(leaf, width, top, ox);
   const around = [-6, -3, 0, 3, 6].flatMap((dx) => [-6, -2, 2, 6].map((dy) => [dx, dy]));
   for (let x = 0; x < width; x++) {
     let y = top + 104;
@@ -31,7 +53,8 @@ export function drawHouseTree(g, P, lights, { x: TX, ground, half, blobs, deck, 
   const W = 1180;
   const TOP = 172;
   const H = TOP + ground + 24;
-  const T = treeTools(P, W, H, W / 2 - TX, TOP, 0);
+  const mix = homeMix(P);
+  const T = treeTools(mangoPal(P), W, H, W / 2 - TX, TOP, 0, mangoBark(), mix);
   const S = 1.35;
   // folhas do fundo, na sombra
   [[-300, -18, 170, 46], [300, -14, 170, 46], [0, -40, 260, 60], [-140, 18, 120, 34], [150, 14, 120, 34]].forEach(([dx, y, a, b], i) => T.lobe(TX + dx, y, a, b, 61 + i, 0.08, -1.5, S));
@@ -45,10 +68,10 @@ export function drawHouseTree(g, P, lights, { x: TX, ground, half, blobs, deck, 
   T.limb([[TX + 36, 30], [TX + 56, -4], [TX + 120, -40], [TX + 180, -96]], 32, 12, 5, 0);
   // raízes
   [[-1, 112], [1, 116], [-1, 76], [1, 74]].forEach(([d, x], i) => T.limb([[TX + d * (x - 26), ground - 62], [TX + d * x, ground - 26], [TX + d * (x + 30), ground - 8], [TX + d * (x + 92), ground + 3]], 19, 5, 12 + i, 0));
-  // copa: segue os mesmos tufos das maçãs e cresce para cima
+  // copa: segue os mesmos tufos das mangas e cresce para cima
   [[0, -92, 250, 58], [-220, -70, 170, 50], [226, -72, 170, 50], [-390, -34, 110, 42], [396, -36, 110, 42]].forEach(([dx, y, a, b], i) => T.lobe(TX + dx, y, a, b, 3 + i * 2, 0, 0.15, S));
   [...blobs].sort((a, b) => a[1] - b[1]).forEach(([x, y, rr], i) => T.lobe(x, y - 4, rr * 0.86, rr * 0.8, 23 + i, 0, -0.1, S));
-  // ramos cheios de folhas caindo na frente dos galhos: as maçãs ficam aqui, ao alcance da vara
+  // ramos cheios de folhas caindo na frente dos galhos: as mangas ficam aqui, ao alcance da vara
   for (let i = 0; i < 9; i++) T.lobe(TX - 452 + i * 41, 34 + ((i * 5) % 3) * 6, 38, 28 + ((i * 7) % 3) * 5, 71 + i, 0, -0.05, S);
   for (let i = 0; i < 5; i++) T.lobe(TX + 146 + i * 38, 32 + ((i * 5) % 3) * 6, 36, 27 + ((i * 7) % 3) * 5, 87 + i, 0, -0.05, S);
   // cipós: cada um nasce na última folha da coluna dele
@@ -68,13 +91,15 @@ export function drawHouseTree(g, P, lights, { x: TX, ground, half, blobs, deck, 
       if (k % 5 === 1) T.dot(vx + (k % 2 ? -1 : 1), y0 + k, T.LEAF[3]);
     }
   }
-  if (P.bloom) for (let i = 0; i < 260; i++) {
+  // florada da mangueira na primavera
+  const { bloom } = mangoPal(P);
+  if (bloom) for (let i = 0; i < 260; i++) {
     const [bx, by, br] = blobs[i % blobs.length];
-    T.box(Math.round(bx + (r() - 0.5) * br * 1.6), Math.round(by - 20 + (r() - 0.5) * br * 1.6), 2, 2, P.bloom, 0);
+    T.box(Math.round(bx + (r() - 0.5) * br * 1.6), Math.round(by - 20 + (r() - 0.5) * br * 1.6), 2, 2, bloom, 0);
   }
   const tree = T.finish();
   g.drawImage(tree, TX - W / 2, -TOP);
-  measureFringe(tree, TOP, T.LEAF);
+  measureFringe(tree, TOP, W / 2 - TX, [...T.LEAF, ...mix.green, ...mix.mid, ...mix.gold]);
 
   /* ---------- varanda ---------- */
   const [d0, d1] = deck;

@@ -30,7 +30,8 @@ export function art(name, key, build) {
   const old = made.get(name);
   if (old && old.key === key) return old.value;
   const raw = build();
-  const value = raw instanceof HTMLCanvasElement ? settle(raw) : { ...raw, c: settle(raw.c) };
+  // a praia não tem o fundo de perto (null)
+  const value = !raw ? null : raw instanceof HTMLCanvasElement ? settle(raw) : { ...raw, c: settle(raw.c) };
   made.set(name, { key, value });
   return value;
 }

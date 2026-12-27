@@ -4,11 +4,11 @@
    espiral, cipó, escada de corda, elevador de cesto e teleférico).
    Tudo em múltiplos de 4 (o tamanho do bloco de colisão).
 ========================================================= */
-import { BOT, GROUND, TILE, VH } from "./pixelWorld.js";
+import { GROUND, OUT_VB, TILE } from "./pixelWorld.js";
 
 export const VILLAGE_W = 1520;
 export const VPAD = 920; // a árvore é bem mais alta que a tela
-export const VB = VH + BOT;
+export const VB = OUT_VB;
 export const VILLAGE_BOUNDS = [40, VILLAGE_W - 40];
 export const GRID_VILLAGE = { cols: VILLAGE_W / TILE, rows: (VPAD + VB) / TILE, oy: VPAD };
 export const TRUNK_X = 720;

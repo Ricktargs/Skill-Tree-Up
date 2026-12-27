@@ -14,14 +14,15 @@ import { softCanvas } from "./artCache.js";
 import { treeStage } from "../lib/garden.js";
 import { PAL, px, rect, rng } from "./pixelWorld.js";
 import { FT, TREE_TYPES } from "./trees.js";
+import { beachBits, ownLand, sceneRing, withHead } from "./clearingScenes.js";
 import { canopyEdge, canopyFront, drawCrown, fenceRow, paintLand, scatter, shrub, tuft } from "./clearing.js";
 import { post, wall } from "./entrances.js";
-import { paintMine } from "./mineWorld.js";
+import { mineShop, paintMine } from "./mineWorld.js";
 import { ORE_VARIANTS, oreRock } from "./rocks.js";
 import { SPRITES, drawSprite, oreSkinPath, skinImg } from "../../../shared/skins.js";
 
 export { ORE_VARIANTS };
-export { TREE_TYPES, drawWoodTree, treeSpriteFor } from "./trees.js";
+export { ALL_TREES, PICKED, TREE_TYPES, drawWoodTree, treeFile, treeSpriteFor } from "./trees.js";
 
 export const ZONES = ["mine", "woods"];
 export const ZCOLS = 30;
@@ -75,11 +76,21 @@ export const TREE_SPOTS = (() => {
   }
   return out;
 })();
+/** Loja da Rubi no nível da mina (sempre no canto da sala). */
+export const rubiShop = (level) => mineShop(zoneIn(level));
+/** O minério aparece no nível? (a loja da Rubi e o lugar de comprar ficam livres) */
+export const oreInLevel = (s, level) => {
+  const M = rubiShop(level);
+  return inZoneLevel(s, level) && !(s.c <= M.c1 + 1 && s.r >= M.r0);
+};
 const spotAt = (list, c, r, level) => (within(zoneIn(level), c, r) ? list.findIndex((s) => s.c === c && s.r === r) : -1);
-export const oreAt = (c, r, level) => spotAt(ORE_SPOTS, c, r, level);
+export const oreAt = (c, r, level) => {
+  const i = spotAt(ORE_SPOTS, c, r, level);
+  return i >= 0 && oreInLevel(ORE_SPOTS[i], level) ? i : -1;
+};
 export const treeAt = (c, r, level) => spotAt(TREE_SPOTS, c, r, level);
 /** Quantos minérios / árvores cabem no nível. */
-export const zoneCount = (zone, level) => (zone === "mine" ? ORE_SPOTS : TREE_SPOTS).filter((s) => inZoneLevel(s, level)).length;
+export const zoneCount = (zone, level) => (zone === "mine" ? ORE_SPOTS.filter((s) => oreInLevel(s, level)) : TREE_SPOTS.filter((s) => inZoneLevel(s, level))).length;
 
 /** Dá para andar? (minério inteiro e árvore jovem/adulta bloqueiam) */
 export function zoneSolid(zone, c, r, ctx) {
@@ -87,6 +98,8 @@ export function zoneSolid(zone, c, r, ctx) {
   if (!within(zoneIn(ctx.level), c, r)) return true;
   if (c === ZONE_SIGN.c && r === ZONE_SIGN.r) return true;
   if (zone === "mine") {
+    const M = rubiShop(ctx.level);
+    if (within(M, c, r)) return true;
     const i = oreAt(c, r, ctx.level);
     return i >= 0 && !ctx.mined.includes(i);
   }
@@ -176,7 +189,12 @@ export function drawOre(g, x, y, type, hits, shake = 0, v = 0) {
 /* =========================================================
    MADEIREIRA
 ========================================================= */
-export function buildWoods(season, level = 1) {
+export function buildWoods(season, level = 1, scene = "") {
+  const own = ownLand(scene);
+  const beach = own === "praia";
+  // na praia o chão é areia, com um pouco de terra embaixo de cada árvore
+  const spots = TREE_SPOTS.filter((s) => inZoneLevel(s, level)).map((s) => [s.c * FT + FT / 2, s.r * FT + FT - 5]);
+  const soil = (x, y) => spots.reduce((m, [a, b]) => (Math.abs(x - a) > 40 || Math.abs(y - b) > 24 ? m : Math.max(m, 24 - Math.hypot(x - a, (y - b) * 1.9))), -40);
   const IN = zoneIn(level);
   const P = PAL[season] || PAL.verao;
   const r = rng(515);
@@ -198,26 +216,31 @@ export function buildWoods(season, level = 1) {
     return Math.max(a, b, hub);
   };
   paintLand(g, box, P, {
-    dirtAt: trail,
+    scene: own,
+    dirtAt: beach ? soil : trail,
+    stoneAt: beach ? (x, y) => trail(x, y) - 8 : undefined,
     wallAt: (x, y) => (y > Y1 + 16 ? 40 : Math.min(x - X0 + 4, X1 + 4 - x, y - Y0 + 6)),
-    few: 0.5,
+    few: beach ? 0 : 0.5,
     seed: 61
   });
   const spot = () => [X0 + r() * (X1 - X0), Y0 + 6 + r() * (Y1 - Y0 - 8)];
-  scatter(g, r, P, Math.round(((X1 - X0) * (Y1 - Y0)) / 900), spot, (x, y) => trail(x, y) < -8, ["#f472b6", "#fde047", "#ffffff", "#a78bfa", "#fb923c", "#8ec5ff"]);
+  if (beach) beachBits(g, r, P, Math.round(((X1 - X0) * (Y1 - Y0)) / 1500), spot, (x, y) => trail(x, y) < -8 && soil(x, y) < -4);
+  else scatter(g, r, P, Math.round(((X1 - X0) * (Y1 - Y0)) / 900), spot, (x, y) => trail(x, y) < -8, ["#f472b6", "#fde047", "#ffffff", "#a78bfa", "#fb923c", "#8ec5ff"]);
   // capim abraçando a beirada da trilha
   for (let i = 0; i < 1500; i++) {
     const [x, y] = spot();
     const d = trail(x, y);
-    if (d < -3 && d > -9 && r() < 0.6) tuft(g, Math.round(x), Math.round(y), P);
+    if (d < -3 && d > -9 && r() < (beach ? 0.05 : 0.6)) tuft(g, Math.round(x), Math.round(y), P);
   }
-  // mata fechada em volta
+  if (beach) spots.forEach(([x, y]) => { for (let k = 0; k < 6; k++) tuft(g, Math.round(x + (r() - 0.5) * 42), Math.round(y + 3 + r() * 8), P, k === 0); });
+  // mata fechada em volta (na praia, coqueiros e o mar; na ilha, o céu)
+  const crowns = own ? sceneRing(g, r, box, [X0, Y0, X1, Y1], season, own, mid, Y1 + 34) : null;
   const ring = [];
   [[-88, 0], [-60, 14], [-34, 21], [-4, 0]].forEach(([dy, off], k) => { for (let x = X0 - 90 + off; x < X1 + 90; x += 31) ring.push([x + (r() - 0.5) * 10, Y0 + 2 + dy + r() * 8, k]); });
   for (let y = Y0 + 20; y < Y1 + 60; y += 19) [[X0 - 74, 9], [X1 + 74, 9], [X0 - 44, 0], [X1 + 44, 0], [X0 - 16, 9], [X1 + 16, 9]].forEach(([x, dy]) => ring.push([x + (r() - 0.5) * 9, y + dy + r() * 5, 1]));
-  ring.sort((a, b) => a[1] - b[1]).forEach(([x, y]) => drawCrown(g, x, y, Math.floor(r() * 32), season));
+  if (!own) ring.sort((a, b) => a[1] - b[1]).forEach(([x, y]) => drawCrown(g, x, y, Math.floor(r() * 32), season));
   // arbustos na beirada, quebrando a linha das copas
-  for (let i = 0; i < (IN.c1 - IN.c0) * 1.2; i++) {
+  for (let i = 0; !own && i < (IN.c1 - IN.c0) * 1.2; i++) {
     const side = i % 3;
     const x = side === 0 ? X0 + 8 + r() * 8 : side === 1 ? X1 - 8 - r() * 8 : X0 + 20 + r() * (X1 - X0 - 40);
     const y = side === 2 ? Y0 + 16 + r() * 6 : Y0 + 40 + r() * (Y1 - Y0 - 60);
@@ -231,7 +254,9 @@ export function buildWoods(season, level = 1) {
     rect(g, x, Y1 - 9, 11, 3, "#e2bb80");
     wall(g, x - 2, x + 12, Y1 + 30, () => 10, r);
   });
-  canopyFront(g, X0 - 90, X1 + 90, ZH - 4, season, mid);
-  canopyEdge(g, box, season);
-  return { c: crop(c, level) };
+  if (!own) {
+    canopyFront(g, X0 - 90, X1 + 90, ZH - 4, season, mid);
+    canopyEdge(g, box, season);
+  }
+  return { c: crowns ? withHead(crop(c, level), box, crowns) : crop(c, level) };
 }

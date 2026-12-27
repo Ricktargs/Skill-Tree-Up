@@ -7,6 +7,7 @@
 import { softCanvas } from "./artCache.js";
 import { BED_COLS, BED_ROWS, CROPS, bedsAt, isBig, outsideTiles, stageOf, isWet } from "../lib/garden.js";
 import { doubled } from "./bigPixels.js";
+import { beachBits, ownLand, sceneRing, withHead } from "./clearingScenes.js";
 import { canopyEdge, canopyFront, drawCrown, fenceColumn, fenceRow, noise, paintLand, pebble, scatter, shrub, tuft } from "./clearing.js";
 import { beam, moss, post, roof, wall } from "./entrances.js";
 import { paintItem } from "./itemArt.js";
@@ -95,7 +96,9 @@ function mk(w, h) {
   g.imageSmoothingEnabled = false;
   return { c, g };
 }
-export function buildFarm(season, level = 1) {
+export function buildFarm(season, level = 1, scene = "") {
+  const own = ownLand(scene);
+  const beach = own === "praia";
   const { w: FW, h: FH, fence: FENCE, gate: GATE, beds, well: WELL, crate: CRATE, paths } = farmLayout(level);
   const P = PAL[season] || PAL.verao;
   const r = rng(404);
@@ -115,18 +118,22 @@ export function buildFarm(season, level = 1) {
     strips.forEach(([a, b]) => (best = Math.max(best, inside(x, y, a, b, Y0 + 8, Y1 - (a === gx0 + 2 ? -40 : 14)))));
     return best;
   };
-  paintLand(g, { x: 0, y: 0, w: FW, h: FH }, P, { dirtAt: yard, stoneAt: paved, wallAt: (x, y) => Math.min(x - 48, FW - 48 - x, y - 58), few: 0.12, seed: 71 });
+  // na praia o quintal é de areia: a terra fica só em volta dos canteiros
+  const soil = (x, y) => Math.max(...beds.map((B) => inside(x, y, B.c * FT - 13, (B.c + BED_COLS) * FT + 13, B.r * FT - 14, (B.r + BED_ROWS) * FT + 17)));
+  paintLand(g, { x: 0, y: 0, w: FW, h: FH }, P, { scene: own, dirtAt: beach ? soil : yard, stoneAt: paved, wallAt: (x, y) => Math.min(x - 48, FW - 48 - x, y - 58), few: beach ? 0 : 0.12, seed: 71 });
 
   const onBed = (x, y, m = 8) => beds.some((B) => x > B.c * FT - m && x < (B.c + BED_COLS) * FT + m && y > B.r * FT - m && y < (B.r + BED_ROWS) * FT + m);
   const colors = P.flower.length ? P.flower : ["#ffffff"];
   // gramado em volta: capim e flores; na terra, só capim e pedrinhas perto da cerca
-  scatter(g, r, P, Math.round((FW + FH) / 6), () => [44 + r() * (FW - 88), 62 + r() * (FH - 90)], (x, y) => yard(x, y) < -8 && (x < gx0 - 14 || x > gx1 + 14), colors);
+  if (beach) beachBits(g, r, P, Math.round((FW + FH) / 7), () => [X0 + r() * (X1 - X0), Y0 + 14 + r() * (Y1 - Y0 - 10)], (x, y) => !onBed(x, y, 16) && paved(x, y) < -8);
+  else scatter(g, r, P, Math.round((FW + FH) / 6), () => [44 + r() * (FW - 88), 62 + r() * (FH - 90)], (x, y) => yard(x, y) < -8 && (x < gx0 - 14 || x > gx1 + 14), colors);
   for (let i = 0; i < FW / 3; i++) {
     const x = Math.round(X0 + r() * (X1 - X0));
     const y = Math.round(Y0 + r() * (Y1 - Y0));
     const d = yard(x, y);
     if (d < 0 || d > 26 || onBed(x, y) || paved(x, y) > -5) continue;
-    if (r() < 0.8) tuft(g, x, y, P, r() < 0.3);
+    if (r() < (beach ? 0.25 : 0.8)) tuft(g, x, y, P, r() < 0.3);
+    else if (beach && i % 4) continue;
     else pebble(g, x, y, 5 + Math.floor(r() * 4), i);
   }
 
@@ -232,6 +239,11 @@ export function buildFarm(season, level = 1) {
   [cx, cx + 24].forEach((x) => post(g, x, cy + 23, 5, 21));
 
   /* ---------- mata em volta ---------- */
+  if (own) {
+    const box = { x: 0, y: 0, w: FW, h: FH };
+    const crowns = sceneRing(g, r, box, [FENCE.c0 * FT, FENCE.r0 * FT, (FENCE.c1 + 1) * FT, Y1], season, own, (GATE[0] + 1) * FT, Y1 + 30);
+    return withHead(c, box, crowns);
+  }
   const edge = [];
   for (let x = 20; x <= FW - 20; x += 29) edge.push([x + 14, 42 + r() * 4], [x, 58 + r() * 5]);
   for (let y = 80; y < FH - 6; y += 18) edge.push([8, y - 6], [FW - 8, y - 6], [35 + r() * 6, y + r() * 4], [FW - 35 - r() * 6, y + r() * 4]);
@@ -371,6 +383,376 @@ export function drawCrop(g, x, y, tile, t) {
     px(g, x + 23, y + 5, "#ffffff");
   }
 }
+/**
+ * Amora-do-mato (Rubus sellowii): hastes avermelhadas e com espinhos que se curvam,
+ * folhas de três folíolos serrilhados, flor branca e cachos que vão do verde ao preto.
+ */
+// folíolo: ponta em cima, dentinhos na borda e a nervura no meio
+const LEAFLET = ["..d..", ".dld.", "dlvmd", ".lvm.", "dlvmd", ".dvd."];
+const CANES = [[-13, 12], [-6, 22], [6, 23], [13, 13]];
+function drawBramble(g, cx, by, stage, t) {
+  const k = [0, 0.4, 0.75, 1][stage];
+  const canes = stage === 1 ? CANES.slice(1, 3) : CANES;
+  const at = ([dx, h], f, i) => [cx + Math.round(dx * k * f ** 1.4 + Math.sin(t * 1.3 + i) * 0.6 * f), by - Math.round(h * k * Math.sin(f * 1.9))];
+  canes.forEach((S, i) => {
+    for (let q = 0; q <= 26; q++) {
+      const [x, y] = at(S, q / 26, i);
+      px(g, x, y, q % 3 ? "#8a3f3c" : "#5e2628");
+      if (q % 6 === 3) px(g, x + (i % 2 ? 1 : -1), y, "#e0a08e"); // espinho
+    }
+  });
+  // folha: um folíolo grande no meio e dois dos lados
+  const trio = (x, y, i) => {
+    [["-4,1", LEAFLET], ["2,1", LEAFLET], ["-1,-3", LEAFLET]].forEach(([p, rows], n) => {
+      const [a, b] = p.split(",").map(Number);
+      rows.forEach((row, v) => [...row].forEach((c, u) => c !== "." && px(g, x + a + u - 1, y + b + v - 2, { d: "#1b4a24", m: i % 2 ? "#2f7234" : "#37803a", l: n === 2 ? "#74b352" : "#569a44", v: "#1f5a2a" }[c])));
+    });
+  };
+  const leaves = stage === 1 ? [0.95] : stage === 2 ? [0.5, 0.8] : [0.42, 0.74];
+  canes.forEach((S, i) => leaves.forEach((f, n) => trio(...at(S, f, i), i + n)));
+  if (stage === 1) return;
+  canes.forEach((S, i) => {
+    const [x, y] = at(S, 1, i);
+    if (stage === 2) {
+      // flor branca de cinco pétalas
+      [[-1, 0], [1, 0], [0, -1], [-1, 1], [1, 1]].forEach(([a, b]) => rect(g, x + a, y + b - 1, 1, 1, "#ffffff"));
+      px(g, x, y - 1, "#f2cf4a");
+      px(g, x, y, "#f6dfe6");
+      return;
+    }
+    // cacho: as pretas são as maduras; a de cima ainda está vermelha ou verde
+    [[-2, 1, 1], [2, 0, 1], [0, 4, 1], [0, -3, i % 2 ? 2 : 0]].forEach(([a, b, ripe]) => {
+      const T = [["#4f7a24", "#86ac3c", "#d5e59a"], ["#0d0812", "#33203f", "#b59cc8"], ["#7a1424", "#c22f3c", "#ffb0a8"]][ripe];
+      rect(g, x + a - 1, y + b - 1, 4, 4, T[0]);
+      [[0, 0], [2, 1], [0, 2], [1, -1]].forEach(([u, v]) => px(g, x + a + u, y + b + v, T[1]));
+      px(g, x + a, y + b, T[2]);
+      px(g, x + a + 2, y + b + 1, T[1]);
+    });
+  });
+}
+/** De onde saem as sementinhas dos dentes-de-leão prontos: [x, y] dentro da horta. */
+export const puffsInside = (tiles, level) =>
+  tiles.flatMap((tile, i) => {
+    if (!tile || tile.crop !== "dente-de-leao" || stageOf(tile) < 3 || i >= bedsAt(level) * BED_COLS * BED_ROWS || (isBig(tile) && tile.big !== i)) return [];
+    const { c, r } = tileOfIndex(i);
+    return [[c * FT + (isBig(tile) ? FT : 17), r * FT + (isBig(tile) ? 10 : 4)]];
+  });
+/** O mesmo do lado de fora: em cima do canteiro onde o dente-de-leão aparece. */
+export const puffsOutside = (tiles, level) => (puffsInside(tiles, level).length ? outsideTiles(tiles, level).flatMap((list, b) => (list.some((x) => x.crop === "dente-de-leao" && stageOf(x) === 3) ? [[GARDEN_X + (b ? 37 : -37), GROUND - 30]] : [])) : []);
+/** Semente de dente-de-leão: o paraquedas de fiapos brancos com a sementinha na outra ponta, virado para qualquer lado. */
+const PUFF = [[-3, -3, 0], [-2, -5, 0], [0, -6, 0], [2, -5, 0], [3, -3, 0], [-1, -4, 1], [1, -4, 1], [0, -4, 1], [0, -3, 1], [0, -2, 1], [0, -1, 2], [0, 0, 2], [0, 1, 3], [0, 2, 3]];
+const PUFF_COL = ["#ffffff", "#e6ecf2", "#cfd6de", "#6e5636"];
+export function drawPuff(g, x, y, ang) {
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  PUFF.forEach(([a, b, k]) => px(g, Math.round(x + a * c - (b + 2) * s), Math.round(y + a * s + (b + 2) * c), PUFF_COL[k]));
+}
+/* matos: 3 só de folha e 3 com frutinhas (a amora-do-mato, a vermelha e a laranja) */
+const BERRY = {
+  pitanga: { leaf: ["#1d4d1f", "#2f7d32", "#74b84a"], fruit: ["#8f1420", "#dc2626", "#fecaca"], raw: "#b9cf6b" },
+  laranjinha: { leaf: ["#2b5a1a", "#4a8a28", "#94c840"], fruit: ["#b4480c", "#f97316", "#fed7aa"], raw: "#cfd97a" }
+};
+// onde ficam as bolinhas de cada pé
+const BERRY_AT = {
+  pitanga: [[-8, -7], [-6, -15], [0, -11], [5, -18], [8, -10]],
+  laranjinha: [[-9, -12], [-3, -8], [-2, -18], [5, -13], [9, -8]]
+};
+function drawWeed(g, cx, by, crop, stage, t) {
+  if (stage === 0) {
+    // brotinhos furando a terra molhada
+    [[-5, 0], [0, -1], [5, 0]].forEach(([dx, dy], i) => {
+      rect(g, cx + dx, by - 4 + dy, 2, 5, "#3f8a34");
+      rect(g, cx + dx - 2, by - 6 + dy, 2, 2, "#8fd05a");
+      rect(g, cx + dx + 2, by - (i % 2 ? 7 : 5) + dy, 2, 2, "#6fbf4a");
+    });
+    return;
+  }
+  if (crop === "capim") {
+    const h = [0, 7, 14, 21][stage];
+    const n = [0, 4, 7, 11][stage];
+    for (let i = 0; i < n; i++) {
+      const u = i - (n - 1) / 2;
+      const hh = h - ((i * 5) % 4) - Math.round(Math.abs(u) * 0.7);
+      const x0 = cx + Math.round(u * 1.2);
+      const col = ["#2f7d32", "#4a9a3a", "#256b2b"][i % 3];
+      stem(g, x0, by, hh, u * 1.6, col, t, i);
+      stem(g, x0 + 1, by, Math.max(2, hh - 5), u * 1.3, "#1d5a26", t, i);
+      const [ax, ay] = stem(g, x0, by, hh, u * 1.6, col, t, i);
+      px(g, ax, ay, "#a5d86a");
+      // penacho de sementes
+      if (stage === 3 && i % 3 === 1) for (let k = 0; k < 6; k++) {
+        px(g, ax, ay - k, "#c9a25a");
+        px(g, ax + (k % 2 ? 1 : -1), ay - k, "#ecd9a0");
+      }
+    }
+  } else if (crop === "dente-de-leao") {
+    // roseta de folhas dentadas rente ao chão
+    const w = [0, 5, 9, 12][stage];
+    [-1, 1].forEach((d) => {
+      for (let i = 0; i <= w; i++) {
+        const y = by - Math.round(Math.sin((i / w) * 2.4) * (2 + stage * 1.6));
+        rect(g, cx + d * i, y - 1, 1, 3, i % 3 === 2 ? "#2f7d32" : "#4a9a3a");
+        if (i % 3 === 1) px(g, cx + d * i, y - 2, "#8fd05a");
+      }
+    });
+    leaf(g, cx - 3, by - 3 - stage * 2, 6, 3 + stage * 2, "#3a8a34", "#8fd05a");
+    if (stage > 1) {
+      const heads = stage === 2 ? [[-4, 11, -1, 0], [4, 9, 1, 0]] : [[-6, 15, -2, 1], [1, 20, 0, 2], [7, 14, 2, 1]];
+      heads.forEach(([dx, h, bend, kind], i) => {
+        const [x, y] = stem(g, cx + Math.round(dx * 0.5), by - 3, h, bend + dx * 0.5, "#7fae4a", t, i);
+        if (kind === 0) rect(g, x - 1, y - 2, 3, 3, "#d9b21a");
+        else if (kind === 1) {
+          disc(g, x, y - 1, 3, "#d9930e");
+          disc(g, x, y - 2, 2, "#facc15");
+          px(g, x, y - 2, "#fff3a0");
+        } else {
+          // pompom de sementes
+          disc(g, x, y - 2, 4, "#cfd6de");
+          disc(g, x - 1, y - 3, 3, "#ffffff");
+          px(g, x, y - 1, "#8a7a5a");
+        }
+      });
+    }
+  } else if (crop === "samambaia") {
+    const n = [0, 3, 5, 7][stage];
+    const h = [0, 7, 13, 19][stage];
+    for (let i = 0; i < n; i++) {
+      const u = (i - (n - 1) / 2) / Math.max(1, (n - 1) / 2);
+      const reach = u * (4 + stage * 3.4);
+      const hh = h * (1 - Math.abs(u) * 0.35);
+      const sway = Math.sin(t * 1.4 + i) * 0.7;
+      const steps = Math.round(hh + Math.abs(reach));
+      for (let k = 0; k <= steps; k++) {
+        const f = k / steps;
+        const x = Math.round(cx + reach * f + sway * f);
+        const y = Math.round(by - Math.sin(f * 2.1) * hh * 1.05);
+        px(g, x, y, "#1d5a26");
+        if (k % 2 && f > 0.15) {
+          // folíolos dos dois lados, menores na ponta
+          const L = Math.max(1, Math.round((1 - f) * (1 + stage)));
+          for (let q = 1; q <= L; q++) {
+            px(g, x - q, y - (q > 1 ? 1 : 0), q === L ? "#8fd05a" : "#3f9a44");
+            px(g, x + q, y + (q > 1 ? 1 : 0), q === L ? "#5cb850" : "#2f7d32");
+          }
+        }
+      }
+    }
+  } else if (crop === "amora") drawBramble(g, cx, by, stage, t);
+  else {
+    const B = BERRY[crop];
+    const tall = [0, 7, 15, 21][stage];
+    const n = [0, 3, 8, 13][stage];
+    stem(g, cx, by, tall, 0, "#6b4a25", t, 1);
+    if (stage > 1) [-1, 1].forEach((d) => stem(g, cx, by - 3, tall - 5, d * (3 + stage * 1.6), "#6b4a25", t, 1 + d));
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.7) / n;
+      const wide = Math.sin(Math.min(1, f * 1.15) * 2.6) * (3 + stage * 2.7);
+      const x = cx + Math.round(Math.sin(i * 2.4) * wide + Math.sin(t * 1.4 + i) * 0.5);
+      const y = by - 3 - Math.round(f * tall);
+      leaf(g, x - 3, y - 2, 7, crop === "laranjinha" ? 4 : 5, i % 3 ? B.leaf[1] : B.leaf[0], B.leaf[2]);
+    }
+    if (stage === 1) return;
+    BERRY_AT[crop].forEach(([dx, dy]) => {
+      if (stage === 2) return rect(g, cx + Math.round(dx * 0.75), by + Math.round(dy * 0.75), 2, 2, B.raw);
+      const x = cx + dx;
+      const y = by + dy;
+      disc(g, x, y, 2, B.fruit[0]);
+      rect(g, x - 1, y - 1, 2, 2, B.fruit[1]);
+      px(g, x - 1, y - 1, B.fruit[2]);
+    });
+  }
+}
+/* ---------- rasteiras: melão, jerimum e melancia ---------- */
+const RIND = {
+  melao: ["#a8740f", "#d9a31c", "#f3c93a", "#fbe272", "#fff7c4"],
+  jerimum: ["#8f3a0c", "#c25712", "#e8791f", "#f79f45", "#fdd09a"],
+  melancia: ["#123f1f", "#1f6a2f", "#3f9440", "#86c464", "#d3efa8"]
+};
+/** A fruta deitada na terra, com gomos (jerimum), listras (melancia) ou riscos (melão). */
+function gourd(g, cx, cy, rx, ry, crop) {
+  const R = RIND[crop];
+  for (let y = -ry; y <= ry; y++) {
+    const w = rx * Math.sqrt(Math.max(0, 1 - (y / (ry + 0.4)) ** 2));
+    for (let x = -Math.round(w); x <= Math.round(w); x++) {
+      const u = x / (w || 1); // posição em volta da fruta, para as riscas acompanharem a curva
+      const a = Math.asin(Math.max(-1, Math.min(1, u)));
+      let v = 2.3 - (x / rx) * 0.9 - (y / ry) * 1.3;
+      if (crop === "jerimum") v += Math.abs(Math.sin(a * 3.5)) < 0.3 ? -1.4 : 0.2;
+      else if (crop === "melao") v += Math.abs(Math.sin(a * 4)) < 0.24 ? -0.8 : 0;
+      let k = Math.max(0, Math.min(4, Math.round(v)));
+      if (crop === "melancia") k = Math.sin(a * 6 + Math.sin(y * 1.7) * 0.7) > 0.1 ? Math.min(1, k) : Math.max(2, k);
+      px(g, cx + x, cy + y, R[k]);
+    }
+  }
+  rect(g, cx - Math.round(rx * 0.5), cy - Math.round(ry * 0.6), 2, 1, R[4]);
+}
+const dots = (g, x, y, list, col) => list.forEach(([a, b]) => px(g, x + a, y + b, col));
+const line = (g, x0, y0, x1, y1, col, bow = 0) => {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let i = 0; i <= n; i++) px(g, Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n - Math.sin((i / n) * Math.PI) * bow), col);
+};
+/** Melão: moita baixa de folhas redondinhas e claras; dá dois de uma vez. */
+function drawMelon(g, cx, by, stage, sw) {
+  const [dark, mid, light] = ["#3b7a26", "#69a838", "#b9de72"];
+  const round = (x, y, r) => {
+    for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) {
+      const d = Math.hypot(u, v);
+      if (d > r + 0.3 || (u === 0 && v === r)) continue;
+      px(g, x + u, y + v, d > r - 0.8 ? dark : u + v < -1 ? light : mid);
+    }
+    px(g, x, y, dark);
+  };
+  if (stage === 1) {
+    // duas folhinhas gordas abrindo
+    line(g, cx, by, cx, by - 4, light);
+    [[-3, -5], [3, -5]].forEach(([x, y]) => { rect(g, cx + x - 2, by + y - 1, 5, 3, mid); rect(g, cx + x - 1, by + y - 2, 3, 1, light); rect(g, cx + x - 1, by + y + 1, 3, 1, dark); });
+    return;
+  }
+  const at = stage === 2 ? [[-8, -4, 3], [8, -4, 3], [-4, -8, 3], [5, -8, 3], [0, -4, 3]] : [[-11, -7, 3], [11, -8, 3], [-6, -11, 3], [6, -12, 3], [0, -13, 4]];
+  at.forEach(([x, y, r], i) => round(cx + x, by + y + Math.round(sw(i) * 0.4), r));
+  if (stage === 2) {
+    // florzinhas miúdas e um melãozinho ainda verde
+    [[-7, -8], [4, -12], [10, -7]].forEach(([x, y]) => { dots(g, cx + x, by + y, [[-1, 0], [1, 0], [0, -1], [0, 1]], "#ffe35a"); px(g, cx + x, by + y, "#e29a12"); });
+    disc(g, cx - 1, by - 1, 3, "#5f9a34");
+    rect(g, cx - 2, by - 3, 2, 1, "#d5ec9c");
+    return;
+  }
+  gourd(g, cx + 7, by - 4, 6, 4, "melao");
+  gourd(g, cx - 4, by - 3, 8, 5, "melao");
+  rect(g, cx - 4, by - 10, 2, 3, dark);
+  dots(g, cx - 12, by, [[-1, 0], [-2, -1], [-2, -2], [-1, -2]], light);
+}
+/** Jerimum: poucas folhas manchadas de claro, em cima de cabos altos, e a florzona laranja. */
+function drawPumpkin(g, cx, by, stage, sw) {
+  const [dark, mid, light] = ["#14502c", "#2a7a3c", "#8ccb7a"];
+  const umbrella = (x, y, r) => {
+    for (let v = -r; v <= Math.round(r * 0.8); v++) for (let u = -r - 2; u <= r + 2; u++) {
+      const a = Math.atan2(v, u);
+      const edge = r * (1.12 + 0.16 * Math.cos(a * 5 - 1.57));
+      const d = Math.hypot(u * 0.86, v * 1.15);
+      if (d > edge) continue;
+      const vein = (u === 0 && v < 2) || (Math.abs(u) === Math.abs(v) && v < 1);
+      px(g, x + u, y + v, d > edge - 1.1 ? dark : vein ? "#4fa053" : hash2(x + u, y + v) < 0.13 ? light : v < 0 ? mid : "#1f6633");
+    }
+  };
+  const bloom = (x, y) => {
+    // trombeta aberta de cinco pontas
+    dots(g, x, y, [[-3, -2], [0, -4], [3, -2], [-2, 1], [2, 1]], "#ffc13a");
+    rect(g, x - 2, y - 2, 5, 3, "#fb9a1e");
+    rect(g, x - 1, y - 3, 3, 1, "#ffc13a");
+    rect(g, x - 1, y - 1, 3, 1, "#c85a0c");
+    line(g, x, y + 2, x, y + 4, mid);
+  };
+  if (stage === 1) {
+    line(g, cx - 1, by, cx - 2, by - 8, "#6aa850");
+    umbrella(cx - 2, by - 9, 2);
+    line(g, cx + 1, by, cx + 5, by - 4, "#6aa850");
+    rect(g, cx + 4, by - 6, 4, 2, mid);
+    return;
+  }
+  const at = stage === 2 ? [[-7, -9, 3], [7, -10, 3], [0, -14, 3]] : [[-8, -14, 3], [8, -15, 3], [1, -18, 3]];
+  at.forEach(([x, y], i) => { const w = Math.round(sw(i) * 0.6); line(g, cx + Math.sign(x) * 2, by - 1, cx + x + w, by + y, "#6aa850", 1); line(g, cx + Math.sign(x) * 2 + 1, by - 1, cx + x + w + 1, by + y, "#3f7d36", 1); });
+  at.forEach(([x, y, r], i) => umbrella(cx + x + Math.round(sw(i) * 0.6), by + y, r));
+  if (stage === 2) {
+    bloom(cx - 1, by - 6);
+    disc(g, cx + 8, by - 2, 2, "#5f8f34");
+    px(g, cx + 7, by - 3, "#c4dc8a");
+    return;
+  }
+  gourd(g, cx, by - 5, 11, 7, "jerimum");
+  rect(g, cx, by - 14, 3, 3, "#6f7d2e");
+  px(g, cx + 3, by - 15, "#a5b45a");
+  bloom(cx + 12, by - 6);
+}
+/** Melancia: rama que corre rente ao chão, com folhas azuladas e bem recortadas; não cresce para cima. */
+function drawMelancia(g, cx, by, stage, sw) {
+  const [dark, mid, light] = ["#21563f", "#3d8060", "#93c7a2"];
+  // folha em três pontas recortadas, virada para `d`
+  const cut = (x, y, d) => {
+    dots(g, x, y, [[0, 0], [d, 0], [2 * d, -1], [3 * d, -1], [4 * d, -2], [d, -2], [d, -3], [2 * d, -4], [2 * d, 1], [3 * d, 2], [0, -1]], mid);
+    dots(g, x, y, [[5 * d, -2], [4 * d, -1], [2 * d, 0], [3 * d, 1], [4 * d, 2], [0, 1], [2 * d, -3]], dark);
+    dots(g, x, y, [[3 * d, -2], [d, -1], [d, -4], [3 * d, -4], [0, -3], [4 * d, -3]], light);
+  };
+  const vine = "#6fae5a";
+  if (stage === 1) {
+    line(g, cx - 5, by, cx + 5, by - 1, vine, 3);
+    cut(cx + 4, by - 2, 1);
+    cut(cx - 4, by - 2, -1);
+    return;
+  }
+  // a rama em onda, de um lado ao outro do quadradinho
+  for (let x = -13; x <= 13; x++) { const y = by - 1 - Math.round(Math.sin(x * 0.5) * 1.5); px(g, cx + x, y, vine); px(g, cx + x, y + 1, dark); }
+  const leaves = stage === 2 ? [[-10, -4, -1], [-6, -3, 1], [1, -5, -1], [4, -4, 1], [9, -3, 1]] : [[-10, -3, -1], [-9, -9, -1], [9, -3, 1], [9, -9, 1]];
+  leaves.forEach(([x, y, d], i) => cut(cx + x, by + y + Math.round(sw(i) * 0.4), d));
+  if (stage === 2) {
+    // flor amarelo-clara e a melancia bebê, já listrada
+    [[-3, -8], [11, -8]].forEach(([x, y]) => { dots(g, cx + x, by + y, [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]], "#fff08a"); px(g, cx + x, by + y, "#d9a51c"); });
+    gourd(g, cx + 1, by - 1, 4, 3, "melancia");
+    return;
+  }
+  gourd(g, cx, by - 6, 11, 8, "melancia");
+  // a ponta da rama passa por cima da fruta e termina num caracol
+  line(g, cx - 11, by - 8, cx + 1, by - 14, vine, 2);
+  dots(g, cx + 1, by - 14, [[1, -1], [2, -1], [3, 0], [3, 1], [2, 2], [1, 1]], vine);
+  cut(cx - 3, by - 15, -1);
+}
+const hash2 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+/** Arroz: touceira de folhas arqueadas dentro da poça; pronto, os cachos dourados pesam e caem para os lados. */
+function drawRice(g, cx, by, stage, sw) {
+  const ripe = stage === 3;
+  const [dark, mid, light] = ripe ? ["#4c6b1e", "#8aa632", "#d3dc6c"] : ["#1f6427", "#4a9e36", "#a9dc62"];
+  // poça do arrozal: beira de barro, água e o brilho do céu
+  const pool = [[-2, 7], [-1, 10], [0, 12], [1, 12], [2, 10], [3, 6]].map(([y, w]) => [y, stage === 1 ? w - 2 : w]);
+  pool.forEach(([y, w]) => rect(g, cx - w - 1, by + y, w * 2 + 3, 1, "#4a2c14"));
+  pool.slice(1, -1).forEach(([y, w], i) => rect(g, cx - w, by + y, w * 2 + 1, 1, ["#2f6f9e", "#3f8bbd", "#5aa9d6", "#3f8bbd"][i]));
+  const shine = Math.round(sw(2));
+  rect(g, cx - 8 + shine, by + 1, 4, 1, "#c4ecff");
+  rect(g, cx + 5 - shine, by, 3, 1, "#9ad4f2");
+  // folha: sobe, dobra e a ponta cai (bow = quanto cai)
+  const blade = (x0, dx, h, bow, i, thick) => {
+    const n = h * 2 + Math.abs(dx);
+    const at = (f) => [Math.round(x0 + dx * f ** 1.6 + sw(i) * 0.6 * f), Math.round(by - (Math.sin(f * bow) / Math.sin(Math.min(bow, Math.PI / 2))) * h)];
+    for (let q = 0; q <= n; q++) {
+      const [x, y] = at(q / n);
+      px(g, x + (dx < 0 ? 1 : -1), y + 1, dark);
+      if (thick && q < n * 0.6) px(g, x + (dx < 0 ? 1 : -1), y, mid);
+    }
+    for (let q = 0; q <= n; q++) {
+      const f = q / n;
+      px(g, ...at(f), f > 0.62 ? light : mid);
+    }
+  };
+  if (stage === 1) {
+    // três mudinhas saindo da água
+    [[-6, 6], [0, 8], [6, 6]].forEach(([x, h], i) => {
+      blade(cx + x, -3, h - 2, 1.9, i, false);
+      blade(cx + x, 3, h - 2, 1.9, i + 3, false);
+      blade(cx + x, 0, h, 1.5, i + 6, false);
+    });
+    return;
+  }
+  const leaves = ripe
+    ? [[-3, -11, 9, 2.4], [3, 11, 9, 2.4], [-2, -8, 13, 2.1], [2, 8, 13, 2.1], [-1, -3, 15, 1.7], [1, 4, 15, 1.7]]
+    : [[-3, -11, 9, 2.4], [3, 11, 9, 2.4], [-2, -9, 13, 2.2], [2, 9, 13, 2.2], [-1, -5, 17, 1.9], [1, 5, 16, 1.9], [0, -1, 19, 1.6]];
+  leaves.forEach(([x, dx, h, bow], i) => blade(cx + x, dx, h, bow, i, true));
+  if (!ripe) return;
+  // cachos: cada um é [até onde vai, altura, quantos grãos]; os do meio por último, na frente
+  const G = ["#8a5710", "#d79a22", "#f6cd4c", "#fff0a6"];
+  [[-11, 15, 5], [12, 14, 5], [-5, 21, 6], [6, 19, 6]].forEach(([dx, h, n], i) => {
+    const d = dx < 0 ? -1 : 1;
+    const topX = cx + Math.round(dx * 0.7 + sw(i) * 0.7);
+    line(g, cx + Math.sign(dx), by - 2, topX, by - h, "#a8a03a", 0);
+    const spots = Array.from({ length: n }, (_, k) => [topX + d * Math.round(3.4 * Math.sin((k / n) * 1.5)), by - h - 1 + Math.round(k * k * 0.12 + k * 1.1)]);
+    spots.forEach(([x, y]) => rect(g, x + (d > 0 ? 0 : -1), y + 1, 3, 2, G[0])); // sombra embaixo e por fora
+    spots.forEach(([x, y], k) => {
+      rect(g, x, y, 2, 2, G[1]);
+      px(g, x + (k % 2), y, G[2]);
+      px(g, x + ((k + 1) % 2), y + 1, G[2]);
+      if (k % 2 === 0) px(g, x, y, G[3]);
+    });
+  });
+}
+const VINES = { melao: drawMelon, jerimum: drawPumpkin, melancia: drawMelancia };
 function drawCropArt(g, x, y, crop, stage, t) {
   const cx = x + 16;
   const by = y + 27;
@@ -379,6 +761,7 @@ function drawCropArt(g, x, y, crop, stage, t) {
     g.fillStyle = "rgba(40, 20, 5, 0.25)";
     g.fillRect(cx - (stage === 3 ? 10 : 6), by - 1, stage === 3 ? 21 : 13, 3);
   }
+  if (CROPS[crop].weed) return drawWeed(g, cx, by, crop, stage, t);
   if (stage === 0) {
     rect(g, cx - 6, by - 3, 13, 4, "#5e381a");
     rect(g, cx - 5, by - 4, 11, 1, "#7a4a24");
@@ -390,7 +773,8 @@ function drawCropArt(g, x, y, crop, stage, t) {
   }
   const sw = (k) => Math.sin(t * 1.5 + x * 0.07 + y * 0.05 + k);
 
-  if (crop === "cenoura") {
+  if (VINES[crop]) VINES[crop](g, cx, by, stage, sw);
+  else if (crop === "cenoura") {
     const h = stage === 1 ? 5 : stage === 2 ? 13 : 19;
     const n = stage === 1 ? 2 : stage === 2 ? 4 : 6;
     for (let i = 0; i < n; i++) {
@@ -436,23 +820,7 @@ function drawCropArt(g, x, y, crop, stage, t) {
   } else if (crop === "trigo") {
     drawWheat(g, cx, by, stage, t, x);
   } else if (crop === "arroz") {
-    const h = stage === 1 ? 6 : stage === 2 ? 14 : 19;
-    const n = stage === 1 ? 4 : 9;
-    for (let i = 0; i < n; i++) {
-      const bend = (i - (n - 1) / 2) * 2.2;
-      const [tx0, ty0] = stem(g, cx, by - 1, h - (i % 2) * 3, bend, i % 2 ? "#22c55e" : "#16a34a", t, i);
-      px(g, tx0, ty0, "#86efac");
-      if (stage === 3 && i % 2 === 0) {
-        // cacho de grãos pendurado
-        const dir = bend >= 0 ? 1 : -1;
-        for (let k = 0; k < 6; k++) {
-          px(g, tx0 + dir * Math.round(k * 0.6), ty0 + k, k % 2 ? "#fde68a" : "#fef3c7");
-          px(g, tx0 + dir * (Math.round(k * 0.6) + 1), ty0 + k + 1, "#e7d38a");
-        }
-      }
-    }
-    // água rasa do arrozal
-    rect(g, cx - 8, by, 17, 2, "rgba(96, 165, 250, 0.45)");
+    drawRice(g, cx, by, stage, sw);
   } else if (crop === "tomate") {
     const h = stage === 1 ? 7 : stage === 2 ? 17 : 24;
     // estaca de madeira
@@ -483,51 +851,107 @@ function drawCropArt(g, x, y, crop, stage, t) {
 
 // planta gigante (64 × 64), guardada pronta por planta e fase
 const bigCache = new Map();
+// recorta a sobra em volta do desenho (linhas de cores; null = vazio)
+function trim(rows) {
+  const ys = rows.flatMap((row, y) => (row.some(Boolean) ? [y] : []));
+  const xs = rows[0].flatMap((_, x) => (rows.some((row) => row[x]) ? [x] : []));
+  return rows.slice(ys[0], ys[ys.length - 1] + 1).map((row) => row.slice(xs[0], xs[xs.length - 1] + 1));
+}
+const readRows = (img) => {
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  const { g } = mk(w, h);
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  return Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (d[(y * w + x) * 4 + 3] < 255 ? null : `rgb(${d[(y * w + x) * 4]}, ${d[(y * w + x) * 4 + 1]}, ${d[(y * w + x) * 4 + 2]})`)));
+};
+// o desenho dobrado, só com a planta (sem sombra nem sobra)
+function bigRows(crop, stage, edge) {
+  const small = mk(FT, FT);
+  drawCropArt(small.g, 0, 0, crop, stage, 0);
+  const src = readRows(small.c);
+  const at = (x, y) => (src[y - 1] && src[y - 1][x - 1]) || null; // 1 de folga em volta, para o contorno caber
+  return trim(doubled(FT + 2, FT + 2, at, edge));
+}
+const paintRows = (g, rows, x0, y0) => rows.forEach((row, y) => row.forEach((col, x) => col && px(g, x0 + x, y0 + y, col)));
+/** Desenho da gigante, bem no meio dos 64 × 64 dos 4 quadradinhos. */
 export function bigCropSprite(crop, stage) {
   const key = `${crop}|${stage}`;
   if (bigCache.has(key)) return bigCache.get(key);
-  const small = mk(FT, FT);
-  drawCropArt(small.g, 0, 0, crop, stage, 0);
-  const d = small.g.getImageData(0, 0, FT, FT).data;
-  const at = (x, y) => {
-    const i = (y * FT + x) * 4;
-    return x < 0 || y < 0 || x >= FT || y >= FT || d[i + 3] < 255 ? null : `rgb(${d[i]}, ${d[i + 1]}, ${d[i + 2]})`;
-  };
+  const rows = bigRows(crop, stage, "#2b1a0c");
   const big = mk(FT * 2, FT * 2);
-  doubled(FT, FT, at, "#2b1a0c").forEach((row, y) => row.forEach((col, x) => col && px(big.g, x, y, col)));
+  const y0 = Math.round((FT * 2 - rows.length) / 2);
+  paintRows(big.g, rows, Math.round((FT * 2 - rows[0].length) / 2), y0);
+  big.c.foot = y0 + rows.length; // onde ela toca o chão (para a sombra)
   bigCache.set(key, big.c);
   return big.c;
 }
+// a mesma gigante no canteiro de fora: encolhe até caber entre o pilar e o portão
+function outsideBig(crop, stage, maxW, maxH) {
+  const own = skinImg(bigSkinPath(crop, stage));
+  const key = `${own ? own.src || "skin" : ""}|${crop}|${stage}|${maxW}`;
+  if (bigCache.has(key)) return bigCache.get(key);
+  const src = own ? trim(readRows(own)) : bigRows(crop, stage);
+  const k = Math.min(1, (maxW - 2) / src[0].length, (maxH - 2) / src.length);
+  const w = Math.round(src[0].length * k);
+  const h = Math.round(src.length * k);
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? null : src[Math.floor((y + 0.5) / k)]?.[Math.floor((x + 0.5) / k)] || null);
+  const out = mk(w + 2, h + 2);
+  for (let y = -1; y <= h; y++)
+    for (let x = -1; x <= w; x++) {
+      const col = at(x, y) || (!own && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) ? "#2b1a0c" : null);
+      if (col) px(out.g, x + 1, y + 1, col);
+    }
+  bigCache.set(key, out.c);
+  return out.c;
+}
+const sparkle = (g, spots, t) =>
+  spots.forEach(([x, y], i) => {
+    if (Math.sin(t * 3 + i * 1.7) < 0.55) return;
+    px(g, x, y, "#ffffff");
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([c, d]) => px(g, x + c, y + d, "#fef08a"));
+  });
 /** A gigante no bloco de 4 quadradinhos (x, y = canto de cima à esquerda). */
 export function drawBigCrop(g, x, y, tile, t) {
   const stage = stageOf(tile);
   const img = skinImg(bigSkinPath(tile.crop, stage)) || bigCropSprite(tile.crop, stage);
   if (stage > 0) {
     g.fillStyle = "rgba(40, 20, 5, 0.3)";
-    g.fillRect(x + 12, y + 52, 40, 5);
+    g.fillRect(x + 12, y + Math.min(58, (img.foot || 56) - 3), 40, 5);
   }
-  g.drawImage(img, Math.round(x + FT - (img.naturalWidth || img.width) / 2), Math.round(y + FT * 2 - (img.naturalHeight || img.height)));
-  if (stage < 3) return;
+  g.drawImage(img, Math.round(x + FT - (img.naturalWidth || img.width) / 2), Math.round(y + FT - (img.naturalHeight || img.height) / 2));
   // pronta: brilhos dourados em volta
-  [[8, 14], [54, 22], [14, 38], [48, 8]].forEach(([a, b], i) => {
-    if (Math.sin(t * 3 + i * 1.7) < 0.55) return;
-    px(g, x + a, y + b, "#ffffff");
-    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([c, d]) => px(g, x + a + c, y + b + d, "#fef08a"));
-  });
+  if (stage === 3) sparkle(g, [[x + 8, y + 14], [x + 54, y + 22], [x + 14, y + 38], [x + 48, y + 8]], t);
 }
-/** As plantas nos dois canteiros da horta vista de fora, no mesmo tamanho de dentro. */
+/** As plantas nos dois canteiros da horta vista de fora, sem passar do portão nem dos pilares. */
 export function drawOutsidePlants(g, ox, tiles, level, now, t, raining) {
+  const ROOM = 42; // espaço livre de cada canteiro
+  const base = GROUND - 4;
   outsideTiles(tiles, level).forEach((list, b) => {
-    const x0 = GARDEN_X + (b ? 10 : -58) + ox;
+    const x0 = GARDEN_X + (b ? 16 : -58) + ox;
     const units = list.reduce((a, tile) => a + (isBig(tile) ? 2 : 1), 0);
     let at = (3 - units) / 2;
-    list.forEach((tile) => {
+    const spots = list.map((tile) => {
       const w = isBig(tile) ? 2 : 1;
-      const cx = Math.round(x0 + (at + w / 2) * 16);
+      const cx = x0 + ((at + w / 2) * ROOM) / 3;
       at += w;
-      if (isWet(tile, now, raining)) rect(g, cx - 6 * w, GROUND - 5, 12 * w, 3, "#3a2412");
-      if (w === 2) drawBigCrop(g, cx - FT, GROUND - 4 - 59, tile, t);
-      else drawCrop(g, cx - FT / 2, GROUND - 4 - 30, tile, t);
+      return [tile, w, cx];
+    });
+    // a gigante atrás e as pequenas na frente
+    spots.sort((p, q) => q[1] - p[1]).forEach(([tile, w, mid]) => {
+      const wet = isWet(tile, now, raining);
+      if (w === 2) {
+        const img = outsideBig(tile.crop, stageOf(tile), units > 2 ? 32 : ROOM, 42);
+        const half = img.width / 2;
+        const cx = Math.round(Math.max(x0 + half, Math.min(x0 + ROOM - half, mid)));
+        if (wet) rect(g, cx - 12, GROUND - 5, 24, 3, "#3a2412");
+        g.drawImage(img, Math.round(cx - half), base - img.height + 1);
+        if (stageOf(tile) === 3) sparkle(g, [[cx - 14, base - 30], [cx + 13, base - 24], [cx - 9, base - 12]], t);
+        return;
+      }
+      const cx = Math.round(Math.max(x0 + 11, Math.min(x0 + ROOM - 11, mid)));
+      if (wet) rect(g, cx - 6, GROUND - 5, 12, 3, "#3a2412");
+      drawCrop(g, cx - FT / 2, base - 30, tile, t);
     });
   });
 }

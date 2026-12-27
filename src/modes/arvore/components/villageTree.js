@@ -20,7 +20,7 @@ export const hash = (x, y, s = 0) => {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Quadro próprio com as ferramentas de pintar a árvore (folhas, galhos, tronco). */
-export function treeTools(P, W, H, OX, OY, haze) {
+export function treeTools(P, W, H, OX, OY, haze, bark = BARK, mix = null) {
   const { c, g } = softCanvas(W, H);
   const img = g.createImageData(W, H);
   const buf = new Uint32Array(img.data.buffer);
@@ -51,7 +51,9 @@ export function treeTools(P, W, H, OX, OY, haze) {
   }
 
   /* ---------- folhas ---------- */
+  // `mix`: cada tufo escolhe a cor pelo lugar dele na copa (a árvore-casa junta mangueira e ipê)
   const clump = (cx, cy, R, light, seed, k) => {
+    const L = mix ? mix.pick(cx, cy, hash(Math.round(cx), Math.round(cy), 8)) : LEAF;
     for (let dy = -R - 4; dy <= R + 4; dy++) {
       for (let dx = -R - 4; dx <= R + 4; dx++) {
         const d = Math.hypot(dx, dy * 1.12);
@@ -67,7 +69,7 @@ export function treeTools(P, W, H, OX, OY, haze) {
         if (d > edge - 1.6 && dy > 0) v -= 0.8;
         let t = clamp(Math.round(v), 0, 4);
         if (P.snow && t === 4 && dy > -R * 0.25) t = 3;
-        dot(X, Y, LEAF[t], k);
+        dot(X, Y, L[t], k);
       }
     }
   };
@@ -110,7 +112,7 @@ export function treeTools(P, W, H, OX, OY, haze) {
         const u = o / R; // 1 = lado da luz
         let v = 2.2 + u * 1.7 + (Math.sin(o * 1.7 + t * 9 + seed) > 0.72 ? -1 : 0) + (hash(Math.round(q[0] / 3), Math.round(o), seed) - 0.5) * 0.9;
         if (u < -0.82) v = 0;
-        dot(q[0] + nx * o, q[1] + ny * o, BARK[clamp(Math.round(v), 0, 5)], k);
+        dot(q[0] + nx * o, q[1] + ny * o, bark[clamp(Math.round(v), 0, 5)], k);
       }
       last = q;
     }
@@ -130,7 +132,7 @@ export function treeTools(P, W, H, OX, OY, haze) {
         v += (hash(dx, y >> 2, 9) - 0.5) * 0.8;
         if (y < y0 + 26) v -= (y0 + 26 - y) * 0.035; // sombra da copa
         if (Math.abs(dx) >= hw - 1) v = 0;
-        dot(m + dx, y, BARK[clamp(Math.round(v), 0, 5)]);
+        dot(m + dx, y, bark[clamp(Math.round(v), 0, 5)]);
       }
     }
   };
@@ -140,10 +142,10 @@ export function treeTools(P, W, H, OX, OY, haze) {
         const d = Math.hypot(dx / (w + 3), dy / (h + 3));
         if (d > 1) continue;
         const inn = Math.hypot(dx / w, dy / h);
-        dot(x + dx, y + dy, inn < 0.86 ? (dy > h * 0.2 ? "#ffd98a" : "#f7b84a") : inn < 1.05 ? BARK[0] : dy < 0 ? BARK[4] : BARK[1], inn < 0.86 ? 0.05 : undefined);
+        dot(x + dx, y + dy, inn < 0.86 ? (dy > h * 0.2 ? "#ffd98a" : "#f7b84a") : inn < 1.05 ? bark[0] : dy < 0 ? bark[4] : bark[1], inn < 0.86 ? 0.05 : undefined);
       }
-    for (let j = -h; j <= h; j++) if (Math.abs(j) < h * 0.9) dot(x, y + j, BARK[1]);
-    for (let i = -w + 1; i < w; i++) dot(x + i, y, BARK[1]);
+    for (let j = -h; j <= h; j++) if (Math.abs(j) < h * 0.9) dot(x, y + j, bark[1]);
+    for (let i = -w + 1; i < w; i++) dot(x + i, y, bark[1]);
   };
 
   const finish = () => {

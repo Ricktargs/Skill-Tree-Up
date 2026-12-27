@@ -4,7 +4,7 @@
    chão de terra batida com lajes) que as pessoas arrumaram: arco de
    pedra cortada, escoras, trilhos, carrinho e lampiões.
 ========================================================= */
-import { barrel, beam, post, wall } from "./entrances.js";
+import { barrel, beam, lamp, post, wall } from "./entrances.js";
 import { STONE, WOOD } from "./mineEntrance.js";
 import { disc, px, rect, rng } from "./pixelWorld.js";
 import { oreRock, rock } from "./rocks.js";
@@ -27,6 +27,71 @@ const noise = (x, y, s, seed) => {
   const h = (i, j) => hash(X + i, Y + j, seed);
   return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b;
 };
+
+/** Loja da Rubi: escavada no canto de baixo, à esquerda, colada nas duas paredes da sala `Z` (que muda com o nível).
+    (x, y) = os pés dela, atrás do balcão; `side` = a ponta aberta do balcão, à direita, onde se compra. */
+export const mineShop = (Z) => ({ c0: Z.c0, c1: Z.c0 + 2, r0: Z.r1 - 2, r1: Z.r1, x: (Z.c0 + 3) * FT - 38, y: (Z.r1 + 1) * FT - 12, side: (Z.c0 + 3) * FT });
+
+function paintShop(g, Z) {
+  const MINE_SHOP = mineShop(Z);
+  const x0 = MINE_SHOP.c0 * FT;
+  const x1 = (MINE_SHOP.c1 + 1) * FT;
+  const y0 = MINE_SHOP.r0 * FT;
+  const y1 = (MINE_SHOP.r1 + 1) * FT;
+  const X = MINE_SHOP.x;
+  const dot = (x, y, c) => px(g, x, y, c);
+  rect(g, x0 - 6, y1 - 2, x1 - x0 + 4, 7, "rgba(10, 8, 12, 0.45)");
+  // o bloco de rocha: do fundo para a frente
+  const r = rng(515);
+  rect(g, x0 - 8, y0 + 8, x1 - x0 + 4, y1 - y0 - 12, "#2a2730");
+  [[y0 + 24, 0.62], [y0 + 42, 0.74], [y0 + 60, 0.86], [y0 + 78, 0.95], [y1 + 1, 1]].forEach(([by, k], row) => {
+    for (let x = x0 - 6; x < x1 - 4; x += 17 + r() * 5) {
+      const w = 24 + r() * 8;
+      rock(dot, Math.round(Math.min(x1 - w / 2, x)), by, Math.round(w), Math.round(24 + r() * 5), 900 + row * 9 + x, dark(STONE[[0, 1, 0, 2][Math.floor(r() * 4)]], k), { moss: row < 2 && r() < 0.4 ? 0.6 : 0, out: "#17131a" });
+    }
+  });
+  // vão da janela: fundo de tábuas, prateleira com minérios
+  const wy = y1 - 50; // topo do balcão = wy + 30
+  const top = wy - 6; // o vão é alto e largo para caber o capacete de chifres
+  rect(g, X - 31, top - 4, 63, 43, "#17100c");
+  for (let i = -27; i <= 27; i++) rect(g, X + i, top, 1, 36, (i + 28) % 7 === 0 ? "#24160d" : (i + 21) % 14 < 7 ? "#4a2f1a" : "#523520");
+  rect(g, X - 27, top, 55, 3, "#1d120b");
+  [-1, 1].forEach((s) => {
+    const a = s < 0 ? X - 27 : X + 17;
+    [9, 20].forEach((dy, j) => {
+      rect(g, a, wy + dy, 11, 2, WOOD[3]);
+      rect(g, a, wy + dy + 2, 11, 1, "#1d120b");
+      [["#f0b91f", "#fffbd6"], ["#9b52ec", "#f8edff"], ["#ec7434", "#ffd9b8"], ["#aebdcc", "#ffffff"]].slice(j * 2, j * 2 + 2).forEach(([c, hi], k) => {
+        const q = a + 1 + ((k + (s > 0 ? 1 : 0)) % 2) * 5;
+        rect(g, q, wy + dy - 4, 4, 4, c);
+        px(g, q + 1, wy + dy - 5, c);
+        px(g, q + 1, wy + dy - 3, hi);
+      });
+    });
+  });
+  // moldura grossa e cortininha
+  [X - 33, X + 28].forEach((a) => post(g, a, wy + 31, 6, 44));
+  beam(g, X - 37, top - 8, 75, 7);
+  for (let i = -27; i <= 27; i++) {
+    const c = Math.floor((i + 27) / 6) % 2;
+    rect(g, X + i, top - 1, 1, 4 + ((i + 27) % 6 === 0 || (i + 27) % 6 === 5 ? 0 : 1), c ? "#f3e3c2" : "#8f4be0");
+    px(g, X + i, top - 1, c ? "#cdb78f" : "#5f28a8");
+  }
+  // balcão de tábuas com pés de pedra
+  rect(g, X - 36, wy + 30, 73, 5, WOOD[4]);
+  rect(g, X - 36, wy + 30, 73, 1, "#e2bb80");
+  rect(g, X - 36, wy + 34, 73, 1, WOOD[0]);
+  for (let i = -32; i <= 32; i++) rect(g, X + i, wy + 35, 1, 13, (i + 36) % 9 === 0 ? WOOD[0] : (i + 36) % 18 < 9 ? WOOD[2] : WOOD[1]);
+  rect(g, X - 32, wy + 47, 65, 1, WOOD[0]);
+  // picareta de ametista na placa
+  rect(g, X - 13, top - 25, 27, 16, WOOD[0]);
+  rect(g, X - 12, top - 24, 25, 14, WOOD[3]);
+  rect(g, X - 12, top - 24, 25, 1, WOOD[4]);
+  for (let k = 0; k < 9; k++) rect(g, X - 5 + k, top - 13 - k, 2, 2, "#4b2e14");
+  [[-4, -21], [-2, -22], [0, -22], [2, -21], [4, -19], [5, -17], [6, -15]].forEach(([a, b], i) => rect(g, X + a, top + b, 3, 2, i % 3 ? "#9b52ec" : "#d8b4fe"));
+  lamp(g, X - 38, wy + 2);
+  lamp(g, X + 37, wy + 2);
+}
 
 /** `box` = pedaço do mapa que aparece no nível (o resto nem é desenhado). */
 export function paintMine(g, W, H, IN, gate, torches, box) {
@@ -198,6 +263,8 @@ export function paintMine(g, W, H, IN, gate, torches, box) {
     shroom(x, y, true, C);
     if (r() < 0.6) shroom(x + 7, y + 2, false, C);
   }
+
+  paintShop(g, IN);
 
   /* ---------- trilhos e carrinho ---------- */
   const mid = GX0 + FT;

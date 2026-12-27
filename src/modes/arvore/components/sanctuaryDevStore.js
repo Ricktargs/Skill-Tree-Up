@@ -8,6 +8,27 @@
      spots:out:<cena> · spots:in                   → { map: { id: {x, y} } }
 ========================================================= */
 import { getActiveProfileId } from "../../../shared/activeProfile.js";
+import { lowered } from "../../../shared/skins.js";
+
+// o mapa de fora cresceu para os dois lados (eram 2800, depois 3800, agora 4500): o que foi guardado antes anda junto
+const WIDTH = 4500;
+/** Quanto a casa andou para a direita desde que o mapa tinha `w` de largura (sem `w` = 2800). */
+export const grownLeft = (w) => (w === WIDTH ? 0 : w === 3800 ? 700 : 1200);
+function grow(key, rec) {
+  const left = rec ? grownLeft(rec.w) : 0;
+  if (!left) return rec;
+  if (key.startsWith("solid:out:") && rec.diff) {
+    const cols = (rec.w || 2800) / 4;
+    const diff = {};
+    Object.entries(rec.diff).forEach(([i, v]) => (diff[Math.floor(+i / cols) * (WIDTH / 4) + (+i % cols) + left / 4] = v));
+    return { ...rec, w: WIDTH, diff };
+  }
+  if (key.startsWith("spots:out:") && rec.map) return { ...rec, w: WIDTH, map: Object.fromEntries(Object.entries(rec.map).map(([id, p]) => [id, { ...p, x: p.x + left }])) };
+  return rec;
+}
+// imagem guardada mais estreita: quanto ela anda (nos 2800 de antes, 1200 dos 1700 pixels novos ficaram à esquerda;
+// 935 e 510 são o mesmo nas camadas do meio e do fundo)
+const growShare = (extra) => ([1700, 935, 510].some((v) => Math.abs(v - extra) < 2) ? 1200 / 1700 : 1);
 
 const DB = "orbe-sanctuary-dev";
 const STORE = "records";
@@ -55,7 +76,10 @@ export async function loadDevData() {
       req.onsuccess = () => {
         const cur = req.result;
         if (!cur) return;
-        if (String(cur.key).startsWith(p)) out[String(cur.key).slice(p.length)] = cur.value;
+        if (String(cur.key).startsWith(p)) {
+          const key = String(cur.key).slice(p.length);
+          out[key] = grow(key, cur.value);
+        }
         cur.continue();
       };
       t.oncomplete = () => resolve(out);
@@ -81,8 +105,8 @@ export async function blobToCanvas(blob, w, h) {
   if (!blob) return c;
   try {
     const bmp = await createImageBitmap(blob);
-    // edição guardada antes de o desenho crescer para cima: alinha pelo pé
-    c.getContext("2d").drawImage(bmp, 0, Math.max(0, h - bmp.height));
+    // edição guardada antes de o desenho crescer: para cima alinha pelo pé, para os lados acompanha a casa
+    c.getContext("2d").drawImage(bmp, Math.max(0, Math.round((w - bmp.width) * growShare(w - bmp.width))), Math.max(0, h - bmp.height - lowered(bmp.height, h)));
   } catch {
     /* imagem estragada: fica vazia */
   }

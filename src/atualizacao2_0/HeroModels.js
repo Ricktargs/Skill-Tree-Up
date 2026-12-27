@@ -6,7 +6,7 @@
 
 export const DEFAULT_HERO = { cls: 'wizard', looks2d: {}, stats: {}, customs: [] };
 
-const CLASS_IDS = ['wizard', 'archer', 'warrior', 'elf'];
+const CLASS_IDS = ['wizard', 'archer', 'warrior', 'elf', 'miner', 'fairy'];
 
 // Aceita o formato antigo (3D) e devolve o novo: os upgrades continuam,
 // a aparência antiga (blocos) não serve mais e volta ao padrão 2D.
@@ -170,10 +170,72 @@ export const HERO_CLASSES = [
       headgear: true,
       item: true
     }
+  },
+  {
+    id: 'miner',
+    name: 'Mineiro',
+    icon: '⛏️',
+    base: { atk: 7, def: 6, agi: 4, mag: 2, hp: 7 },
+    statOverrides: { mag: { icon: '⛏️', name: 'Mineração', desc: 'Força para quebrar minérios' } },
+    size: 0.86, // um pouco menor que os outros
+    hatName: 'Capacete',
+    itemName: 'Picareta de ametista',
+    look: {
+      skin: '#7b4a2d',
+      hair: '#20110b',
+      hairStyle: 'curto',
+      beard: 'curta',
+      beardMouth: true,
+      eye: '#2f8fe8',
+      eyes: 'grande',
+      mouth: 'sorriso',
+      outfit: '#a63d26',
+      outfit2: '#5a3519',
+      shirt: '#d9c7a3',
+      pants: '#4a4038',
+      shoes: '#2f1d11',
+      trim: '#f2b632',
+      hat: 'capacete-chifres',
+      headgear: true,
+      item: true
+    }
+  },
+  {
+    id: 'fairy',
+    name: 'Fada',
+    icon: '🧚',
+    base: { atk: 3, def: 2, agi: 10, mag: 9, hp: 3 },
+    statOverrides: { agi: { icon: '🧚', name: 'Voo', desc: 'Leveza das asas' } },
+    size: 0.7, // a menor de todas: flutua e voa
+    hatName: 'Coroa de flores',
+    itemName: 'Varinha de estrela',
+    look: {
+      skin: '#d6eefc',
+      hair: '#f9a8d4',
+      hairStyle: 'longo',
+      beard: 'nenhuma',
+      eye: '#7c3aed',
+      eyes: 'cilios',
+      mouth: 'leve',
+      blush: true,
+      ears: 'elfo',
+      wings: '#bfe9ff',
+      outfit: '#8f6fe6',
+      outfit2: '#f79ccb',
+      shirt: '#fce7f3',
+      pants: '#e9e2ff',
+      shoes: '#6b48c8',
+      trim: '#fde047',
+      hat: 'coroa-flores',
+      headgear: true,
+      item: true
+    }
   }
 ];
 
 export const getHeroClass = (id) => HERO_CLASSES.find((c) => c.id === id) || HERO_CLASSES[1];
+/** Tamanho do personagem (1 = normal). */
+export const heroSize = (cls) => HERO_CLASSES.find((c) => c.id === cls)?.size || 1;
 export const heroNameFor = (heroClass) => heroClass.name;
 
 export const newCustomId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -228,6 +290,18 @@ export const SHOE_COLORS = [
   { hex: '#e5e7eb', name: 'Branco' },
   { hex: '#7f1d1d', name: 'Vinho' },
   { hex: '#1e3a8a', name: 'Azul' }
+];
+export const WING_COLORS = [
+  { hex: '#bfe9ff', name: 'Azul-céu' },
+  { hex: '#ffffff', name: 'Branco' },
+  { hex: '#ffb8dc', name: 'Rosa' },
+  { hex: '#d3b4ff', name: 'Lilás' },
+  { hex: '#a8f0c0', name: 'Verde-folha' },
+  { hex: '#ffe58a', name: 'Dourado' },
+  { hex: '#ffb27a', name: 'Pôr do sol' },
+  { hex: '#ff8a8a', name: 'Vermelho' },
+  { hex: '#7de3e0', name: 'Turquesa' },
+  { hex: '#6b7280', name: 'Noite' }
 ];
 export const TRIM_COLORS = [
   { hex: '#facc15', name: 'Ouro' },

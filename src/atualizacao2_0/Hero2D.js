@@ -305,7 +305,12 @@ function drawBeard(cv, look, hair) {
     if (!edge && inHead(c, r)) cv.set(c, r, (c + r) % 5 === 0 ? hairD : hair, 'head');
   }
   cv.rect(15, 18, 26, 18, hair, 'head'); // bigode
-  if (b === 'curta') cv.rect(18, 20, 23, 20, '#4a1010', 'head');
+  if (b === 'curta' && look.beardMouth) {
+    // barba escura: sorriso com dentes, para a boca aparecer
+    cv.rect(16, 19, 25, 19, '#4a1010', 'head');
+    cv.rect(16, 20, 25, 20, '#ffffff', 'head');
+    cv.rect(17, 21, 24, 21, '#b4483f', 'head');
+  } else if (b === 'curta') cv.rect(18, 20, 23, 20, '#4a1010', 'head');
   if (b === 'longa') {
     // desce por cima do tronco
     const list = [];
@@ -418,10 +423,21 @@ function drawHeadgear(cv, kind, look) {
       put(c, 4, '#16a34a');
     });
   }
+  if (kind === 'coroa-flores') {
+    // folhas trançadas na testa com florzinhas
+    for (let c = 1; c <= 34; c++) {
+      put(c, 5, c % 4 === 0 ? '#86d27a' : '#3f9a4b');
+      if (c % 3 !== 1) put(c, 4, '#5cb85f');
+    }
+    [[5, '#ffffff'], [12, '#fda4c8'], [19, '#fde047'], [26, '#fda4c8'], [31, '#ffffff']].forEach(([c, col]) => {
+      [[0, -1], [-1, 0], [1, 0], [0, 1]].forEach(([a, b]) => put(c + a, 4 + b, col));
+      put(c, 4, col === '#fde047' ? '#f08a24' : '#facc15');
+    });
+  }
   if (kind === 'capacete-mineiro') {
-    const y = '#facc15';
-    const yD = '#ca8a04';
-    const yL = '#fef08a';
+    const y = look.hatColor || '#facc15';
+    const yD = look.hatColor ? shade(y, -0.3) : '#ca8a04';
+    const yL = look.hatColor ? shade(y, 0.35) : '#fef08a';
     for (let r = -2; r <= 6; r++) {
       const inset = r < 1 ? 2 - r : 0;
       for (let c = 1 + inset; c <= 34 - inset; c++) put(c, r, c < 5 + inset ? yD : c > 29 - inset ? yL : y);
@@ -430,6 +446,30 @@ function drawHeadgear(cv, kind, look) {
     // lanterna na frente
     for (let r = 0; r <= 4; r++) for (let c = 15; c <= 21; c++) put(c, r, r === 0 || r === 4 || c === 15 || c === 21 ? '#4b5563' : '#fffbeb');
     put(17, 2, '#fde047');
+  }
+  if (kind === 'capacete-chifres') {
+    // capacete de ferro com aro de bronze e dois chifres de marfim
+    const [ironD, iron, ironL] = ['#59616e', '#8a94a3', '#c3ccd8'];
+    const [bronzeD, bronze, bronzeL] = ['#7a4a16', '#b87a2c', '#e6b45c'];
+    // [linha, de, até] para fora da cabeça: sai de lado e curva para cima (até 6, para caber no molde da imagem)
+    const horn = [[5, 0, 2], [4, 0, 4], [3, 0, 5], [2, 0, 6], [1, 2, 6], [0, 3, 6], [-1, 4, 6], [-2, 4, 6], [-3, 5, 6], [-4, 5, 6], [-5, 5, 6], [-6, 6, 6]];
+    horn.forEach(([r, d0, d1]) => {
+      for (let d = d0; d <= d1; d++) {
+        const col = r <= -4 ? '#8a6a44' : d === d0 && r < 2 ? '#fffaf0' : d === d1 || r === 5 ? '#c9ad7f' : d % 3 === 0 && r > 0 ? '#dcc49a' : '#f1e2c2';
+        put(-d, r, col);
+        put(35 + d, r, col);
+      }
+    });
+    for (let r = -3; r <= 6; r++) {
+      const inset = r < 1 ? [2, 3, 5, 8][-r] : 0;
+      for (let c = 1 + inset; c <= 34 - inset; c++) put(c, r, c < 5 + inset ? ironD : c > 29 - inset ? ironL : iron);
+    }
+    for (let r = -3; r <= 6; r++) [16, 17, 18, 19].forEach((c) => put(c, r, c === 16 ? bronzeD : c === 19 ? bronzeL : bronze));
+    for (let c = 0; c <= 35; c++) {
+      put(c, 6, bronze);
+      put(c, 7, bronzeD);
+      if (c % 6 === 3) put(c, 6, bronzeL);
+    }
   }
   if (kind === 'elmo') {
     const metal = '#b8c0cc';
@@ -527,7 +567,7 @@ function drawLegs(cv, look) {
 // A arma da classe é o mesmo desenho do inventário (itemArt.js), compacto e na mão direita.
 // `grip` = ponto do desenho (24 × 24) que fica dentro da mão; tudo cabe na grade, sem cortar.
 const WEAPON_K = 0.7;
-const WEAPON_GRIP = { wizard: [7, 18], elf: [7, 18], warrior: [6, 17], archer: [10, 15] };
+const WEAPON_GRIP = { miner: [7, 18], fairy: [7, 18], wizard: [7, 18], elf: [7, 18], warrior: [6, 17], archer: [10, 15] };
 function drawItem(cv, cls, look) {
   const grip = WEAPON_GRIP[cls];
   if (!grip) return;
@@ -571,6 +611,87 @@ function drawItem(cv, cls, look) {
   cv.outline(list, 'armL');
 }
 
+// ---------- asas da fada: atrás de tudo, abrindo dos ombros para os dois lados ----------
+function drawWings(cv, color) {
+  const [dark, mid, light] = [shade(color, -0.14), color, shade(color, 0.6)];
+  const inside = (x, y, [cx, cy, rx, ry, a]) => {
+    const [dx, dy] = [x - cx, y - cy];
+    const u = (dx * Math.cos(a) + dy * Math.sin(a)) / rx;
+    const v = (dy * Math.cos(a) - dx * Math.sin(a)) / ry;
+    return u * u + v * v;
+  };
+  // asa de cima (sobe ao lado da cabeça) e a de baixo, menor
+  const wings = [[-0.5, 19, 5.6, 11, -0.32], [-0.5, 31, 6, 4.6, 0.35]];
+  for (let r = 6; r <= 37; r++) for (let c = GRID.c0; c <= 6; c++) {
+    const d = Math.min(...wings.map((w) => inside(c, r, w)));
+    if (d > 1) continue;
+    // transparentes: só a borda e as nervuras são mais firmes (os 2 últimos dígitos são a transparência)
+    // nervuras: linhas que saem do ombro
+    const ray = Math.atan2(r - 26, 7 - c) * 3.4 + 20.35;
+    const vein = ray - Math.floor(ray) < 0.26;
+    const col = d > 0.76 ? `${dark}e0` : vein ? `${light}a8` : `${mid}52`;
+    [c, 35 - c].forEach((x) => !cv.get(x, r) && cv.set(x, r, col, 'wings'));
+  }
+}
+
+// ---------- roupas próprias ----------
+// Mineiro: gola de pele, túnica de couro com costura, braceletes e cinto largo com fivela
+function drawMinerOutfit(cv, look) {
+  const [o, o2, fur, trim] = [look.outfit, look.outfit2, look.shirt, look.trim];
+  const [oD, oL, o2D, o2L] = [shade(o, -0.3), shade(o, 0.14), shade(o2, -0.3), shade(o2, 0.2)];
+  const [furD, furL] = [shade(fur, -0.22), shade(fur, 0.35)];
+  for (let r = 25; r <= 30; r++) for (let c = 14; c <= 27; c++) cv.set(c, r, c <= 15 ? oD : c >= 26 ? oL : o, 'body');
+  for (let r = 27; r <= 28; r++) cv.set(20, r, o2D, 'body'), cv.set(21, r, o2D, 'body');
+  [[19, 27], [22, 27], [19, 28], [22, 28]].forEach(([c, r]) => cv.set(c, r, r === 27 ? fur : oD, 'body'));
+  for (let c = 14; c <= 27; c++) {
+    cv.set(c, 25, c % 3 === 0 ? furL : fur, 'body');
+    cv.set(c, 26, c % 3 === 1 ? furD : c % 3 === 0 ? fur : o, 'body');
+    cv.set(c, 29, c === 14 ? o2D : o2L, 'body');
+    cv.set(c, 30, o2D, 'body');
+  }
+  cv.rect(19, 29, 22, 30, trim, 'body');
+  cv.rect(20, 30, 21, 30, o2D, 'body');
+  // ombros de pele e braceletes
+  const arm = (a, b, part, out) => {
+    for (let c = a; c <= b; c++) {
+      cv.set(c, 25, c % 3 === 0 ? furL : fur, part);
+      if (c % 2) cv.set(c, 26, furD, part);
+      for (let r = 28; r <= 30; r++) cv.set(c, r, r === 29 ? (c % 3 === 0 ? trim : o2) : c === out ? o2D : o2L, part);
+    }
+  };
+  arm(4, 12, 'armL', 4);
+  arm(29, 32, 'armR', 32);
+}
+// Fada: vestido de pétalas sem mangas, faixa na cintura, saia rodada e pulseiras
+function drawFairyOutfit(cv, look) {
+  const [o, o2, trim, skin] = [look.outfit, look.outfit2, look.trim, look.skin];
+  const [oD, oL, o2D, o2L] = [shade(o, -0.2), shade(o, 0.3), shade(o2, -0.18), shade(o2, 0.4)];
+  const skinD = shade(skin, -0.12);
+  for (let r = 25; r <= 28; r++) for (let c = 14; c <= 27; c++) cv.set(c, r, c <= 15 ? oD : c >= 25 ? oL : o, 'body');
+  cv.rect(18, 25, 23, 25, skin, 'body');
+  cv.rect(19, 26, 22, 26, skin, 'body');
+  cv.rect(14, 28, 27, 28, trim, 'body');
+  [[20, 27], [21, 27], [19, 28], [22, 28]].forEach(([c, r]) => cv.set(c, r, o2L, 'body')); // laço
+  // saia: pétalas das duas cores, com a barra recortada
+  for (let r = 29; r <= 33; r++) {
+    const w = r - 28;
+    for (let c = 14 - Math.min(1, w - 1); c <= 27 + Math.min(1, w - 1); c++) {
+      const k = (((c - 14) % 5) + 5) % 5;
+      if (r === 33 && (k === 0 || k === 4)) continue;
+      const petal = Math.floor((c - 14) / 5) % 2 === 0;
+      cv.set(c, r, k === 0 ? (petal ? o2D : oD) : k === 2 && r < 32 ? (petal ? o2L : oL) : petal ? o2 : o, 'body');
+    }
+  }
+  const arm = (a, b, part, out) => {
+    for (let c = a; c <= b; c++) {
+      for (let r = 25; r <= 32; r++) cv.set(c, r, r <= 26 ? (r === 25 ? oL : o) : r === 30 ? trim : c === out ? skinD : skin, part);
+      if (c % 3 === 0) cv.set(c, 27, o2, part);
+    }
+  };
+  arm(4, 12, 'armL', 4);
+  arm(29, 32, 'armR', 32);
+}
+
 // ---------- montagem ----------
 export function buildHero2D(cls, look) {
   const cv = makeCanvas();
@@ -582,12 +703,14 @@ export function buildHero2D(cls, look) {
   const style = look.hairStyle || 'topete';
   const isHair = HAIR[style] || HAIR.curto;
   const hasHat = look.headgear !== false && !!look.hat;
-  const coversHair = hasHat && look.hat !== 'tiara';
+  const coversHair = hasHat && look.hat !== 'tiara' && look.hat !== 'coroa-flores';
 
   // itens que ficam atrás do corpo (arco) vão primeiro
   drawTemplate(cv);
   drawOutfit(cv, look, cls);
   drawLegs(cv, look);
+  if (cls === 'miner') drawMinerOutfit(cv, look);
+  if (cls === 'fairy') drawFairyOutfit(cv, look);
 
   // cabeça: pele com sombra à esquerda e brilho à direita
   for (let r = 1; r <= 23; r++)
@@ -615,7 +738,83 @@ export function buildHero2D(cls, look) {
   drawFace(cv, look);
   drawBeard(cv, look, hair);
   if (hasHat) drawHeadgear(cv, look.hat, look);
+  if (look.wings) drawWings(cv, look.wings);
   if (look.item !== false) drawItem(cv, cls, look);
+  return cv.cells;
+}
+
+// =========================================================
+// DE COSTAS (subindo e descendo cipó e escada de mão): o mesmo desenho sem rosto, sem arma
+// e com o cabelo, o elmo ou o chapéu cobrindo a nuca. `look` = o visual do
+// personagem de código; sem ele (skin ou desenho próprio), tira só o rosto.
+// =========================================================
+const HAT_END = { 'chapeu-mago': 3, 'capacete-mineiro': 8, 'capacete-chifres': 8, elmo: 18 }; // primeira linha abaixo do chapéu
+export function backCells(front, look = null, cls = '') {
+  const cv = makeCanvas();
+  const from = look ? buildHero2D(cls, { ...look, item: false, beard: 'nenhuma' }) : front;
+  from.forEach((v, k) => {
+    let u = v;
+    while (u && u.part === 'item') u = u.under;
+    if (u) cv.cells.set(k, { color: u.color, part: u.part });
+  });
+  if (!look) {
+    // a cor que mais aparece dos lados da cabeça cobre o rosto (cabelo ou pele)
+    const count = {};
+    for (let r = 4; r <= 20; r++) [2, 3, 4, 31, 32, 33].forEach((c) => {
+      const v = cv.get(c, r);
+      if (v && v.part === 'head' && v.color !== K) count[v.color] = (count[v.color] || 0) + 1;
+    });
+    const col = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+    if (col) for (let r = 9; r <= 23; r++) for (let c = 1; c <= 34; c++) if (cv.get(c, r)) cv.set(c, r, col, 'head');
+    return cv.cells;
+  }
+  const style = look.hairStyle || 'topete';
+  const skin = look.skin;
+  const hat = look.headgear !== false ? look.hat : null;
+  const hair = look.hair;
+  const [hairD, hairL] = [shade(hair, -0.28), shade(hair, 0.16)];
+  const long = ['longo', 'cacheado', 'rabo'].includes(style);
+  // o cabelo cobre esta célula da nuca?
+  const covered = (c, r) => {
+    if (style === 'careca') return false;
+    if (style === 'moicano') return c >= 13 && c <= 22 && r <= 17;
+    return long || r < 20 + (c % 5 < 3 ? 1 : 0) - (c > 7 && c < 28 ? 1 : 0);
+  };
+  for (let r = HAT_END[hat] || 1; r <= 23; r++)
+    for (let c = 1; c <= 34; c++) {
+      if (!inHead(c, r) || (hat === 'tiara' && (r === 4 || r === 5)) || (hat === 'coroa-flores' && r >= 3 && r <= 5)) continue;
+      let col = c <= 3 || r === 23 ? shade(skin, -0.12) : skin;
+      if (covered(c, r)) {
+        const lock = (c * 7 + Math.floor(r / 5) * 3) % 11; // mechas descendo
+        col = !covered(c, r + 1) || c <= 2 || lock === 0 ? hairD : (r === 4 || r === 5) && c > 6 && c < 29 && c % 4 < 3 ? hairL : hair;
+      }
+      cv.set(c, r, col, 'head');
+    }
+  if (hat === 'elmo') for (let r = 10; r <= 17; r++) for (let c = 1; c <= 34; c++) cv.set(c, r, r === 17 || c <= 4 ? '#7c8594' : c > 30 ? '#e6ebf2' : '#b8c0cc', 'head');
+  if (hat === 'capacete-mineiro') cv.rect(15, 0, 21, 4, look.hatColor || '#facc15', 'head'); // a lanterna fica na frente
+  if (hat === 'tiara') cv.rect(1, 4, 34, 4, hair, 'head'), cv.rect(16, 3, 19, 3, hair, 'head');
+  if (look.ears === 'sapo') [6, 25].forEach((a) => cv.rect(a + 2, -3, a + 5, 0, skin, 'head')); // olhos vistos por trás
+  // cabelo comprido por cima das costas
+  const list = [];
+  const put = (c, r, col) => {
+    cv.set(c, r, col, 'head');
+    list.push([c, r]);
+  };
+  if (style === 'longo') for (let r = 24; r <= 30; r++) for (let c = 7 + (r > 28 ? r - 28 : 0); c <= 29 - (r > 28 ? r - 28 : 0); c++) put(c, r, (c * 7) % 11 === 0 || r === 30 ? hairD : hair);
+  if (style === 'rabo') {
+    for (let r = 9; r <= 28; r++) for (let c = 15 + (r > 25 ? r - 25 : 0); c <= 21 - (r > 25 ? r - 25 : 0); c++) put(c, r, r === 9 ? look.trim : c === 15 || c === 21 || (c === 18 && r % 4 < 2) ? hairD : hair);
+  }
+  if (list.length) cv.outline(list, 'head');
+  // costas da roupa: sem a camisa, com a costura no meio
+  const o = look.outfit;
+  for (let r = 25; r <= 30; r++)
+    for (let c = 14; c <= 27; c++) {
+      const v = cv.get(c, r);
+      if (!v || v.part !== 'body') continue;
+      if (cls === 'warrior') {
+        if (v.color === look.trim) cv.set(c, r, '#9aa3b1', 'body');
+      } else if (v.color === (look.shirt || '#e7e7e7') || v.color === skin) cv.set(c, r, c === 20 ? shade(o, -0.2) : o, 'body');
+    }
   return cv.cells;
 }
 

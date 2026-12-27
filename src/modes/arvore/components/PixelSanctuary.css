@@ -132,6 +132,19 @@
 .pw-hero .h2d-model.pose-zip .h2d-legL { animation: pwZipLeg 0.9s ease-in-out infinite; }
 .pw-hero .h2d-model.pose-zip .h2d-legR { animation: pwZipLeg 0.9s ease-in-out -0.45s infinite; }
 .pw-hero .h2d-model.pose-zip .h2d-hop { transform-origin: 49% -8.8%; animation: pwZipSwing 1.1s ease-in-out infinite; }
+
+/* de costas no cipó e na escada de corda: uma mão sobe enquanto a outra puxa, e as pernas alternam */
+.pw-hero .h2d-model.pose-climb .h2d-svg g { transition: none; }
+.pw-hero .h2d-model.pose-climb .h2d-body { animation: none !important; }
+.pw-hero .h2d-model.pose-climb .h2d-head { animation: pwClimbHead 0.64s steps(4) infinite !important; }
+.pw-hero .h2d-model.pose-climb .h2d-armL { animation: pwClimbArmL 0.64s steps(4) infinite !important; }
+.pw-hero .h2d-model.pose-climb .h2d-armR { animation: pwClimbArmR 0.64s steps(4) infinite !important; }
+.pw-hero .h2d-model.pose-climb .h2d-legL { animation: pwClimbLeg 0.64s steps(4) infinite !important; }
+.pw-hero .h2d-model.pose-climb .h2d-legR { animation: pwClimbLeg 0.64s steps(4) -0.32s infinite !important; }
+@keyframes pwClimbHead { 0%, 100% { transform: translateX(-0.5px); } 50% { transform: translateX(0.5px); } }
+@keyframes pwClimbArmL { 0%, 100% { transform: translate(-4px, 42px) scaleY(-1); } 50% { transform: translate(-4px, 50px) scaleY(-1); } }
+@keyframes pwClimbArmR { 0%, 100% { transform: translate(4px, 50px) scaleY(-1); } 50% { transform: translate(4px, 42px) scaleY(-1); } }
+@keyframes pwClimbLeg { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes pwZipSwing { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
 @keyframes pwZipLeg { 0%, 100% { transform: translate(-0.8px, 0); } 50% { transform: translate(0.8px, -1.2px); } }
 
@@ -165,6 +178,34 @@
   border: 6px solid transparent;
   border-top-color: #1f130a;
 }
+.pw-plant-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  translate: -50% -100%;
+  width: max-content;
+  min-width: 190px;
+  max-width: 250px;
+  padding: 8px 10px 9px;
+  border-radius: 8px;
+  border: 2px solid #1f130a;
+  background: #fff8e7;
+  color: #2a1a0c;
+  font: 800 12.5px/1.2 ui-monospace, Consolas, monospace;
+  box-shadow: 0 3px 0 #1f130a;
+  pointer-events: none;
+}
+.pw-tip-head { display: flex; align-items: center; gap: 7px; }
+.pw-tip-head img { flex: none; width: 24px; height: 24px; margin: -4px 0; object-fit: contain; image-rendering: pixelated; }
+.pw-tip-head span { margin-left: auto; padding-left: 10px; color: #9a4a08; white-space: nowrap; }
+.pw-tip-bar { position: relative; height: 12px; margin: 7px 0 6px; border: 2px solid #1f130a; border-radius: 4px; background: #d9c39a; overflow: hidden; }
+.pw-tip-bar i { position: absolute; inset: 0 auto 0 0; background: #4aa53c; box-shadow: inset 0 3px 0 #8fdc6c; }
+.pw-tip-bar em { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #1f130a; }
+.pw-plant-tip small { display: block; font-size: 11px; font-weight: 700; color: #6b4a2b; }
+.pw-tree-tip small + .pw-tip-head { margin-top: 9px; }
+.pw-plant-tip.ready .pw-tip-bar i { background: #e6ad1c; box-shadow: inset 0 3px 0 #ffe58a; }
+.pw-plant-tip.ready .pw-tip-head span { color: #2f7d1f; }
 .pw-prompt kbd {
   padding: 3px 5px;
   border-radius: 4px;
@@ -247,7 +288,7 @@
   right: 14px;
   z-index: 70; /* janela: acima dos botões dos cantos */
   width: min(380px, calc(100% - 28px));
-  max-height: calc(100% - 28px);
+  max-height: calc(100% - var(--pw-top, 0px) - 28px); /* não passa do fim da tela */
   overflow: auto;
   padding: 12px;
   border-radius: 10px;
@@ -287,6 +328,15 @@
   border: 2px solid #1f130a;
   image-rendering: pixelated;
   object-fit: cover;
+}
+.pw-preview.night { filter: brightness(0.5) saturate(0.8) hue-rotate(12deg); }
+/* computador e tablet: os três cenários lado a lado, para a janela caber inteira */
+@media (min-width: 768px) {
+  .pw-scenes { flex-direction: row; }
+  .pw-scenes > button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+  .pw-scenes .pw-preview { width: 100%; height: auto; aspect-ratio: 5 / 4; box-sizing: border-box; }
+  .pw-scenes b { align-self: stretch; }
+  .pw-scenes small { align-self: stretch; font-size: 10.5px; line-height: 1.25; }
 }
 .pw-sub { margin: 12px 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.7; }
 .pw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -585,14 +635,14 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 }
 .pw-weather { margin: 0; font-size: 12.5px; font-weight: 700; }
 .pw-slot-count { position: absolute; top: 2px; right: 5px; font: 900 11px/1 ui-monospace, Consolas, monospace; color: #5a3820; }
-.pw-wrap .pw-bag-btn { top: calc(var(--pw-top, 0px) + 108px); }
+.pw-wrap .pw-bag-btn { top: calc(var(--pw-top, 0px) + 108px); color: #1f130a; }
 
 /* inventário e lojinha (madeira aconchegante) */
 
 /* sentado no banco */
 .pw-hero.sitting .h2d-model { transform: translate(-49%, calc(-2px * var(--pw-s, 3))); }
 .pw-hero.sitting .h2d-legL,
-.pw-hero.sitting .h2d-legR { transform: translateY(-3px) scaleY(0.45); transform-origin: 50% 0; }
+.pw-hero.sitting .h2d-legR { animation: none; transform: scaleY(0.62); transform-box: fill-box; transform-origin: 50% 0; }
 .pw-hero { transition: opacity 0.4s linear; }
 /* legenda ao olhar as estrelas */
 .pw-wrap .pw-gaze-caption {
@@ -759,7 +809,9 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
   color: #2a1a0c;
   font: 800 11px/1.2 ui-monospace, Consolas, monospace;
   pointer-events: none;
+  animation: pwHotName 1.5s linear forwards; /* aparece ao escolher e some */
 }
+@keyframes pwHotName { 0%, 86% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 .pw-farm-hint { bottom: 150px; }
 .pw-pole-tip {
   position: absolute;
@@ -788,7 +840,10 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 
 /* números da barra (1 a 9 e 0 de cima) */
 .pw-hotbar .pw-slot .pw-slot-num { position: absolute; top: 1px; left: 3px; font: 900 9px/1 ui-monospace, Consolas, monospace; color: #8a5a2e; background: none; border: 0; padding: 0; }
-.pw-wrap .pw-bar-btn { top: calc(var(--pw-top, 0px) + 156px); }
+/* mãos nas pontas da barra */
+.pw-wrap .pw-hotbar .pw-slot.hand:nth-of-type(1) { margin-right: 6px; }
+.pw-wrap .pw-hotbar .pw-slot.hand:last-of-type { margin-left: 6px; }
+.pw-wrap .pw-hotbar .pw-slot.hand .pw-slot-word { opacity: 0.75; }
 /* baú */
 
 /* José (ferreiro): um pouco menor que os outros */
@@ -861,7 +916,7 @@ html.pw-sanct-touch .notes-dock { display: none !important; }
 /* barra de itens no toque: logo abaixo do topo, sem cobrir os botões do canto */
 @media (max-width: 640px) {
   /* no toque: embaixo, acima dos botões 🕹️ · 4 · ▤ (no alto ficava em cima dos botões do app) */
-  html.pw-sanct-touch .pw-wrap .pw-hotbar { top: auto; bottom: calc(30px + 248px * var(--ps) + env(safe-area-inset-bottom, 0px)); left: 50%; translate: -50% 0; max-width: calc(100% - 20px); flex-wrap: wrap; justify-content: center; }
+  html.pw-sanct-touch .pw-wrap .pw-hotbar { top: auto; bottom: calc(30px + 248px * var(--ps) + env(safe-area-inset-bottom, 0px)); left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 12px); flex-wrap: wrap; justify-content: center; }
   html.pw-sanct-touch:not(.pw-joy-on) .pw-wrap .pw-hotbar { bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 }
 
@@ -878,7 +933,6 @@ html.pw-sanct-touch .pw-wrap .pw-joy-toggle {
   bottom: calc(22px + 200px * var(--ps) + env(safe-area-inset-bottom, 0px));
 }
 html.pw-sanct-touch .pw-wrap .pw-bag-btn { right: calc(12px + 48px * var(--ps) + env(safe-area-inset-right, 0px)); }
-html.pw-sanct-touch .pw-wrap .pw-bar-btn { right: calc(12px + 96px * var(--ps) + env(safe-area-inset-right, 0px)); }
 /* joystick escondido: os botões descem para cima da troca de modos */
 html.pw-sanct-touch:not(.pw-joy-on) .pw-wrap .pw-joy-toggle { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
 html.pw-sanct-touch .pw-wrap .pw-hot-name { top: auto; bottom: calc(100% + 4px); }
@@ -898,7 +952,11 @@ html.pw-sanct-touch .pw-wrap * {
 
 /* PC: a janela da direita abre abaixo dos botões do canto (⚙️ 🎨) */
 @media (min-width: 1101px) and (min-height: 521px) {
-  .pw-panel { top: calc(var(--pw-top, 0px) + 56px); max-height: calc(100% - 140px); overflow-y: auto; }
+  .pw-panel { top: calc(var(--pw-top, 0px) + 56px); max-height: calc(100% - var(--pw-top, 0px) - 70px); overflow-y: auto; }
+  .pw-panel .pw-sub { margin: 9px 0 5px; }
+  .pw-panel .pw-chips { gap: 5px; }
+  .pw-wrap .pw-panel .pw-chips button { padding: 5px 7px; font-size: 11.5px !important; }
+  .pw-wrap .pw-panel .pw-dev-btn { margin-top: 10px; padding: 6px 10px; }
 }
 
 /* ---------- inventário: barra e mochila são uma bolsa só ---------- */
@@ -919,6 +977,8 @@ html.pw-sanct-touch .pw-wrap * {
 /* janela de cenário no modo noturno (segue o tema do app) */
 html:not([data-ui-dark='false']) .pw-wrap .pw-panel { background: #1f1a14; border-color: #000; box-shadow: 0 5px 0 #000; color: #f3e6cc !important; }
 html:not([data-ui-dark='false']) .pw-wrap .pw-panel button { color: #f3e6cc !important; }
+html:not([data-ui-dark='false']) .pw-wrap .pw-dev-btn { background: #2b241b; border-color: #8a7350; }
+html:not([data-ui-dark='false']) .pw-wrap .pw-dev-btn:hover { background: #3a2f20; }
 html:not([data-ui-dark='false']) .pw-wrap .pw-scenes > button,
 html:not([data-ui-dark='false']) .pw-wrap .pw-chips button { background: #2b241b; border-color: #4a3d2c; }
 html:not([data-ui-dark='false']) .pw-wrap .pw-scenes > button.on,
@@ -933,7 +993,7 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
    remando devagar. `--swim-lean` (inclinação) vem do jogo. */
 .pw-hero.swimming .h2d-model .h2d-svg g { transition: none; }
 .pw-hero.swimming .h2d-model .h2d-shadow { display: none; }
-.pw-hero.swimming .h2d-flip { rotate: var(--swim-lean, 0deg); transform-origin: 48% 62%; transition: rotate 0.35s ease-out; }
+.pw-hero.swimming .h2d-flip { scale: var(--h2d-k, 1); rotate: var(--swim-lean, 0deg); transform-origin: 48% 62%; transition: rotate 0.35s ease-out; }
 .pw-hero.swimming .h2d-hop { animation: pwSwimFloat 1.8s ease-in-out infinite; }
 .pw-hero.swimming .h2d-model .h2d-body { animation: none !important; }
 .pw-hero.swimming .h2d-model .h2d-head { transform-origin: 20px 24px; animation: pwSwimLook 1.8s ease-in-out infinite !important; }
@@ -947,9 +1007,16 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
 .pw-hero.swimming.swim-go .h2d-model .h2d-armR { animation: pwFrogArmR 1.1s ease-in-out infinite !important; }
 .pw-hero.swimming.swim-go .h2d-model .h2d-legL { animation: pwFrogLeg 0.55s ease-in-out infinite !important; }
 .pw-hero.swimming.swim-go .h2d-model .h2d-legR { animation: pwFrogLeg 0.55s ease-in-out -0.275s infinite !important; }
+/* Espaço: braçadas mais rápidas */
+.pw-hero.swimming.swim-fast .h2d-hop,
+.pw-hero.swimming.swim-fast .h2d-model .h2d-head,
+.pw-hero.swimming.swim-fast .h2d-model .h2d-armL,
+.pw-hero.swimming.swim-fast .h2d-model .h2d-armR { animation-duration: 0.62s !important; }
+.pw-hero.swimming.swim-fast .h2d-model .h2d-legL,
+.pw-hero.swimming.swim-fast .h2d-model .h2d-legR { animation-duration: 0.31s !important; }
 .pw-hero.swimming .h2d-model .h2d-head .h2d-blink { animation: h2dBlink 7.5s infinite !important; }
-@keyframes pwSwimFloat { 0%, 100% { transform: translate(-48%, -59%); } 50% { transform: translate(-48%, -62.5%); } }
-@keyframes pwSwimGlide { 0%, 100% { transform: translate(-48%, -59%); } 30% { transform: translate(-48%, -62%); } 70% { transform: translate(-48%, -60%); } }
+@keyframes pwSwimFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3.5%); } }
+@keyframes pwSwimGlide { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-3%); } 70% { transform: translateY(-1%); } }
 @keyframes pwSwimLook { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 @keyframes pwTreadArm { 0%, 100% { transform: rotate(38deg); } 50% { transform: rotate(82deg); } }
 @keyframes pwTreadArmR { 0%, 100% { transform: rotate(-38deg); } 50% { transform: rotate(-82deg); } }
@@ -979,15 +1046,76 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
 }
 
 /* avisos (itens coletados etc.): embaixo, no centro; com a barra de itens aberta, logo acima dela */
+.pw-wrap .pw-toast:has(.pw-toast-item) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 0; width: max-content; max-width: calc(100% - 24px); }
+.pw-wrap .pw-farm-top { flex-wrap: wrap; row-gap: 7px; max-width: min(460px, calc(100% - 28px)); }
+.pw-toast-item { display: inline-flex; align-items: center; gap: 7px; }
+.pw-toast-item + .pw-toast-item { margin-left: 14px; }
+.pw-wrap .pw-toast-item img { flex: none; width: 28px; height: 28px; margin: -4px 0; object-fit: contain; image-rendering: pixelated; }
+.pw-wrap .pw-farm-top > span { display: inline-flex; align-items: center; gap: 5px; }
+/* no computador: a barra da horta/mina/madeireira encosta logo abaixo dos botões do topo */
+@media (min-width: 761px) { .pw-wrap .pw-farm-top { top: 10px; left: 19px; } }
+@media (min-width: 1101px) and (min-height: 521px) { .pw-wrap .pw-farm-top { top: 70px; left: 32px; } }
+.pw-wrap .pw-farm-top span img:not(.pw-coin-img) { width: 22px; height: 22px; margin: -5px 0; object-fit: contain; image-rendering: pixelated; vertical-align: middle; }
 .pw-wrap .pw-toast { top: auto; bottom: 22px; }
-.pw-wrap.hot-on .pw-toast { bottom: 148px; }
+/* no computador, sem a barra de itens: acima do menu Neurônios/Habilidades/Santuário */
+@media (min-width: 761px) { .pw-wrap:not(.hot-on) .pw-toast { bottom: 76px; } }
+.pw-wrap.hot-on .pw-toast { bottom: 178px; }
 @media (max-width: 760px) { .pw-wrap.hot-on .pw-toast { bottom: 132px; } }
 
 
 /* ⚡ desempenho: moradores da vila não piscam nem respiram (são muitos desenhos animados ao mesmo tempo) */
-.pw-npc .h2d-blink { animation: none !important; opacity: 0; }
-.pw-npc .h2d-model:not(.pose-walk) .h2d-svg g { animation: none !important; }
+.pw-npc:not(.pw-alive) .h2d-blink { animation: none !important; opacity: 0; }
+/* os vendedores (1 por lugar) piscam e respiram */
+.pw-alive .h2d-blink { animation-duration: 4.2s; }
+.pw-npc:not(.pw-alive) .h2d-model:not(.pose-walk):not(.pose-climb):not(.pose-zip) .h2d-svg g { animation: none !important; }
 
 /* planta gigante: enche o espaço e tem fundo dourado */
 .pw-hotbar .pw-slot .big { width: 40px; height: 40px; }
 @media (max-width: 600px) { .pw-hotbar .pw-slot .big { width: 26px; height: 26px; } }
+
+/* celular em pé: os 11 espaços da barra (com as duas mãos) numa linha só */
+@media (max-width: 480px) {
+  html.pw-sanct-touch .pw-wrap .pw-hotbar { gap: 1px; padding: 0; }
+  html.pw-sanct-touch .pw-wrap .pw-hotbar .pw-slot { width: calc((100vw - 52px) / 11); height: calc((100vw - 52px) / 11); }
+  html.pw-sanct-touch .pw-wrap .pw-hotbar .pw-slot.hand { margin: 0; }
+}
+
+/* colheita que cresceu com húmus: estrelinha no canto de baixo */
+.pw-starred { position: relative; display: inline-block; flex: none; vertical-align: middle; }
+.pw-wrap .pw-starred > img, .pw-win .pw-starred > img { position: absolute; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0; translate: none !important; }
+.pw-wrap .pw-starred > img.pw-star, .pw-win .pw-starred > img.pw-star { inset: auto auto -6% -8% !important; width: 46% !important; height: 46% !important; }
+
+/* =========================================================
+   FADA: sem mexer as pernas na pesca e a barra "voou" em cima dela
+   ========================================================= */
+.pw-hero.fishing .h2d-model.is-fairy .h2d-flip { animation: none; translate: 0 -9%; }
+.pw-hero.flying .h2d-model.is-fairy .h2d-wings { animation-duration: 0.12s; }
+.pw-fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 86px;
+  margin: -30px 0 0 -43px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+.pw-fly.on { opacity: 1; }
+.pw-fly b {
+  font: 800 13px/1 ui-monospace, Consolas, monospace;
+  color: #fff7d6;
+  text-shadow: 0 1px 0 #24160d, 1px 0 0 #24160d, -1px 0 0 #24160d, 0 -1px 0 #24160d;
+}
+.pw-fly-bar { box-sizing: border-box; width: 86px; height: 12px; padding: 2px; border: 2px solid #24160d; background: #c99257; }
+.pw-fly-bar i { position: relative; display: block; height: 100%; background: linear-gradient(#ffd6ec 0 2px, #f07bb8 2px) 0 0 / var(--fly, 0%) 100% no-repeat #24160d; }
+.pw-fly.ready .pw-fly-bar i { background-image: linear-gradient(#fff7c2 0 2px, #f5c02e 2px); }
+/* cheia: 10 divisões, uma por batida de asas */
+.pw-fly.ready .pw-fly-bar i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #24160d calc(10% - 1px) 10%); }
+
+/* Rubi: atrás do balcão da loja na parede da mina (só aparece da cintura para cima) */
+.pw-hero.pw-rubi .h2d-model { clip-path: inset(-20% -20% calc(9px * var(--pw-s, 3)) -20%); }
+/* as fadas da vila batem as asas também paradas */
+.pw-npc .h2d-model.is-fairy:not(.pose-walk):not(.pose-climb):not(.pose-zip) .h2d-svg g.h2d-wings { animation: h2dWings 0.34s steps(4) infinite alternate !important; }

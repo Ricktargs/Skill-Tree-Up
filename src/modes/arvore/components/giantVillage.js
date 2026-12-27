@@ -11,10 +11,12 @@ import { WOOD } from "./mineEntrance.js";
 import { GROUND, PAL, disc, px, rect, rng } from "./pixelWorld.js";
 import { cobbles, drawGround } from "./ground.js";
 import { drawMageTower } from "./mageTower.js";
-import { drawTreeType } from "./trees.js";
+import { treeRow } from "./backForest.js";
+import { drawIsle } from "./skyIsle.js";
 import { BRIDGES, DECKS, FORGE_X, RIDES, SAG, TRUNK_X, VB, VILLAGE_W, VPAD, bridgeY, cableK, rideAt } from "./villageLayout.js";
 import { treeTools } from "./villageTree.js";
 
+const ISLE = [14, VILLAGE_W - 14];
 const TILES = {
   red: ["#d9593a", "#b43a20", "#7c2415"],
   blue: ["#5b84d8", "#2f59b0", "#1f3a7a"],
@@ -108,6 +110,57 @@ function house(g, cx, y, o, P, lights, r) {
     flowerBox(g, wx - 2, y - 17, 16, P, r);
   });
   if (o.lamp !== false) lamp(g, dx + 16, y - 30, lights);
+}
+// casinha de fada: um cogumelo com porta redonda, janelinha acesa e chaminé torta
+function mushroomHouse(g, cx, y, cap, P, lights) {
+  const [hi, mid, lo] = cap;
+  // chaminé (atrás do chapéu)
+  rect(g, cx + 9, y - 49, 5, 14, "#8b7355");
+  rect(g, cx + 9, y - 49, 2, 14, "#b59a72");
+  rect(g, cx + 8, y - 51, 7, 3, "#6b563e");
+  // caule bojudo
+  for (let j = 0; j < 25; j++) {
+    const w = Math.round(12 + Math.sin((j / 24) * 1.5) * 4);
+    rect(g, cx - w, y - 25 + j, w * 2 + 1, 1, "#6e5a41");
+    for (let i = -w + 1; i < w; i++) px(g, cx + i, y - 25 + j, i > w * 0.45 ? "#cdb78f" : i < -w * 0.5 ? "#fff6e0" : (i * 7 + j * 3) % 23 === 0 ? "#dcc9a0" : "#f0e0bd");
+  }
+  // chapéu com pintas, sombra embaixo e contorno
+  for (let j = 0; j < 23; j++) {
+    const w = Math.round(25 * Math.sqrt(1 - ((22 - j) / 23) ** 2.2));
+    const Y = y - 44 + j;
+    rect(g, cx - w - 1, Y, w * 2 + 3, 1, lo);
+    for (let i = -w; i <= w; i++) {
+      const k = i / 25 + j / 30;
+      px(g, cx + i, Y, j > 19 ? lo : k < -0.1 && j < 15 ? hi : k > 0.72 ? lo : mid);
+    }
+  }
+  rect(g, cx - 21, y - 21, 43, 2, "#8a7350");
+  for (let i = -20; i <= 20; i += 3) px(g, cx + i, y - 21, "#d9c59a");
+  [[-14, -31, 3], [-3, -38, 3], [9, -33, 4], [18, -27, 2], [-6, -28, 2]].forEach(([dx, dy, R]) => {
+    disc(g, cx + dx, y + dy, R, "#fff4e6");
+    rect(g, cx + dx, y + dy + R - 1, R, 1, "#e6cfb4");
+  });
+  if (P.snow) for (let i = -18; i <= 18; i++) rect(g, cx + i, y - 45 + Math.round((Math.abs(i) / 18) ** 2 * 7), 1, 3 - (Math.abs(i) % 3 === 0 ? 1 : 0), "#ffffff");
+  // porta redonda
+  for (let j = 0; j < 17; j++) {
+    const w = j < 6 ? Math.round(6 * Math.sqrt(1 - ((6 - j) / 6.5) ** 2)) : 6;
+    rect(g, cx - 4 - w - 1, y - 17 + j, w * 2 + 3, 1, WOOD[0]);
+    if (j) rect(g, cx - 4 - w + 1, y - 17 + j, w * 2 - 1, 1, WOOD[3]);
+  }
+  rect(g, cx - 4, y - 16, 1, 16, WOOD[1]);
+  px(g, cx - 1, y - 7, "#facc15");
+  // janelinha
+  disc(g, cx + 8, y - 11, 4, WOOD[0]);
+  disc(g, cx + 8, y - 11, 3, "#ffd873");
+  rect(g, cx + 5, y - 11, 7, 1, WOOD[1]);
+  rect(g, cx + 8, y - 14, 1, 7, WOOD[1]);
+  lights.push({ x: cx + 8, y: y - 11, r: 2, glow: 16 });
+  // florzinhas e um lampião pequeno
+  [[-20, hi], [-17, "#fde047"], [16, "#ffffff"], [19, hi]].forEach(([dx, col], i) => {
+    rect(g, cx + dx, y - 4 - (i % 2), 1, 5, greens(P)[0]);
+    if (!P.snow) { rect(g, cx + dx - 1, y - 5 - (i % 2), 3, 1, col); px(g, cx + dx, y - 6 - (i % 2), col); }
+  });
+  lamp(g, cx - 14, y - 17, lights);
 }
 // torre estreita e alta
 function tower(g, cx, y, o, P, lights, r) {
@@ -307,14 +360,15 @@ function basket(g, x, y, front, topY) {
   }
   rect(g, X - 15, Y - 13, 31, 12, "#6b4423");
 }
-/** Cesto do elevador. `riding` = { ride, d } de quem está nele; `front` = parte por cima do herói. */
-export function drawRides(g, ox, oy, riding, front, t) {
+/** Cesto do elevador. `riders` = [{ ride, d, dir }] de quem está nos caminhos; `front` = parte por cima do herói. */
+export function drawRides(g, ox, oy, riders, front, t) {
   RIDES.forEach((R) => {
     if (!R.cable) return;
+    const riding = riders.find((r) => r.ride === R);
     const [a, b] = [R.pts[R.cable[0]], R.pts[R.cable[1]]];
     if (R.kind === "zip") {
       // faíscas dos ganchos raspando no cabo
-      if (!front || !riding || riding.ride !== R) return;
+      if (!front || !riding) return;
       const at = rideAt(R, riding.d);
       if (!at.onCable) return;
       const fast = riding.dir < 0;
@@ -325,7 +379,7 @@ export function drawRides(g, ox, oy, riding, front, t) {
       }
       return;
     }
-    const q = riding && riding.ride === R ? cableK(R, riding.d) : 0;
+    const q = riding ? cableK(R, riding.d) : 0;
     const y = a[1] + (b[1] - a[1]) * q;
     basket(g, a[0] + ox, y + oy, front, b[1] - 82 + oy);
     // contrapeso do outro lado da roldana
@@ -465,19 +519,27 @@ function garland(g, x0, y0, x1, y1, sag, lights) {
   }
 }
 
-export function buildVillage(season) {
+/** `isle`: a vila da ilha voadora (o chão é uma ilha, com o céu dos lados). */
+export function buildVillage(season, isle = false) {
   const P = PAL[season];
   const r = rng(808);
   const lights = [];
   const { c, g } = softCanvas(VILLAGE_W, VPAD + VB);
   g.translate(0, VPAD);
-  // bosque atrás
-  for (let i = 0; i < 30; i++) drawTreeType(g, i * 53 + r() * 18, GROUND + 2, "pinheiro", P, i + 11, 1.1 + r() * 0.6);
-  const kinds = ["carvalho", "carvalho", "ipe", "carvalho", "betula", "cerejeira"];
-  for (let i = 0; i < 26; i++) drawTreeType(g, i * 61 + r() * 22, GROUND + 2, kinds[Math.floor(r() * 6)], P, i + 51, 0.85 + r() * 0.35);
+  // bosque atrás (na ilha, só até perto das pontas)
+  g.save();
+  if (isle) {
+    g.beginPath();
+    g.rect(ISLE[0] + 26, -VPAD, ISLE[1] - ISLE[0] - 52, VPAD + VB);
+    g.clip();
+  }
+  treeRow(g, VILLAGE_W, GROUND - 14, { P, season, stage: 2, gap: 54, air: ["#8fc0c4", 0.3], seed: 6, floor: [GROUND + 4, P.leaf[0]] });
+  treeRow(g, VILLAGE_W, GROUND - 3, { P, season, stage: 1, gap: 38, air: ["#12301f", 0.18], seed: 15, floor: [GROUND + 4, P.leaf[0]] });
+  g.restore();
   g.drawImage(paintTree(P).finish(), 0, -VPAD);
-  drawGround(g, 0, VILLAGE_W, P, GROUND, () => VB, 9);
-  cobbles(g, 60, VILLAGE_W, GROUND, 7, 40);
+  if (isle) drawIsle(g, ISLE, P, 9);
+  else drawGround(g, 0, VILLAGE_W, P, GROUND, () => VB, 9);
+  cobbles(g, 60, isle ? ISLE[1] - 16 : VILLAGE_W, GROUND, 7, 40);
 
   // caminhos (atrás das casas)
   RIDES.forEach((R) => R.cable && drawCable(g, R));
@@ -530,6 +592,10 @@ export function buildVillage(season) {
   house(g, 456, -248, { w: 72, h: 44, roof: "blue", flag: true }, P, lights, r);
   house(g, 1050, -276, { w: 92, roof: "red", chimney: true, flag: true }, P, lights, r);
   tower(g, 176, -336, { roof: "red" }, P, lights, r);
+  // casinhas das fadas
+  mushroomHouse(g, 772, -244, ["#ff8f7a", "#dc3f3a", "#8f1d24"], P, lights);
+  mushroomHouse(g, 772, -84, ["#ffd873", "#e39a26", "#94580f"], P, lights);
+  mushroomHouse(g, 772, 60, ["#8fb8ff", "#4a76d9", "#254291"], P, lights);
   // mirante: luneta e sino
   post(g, 700, -420, 4, 24);
   for (let k = 0; k < 20; k++) rect(g, 692 + k, -446 - Math.floor(k * 0.6), 3, 4, k > 15 ? "#fde68a" : "#b45309");
@@ -612,6 +678,6 @@ export function buildVillage(season) {
   string(516, -248, 50, 604, -244, 50, 12);
   string(606, -420, 50, 846, -420, 50, 16);
   string(860, -420, 50, 1000, -276, 54, 18);
-  if (P.snow) for (let x = 0; x < VILLAGE_W; x += 2) px(g, x, GROUND, "#ffffff");
+  if (P.snow) for (let x = isle ? ISLE[0] : 0; x < (isle ? ISLE[1] : VILLAGE_W); x += 2) px(g, x, GROUND, "#ffffff");
   return { c, lights };
 }

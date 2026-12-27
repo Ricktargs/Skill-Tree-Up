@@ -35,7 +35,8 @@ function listSkins(dir = SKINS_DIR) {
   if (!existsSync(dir)) return []
   const out = []
   for (const name of readdirSync(dir)) {
-    if (name.startsWith('_') || name.startsWith('.')) continue
+    // "previas": miniaturas da janela Cenário (geradas, não são skins)
+    if (name.startsWith('_') || name.startsWith('.') || name === 'previas') continue
     const full = join(dir, name)
     if (statSync(full).isDirectory()) out.push(...listSkins(full))
     else if (SKIN_EXT.test(name)) out.push(relative(SKINS_DIR, full).split(sep).join('/'))
@@ -74,7 +75,7 @@ const skinsPlugin = () => {
     },
     configureServer(server) {
       const reload = (file) => {
-        if (!file.startsWith(SKINS_DIR) || file.includes('_originais') || !(SKIN_EXT.test(file) || file.endsWith('nomes.json'))) return
+        if (!file.startsWith(SKINS_DIR) || file.includes('_originais') || file.startsWith(join(SKINS_DIR, 'previas')) || !(SKIN_EXT.test(file) || file.endsWith('nomes.json'))) return
         const mod = server.moduleGraph.getModuleById(RID)
         if (mod) server.moduleGraph.invalidateModule(mod)
         server.ws.send({ type: 'full-reload' })

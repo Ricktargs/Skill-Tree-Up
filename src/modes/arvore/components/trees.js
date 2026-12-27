@@ -1,15 +1,22 @@
 /* =========================================================
    ÁRVORES (madeireira e a mata em volta da horta)
-   6 tipos, em 4 fases mais o toco. A mata do fundo é um desenho
+   7 árvores do Brasil, em 4 fases mais o toco. A mata do fundo é um desenho
    que se repete para todos os lados.
 ========================================================= */
-import { PAL, disc, px, rect, rng } from "./pixelWorld.js";
-import { canopyTile } from "./clearing.js";
-import { drawSapling, drawStump } from "./stumps.js";
+import { disc, px, rect, rng } from "./pixelWorld.js";
+import { canopyTile, leafCrown } from "./clearing.js";
+import { ownLand, sceneTile } from "./clearingScenes.js";
+import { barkOf, drawSapling, drawStump } from "./stumps.js";
+import { WOOD_H, WOOD_W, leavesFor, woodTree } from "./woodTree.js";
 import { seasonImg, skinImg } from "../../../shared/skins.js";
 
 export const FT = 32; // quadradinho dos mapas vistos de cima
-export const TREE_TYPES = ["carvalho", "pinheiro", "betula", "cerejeira", "macieira", "ipe"];
+export const TREE_TYPES = ["mangueira", "pinheiro-bravo", "pau-ferro", "jabuticabeira", "macieira", "ipe", "ipe-roxo"];
+/** Todas, contando a que só nasce na praia (na madeireira, só plantando a muda). */
+export const ALL_TREES = [...TREE_TYPES, "coqueiro"];
+export const PICKED = 4; // fase da árvore adulta sem as frutas (ou flores), logo depois da colheita
+/** Imagem de cada fase (-1 toco … 3 adulta, 4 colhida). */
+export const treeFile = (type, st) => `plantas/arvore-${type}-${st < 0 ? "toco" : st === PICKED ? "3-colhida" : st}.png`;
 
 function mk(w, h) {
   const c = document.createElement("canvas");
@@ -22,21 +29,7 @@ function mk(w, h) {
 
 const BARK = ["#3d2412", "#4e2f17", "#6b4423", "#7d5130", "#946238"];
 function treeColors(type, P) {
-  const snow = Boolean(P.snow);
-  switch (type) {
-    case "pinheiro":
-      return { leaf: ["#0f3b33", "#175345", "#237357", "#3f9a68", "#83cf8e"], bark: BARK };
-    case "betula":
-      return { leaf: snow ? P.leaf : ["#4d7c0f", "#65a30d", "#84cc16", "#bef264"], bark: ["#57534e", "#a8a29e", "#d6d3d1", "#e7e5e4", "#f5f5f4"] };
-    case "cerejeira":
-      return { leaf: snow ? P.leaf : ["#be185d", "#db2777", "#f472b6", "#fbcfe8"], bark: BARK };
-    case "macieira":
-      return { leaf: P.leaf, bark: BARK, fruit: snow ? null : "#dc2626" };
-    case "ipe":
-      return { leaf: snow ? P.leaf : ["#a16207", "#ca8a04", "#facc15", "#fef08a"], bark: BARK };
-    default:
-      return { leaf: P.leaf, bark: BARK };
-  }
+  return { leaf: leavesFor(type, P).slice(1), bark: type === "pau-ferro" || type === "jabuticabeira" ? barkOf(type) : BARK, fruit: type === "macieira" && !P.snow ? "#dc2626" : null };
 }
 // tronco com casca listrada e raízes (como a árvore-casa)
 function trunk(g, bx, by, h, w, bark, roots) {
@@ -76,49 +69,18 @@ function cloudCrown(g, bx, cy, R, L, r, fruit, P) {
   if (P.snow) blobs.forEach(([x, y, rr]) => rect(g, x - rr * 0.6, y - rr + 1, rr * 1.2, 2, "#ffffff"));
 }
 
-/**
- * Pinheiro: saias de galhos caídos, uma por cima da outra, com pontas soltas.
- * A luz vem da esquerda; embaixo de cada saia fica a sombra da de cima.
- */
-function drawPine(g, bx, by, s, C, P, r) {
-  const L = C.leaf;
-  const trunkH = Math.round(9 * s) + 2;
-  trunk(g, bx, by, trunkH + 3, Math.max(1, Math.round(5 * s)), C.bark, s > 0.8);
-  const tiers = s > 0.8 ? 6 : s > 0.55 ? 5 : 3;
-  const H = Math.round(76 * s);
-  const top = by - trunkH - H;
-  const step = H / (tiers + 0.9);
-  for (let i = tiers - 1; i >= 0; i--) {
-    const y0 = Math.round(top + i * step);
-    const len = Math.round(step * (i === 0 ? 1.7 : 1.9));
-    const half = (5 + 22 * Math.pow((i + 1) / tiers, 0.9)) * s;
-    // cada ponta de galho desce mais que o vão entre elas
-    const tip = Math.max(3, Math.round(7 * s));
-    const off = Math.floor(r() * tip);
-    const w = Math.ceil(half);
-    for (let x = -w; x <= w; x++) {
-      const u = x / half;
-      if (Math.abs(u) > 1) continue;
-      const from = Math.round(len * 0.86 * Math.pow(Math.abs(u), 1.25));
-      const k = Math.abs(((x + off + w * 4) % tip) - (tip - 1) / 2) / ((tip - 1) / 2 || 1); // 0 = ponta
-      const to = Math.round(len - Math.abs(u) * 1.5 * s + (1 - k) * 3 * s - k * 2 * s);
-      for (let y = from; y <= to; y++) {
-        const v = (y - from) / Math.max(1, to - from);
-        let c = u < -0.45 ? 3 : u < 0.2 ? 2 : u < 0.62 ? 1 : 0;
-        if (v > 0.72) c -= 1; // barra da saia mais escura
-        if (k < 0.35 && v < 0.72 && v > 0.2) c += 1; // costas do galho pegam luz
-        if (i > 0 && y < step * 0.98 && Math.abs(u) < 0.62) c -= 1; // sombra da saia de cima
-        if (r() < 0.12) c += r() < 0.5 ? 1 : -1; // agulhas
-        px(g, bx + x, y0 + y, L[Math.max(0, Math.min(3, c))]);
-      }
-      if (k < 0.2 && u < 0.35) px(g, bx + x, y0 + to - 1, L[4]);
-      // neve pousada em cima dos galhos
-      if (P.snow && (k < 0.6 || Math.abs(u) > 0.7)) rect(g, bx + x, y0 + from, 1, Math.max(1, Math.round((k < 0.35 ? 4 : 2) * s)), u < 0.3 ? "#ffffff" : "#d5e4ee");
-      else if (P.snow && k < 0.35) rect(g, bx + x, y0 + to - 3, 1, 2, u < 0.3 ? "#ffffff" : "#d5e4ee");
-    }
-  }
-  // broto da ponta
-  rect(g, bx, top - 2, 1, 3, P.snow ? "#ffffff" : L[4]);
+/** Pinheiro-bravo do fundo: copa alta de folhas finas, afinando para cima. */
+function drawPodocarp(g, bx, by, s, C, P, seed) {
+  const L = leavesFor("pinheiro-bravo", P);
+  const h = Math.round(16 * s);
+  trunk(g, bx, by, h + 6, Math.max(1, Math.round(5 * s)), C.bark, s > 0.8);
+  [[12, 19, 13], [33, 13, 12], [51, 6, 8]].forEach(([up, rx, ry], n) => {
+    const tufts = leafCrown(g, bx, by - h - up * s, rx * s, ry * s, (8.5 - n) * s, L, seed + n);
+    tufts.forEach(([x, y, R], i) => {
+      if (P.snow && i % 2) return rect(g, Math.round(x - R * 0.6), Math.round(y - R * 0.8), Math.round(R * 1.2), 2, "#ffffff");
+      for (let q = 0; q < 2; q++) rect(g, Math.round(x - R * 0.5 + q * R * 0.7), Math.round(y - R * 0.3 + q * 3), 1, Math.max(2, Math.round(3 * s)), L[q ? 0 : 4]);
+    });
+  });
 }
 
 /** Desenha uma árvore (base em bx, by). scale 0.35..1 para as fases. */
@@ -126,50 +88,58 @@ export function drawTreeType(g, bx, by, type, P, seed, scale = 1) {
   const C = treeColors(type, P);
   const r = rng(seed);
   const s = scale;
-  if (type === "pinheiro") return drawPine(g, bx, by, s, C, P, r);
-  const th = Math.round((type === "betula" ? 30 : 22) * s) + 2;
-  const tw = Math.max(1, Math.round((type === "betula" ? 3 : 5) * s));
+  if (type === "pinheiro-bravo") return drawPodocarp(g, bx, by, s, C, P, seed);
+  const slim = type === "pau-ferro";
+  const th = Math.round((slim ? 30 : 22) * s) + 2;
+  const tw = Math.max(1, Math.round((slim ? 3 : 5) * s));
   trunk(g, bx, by, th, tw, C.bark, s > 0.8);
-  if (type === "betula") for (let y = 3; y < th - 2; y += 4) rect(g, bx - tw / 2 + (y % 8 ? 1 : -1), by - th + y, 2, 1, "#1c1917");
-  const R = Math.round((type === "ipe" || type === "cerejeira" ? 20 : type === "betula" ? 15 : 22) * s) + 2;
+  const R = Math.round((type.startsWith("ipe") ? 20 : slim ? 17 : 22) * s) + 2;
   cloudCrown(g, bx, by - th - R * 0.45, R, C.leaf, r, C.fruit, P);
 }
 
 // desenho de cada árvore guardado (tipo + fase + estação)
 const treeCache = new Map();
-const TW = 80;
-const TH = 104;
 function treeSprite(type, stage, season) {
   const key = `${type}|${stage}|${season}`;
   if (treeCache.has(key)) return treeCache.get(key);
-  const P = PAL[season] || PAL.verao;
-  const { c, g } = mk(TW, TH);
-  const bx = TW / 2;
-  const by = TH - 4;
+  if (stage > 0) {
+    const tree = woodTree(type, season, [0, 0.5, 0.75, 1, 1][stage], stage === PICKED ? "bare" : "all");
+    treeCache.set(key, tree);
+    return tree;
+  }
+  const { c, g } = mk(WOOD_W, WOOD_H);
+  const bx = WOOD_W / 2;
+  const by = WOOD_H - 4;
   if (stage < 0) drawStump(g, bx, by, type, season);
-  else if (stage === 0) drawSapling(g, bx, by, type, treeColors(type, P).leaf);
-  else drawTreeType(g, bx, by, type, P, type.length * 31 + 7, [0, 0.4, 0.65, 1][stage]);
+  else drawSapling(g, bx, by, type);
   treeCache.set(key, c);
   return c;
 }
 /** Desenho pronto de uma árvore (para a pasta _originais). */
 export const treeSpriteFor = (type, stage, season = "verao") => treeSprite(type, stage, season);
 
+/** Árvore nova plantada em pé no cenário, com a base em (x, base). */
+export function putTree(g, x, base, type, stage, season) {
+  const img = treeSprite(type, stage, season);
+  g.drawImage(img, Math.round(x - img.width / 2), Math.round(base + 4 - img.height));
+}
+
 /**
  * Árvore da madeireira. stage: -1 toco (dá para plantar a muda) · 0 muda · 1 broto ·
- * 2 jovem · 3 adulta. A base fica no fundo do quadradinho.
+ * 2 jovem · 3 adulta · 4 adulta já colhida. A base fica no fundo do quadradinho.
  */
-export function drawWoodTree(g, x, y, stage, season, t, shake = 0, type = "carvalho") {
+export function drawWoodTree(g, x, y, stage, season, t, shake = 0, type = "mangueira") {
   const st = Math.max(-1, stage);
   const img =
-    seasonImg(`plantas/arvore-${type}-${st < 0 ? "toco" : st}.png`, season) || skinImg(`plantas/arvore-${st < 0 ? "toco" : st}.png`) || treeSprite(type, st, season);
+    seasonImg(treeFile(type, st), season) || skinImg(`plantas/arvore-${st < 0 ? "toco" : Math.min(3, st)}.png`) || treeSprite(type, st, season);
   g.drawImage(img, Math.round(x + FT / 2 - img.width / 2 + shake), Math.round(y + FT - img.height + 2));
 }
 
 /* ---------------- mata fechada em volta dos mapas (clearing.js) ---------------- */
 /** Enche a tela com a mata (o mapa é desenhado por cima). */
-export function drawForest(g, ox, top, cw, ch, season) {
-  const img = seasonImg("cenario/mata.png", season) || canopyTile(season);
+export function drawForest(g, ox, top, cw, ch, season, scene = "") {
+  const own = ownLand(scene); // na praia é o mar; na ilha voadora, o céu
+  const img = own ? skinImg(`cenario/mata-${own}.png`) || sceneTile(own) : seasonImg("cenario/mata.png", season) || canopyTile(season);
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
   for (let y = (((top % h) + h) % h) - h; y < ch; y += h) for (let x = (((ox % w) + w) % w) - w; x < cw; x += w) g.drawImage(img, Math.round(x), Math.round(y));

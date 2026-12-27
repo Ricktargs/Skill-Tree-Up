@@ -6,6 +6,9 @@ Coloque uma imagem nesta pasta (com o nome certo) e ela
 SUBSTITUI o desenho feito pelo código. Tirou a imagem daqui:
 volta o desenho original.
 
+A pasta "previas" guarda as miniaturas da janela Cenário
+(geradas junto com os originais; não são skins).
+
 A pasta "_originais" tem uma cópia de TUDO como é hoje.
 Ela NÃO é usada pelo programa — é só o ponto de partida:
 
@@ -23,9 +26,12 @@ Ela NÃO é usada pelo programa — é só o ponto de partida:
 
 personagens/            (PNG 50 x 57, fundo transparente)
   mago.png  arqueiro.png  guerreiro.png  elfa.png
-  moradores/  velara  thalion  nilson  elina  bruno  fuba
+  mineiro.png  fada.png
+  moradores/  velara  thalion  nilson  elina  bruno  fuba  joice
               bartolomeu (o vendedor porco da lojinha)
               jose (o ferreiro mineiro da ferraria)
+              florina  melissa  zefiro (as fadas da vila)
+              tiao (o mineiro da mina)  rubi (a mineira da loja)
   - 1 pixel da imagem = 1 pixel do personagem.
   - Mantenha a posição do molde (cabeça, corpo, braços e
     pernas no mesmo lugar do original): é assim que o programa
@@ -41,7 +47,8 @@ cenario/                (PNG do mesmo tamanho do original)
   ilha-mundo   ilha-fundo-perto   ilha-fundo-longe
   praia-mundo  praia-fundo-longe
   casa          dentro da árvore
-  vila          a vila na árvore gigante, com casas e plataformas (1520 × 1312)
+  vila          a vila na árvore gigante, com casas e plataformas (1520 × 1552)
+  vila-ilha     a mesma vila, em cima da ilha voadora
   torre-do-mago dentro da torre do Mestre Nilson
   loja          dentro da lojinha
   loja-balcao   o balcão (fica na frente do vendedor)
@@ -57,7 +64,14 @@ cenario/                (PNG do mesmo tamanho do original)
     o nível 1; os outros são  horta-nivel-2  horta-nivel-3
     (o mesmo para mina e madeireira), também com a estação no fim.
   mata          a floresta em volta da horta e da madeireira
+  horta-praia  horta-ilha  madeireira-praia  madeireira-ilha
+                as mesmas, com o fundo da praia e da ilha voadora
+                (também com -nivel-2 e -nivel-3; têm 64 pixels a mais em cima,
+                para as copas da fileira de trás)
+  mata-praia  mata-ilha   o mar e o céu em volta delas (384 x 256)
                 (repete para os lados: as bordas têm de emendar)
+  ponte-do-lago  ponte-do-lago-frente   a ponte (852 x 292, com os pilares até o fundo do lago) e o corrimão da frente; -ilha na Ilha voadora
+  pote (22 x 17)  jardineira (48 x 20)   os vasos postos no mapa
   placa-nivel   a placa do nível (32 x 32; os três quadradinhos
                 do nível são desenhados por cima)
   - "mundo" = chão, árvore-casa, lago, canteiro, cerca...
@@ -75,20 +89,32 @@ cenario/                (PNG do mesmo tamanho do original)
     no app, em Cenário (L) > Modo desenvolvedor > Blocos.
 
 plantas/                (PNG 32 x 32 = um quadradinho da horta)
-  cenoura  batata  trigo  arroz  tomate
+  cenoura  batata  trigo  arroz  tomate  melao  jerimum  melancia
   cada uma em 4 fases:  -0-semente  -1-broto  -2-crescendo  -3-pronta
   ex.: plantas/tomate-3-pronta.png
+  matos (nascem ao regar terra vazia), com as mesmas 4 fases:
+    capim  dente-de-leao  samambaia  amora (a amora-do-mato)
+    pitanga  laranjinha
   (valem dentro da horta e na horta vista de fora)
   plantas GIGANTES (64 x 64 = 4 quadradinhos), nas 4 fases:
   ex.: plantas/gigante-tomate-3-pronta.png
   terra-molhada    o escurinho por cima da terra regada
-  árvores da madeireira (80 x 104), 6 tipos:
-    carvalho  pinheiro  betula  cerejeira  macieira  ipe
-  ex.: plantas/arvore-ipe-3.png  (toco, 0 muda, 1 broto,
-       2 jovem, 3 adulta); também aceitam a estação no fim
+  (as minhocas do húmus ficam em animais/)
+  árvores da madeireira (116 x 140), 8 tipos:
+    mangueira  pinheiro-bravo  pau-ferro  jabuticabeira
+    macieira  ipe (o amarelo)  ipe-roxo  coqueiro (o da praia)
+  ex.: plantas/arvore-ipe-3.png  (toco, 0 muda, 1 broto, 2 jovem,
+       3 adulta, 3-colhida = adulta sem as frutas ou flores);
+       também aceitam a estação no fim
+  flor-da-copa     a florzinha de ipê da copa da casa (7 x 7)
+  frutas-<árvore>  só as frutas (ou flores) das árvores do caminho,
+       desenhadas por cima do cenário quando estão carregadas
+       (116 x 140; frutas-ipe-roxo-grande tem 150 x 146)
   - A planta "nasce" de baixo do quadradinho.
 
 animais/
+  minhoca  minhoca-encolhida   as do húmus, na horta (13 x 7,
+                olhando para a DIREITA; viram sozinhas)
   peixe-1 ... peixe-6   (olhando para a DIREITA; vira sozinho)
   sapo  sapo-pulando  sapo-coaxando
   vitoria-regia  vitoria-regia-flor
@@ -102,20 +128,37 @@ ceu/
 
 efeitos/
   flecha (apontando para a DIREITA)  feitico  folha  chama
+  estrela-da-fada (o tiro da varinha)
   (os tiros das armas e o fogo das tochas da mina)
 
 itens/                  (inventário, lojinha e barra da horta)
   cenoura  batata  trigo  arroz  tomate     (a colheita)
+  melao  jerimum  melancia
   semente-cenoura ... semente-tomate        (os saquinhos)
-  gigante-cenoura ... gigante-tomate        (a colheita gigante)
+  capim  dente-de-leao  samambaia  amora  pitanga  laranjinha   (os matos)
+  gigante-cenoura ... gigante-laranjinha    (a colheita gigante)
+  pote  jardineira   os vasos, na bolsa e na lojinha
+  esterco         o adubo de esterco
+  cesto  cesto-cheio   o cesto de adubo, vazio e com esterco
+  humus           o pote de húmus de minhoca
+  estrela         a estrelinha da colheita que cresceu com húmus
+                  (aparece pequena, no canto do item)
   arma-mago  arma-arqueiro  arma-guerreiro  arma-elfa
-  regador  vara-de-pesca  anel  picareta  machado
+  arma-mineiro (a picareta de ametista)  arma-fada (a varinha)
+  regador  vara-de-pesca  anel  picareta  machado  foice
+  picareta-cobre  picareta-ferro  picareta-ouro
+  picareta-ouro-ametista  picareta-ametista   (as melhores)
   (as sementes e a muda já vêm com skin nesta pasta: edite à vontade)
   pedra  carvao  cobre  ferro  ouro  ametista  madeira  muda
+  madeira-<árvore>  muda-<árvore>   a tora e a muda de cada uma:
+    ex.: madeira-mangueira.png  muda-ipe-roxo.png
+    (madeira e muda sozinhas são as antigas, de quem já tinha)
   peixe-lambari  peixe-tilapia  peixe-carpa  peixe-truta  peixe-lua
   orbe-casa (Casateleportador)  orbe-vento  orbe-brasa (ainda bloqueados)
-  maca            a maçã (inventário e as da copa, 7 x 7)
-  mao-picareta  mao-machado  mao-vara-de-pesca
+  maca  manga  jabuticaba  coco  pinho-bravo (as frutas das árvores;
+                  a manga vale também para as da copa da casa)
+  flor-ipe-amarelo  flor-ipe-roxo            (as florzinhas dos ipês)
+  mao-picareta  mao-machado  mao-foice  mao-vara-de-pesca
                   a ferramenta grande que aparece na mão
   boia            a boia da pesca (3 x 3)
   moeda  ticket  diamante  saco-de-moedas   (as lojinhas)

@@ -10,6 +10,7 @@
 import { addToDictionary, checkWord, warmUpSpell, wordAtPoint } from './spell/spell.js';
 import { openDictionary } from './spell/DictionaryWindow.jsx';
 import { tx } from '../i18n/index.jsx';
+import { autoNight } from '../modes/arvore/lib/night.js';
 import { getMode } from '../modes/modeState.js';
 import { getModeActions } from './modeBridge.js';
 import { SEASONS, getSanctuaryPrefs, setSanctuary } from '../modes/arvore/components/Sanctuary.jsx';
@@ -58,7 +59,7 @@ function modeItems(mode) {
     const seasons = SEASONS.map((x) => x.id);
     const nextSeason = SEASONS[(seasons.indexOf(p.season || 'auto') + 1) % SEASONS.length];
     const panelOpen = Boolean(document.querySelector('.pw-panel'));
-    const night = p.night === 'noite' || (p.night !== 'dia' && (new Date().getHours() >= 19 || new Date().getHours() < 6));
+    const night = p.night === 'noite' || (p.night !== 'dia' && autoNight());
     return [
       { label: panelOpen ? tx('Fechar cenário') : tx('Cenário, estação e céu'), keys: 'L', run: () => window.dispatchEvent(new Event('orbe-sanctuary-layout')) },
       { label: `${tx('Próxima estação')}: ${tx(nextSeason.label)}`, run: () => setSanctuary({ season: nextSeason.id }) },

@@ -3,6 +3,7 @@
    Desenho em pixels na grade do personagem (mesma do Hero2D),
    preso na mão direita. A arma da classe é a do próprio desenho.
 ========================================================= */
+import { plainId } from "../lib/garden.js";
 import { drawItem, hasPixelIcon, iconUrl } from "./pixelIcons.jsx";
 import { HAND_SKIN, hasSkin, itemSkinPath, skinUrl } from "../../../shared/skins.js";
 
@@ -13,17 +14,20 @@ const HAND = { c: 30, r: 32 };
 const HOLD = {
   pick: { art: "pick", grip: [7, 18], k: 0.8 },
   axe: { art: "axe", grip: [7, 18], k: 0.8 },
+  scythe: { art: "scythe", grip: [11, 16], k: 0.8, flip: true },
   rod: { art: "rodBare", grip: [6, 18], k: 0.9 },
   can: { art: "can", grip: [12, 6], k: 0.55, flip: true } // bico para a frente
 };
 /** Desenho para a pasta _originais (itens/mao-*.png). */
 export const drawHandTool = (g, id) => drawItem(g, HOLD[id].art);
 export const handToolSize = () => [24, 24];
-function toolArt(id) {
-  const { art, grip, k, flip } = HOLD[id];
-  const hand = HAND_SKIN[id];
+// `better`: a picareta de um nível melhor ("pick:3")
+function toolArt(id, better) {
+  const { art: base, grip, k, flip } = HOLD[id];
+  const art = better || base;
+  const hand = better ? null : HAND_SKIN[id];
   // imagem da pasta: a da mão, a do inventário ou (sem elas) o desenho
-  const own = hand && hasSkin(hand) ? hand : hasSkin(itemSkinPath(id)) ? itemSkinPath(id) : null;
+  const own = hand && hasSkin(hand) ? hand : hasSkin(itemSkinPath(better || id)) ? itemSkinPath(better || id) : null;
   const at = { x: HAND.c - grip[0] * k, y: HAND.r - grip[1] * k, width: 24 * k, height: 24 * k, style: { imageRendering: "pixelated" }, transform: flip ? `translate(${HAND.c * 2} 0) scale(-1 1)` : undefined };
   return (
     <>
@@ -63,10 +67,23 @@ export const ZIP_HOOKS = (
   </g>
 );
 
+/** O mesmo item na mão esquerda: espelhado, virado para fora do corpo. A arma da classe usa o desenho do inventário. */
+export function heldLeft(h, seedIcon, cls) {
+  const art = h && h.id === "weapon" ? weaponArt(cls) : heldDrawing(h, seedIcon);
+  return art && <g transform="translate(40 0) scale(-1 1)">{art}</g>;
+}
+function weaponArt(cls) {
+  const path = itemSkinPath("weapon", cls);
+  const id = `weapon:${cls}`;
+  if (!hasSkin(path) && !hasPixelIcon(id)) return null;
+  const k = 0.8;
+  return <image href={hasSkin(path) ? skinUrl(path) : iconUrl(id)} x={HAND.c - 7 * k} y={HAND.r - 17 * k} width={24 * k} height={24 * k} style={{ imageRendering: "pixelated" }} />;
+}
+
 export function heldDrawing(h, seedIcon) {
   if (!h || h.id === "weapon" || h.id === "empty" || h.id === "hand") return null;
-  if (HOLD[h.id]) return toolArt(h.id);
-  const id = h.id === "seed" ? seedIcon.id : h.item.id;
+  if (HOLD[h.id]) return toolArt(h.id, h.art);
+  const id = h.id === "seed" ? seedIcon.id : plainId(h.art || h.item.id);
   const icon = h.id === "seed" ? seedIcon.icon : h.info.icon;
   const path = itemSkinPath(id);
   // a planta gigante também é grande na mão

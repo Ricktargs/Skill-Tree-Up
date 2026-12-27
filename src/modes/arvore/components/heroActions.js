@@ -1,5 +1,5 @@
 // =========================================================
-// MOVIMENTOS DA MÃO DIREITA (golpes, soco, picareta, regador, vara...)
+// MOVIMENTOS DAS MÃOS (golpes, soco, picareta, regador, vara...)
 // O braço gira no ombro e o item gira junto, mais um giro no punho.
 // Medidas na grade do personagem (1 = 1 quadradinho).
 // =========================================================
@@ -34,20 +34,24 @@ const ACTIONS = {
 
 const armCss = (x, y, a) => `translate(${x}px, ${y}px) rotate(${a}deg)`;
 const itemCss = (x, y, a, w) => `${armCss(x, y, a)} translate(${DX}px, ${DY}px) rotate(${w}deg) translate(${-DX}px, ${-DY}px)`;
-const armNodes = (el) => [...el.querySelectorAll(".h2d-armR")];
+const armNodes = (el, side = "R") => [...el.querySelectorAll(`.h2d-arm${side}`)];
+// mão esquerda: o mesmo movimento no outro ombro. O item descansa virado para fora e vira para a frente no golpe
+const LEFT = { sx: 11, hx: 10 };
+const itemCssL = (x, y, a, w, rest) => `${armCss(x, y, a)} translate(${LEFT.hx - LEFT.sx}px, ${DY}px) rotate(${w}deg) scaleX(${rest ? 1 : -1}) translate(${LEFT.sx - LEFT.hx}px, ${-DY}px)`;
 const isItem = (n) => n.classList.contains("h2d-held");
 const ORIGIN = `${SHOULDER.x}px ${SHOULDER.y}px`;
 
-let running = [];
+const running = new WeakMap(); // o golpe de cada corpo (o de um não para o do outro)
 /** Faz o movimento `kind` no personagem dentro de `el`. */
-export function playAction(el, kind) {
+export function playAction(el, kind, left = false) {
   const A = ACTIONS[kind];
   if (!el || !A || el.querySelector(".pose-zip, .pose-swim")) return;
-  running.forEach((a) => a.cancel());
-  running = [];
-  const run = (n, frames) => running.push(n.animate(frames, { duration: A.ms, easing: "linear" }));
-  armNodes(el).forEach((n) =>
-    run(n, A.arm.map(([offset, x, y, a, w]) => ({ offset, easing: "ease-out", transformOrigin: ORIGIN, transform: isItem(n) ? itemCss(x, y, a, w) : armCss(x, y, a) })))
+  (running.get(el) || []).forEach((a) => a.cancel());
+  const list = [];
+  running.set(el, list);
+  const run = (n, frames) => list.push(n.animate(frames, { duration: A.ms, easing: "linear" }));
+  armNodes(el, left ? "L" : "R").forEach((n) =>
+    run(n, A.arm.map(([offset, x, y, a, w]) => ({ offset, easing: "ease-out", transformOrigin: left ? `${LEFT.sx}px ${SHOULDER.y}px` : ORIGIN, transform: !isItem(n) ? armCss(x, y, a) : left ? itemCssL(x, y, a, w, offset === 0 || offset === 1) : itemCss(x, y, a, w) })))
   );
   el.querySelectorAll(".h2d-head, .h2d-body").forEach((n) => run(n, A.body.map(([offset, x, y]) => ({ offset, easing: "ease-out", transform: `translate(${x}px, ${y}px)` }))));
 }

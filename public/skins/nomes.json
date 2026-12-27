@@ -7,6 +7,12 @@
     "elina": "Elina",
     "thalion": "Thalion",
     "bruno": "Guarda Bruno",
+    "joice": "Arqueira Joice",
+    "florina": "Florina",
+    "melissa": "Melissa",
+    "zefiro": "Zéfiro",
+    "tiao": "Tião",
+    "rubi": "Rubi",
     "bartolomeu": "Seu Bartolomeu"
   },
   "plantas": {
@@ -14,7 +20,26 @@
     "batata": "Batata-doce",
     "trigo": "Trigo",
     "arroz": "Arroz",
-    "tomate": "Tomate"
+    "tomate": "Tomate",
+    "melao": "Melão",
+    "jerimum": "Jerimum",
+    "melancia": "Melancia",
+    "capim": "Capim-bravo",
+    "dente-de-leao": "Dente-de-leão",
+    "samambaia": "Samambaia",
+    "amora": "Amora-do-mato",
+    "pitanga": "Pitanga",
+    "laranjinha": "Laranjinha-do-mato"
+  },
+  "arvores": {
+    "mangueira": "Mangueira",
+    "pinheiro-bravo": "Pinheiro-bravo",
+    "pau-ferro": "Pau-ferro",
+    "jabuticabeira": "Jabuticabeira",
+    "macieira": "Macieira",
+    "ipe": "Ipê-amarelo",
+    "ipe-roxo": "Ipê-roxo",
+    "coqueiro": "Coqueiro"
   },
   "peixes": {
     "lambari": "Lambari",
@@ -25,10 +50,22 @@
   },
   "itens": {
     "maca": "Maçã",
+    "manga": "Manga",
+    "jabuticaba": "Jabuticaba",
+    "coco": "Coco",
+    "pinho-bravo": "Frutinha de pinheiro-bravo",
+    "flor-ipe-amarelo": "Florzinha de ipê-amarelo",
+    "flor-ipe-roxo": "Florzinha de ipê-roxo",
+    "humus": "Húmus de minhoca",
+    "esterco": "Adubo de esterco",
+    "cesto": "Cesto de adubo",
+    "pote": "Pote",
+    "jardineira": "Jardineira redonda",
     "regador": "Regador",
+    "foice": "Foice",
     "vara-de-pesca": "Vara de pesca",
     "anel": "Anel",
-    "vara-de-macas": "Vara de colher maçãs"
+    "vara-de-macas": "Vara de colher mangas"
   },
   "orbes": {
     "casa": "Orbe Casateleportador"

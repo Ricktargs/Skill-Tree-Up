@@ -8,16 +8,20 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { GRID, pixelsFromHero } from '../atualizacao2_0/Hero2D.js';
 import { DEFAULT_HERO, getLook, normalizeHero } from '../atualizacao2_0/HeroModels.js';
 import { fishSprite } from '../modes/arvore/components/lake.js';
-import { FISH_COLORS, FLOOR1, drawCloud, drawMoon, drawPendulum, drawRoomWindow, drawSun, buildFar, buildMid, buildWorld, drawFrog, drawLily, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
+import { BRIDGE_SIZE, drawBridgeArt } from '../modes/arvore/components/lakeBridge.js';
+import { LAKES, FISH_COLORS, drawStarShot, groveSprite, FLOOR1, drawCloud, drawMoon, drawPendulum, drawRoomWindow, drawSun, buildFar, buildMid, buildWorld, drawFrog, drawLily, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
+import { buildPreview, previewFile } from '../modes/arvore/components/scenePreview.js';
 import { buildVillage } from '../modes/arvore/components/giantVillage.js';
-import { NPCS, SMITH, VENDOR, buildForge, buildForgeFront, buildMage, buildShop, buildShopFront } from '../modes/arvore/components/villageWorld.js';
+import { MINER, NPCS, RUBI, SMITH, VENDOR, buildForge, buildForgeFront, buildMage, buildShop, buildShopFront } from '../modes/arvore/components/villageWorld.js';
 import { PLANET_R, buildCanopy, craterPlanet, ringPlanet } from '../modes/arvore/components/canopyWorld.js';
 import { canopyTile } from '../modes/arvore/components/clearing.js';
 import { bigCropSprite, buildFarm, drawCrop, drawSignBoard, drawWet } from '../modes/arvore/components/farmWorld.js';
-import { POLE_LEN, drawAppleIcon, drawBasketIcon, drawStickIcon } from '../modes/arvore/components/appleTree.js';
+import { POT_SIZE, drawPotArt } from '../modes/arvore/components/pots.js';
+import { WORM_H, WORM_W, drawWorm } from '../modes/arvore/components/worms.js';
+import { POLE_LEN, drawBloom, drawBasketIcon, drawStickIcon } from '../modes/arvore/components/appleTree.js';
 import { buildMine, buildWoods } from '../modes/arvore/components/zonesWorld.js';
-import { CROPS, CROP_IDS, FISH_IDS, ORB_IDS, ORE_IDS } from '../modes/arvore/lib/garden.js';
-import { TREE_TYPES, drawFlame, ORE_VARIANTS, oreSprite, treeSpriteFor } from '../modes/arvore/components/zonesWorld.js';
+import { CROPS, WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, ORB_IDS, ORE_IDS } from '../modes/arvore/lib/garden.js';
+import { PICKED, ALL_TREES, treeFile, drawFlame, ORE_VARIANTS, oreSprite, treeSpriteFor } from '../modes/arvore/components/zonesWorld.js';
 import { SEED_PX, drawSapling, drawSeedPacket } from '../modes/arvore/components/seedIcons.js';
 import { drawHandTool, handToolSize } from '../modes/arvore/components/heldItems.jsx';
 import { buildInterior } from '../modes/arvore/components/houseInterior.js';
@@ -25,11 +29,16 @@ import { drawItem, iconGrid } from '../modes/arvore/components/pixelIcons.jsx';
 import { WINDOW_PIECES, drawWindowPiece, windowSkin } from '../modes/arvore/components/windowArt.js';
 import { sanctuarySkins } from './skinsList.js';
 import { APP_ICON_NAMES, appIconBody } from './AppIcon.jsx';
-import { CLASS_ITEM_FILE, CLASS_SKIN, EXTRA_SCENES, HAND_SKIN, ICON_SKIN, LAYER_SKIN, MONEY_SKIN, SEASON_IDS, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, seasonPath, itemSkinPath, oreSkinPath, levelScene, npcSkinPath, setSkinBypass } from './skins.js';
+import { sceneTile } from '../modes/arvore/components/clearingScenes.js';
+import { landScene, CLASS_ITEM_FILE, CLASS_SKIN, EXTRA_SCENES, HAND_SKIN, ICON_SKIN, LAYER_SKIN, MONEY_SKIN, PICK_FILE, SEASON_IDS, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, seasonPath, itemSkinPath, oreSkinPath, levelScene, npcSkinPath, setSkinBypass } from './skins.js';
 
-const write = async (path, payload) => {
+// o Windows às vezes segura o arquivo por um instante: tenta de novo
+const write = async (path, payload, tries = 4) => {
   const r = await fetch('/__orbe-skins/write', { method: 'POST', body: JSON.stringify({ path, ...payload }) });
-  if (!r.ok) throw new Error(`${path}: ${await r.text()}`);
+  if (r.ok) return;
+  if (tries <= 1) throw new Error(`${path}: ${await r.text()}`);
+  await new Promise((ok) => setTimeout(ok, 300));
+  await write(path, payload, tries - 1);
 };
 const png = (canvas) => canvas.toDataURL('image/png');
 const canvas = (w, h) => {
@@ -104,7 +113,10 @@ export async function exportOriginalSkins() {
     const hero = normalizeHero(DEFAULT_HERO);
     for (const [cls, name] of Object.entries(CLASS_SKIN)) await put(`personagens/${name}.png`, { data: heroPng(hero, cls) });
     // ----- moradores da vila e vendedor -----
-    for (const n of [...NPCS, VENDOR, SMITH]) await put(npcSkinPath(n.id), { data: heroPng(n.hero, n.hero.cls) });
+    for (const n of [...NPCS, VENDOR, SMITH, MINER, RUBI]) await put(npcSkinPath(n.id), { data: heroPng(n.hero, n.hero.cls) });
+
+    // ----- miniaturas da janela Cenário (vão direto para o jogo) -----
+    for (const kind of SCENE_IDS) for (const s of SEASON_IDS) await write(previewFile(kind, s), { data: png(buildPreview(kind, s)) });
 
     // ----- cenários (nas 4 estações) -----
     for (const kind of SCENE_IDS) {
@@ -113,6 +125,7 @@ export async function exportOriginalSkins() {
     }
     await putSeasons('cenario/casa.png', (s) => buildInterior(s).c);
     await putSeasons(EXTRA_SCENES.vila, (s) => buildVillage(s).c);
+    await putSeasons(EXTRA_SCENES.vilaIlha, (s) => buildVillage(s, true).c);
     await putSeasons(EXTRA_SCENES.loja, (s) => buildShop(s).c);
     await put(EXTRA_SCENES.balcao, { data: png(buildShopFront()) });
     await putSeasons(EXTRA_SCENES.torre, (s) => buildMage(s).c);
@@ -123,8 +136,13 @@ export async function exportOriginalSkins() {
       await putSeasons(levelScene(EXTRA_SCENES.horta, lv), (s) => buildFarm(s, lv));
       await put(levelScene(EXTRA_SCENES.mina, lv), { data: png(buildMine(lv).c) });
       await putSeasons(levelScene(EXTRA_SCENES.madeireira, lv), (s) => buildWoods(s, lv).c);
+      for (const k of ['praia', 'ilha']) {
+        await putSeasons(levelScene(landScene('horta', k), lv), (s) => buildFarm(s, lv, k));
+        await putSeasons(levelScene(landScene('madeireira', k), lv), (s) => buildWoods(s, lv, k).c);
+      }
     }
     await putSeasons('cenario/mata.png', canopyTile);
+    for (const k of ['praia', 'ilha']) await put(`cenario/mata-${k}.png`, { data: png(sceneTile(k)) });
     await draw(SPRITES.levelSign, 32, 32, (g) => drawSignBoard(g, 0, 0));
 
     // ----- janelas (inventário, baú, lojas e placas) -----
@@ -151,10 +169,20 @@ export async function exportOriginalSkins() {
       }
     });
     await draw(SPRITES.spell, 5, 5, (g) => [['rgba(168, 85, 247, 0.55)', 0, 5], ['#e9d5ff', 1, 3], ['#ffffff', 2, 1]].forEach(([col, p, s]) => ((g.fillStyle = col), g.fillRect(p, p, s, s))));
+    await draw(SPRITES.starShot, 7, 7, (g) => drawStarShot(g, 3, 3));
     await draw(SPRITES.leafShot, 2, 1, (g) => ['#4ade80', '#16a34a'].forEach((col, x) => ((g.fillStyle = col), g.fillRect(x, 0, 1, 1))));
     await draw(SPRITES.bobber, 3, 3, (g) => [['#ef4444', 0, 2], ['#ffffff', 2, 1]].forEach(([col, y, h]) => ((g.fillStyle = col), g.fillRect(0, y, 3, h))));
     await draw(SPRITES.poleStick, 2, POLE_LEN, drawStickIcon);
     await draw(SPRITES.wetSoil, 32, 32, (g) => drawWet(g, 0, 0));
+    for (const [k, L] of [['', LAKES.campo], ['Small', LAKES.ilha]]) {
+      await draw(SPRITES[`bridge${k}`], ...BRIDGE_SIZE(L), (g) => drawBridgeArt(g, L, 'back'));
+      await draw(SPRITES[`bridgeFront${k}`], ...BRIDGE_SIZE(L), (g) => drawBridgeArt(g, L, 'front'));
+    }
+    await draw(SPRITES.pot, ...POT_SIZE.pote, (g) => drawPotArt(g, 'pote'));
+    await draw(SPRITES.planter, ...POT_SIZE.jardineira, (g) => drawPotArt(g, 'jardineira'));
+    await draw(SPRITES.treeBloom, 7, 7, (g) => drawBloom(g, 3, 3));
+    await draw(SPRITES.worm, WORM_W, WORM_H, (g) => drawWorm(g, 0));
+    await draw(SPRITES.wormCurl, WORM_W, WORM_H, (g) => drawWorm(g, 1));
     await draw(SPRITES.pendulum, 7, 30, (g) => {
       g.translate(-351, -(FLOOR1 - 44));
       drawPendulum(g, 0, 0);
@@ -163,7 +191,7 @@ export async function exportOriginalSkins() {
 
     // ----- plantas: cada uma nas 4 fases (32 × 32) -----
     const fracs = [0, 0.3, 0.7, 1];
-    for (const id of CROP_IDS) {
+    for (const id of [...CROP_IDS, ...WEED_IDS]) {
       for (let st = 0; st < STAGE_FILE.length; st++) {
         const { c, g } = canvas(32, 32);
         drawCrop(g, 0, 0, { crop: id, grown: fracs[st] * CROPS[id].grow, wetUntil: 0, last: 0 }, 0);
@@ -195,10 +223,10 @@ export async function exportOriginalSkins() {
     }
 
     // ----- itens (inventário, loja e barra) -----
-    for (const id of CROP_IDS) {
+    for (const id of [...CROP_IDS, ...WEED_IDS]) {
       await put(itemSkinPath(`crop:${id}`), { data: itemPng(`crop:${id}`) });
       await put(itemSkinPath(`big:${id}`), { data: itemPng(`big:${id}`) });
-      {
+      if (!CROPS[id].weed) {
       const sp = canvas(SEED_PX, SEED_PX);
       drawSeedPacket(sp.g, id);
       await put(itemSkinPath(`seed:${id}`), { data: png(sp.c) });
@@ -206,28 +234,29 @@ export async function exportOriginalSkins() {
     }
     for (const cls of Object.keys(CLASS_ITEM_FILE)) await put(itemSkinPath('weapon', cls), { data: itemPng(`weapon:${cls}`) });
     for (const id of FISH_IDS) await put(itemSkinPath(`fish:${id}`), { data: itemPng(`fish:${id}`) });
+    for (const id of ['soil:humus', 'soil:esterco', 'soil:cesto', 'soil:cesto-cheio', 'star', 'decor:pote', 'decor:jardineira']) await put(itemSkinPath(id), { data: itemPng(id) });
     await put(itemSkinPath('rod'), { data: itemPng('rod') });
     await put(itemSkinPath('ring'), { data: itemPng('ring') });
-    await put(itemSkinPath('pick'), { data: itemPng('pick') });
+    for (const id of ['pick', ...Object.keys(PICK_FILE)]) await put(itemSkinPath(id), { data: itemPng(id) });
     await put(itemSkinPath('axe'), { data: itemPng('axe') });
+    await put(itemSkinPath('scythe'), { data: itemPng('scythe') });
     for (const id of ORE_IDS) {
       await put(itemSkinPath(`ore:${id}`), { data: itemPng(`ore:${id}`) });
       for (let v = 0; v < ORE_VARIANTS; v++) await put(oreSkinPath(id, v), { data: png(oreSprite(id, v)) });
     }
-    await put(itemSkinPath('wood:madeira'), { data: itemPng('wood:madeira') });
+    for (const id of [...Object.keys(WOODS).filter((w) => w !== 'muda').map((w) => `wood:${w}`), ...FRUIT_IDS]) await put(itemSkinPath(id), { data: itemPng(id) });
     {
       const mu = canvas(SEED_PX, SEED_PX);
       drawSapling(mu.g);
       await put(itemSkinPath('wood:muda'), { data: png(mu.c) });
     }
-    for (const type of TREE_TYPES) {
-      for (const st of [-1, 0, 1, 2, 3]) await putSeasons(`plantas/arvore-${type}-${st < 0 ? 'toco' : st}.png`, (s) => treeSpriteFor(type, st, s));
+    for (const type of ALL_TREES) {
+      for (const st of [-1, 0, 1, 2, 3, ...(FRUIT_OF[type] ? [PICKED] : [])]) await putSeasons(treeFile(type, st), (s) => treeSpriteFor(type, st, s));
+      if (FRUIT_OF[type]) await put(`plantas/frutas-${type}.png`, { data: png(groveSprite({ type })) });
     }
+    await put('plantas/frutas-ipe-roxo-grande.png', { data: png(groveSprite({ type: 'ipe-roxo', big: true })) });
     {
-      // maçã da copa (7 x 7) e a cestinha da vara de colher (9 x 12)
-      const m = canvas(9, 10);
-      drawAppleIcon(m.g);
-      await put('itens/maca.png', { data: png(m.c) });
+      // a cestinha da vara de colher (9 x 12)
       const b = canvas(9, 12);
       drawBasketIcon(b.g);
       await put('itens/vara-de-macas.png', { data: png(b.c) });

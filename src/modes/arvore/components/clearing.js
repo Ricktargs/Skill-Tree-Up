@@ -4,6 +4,7 @@
    lajes com musgo e a mata fechada em volta, com as mesmas folhas
    da árvore gigante. É a versão "de fora" do que a mina tem.
 ========================================================= */
+import { LEAVES } from "./treeTones.js";
 import { softCanvas } from "./artCache.js";
 import { beam, greens, post } from "./entrances.js";
 import { STONE } from "./stoneTones.js";
@@ -11,6 +12,7 @@ import { PAL, px, rect, shade } from "./pixelWorld.js";
 import { rock } from "./rocks.js";
 import { drawTreeType } from "./trees.js";
 import { hash } from "./villageTree.js";
+import { SAND_TONES } from "./clearingScenes.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, k) => {
@@ -32,10 +34,10 @@ export const noise = (x, y, s, seed) => {
 
 /* ---------- chão ---------- */
 /** Tons da estação, do escuro ao claro. */
-export function landTones(P) {
+export function landTones(P, scene) {
   const [g0, g1, g2] = P.grass;
   return {
-    grass: P.snow ? ["#9fb8c8", "#c1d3df", "#dbe7ee", "#eef5f9", "#ffffff"] : [shade(g1, -0.3), mix(g1, "#3f6b2e", 0.25), mix(g1, g0, 0.55), mix(g0, "#6b9a45", 0.2), mix(g2, "#9ab860", 0.25)],
+    grass: scene === "praia" ? (P.snow ? SAND_TONES.snow : SAND_TONES.grass) : P.snow ? ["#9fb8c8", "#c1d3df", "#dbe7ee", "#eef5f9", "#ffffff"] : [shade(g1, -0.3), mix(g1, "#3f6b2e", 0.25), mix(g1, g0, 0.55), mix(g0, "#6b9a45", 0.2), mix(g2, "#9ab860", 0.25)],
     dirt: P.snow ? ["#6f6257", "#8d7d6e", "#aa9a88", "#c4b6a4", "#ddd2c4"] : ["#5e4026", "#7b5633", "#966d42", "#ad8353", "#c39b69"]
   };
 }
@@ -69,8 +71,9 @@ function slabs(sx, sy, seed) {
  * dirtAt / stoneAt (x, y) = quanto o ponto está para dentro da terra / do calçamento (negativo = fora);
  * wallAt (x, y) = distância até a mata, que faz sombra. `few` = lajes soltas na terra (0 a 1).
  */
-export function paintLand(g, box, P, { dirtAt, stoneAt, wallAt, few = 0, seed = 1 }) {
-  const { grass: G, dirt: D } = landTones(P);
+export function paintLand(g, box, P, { dirtAt, stoneAt, wallAt, few = 0, seed = 1, scene }) {
+  const { grass: G, dirt: D } = landTones(P, scene);
+  const beach = scene === "praia"; // sem mata em volta: nada de sombra dela nem de musgo
   const img = g.createImageData(box.w, box.h);
   const buf = new Uint32Array(img.data.buffer);
   const inks = new Map();
@@ -83,7 +86,7 @@ export function paintLand(g, box, P, { dirtAt, stoneAt, wallAt, few = 0, seed = 
     return v;
   };
   const near = slabs(17, 14, seed + 20);
-  const MOSS = P.snow ? G[1] : mix(G[1], D[1], 0.35);
+  const MOSS = P.snow || beach ? G[1] : mix(G[1], D[1], 0.35);
   for (let j = 0; j < box.h; j++)
     for (let i = 0; i < box.w; i++) {
       const x = box.x + i;
@@ -91,7 +94,7 @@ export function paintLand(g, box, P, { dirtAt, stoneAt, wallAt, few = 0, seed = 
       const s = hash(x, y, seed);
       const ragged = (noise(x, y, 11, seed + 1) - 0.5) * 11 + (hash(x >> 1, y >> 1, seed + 2) - 0.5) * 3;
       const wall = wallAt(x, y) + (noise(x, y, 15, seed + 3) - 0.5) * 20;
-      const dim = wall < 8 ? 1.5 : wall < 24 ? 0.8 : 0;
+      const dim = scene ? 0 : wall < 8 ? 1.5 : wall < 24 ? 0.8 : 0;
       const big = noise(x, y, 58, seed + 4);
       const grain = (s < 0.07 ? -1 : s > 0.94 ? 1 : 0) - dim;
       const inDirt = dirtAt(x, y) + ragged;
@@ -109,7 +112,7 @@ export function paintLand(g, box, P, { dirtAt, stoneAt, wallAt, few = 0, seed = 
         t += (s < 0.09 ? -1 : 0) - (dim > 1 ? 1 : 0);
         col = P.snow && up <= 2 ? G[4] : noise(x, y, 7, seed + 5) > 0.8 && !P.snow ? MOSS : C[clamp(Math.round(t), 0, 4)];
       } else if (inStone > 0) {
-        col = noise(x, y, 9, seed + 6) > 0.52 ? MOSS : D[clamp(Math.round(1 + grain), 0, 1)];
+        col = beach || noise(x, y, 9, seed + 6) > 0.52 ? MOSS : D[clamp(Math.round(1 + grain), 0, 1)];
       } else if (inDirt > 0) {
         let k = 2.2 + (big - 0.5) * 1.8 + (noise(x, y, 8, seed + 7) - 0.5) * 1.5 + grain;
         if (inDirt < 2.2) k = 0.4; // sombra da grama na beirada
@@ -207,14 +210,48 @@ export function fenceColumn(g, x, y0, y1, P) {
 /* ---------- mata em volta ---------- */
 const TW = 76;
 const TH = 96;
-const KINDS = ["verde", "verde", "musgo", "verde", "azulada", "musgo", "pinheiro", "azulada", "verde", "pinheiro", "clara", "musgo", "florida", "verde", "dourada", "azulada"];
-function leavesOf(kind, P) {
+const KINDS = ["verde", "verde", "musgo", "verde", "azulada", "musgo", "pinheiro-bravo", "azulada", "verde", "pinheiro-bravo", "clara", "musgo", "florida", "verde", "dourada", "azulada"];
+/** Nome da estação de uma paleta. */
+export const seasonOf = (P) => P.season || (P.snow ? "inverno" : "verao");
+export function leavesOf(kind, P) {
   const deep = (L) => [shade(L[0], -0.34), ...L];
+  const ipe = { florida: "ipe-roxo", dourada: "ipe" }[kind];
+  if (ipe) {
+    const L = LEAVES[ipe][seasonOf(P)].leaf;
+    return P.snow ? [...L.slice(0, 4), "#eef2f8"] : L;
+  }
   if (P.snow) return deep(kind === "azulada" ? P.leaf.map((c, i) => (i < 3 ? mix(c, "#2b5a6b", 0.3) : c)) : P.leaf);
-  if (kind === "florida") return ["#6b1c47", "#962f63", "#c2507f", "#e283a6", "#f7bfd0"];
-  if (kind === "dourada") return ["#6a430f", "#956516", "#c08f26", "#dfb648", "#f5dc86"];
   const tint = { verde: null, musgo: "#6f7f2a", azulada: "#1f5d5a", clara: "#8fae3a" }[kind];
   return deep(tint ? P.leaf.map((c) => mix(c, tint, kind === "clara" ? 0.42 : 0.32)) : P.leaf);
+}
+/**
+ * Copa de tufos de folhas com luz de cima/esquerda. (bx, cy) = meio; rx, ry = tamanho;
+ * R0 = tamanho de cada tufo; L = 5 tons; v = sorteio; alt = [tons, chance] de alguns tufos. Devolve os tufos ([x, y, raio]).
+ */
+export function leafCrown(g, bx, cy, rx, ry, R0, L, v, alt = null) {
+  const list = [];
+  for (let k = 0; k < 13; k++) {
+    const a = k * 2.39996 + v;
+    const q = Math.sqrt((k + 0.5) / 13);
+    const y = Math.sin(a) * q;
+    list.push([bx + Math.cos(a) * q * rx, cy + (y > 0 ? y * 0.7 : y) * ry, R0 + (hash(k, v, 41) * 4 * R0) / 9, -y * 0.95 - Math.cos(a) * q * 0.4]);
+  }
+  list.sort((a, b) => a[1] - b[1]).forEach(([X, Y, R, light], n) => {
+    const m = Math.ceil(R) + 2;
+    const T = alt && hash(n, v, 43) < alt[1] ? alt[0] : L;
+    for (let dy = -m; dy <= m; dy++)
+      for (let dx = -m; dx <= m; dx++) {
+        const d = Math.hypot(dx, dy * 1.12);
+        const x = Math.round(X + dx);
+        const y = Math.round(Y + dy);
+        const edge = R * (1 + 0.1 * Math.sin(Math.atan2(dy, dx) * 5 + n)) + (hash(x >> 1, y >> 1, n) - 0.5) * 2.6;
+        if (d > edge) continue;
+        let t = 1.7 + (-dx * 0.55 - dy * 1.15) / R + light + (hash(x >> 1, y >> 1, 3) - 0.5) * 0.85;
+        if (d > edge - 1.5 && dy > 0) t -= 0.9;
+        px(g, x, y, T[clamp(Math.round(t), 0, 4)]);
+      }
+  });
+  return list;
 }
 const crowns = new Map();
 /** Árvore da mata (só cenário): copa de tufos de folhas. A base fica em (TW / 2, TH - 4). */
@@ -227,34 +264,11 @@ function crownTree(i, season) {
   const { c, g } = softCanvas(TW, TH);
   const bx = TW / 2;
   const by = TH - 4;
-  if (kind === "pinheiro") drawTreeType(g, bx, by, "pinheiro", P, v * 31 + 7, 0.95);
+  if (kind === "pinheiro-bravo") drawTreeType(g, bx, by, "pinheiro-bravo", P, v * 31 + 7, 0.95);
   else {
     const L = leavesOf(kind, P);
     for (let y = 0; y < 26; y++) for (let d = -4 - (y > 21 ? y - 21 : 0); d <= 4 + (y > 21 ? y - 21 : 0); d++) px(g, bx + d, by - 25 + y, d < -2 ? "#7d5130" : d < 2 ? "#5b3a1e" : "#36210f");
-    const rx = 23 + hash(v, 1, 40) * 4;
-    const ry = 18 + hash(v, 2, 40) * 4;
-    const cy = by - 40;
-    const list = [];
-    for (let k = 0; k < 13; k++) {
-      const a = k * 2.39996 + v;
-      const q = Math.sqrt((k + 0.5) / 13);
-      const y = Math.sin(a) * q;
-      list.push([bx + Math.cos(a) * q * rx, cy + (y > 0 ? y * 0.7 : y) * ry, 9 + hash(k, v, 41) * 4, -y * 0.95 - Math.cos(a) * q * 0.4]);
-    }
-    list.sort((a, b) => a[1] - b[1]).forEach(([X, Y, R, light], n) => {
-      const m = Math.ceil(R) + 2;
-      for (let dy = -m; dy <= m; dy++)
-        for (let dx = -m; dx <= m; dx++) {
-          const d = Math.hypot(dx, dy * 1.12);
-          const x = Math.round(X + dx);
-          const y = Math.round(Y + dy);
-          const edge = R * (1 + 0.1 * Math.sin(Math.atan2(dy, dx) * 5 + n)) + (hash(x >> 1, y >> 1, n) - 0.5) * 2.6;
-          if (d > edge) continue;
-          let t = 1.7 + (-dx * 0.55 - dy * 1.15) / R + light + (hash(x >> 1, y >> 1, 3) - 0.5) * 0.85;
-          if (d > edge - 1.5 && dy > 0) t -= 0.9;
-          px(g, x, y, L[clamp(Math.round(t), 0, 4)]);
-        }
-    });
+    leafCrown(g, bx, by - 40, 23 + hash(v, 1, 40) * 4, 18 + hash(v, 2, 40) * 4, 9, L, v);
   }
   crowns.set(key, c);
   return c;

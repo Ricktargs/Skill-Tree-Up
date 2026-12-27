@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tx, useLanguage } from "../../../i18n/index.jsx";
 import { ask } from "../../../shared/Dialog.jsx";
 import { sfx } from "../lib/sound";
-import { GRID_IN, GRID_OUT, SCENES, SPOTS, TILE, defaultSolid } from "./pixelWorld.js";
+import { GRID_IN, GRID_OUT, OUT_W, SCENES, SPOTS, TILE, defaultSolid } from "./pixelWorld.js";
 import { artKey, blobToCanvas, canvasToBlob, removeDev, saveDev, solidKey, spotsKey } from "./sanctuaryDevStore.js";
 import "./PixelSceneEditor.css";
 
@@ -848,7 +848,7 @@ export default function PixelSceneEditor({ kind, season, bases, devData, onData,
         if (v !== gw.def[i]) diff[i] = v;
       });
       if (Object.keys(diff).length) {
-        await saveDev(key, { diff });
+        await saveDev(key, { diff, w: OUT_W });
         next[key] = { diff };
       } else {
         await removeDev(key);
@@ -864,7 +864,7 @@ export default function PixelSceneEditor({ kind, season, bases, devData, onData,
         if (s.x !== s.dx || s.y !== s.dy) map[s.id] = { x: s.x, y: s.y };
       });
       if (Object.keys(map).length) {
-        await saveDev(key, { map });
+        await saveDev(key, { map, w: OUT_W });
         next[key] = { map };
       } else {
         await removeDev(key);

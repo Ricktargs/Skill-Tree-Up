@@ -11,7 +11,9 @@ const SOIL = [
   ["#4a2e1a", "#5a3920", "#6b4527", "#7d5230"], // terra preta, logo abaixo da grama
   ["#6a4224", "#7b4e2b", "#8c5b33", "#9f6b3e"], // terra vermelha
   ["#513524", "#60402b", "#704c34", "#815a3f"], // barro
-  ["#3c2f2b", "#483934", "#55443d", "#635048"] // cascalho escuro
+  ["#3c2f2b", "#483934", "#55443d", "#635048"], // cascalho escuro
+  ["#33302f", "#3f3c3b", "#4c4947", "#5b5754"], // rocha
+  ["#241f24", "#2e282f", "#39323a", "#463e47"] // rocha funda
 ];
 const OUT = "#2c1d13";
 const rgb = (hex) => {
@@ -58,10 +60,10 @@ export function drawGround(g, x0, x1, P, ground, bottom, seed = 1) {
   /* ---------- camadas de terra ---------- */
   for (let x = 0; x < W; x++) {
     const X = x + x0;
-    const L = [15 + smooth(X / 34, seed) * 12, 62 + smooth(X / 60, seed + 1) * 26, 122 + smooth(X / 80, seed + 2) * 30];
+    const L = [15 + smooth(X / 34, seed) * 12, 62 + smooth(X / 60, seed + 1) * 26, 122 + smooth(X / 80, seed + 2) * 30, 212 + smooth(X / 90, seed + 21) * 36, 316 + smooth(X / 110, seed + 22) * 44];
     for (let y = 0; y < floors[x]; y++) {
       const wob = (smooth2(X / 7, y / 5, seed + 3) - 0.5) * 7;
-      const n = y + wob < L[0] ? 0 : y + wob < L[1] ? 1 : y + wob < L[2] ? 2 : 3;
+      const n = y + wob < L[0] ? 0 : y + wob < L[1] ? 1 : y + wob < L[2] ? 2 : y + wob < L[3] ? 3 : y + wob < L[4] ? 4 : 5;
       // manchas de luz e sombra, com o grão da terra
       let v = 0.4 + smooth2(X / 22, y / 9, seed + 4) * 2 + (hash(X >> 1, y >> 1, seed + 5) - 0.5) * 1.5;
       const edge = y + wob - (n ? L[n - 1] : -9);
@@ -88,11 +90,12 @@ export function drawGround(g, x0, x1, P, ground, bottom, seed = 1) {
       }
     }
   };
-  for (let i = 0; i < W / 15; i++) {
+  const low = Math.max(165, H - 40); // até onde vão as pedras e os achados
+  for (let i = 0; i < (W / 15) * (low / 165) ** 0.45; i++) {
     const cx = Math.round(hash(i, 1, seed + 7) * W);
     const q = hash(i, 2, seed + 7);
-    const cy = Math.round(17 + q * 165);
-    const size = 3 + hash(i, 3, seed + 7) ** 2 * (5 + q * 12);
+    const cy = Math.round(17 + q * low);
+    const size = 3 + hash(i, 3, seed + 7) ** 2 * (5 + Math.min(1, q * (low / 165)) * 14);
     const rx = Math.round(size * 1.35);
     const ry = Math.round(size);
     if (cy + ry > (floors[Math.max(0, Math.min(W - 1, cx))] || 0) - 3) continue;
@@ -104,9 +107,9 @@ export function drawGround(g, x0, x1, P, ground, bottom, seed = 1) {
       if (i % 2) stone(cx - rx - 1, cy + Math.round(ry * 0.6), Math.round(rx * 0.35), Math.round(ry * 0.4), pal, i + 5);
     }
   }
-  for (let i = 0; i < W / 5; i++) {
+  for (let i = 0; i < (W / 5) * (low / 165); i++) {
     const x = Math.round(hash(i, 5, seed + 8) * W);
-    const y = Math.round(10 + hash(i, 6, seed + 8) * 180);
+    const y = Math.round(10 + hash(i, 6, seed + 8) * (low + 15));
     const C = STONE[i % 4];
     dot(x, y, C[4]);
     dot(x + 1, y, C[3]);
@@ -135,6 +138,8 @@ export function drawGround(g, x0, x1, P, ground, bottom, seed = 1) {
     (x, y) => [[-5, 5, "#0891b2", "#a5f3fc"], [-1, 8, "#06b6d4", "#cffafe"], [4, 6, "#0e7490", "#67e8f9"]].forEach(([dx, h, a, b]) => { for (let j = 0; j < h; j++) { const w = j > h - 3 ? 0 : 1; for (let k = -w; k <= w; k++) dot(x + dx + k, y - j, k < 0 || w === 0 ? b : a); } })
   ];
   for (let i = 0; i < W / 150; i++) finds[i % 5](Math.round((i + 0.2 + hash(i, 10, seed) * 0.6) * 150), Math.round(48 + hash(i, 11, seed) * 100));
+  // lá no fundo: mais cristais e fósseis
+  if (low > 200) for (let i = 0; i < W / 90; i++) finds[[0, 4, 3, 0, 1, 4][i % 6]](Math.round((i + 0.1 + hash(i, 12, seed) * 0.8) * 90), Math.round(170 + hash(i, 13, seed) * (low - 180)));
 
   /* ---------- grama ---------- */
   const G = P.snow ? ["#a9c1d1", "#cfdfe9", "#eaf3f8", "#ffffff"] : [P.grass[1], P.grass[0], P.grass[2], P.leaf[3]];

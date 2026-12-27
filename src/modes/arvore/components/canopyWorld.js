@@ -7,6 +7,10 @@
    cadentes e 2 planetas passando (um verde com anel e um azul
    cheio de buraquinhos).
 ========================================================= */
+import { bloomOpen, BLOOM_MAX } from "../lib/garden.js";
+import { drawBloom } from "./appleTree.js";
+import { hash as hash2 } from "./villageTree.js";
+import { homeMix, mangoPal } from "./woodTree.js";
 import { softCanvas } from "./artCache.js";
 import { BOT, GROUND, PAD, PAL, TILE, VH, disc, px, rect, rng, shade } from "./pixelWorld.js";
 import { SPRITES, drawSprite } from "../../../shared/skins.js";
@@ -20,6 +24,14 @@ export const CANOPY_SPOTS = [
   { id: "bench", where: "canopy", x: 292, y: GROUND, w: 34, label: "Sentar no banco", act: "sit" },
   { id: "gaze", where: "canopy", x: 628, y: GROUND, w: 40, label: "Olhar as estrelas", act: "stargaze" }
 ];
+// as florzinhas do alto da copa: 5 lugares com 12 cada
+const PATCH_X = [130, 215, 370, 540, 740];
+const PATCH = BLOOM_MAX / 2 / PATCH_X.length;
+PATCH_X.forEach((x, k) => CANOPY_SPOTS.push({ id: `flores${k}`, where: "canopy", x, y: GROUND, w: 50, up: 58, label: "Colher florzinhas", act: "blooms", list: Array.from({ length: PATCH }, (_, i) => BLOOM_MAX / 2 + k * PATCH + i) }));
+/** Desenha as flores abertas no chão de folhas. */
+export function drawTopBlooms(g, ox, garden, now) {
+  CANOPY_SPOTS.forEach((s) => s.list?.forEach((i, n) => bloomOpen(garden, i, now) && drawBloom(g, Math.round(s.x - 36 + (n * 72) / (PATCH - 1)) + ox, GROUND + 2 + Math.round(hash2(i, 4, 6) * 20) - (n % 3 ? 0 : 5))));
+}
 const WOOD = ["#5a3820", "#8a5a2e", "#a8743e", "#c48a52"];
 
 const mk = (w, h) => {
@@ -32,7 +44,9 @@ const mk = (w, h) => {
 };
 
 export function buildCanopy(season) {
-  const P = PAL[season];
+  const P = mangoPal(PAL[season]);
+  const mix = homeMix(PAL[season]);
+  const leaf = (x, y, i) => mix.pick(x * 1.3, y, r())[i + 1];
   const { c, g } = softCanvas(CANOPY_W, PAD + VB);
   g.translate(0, PAD);
   const r = rng(515);
@@ -46,24 +60,24 @@ export function buildCanopy(season) {
   for (let i = 0; i < 90; i++) {
     const x = r() * CANOPY_W;
     const y = edge(x) + 14 + r() * 90;
-    disc(g, x, y, 18 + r() * 20, P.leaf[0]);
+    disc(g, x, y, 18 + r() * 20, leaf(x, y, 0));
   }
   for (let i = 0; i < 70; i++) {
     const x = r() * CANOPY_W;
     const y = edge(x) + 6 + r() * 40;
-    disc(g, x, y, 12 + r() * 14, P.leaf[1]);
+    disc(g, x, y, 12 + r() * 14, leaf(x, y, 1));
   }
   for (let x = 0; x < CANOPY_W; x++) {
     const top = edge(x);
-    rect(g, x, top, 1, 6, P.leaf[1]);
-    if (r() < 0.5) px(g, x, top - 1, P.leaf[2]);
-    if (r() < 0.2) px(g, x, top - 2, P.leaf[3]);
+    rect(g, x, top, 1, 6, leaf(x, top, 1));
+    if (r() < 0.5) px(g, x, top - 1, leaf(x, top, 2));
+    if (r() < 0.2) px(g, x, top - 2, leaf(x, top, 3));
     if (P.snow) rect(g, x, top - 1, 1, 3, "#f4f9fc");
   }
   for (let i = 0; i < 500; i++) {
     const x = r() * CANOPY_W;
     const y = edge(x) + r() * 120;
-    px(g, x, y, r() < 0.5 ? P.leaf[3] : P.leaf[2]);
+    px(g, x, y, leaf(x, y, r() < 0.5 ? 3 : 2));
     if (P.bloom && r() < 0.15) px(g, x + 1, y, P.bloom);
   }
   // galhinhos aparecendo

@@ -5,7 +5,7 @@
 ========================================================= */
 import { CUT, JOINT, MORTAR, STONE, WOOD } from "./mineEntrance.js";
 import { disc, px, rect, rng } from "./pixelWorld.js";
-import { drawTreeType } from "./trees.js";
+import { putTree } from "./trees.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const greens = (P) => (P.snow ? ["#c9dbe6", "#e6f0f6", "#ffffff"] : [P.leaf[0], P.leaf[1], P.leaf[2]]);
@@ -128,8 +128,8 @@ export function barrel(g, x, ground) {
 export function drawMillEntrance(g, x, ground, P, lights) {
   const r = rng(63);
   // mata fechada atrás, em duas filas
-  for (let i = 0; i < 11; i++) drawTreeType(g, x - 104 + i * 20 + (r() - 0.5) * 8, ground, "pinheiro", P, i + 30, 0.95 + r() * 0.35);
-  ["carvalho", "ipe", "carvalho", "cerejeira", "betula", "carvalho", "ipe", "carvalho"].forEach((kind, i) => drawTreeType(g, x - 98 + i * 28 + (r() - 0.5) * 6, ground, kind, P, i + 60, 0.72 + r() * 0.22));
+  for (let i = 0; i < 11; i++) putTree(g, x - 104 + i * 20 + (r() - 0.5) * 8, ground - 4, "pinheiro-bravo", r() < 0.5 ? 2 : 1, P.season);
+  ["mangueira", "ipe", "jabuticabeira", "ipe-roxo", "pau-ferro", "mangueira", "ipe", "jabuticabeira"].forEach((kind, i) => putTree(g, x - 98 + i * 28 + (r() - 0.5) * 6, ground, kind, r() < 0.4 ? 2 : 1, P.season));
   // túnel de folhas: a trilha some no escuro da mata
   for (let y = 0; y < 48; y++) {
     const w = y < 16 ? Math.round(17 * Math.sqrt(1 - ((16 - y) / 16) ** 2)) : 17;
@@ -243,7 +243,7 @@ export function drawGardenEntrance(g, x, half, ground, P, lights) {
   const x1 = x + half;
   const G = greens(P);
   // pomar atrás do muro
-  [["carvalho", -46, 0.8], ["cerejeira", 47, 0.78], ["ipe", -66, 0.6], ["carvalho", 68, 0.62], ["betula", -26, 0.66], ["betula", 27, 0.62]].forEach(([kind, dx, sc], i) => drawTreeType(g, x + dx, ground - 2, kind, P, i + 21, sc));
+  [["mangueira", -46, 0.8], ["ipe-roxo", 47, 0.78], ["ipe", -66, 0.6], ["jabuticabeira", 68, 0.62], ["pau-ferro", -26, 0.66], ["pau-ferro", 27, 0.62]].forEach(([kind, dx]) => putTree(g, x + dx, ground - 2, kind, 1, P.season));
   // muro de pedra baixo, irregular, com roseira
   const top = (X) => 21 + Math.round(Math.sin(X * 0.13) * 1.6 + Math.sin(X * 0.31));
   [[x0 - 2, x - 9], [x + 9, x1 + 2]].forEach(([a, b]) => {

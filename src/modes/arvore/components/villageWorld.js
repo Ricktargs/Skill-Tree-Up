@@ -3,11 +3,11 @@
    O desenho da vila na árvore gigante fica em giantVillage.js e o
    mapa (andares, pontes, caminhos) em villageLayout.js.
 ========================================================= */
-import { FLOOR1, GROUND, IN_W, TILE } from "./pixelWorld.js";
-import { FORGE_X, RIDE_SPOTS, VB, VILLAGE_W } from "./villageLayout.js";
+import { BOT, FLOOR1, GROUND, IN_W, TILE, VH } from "./pixelWorld.js";
+import { FORGE_X, RIDE_SPOTS, VILLAGE_W } from "./villageLayout.js";
 
 export const SHOP_BOUNDS = [34, 168];
-export const GRID_SHOP = { cols: IN_W / TILE, rows: VB / TILE, oy: 0 };
+export const GRID_SHOP = { cols: IN_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
 export const SHOP_DOOR = { x: 432, y: 68 };
 export const MAGE_DOOR = { x: 700, y: -560 };
 export const MAGE_BOUNDS = [32, 408];
@@ -25,6 +25,9 @@ export const VILLAGE_SPOTS = [
   home("tower", 1130, -120, "Observatório da vila", "O observatório da vila"),
   home("house3", 456, -248, "Casa do Thalion", "A casa do Thalion"),
   home("house4", 1050, -276, "Casa da Elina", "A casa da Elina"),
+  home("fada1", 772, -244, "Casinha da Florina", "A casinha da Florina"),
+  home("fada2", 772, -84, "Casinha da Melissa", "A casinha da Melissa"),
+  home("fada3", 772, 60, "Casinha do Zéfiro", "A casinha do Zéfiro"),
   home("watch", 176, -336, "Torre de vigia", "A torre de vigia"),
   { id: "magedoor", where: "village", x: MAGE_DOOR.x, y: MAGE_DOOR.y, w: 24, label: "Entrar na torre do mago", act: "toMage" },
   { id: "shopexit", where: "shop", x: 50, y: FLOOR1, w: 32, label: "Sair da loja", act: "fromShop" },
@@ -67,17 +70,17 @@ export const NPCS = [
     name: "Velho Fubá",
     hero: npcHero("archer", { hat: null, headgear: false, item: false, hair: "#d1d5db", hairStyle: "careca", beard: "curta", outfit: "#65a30d", outfit2: "#3f6212", shirt: "#fef3c7", pants: "#713f12" }),
     x0: 212,
-    x1: 262,
+    x1: 376,
     y: 68,
     speed: 18,
-    lines: ["Plante na chuva que a terra agradece!", "Batata-doce é paciente, mas vale a pena.", "No meu tempo o trigo era desse tamanho!"]
+    lines: ["Plante na chuva que a terra agradece!", "A gente rega os vasos da vila todo dia. Pode colher, viu?", "Vaso vazio? De 12 em 12 horas a gente planta de novo!", "Batata-doce é paciente, mas vale a pena.", "No meu tempo o trigo era desse tamanho!"]
   },
   {
     id: "velara",
     name: "Velara",
     hero: npcHero("elf", { hair: "#fef3c7", outfit: "#0f766e", outfit2: "#134e4a" }),
-    x0: 306,
-    x1: 356,
+    x0: 300,
+    x1: 446,
     y: -92,
     speed: 22,
     lines: ["As árvores daqui cantam à noite, sabia?", "Que bom te ver pela vila!", "Dizem que o sapo do seu lago é mágico."]
@@ -93,37 +96,85 @@ export const NPCS = [
   },
   {
     id: "elina",
+    stay: true, // de plantão na torre da direita
     name: "Elina",
     hero: npcHero("archer", { hair: "#7c2d12", hairStyle: "rabo", outfit: "#7f1d1d", outfit2: "#450a0a", blush: true, eyes: "cilios", mouth: "leve" }),
-    x0: 1080,
-    x1: 1160,
-    y: -276,
+    x0: 1010,
+    x1: 1200,
+    y: -120,
     speed: 26,
-    lines: ["Os tomates da feira acabaram cedo hoje!", "O Seu Bartolomeu paga bem por arroz.", "Vou treinar minha mira no bosque."]
+    lines: ["Os tomates da feira acabaram cedo hoje!", "Reguei as jardineiras agorinha, olha que lindas!", "O Seu Bartolomeu paga bem por arroz.", "Eu cuido da torre daqui, e a Joice cuida da de lá!"]
   },
   {
     id: "thalion",
     name: "Thalion",
     hero: npcHero("elf", { hair: "#1f2937", hairStyle: "curto", mouth: "leve", eyes: "grande", blush: false, hat: null, headgear: false, outfit: "#4338ca", outfit2: "#312e81" }),
-    x0: 1000,
-    x1: 1100,
+    x0: 1004,
+    x1: 1110,
     y: 36,
     speed: 20,
     lines: ["A taverna tem a melhor sopa de cenoura.", "Já visitou a feira hoje?", "O outono aqui é o mais bonito do reino."]
   },
   {
     id: "bruno",
+    stay: true, // de guarda: ronda o chão da vila de ponta a ponta
     name: "Guarda Bruno",
     hero: npcHero("warrior", { outfit: "#334155", trim: "#e5e7eb" }),
-    x0: 1210,
+    x0: 150,
     x1: 1320,
-    speed: 16,
+    speed: 24,
     lines: ["Tudo em ordem na vila!", "Cuidado com os patos do lago.", "Passe bem, viajante."]
   }
 ];
+// Arqueira Joice: ruiva, com a roupa de arqueiro; fica de plantão na torre de vigia
+NPCS.push({
+  id: "joice",
+  stay: true, // não larga o posto
+  name: "Arqueira Joice",
+  hero: npcHero("archer", { hair: "#d9531e", hairStyle: "longo", eyes: "cilios", mouth: "leve", blush: true }),
+  x0: 130,
+  x1: 264,
+  y: -336,
+  speed: 24,
+  lines: ["De plantão na torre: daqui de cima eu vejo a vila inteira!", "Meu cabelo é da cor do outono, não é?", "Se aparecer perigo, eu aviso com uma flecha no ar!", "Olho firme, mão leve e respira. Pronto, na mosca!"]
+});
+// as 3 fadas: moram nas casinhas de cogumelo, nos andares do tronco, e passeiam flutuando
+NPCS.push(
+  {
+    id: "florina",
+    name: "Florina",
+    hero: npcHero("fairy", { hair: "#fb923c", hairStyle: "longo", outfit: "#16a34a", outfit2: "#166534", eye: "#15803d", skin: "#d9f0fb", wings: "#c9f7d2" }),
+    x0: 650,
+    x1: 800,
+    y: -244,
+    speed: 22,
+    lines: ["Psiu! Cuidado para não pisar nas flores!", "Minha casinha era um cogumelo. Bom, ainda é!", "Eu sopro o pólen de flor em flor, e a vila fica colorida."]
+  },
+  {
+    id: "melissa",
+    name: "Melissa",
+    hero: npcHero("fairy", { hair: "#5b21b6", hairStyle: "rabo", skin: "#c4e2f7", outfit: "#eab308", outfit2: "#a16207", eye: "#92400e", wings: "#fdeaa8" }),
+    x0: 660,
+    x1: 800,
+    y: -84,
+    speed: 26,
+    lines: ["As abelhas me contaram que você vinha!", "Bater asa cansa, viu? Dez batidas e já quero mel.", "De noite as luzinhas da vila parecem estrelas."]
+  },
+  {
+    id: "zefiro",
+    name: "Zéfiro",
+    hero: npcHero("fairy", { hair: "#e2e8f0", hairStyle: "curto", hat: null, headgear: false, eyes: "grande", mouth: "leve", blush: false, outfit: "#2563eb", outfit2: "#1e3a8a", eye: "#1d4ed8", wings: "#bfe3ff" }),
+    x0: 650,
+    x1: 800,
+    y: 60,
+    speed: 24,
+    lines: ["O vento hoje está ótimo para voar!", "Fada não entra na água: asa molhada não bate.", "Eu levo recado de andar em andar, rapidinho!"]
+  }
+);
 // Alberto, o Anfíbio: o Homem Sapo que troca os tickets do Videogame por moedas
 export const FROG = {
   id: "alberto",
+  stay: true, // não sai passeando: quem tem tickets precisa achar ele
   name: "Alberto, o Anfíbio",
   hero: npcHero("wizard", {
     skin: "#7cc05a",
@@ -171,6 +222,21 @@ export const SMITH = {
     trim: "#facc15"
   }),
   lines: ["Ô trem bão! Trouxe minério?", "Pedra boa é pedra quebrada, uai.", "Com cobre e moedas eu deixo sua picareta tinindo!"]
+};
+// Tião: anda pela mina e bate a picareta na parede
+export const MINER = {
+  id: "tiao",
+  name: "Tião",
+  hero: npcHero("miner", { eye: "#0b0b0d", hair: "#5b3216", beard: "curta", beardMouth: false, skin: "#f3cba8", outfit: "#b45309", outfit2: "#7c2d12", shirt: "#e5e7eb" }),
+  speed: 30,
+  lines: ["Bate, bate, e a montanha responde!", "Nessa parede ainda tem coisa boa, eu sinto.", "Picareta ruim cansa o braço. A Rubi vende umas de dar gosto!", "De manhã nasce minério novo, pode reparar."]
+};
+// Rubi: a mineira da lojinha na parede de pedra, perto da saída da mina
+export const RUBI = {
+  id: "rubi",
+  name: "Rubi",
+  hero: npcHero("miner", { eye: "#2fb765", skin: "#7b4a2d", hair: "#b91c1c", hairStyle: "longo", beard: "nenhuma", eyes: "cilios", mouth: "leve", blush: true, item: false, outfit: "#7e22ce", outfit2: "#581c87", shirt: "#fef3c7" }),
+  lines: ["Pode olhar à vontade! Minério e picareta é comigo.", "Essa de ametista corta pedra feito manteiga!", "Trouxe minério? Eu compro na hora."]
 };
 export const VENDOR = {
   id: "bartolomeu",

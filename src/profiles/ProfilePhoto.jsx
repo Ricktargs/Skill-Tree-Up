@@ -1,7 +1,7 @@
 // =========================================================
 // 🖼️ FOTO DE PERFIL
-// 6 retratos em pixel art feitos com os próprios personagens do app
-// (Mago, Arqueiro, Guerreiro, Elfa e duas variações) ou uma imagem
+// 8 retratos em pixel art feitos com os próprios personagens do app
+// (Mago, Arqueiro, Guerreiro, Elfa, Mineiro, Fada e duas variações) ou uma imagem
 // importada (reduzida para 192 px, fica salva no perfil e vai no backup).
 // Sem foto: mostra o emoji do perfil, como antes.
 // =========================================================
@@ -18,6 +18,8 @@ export const PIX_PORTRAITS = [
   { id: 'archer', name: 'Arqueiro', cls: 'archer', bg: '#14532d' },
   { id: 'warrior', name: 'Guerreiro', cls: 'warrior', bg: '#7f1d1d' },
   { id: 'elf', name: 'Elfa', cls: 'elf', bg: '#065f46' },
+  { id: 'miner', name: 'Mineiro', cls: 'miner', bg: '#5b3a1e' },
+  { id: 'fairy', name: 'Fada', cls: 'fairy', bg: '#831843' },
   {
     id: 'rogue',
     name: 'Sombra',
@@ -39,7 +41,7 @@ export function PixPortrait({ id }) {
   const cells = useMemo(() => buildHero2D(p.cls, { ...lookOf(p.cls), ...(p.look || {}) }), [p]);
   return (
     <span className="pf-pix" style={{ '--pix-bg': p.bg }}>
-      <CellsSvg cells={cells} />
+      <CellsSvg cells={cells} fine />
     </span>
   );
 }

@@ -9,9 +9,11 @@ import {
   PANTS_COLORS,
   SHOE_COLORS,
   TRIM_COLORS,
+  WING_COLORS,
   normalizeHero,
   getLook,
   heroNameFor,
+  heroSize,
   SKIN_COLORS,
   EYE_COLORS,
   HAIR_COLORS,
@@ -20,7 +22,7 @@ import {
   isCustomClass,
   newCustomId
 } from './HeroModels.js';
-import { GRID, buildHero2D, cellsFromPixels, pixelsFromHero, HAIR_STYLES_2D, BEARD_STYLES_2D, MOUTH_STYLES_2D, EYE_STYLES_2D } from './Hero2D.js';
+import { GRID, backCells, buildHero2D, cellsFromPixels, pixelsFromHero, HAIR_STYLES_2D, BEARD_STYLES_2D, MOUTH_STYLES_2D, EYE_STYLES_2D } from './Hero2D.js';
 import { CellsSvg } from './Hero2DView.jsx';
 import PixelEditor from './PixelEditor.jsx';
 import { ask } from '../shared/Dialog.jsx';
@@ -34,7 +36,7 @@ import { heroSkinPath, loadSkinPixels, useSkinPixels } from '../shared/skins.js'
 // Desenho do personagem: os 3 padrão (montados por camadas) ou um desenhado no criador
 // Ordem: desenhado no criador > redesenho em pixel art > skin da pasta (public/skins) > código
 // `skinPath`: imagem própria (moradores da vila); sem ela, não usa a skin do personagem principal
-function Hero2DSvg({ hero, cls, skinPath, noItem = false, held = null, raised = false }) {
+function Hero2DSvg({ hero, cls, skinPath, noItem = false, held = null, heldL = null, raised = false, back = false }) {
   const custom = isCustomClass(cls) ? findCustom(hero, cls) : null;
   const override = !custom && hero.pixelOverrides ? hero.pixelOverrides[cls] : null;
   const skin = useSkinPixels(custom || override ? null : skinPath !== undefined ? skinPath : heroSkinPath(cls), GRID.c0, GRID.r0);
@@ -48,22 +50,27 @@ function Hero2DSvg({ hero, cls, skinPath, noItem = false, held = null, raised = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [custom, override, skin, cls, lookKey]
   );
-  return <CellsSvg cells={cells} extra={held} raised={raised} />;
+  const shown = useMemo(() => (back ? backCells(cells, look, cls) : cells), [cells, back]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <CellsSvg cells={shown} extra={held} extraL={heldL} raised={raised} back={back} fine={Boolean(look)} />;
 }
 
 // Personagem completo. `rotation` (herança do 3D) decide para que lado ele olha;
-// `flip` força olhar para a esquerda. `pose`: idle · walk · jump (Santuário).
-export function HeroModel({ hero, cls, rotation = 0, hop = 0, size = 1, still = false, limbs = false, pose = null, flip, skinPath, noItem = false, held = null }) {
+// `flip` força olhar para a esquerda. `pose`: idle · walk · jump (Santuário);
+// climb (cipó e escada de mão) mostra o personagem de costas.
+export function HeroModel({ hero, cls, rotation = 0, hop = 0, size = 1, still = false, limbs = false, pose = null, flip, skinPath, noItem = false, held = null, heldL = null }) {
   const h = normalizeHero(hero);
   const id = cls || h.cls;
   const deg = (((rotation % 360) + 360) % 360);
+  const back = pose === 'climb';
+  // morador da vila: tamanho normal, menos as fadas e os mineiros
+  const own = skinPath === undefined || id === 'fairy' || id === 'miner' ? id : '';
   const left = flip !== undefined ? flip : deg > 90 && deg < 270;
   return (
-    <div className={`h2d-model ${still ? 'still' : ''} ${limbs ? 'limbs' : ''} ${pose ? `pose-${pose}` : ''}`} style={{ '--h2d-size': size }}>
+    <div className={`h2d-model ${still ? 'still' : ''} ${limbs ? 'limbs' : ''} ${pose ? `pose-${pose}` : ''} ${own ? `is-${own.split(':')[0]}` : ''}`} style={{ '--h2d-size': size, '--h2d-k': own ? heroSize(own) : 1, '--h2d-lean': left ? '-5deg' : '5deg' }}>
       <div className="h2d-shadow" />
       <div className={`h2d-hop ${hop ? 'hopping' : ''}`} key={hop}>
         <div className={`h2d-flip ${left ? 'left' : ''}`}>
-          <Hero2DSvg hero={h} cls={id} skinPath={skinPath} noItem={noItem} held={held} raised={pose === 'zip'} />
+          <Hero2DSvg hero={h} cls={id} skinPath={skinPath} noItem={noItem} held={held} heldL={heldL} raised={pose === 'zip' || pose === 'climb'} back={back} />
         </div>
       </div>
     </div>
@@ -489,6 +496,12 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound })
                   <p className="hm-hint hm-hint-gap">{tx('Sapatos')}</p>
                   <Swatches colors={SHOE_COLORS} value={look.shoes} onPick={(v) => updateLook({ shoes: v })} click={click} />
                 </section>
+                {look.wings && (
+                  <section>
+                    <h4>{tx('Asas')}</h4>
+                    <Swatches colors={WING_COLORS} value={look.wings} onPick={(v) => updateLook({ wings: v })} click={click} />
+                  </section>
+                )}
                 <section>
                   <h4>{tx('Acessórios')}</h4>
                   <div className="hm-chips">

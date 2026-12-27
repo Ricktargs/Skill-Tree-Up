@@ -2,7 +2,7 @@
 // SKINS (pasta public/skins)
 // Uma imagem colocada lá substitui o desenho feito pelo código.
 // Sem a imagem, continua o desenho original. Veja o LEIA-ME.txt.
-//   personagens/mago.png · arqueiro.png · guerreiro.png · elfa.png
+//   personagens/mago.png · arqueiro.png · guerreiro.png · elfa.png · mineiro.png · fada.png
 //   cenario/<campo|ilha|praia>-mundo.png · -fundo-perto.png · -fundo-longe.png
 //   cenario/casa.png
 //   icones/<nome>.png ou .svg
@@ -58,12 +58,17 @@ export function imageToCanvas(img, w, h) {
 }
 
 /** Imagem mais baixa que o desenho (feita antes de ele crescer): fica no pé e o topo vem do desenho. */
+// a terra de fora cresceu 240 para baixo (DEEPER, pixelWorld.js): o que falta embaixo de uma imagem de antes disso
+export const lowered = (old, h) => (h > 540 && old <= h - 240 ? 240 : 0);
 export function fitSceneImage(img, base) {
   const c = document.createElement('canvas');
   c.width = base.width;
   c.height = base.height;
   const g = c.getContext('2d');
-  const top = Math.max(0, base.height - (img.naturalHeight || img.height));
+  const old = img.naturalHeight || img.height;
+  const below = lowered(old, base.height);
+  const top = Math.max(0, base.height - old - below);
+  if (below) g.drawImage(base, 0, base.height - below, base.width, below, 0, base.height - below, base.width, below);
   if (top) g.drawImage(base, 0, 0, base.width, top, 0, 0, base.width, top);
   g.drawImage(img, 0, top);
   return c;
@@ -82,8 +87,8 @@ export async function loadSkinPixels(path, c0, r0) {
     for (let y = 0; y < c.height; y++) {
       for (let x = 0; x < c.width; x++) {
         const i = (y * c.width + x) * 4;
-        if (d[i + 3] < 128) continue;
-        out[`${x + c0},${y + r0}`] = `#${((1 << 24) | (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).slice(1)}`;
+        if (d[i + 3] < 40) continue;
+        out[`${x + c0},${y + r0}`] = `#${((1 << 24) | (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]).toString(16).slice(1)}${d[i + 3] < 250 ? d[i + 3].toString(16) : ''}`; // meio transparente (as asas da Fada) continua assim
       }
     }
   }
@@ -109,7 +114,7 @@ export function useSkinPixels(path, c0, r0) {
 }
 
 // nomes dos arquivos
-export const CLASS_SKIN = { wizard: 'mago', archer: 'arqueiro', warrior: 'guerreiro', elf: 'elfa' };
+export const CLASS_SKIN = { wizard: 'mago', archer: 'arqueiro', warrior: 'guerreiro', elf: 'elfa', miner: 'mineiro', fairy: 'fada' };
 export const heroSkinPath = (cls) => (CLASS_SKIN[cls] ? `personagens/${CLASS_SKIN[cls]}.png` : null);
 export const LAYER_SKIN = { world: 'mundo', mid: 'fundo-perto', far: 'fundo-longe' };
 export const sceneSkinPath = (kind, layer) => (layer === 'house' ? 'cenario/casa.png' : `cenario/${kind}-${LAYER_SKIN[layer]}.png`);
@@ -138,6 +143,7 @@ export const SPRITES = {
   arrow: 'efeitos/flecha.png',
   spell: 'efeitos/feitico.png',
   leafShot: 'efeitos/folha.png',
+  starShot: 'efeitos/estrela-da-fada.png',
   flame: 'efeitos/chama.png',
   levelSign: 'cenario/placa-nivel.png',
   bobber: 'itens/boia.png',
@@ -145,12 +151,21 @@ export const SPRITES = {
   pendulum: 'cenario/relogio-pendulo.png',
   windowDay: 'cenario/janela-dia.png',
   windowNight: 'cenario/janela-noite.png',
-  wetSoil: 'plantas/terra-molhada.png'
+  wetSoil: 'plantas/terra-molhada.png',
+  bridge: 'cenario/ponte-do-lago.png',
+  bridgeFront: 'cenario/ponte-do-lago-frente.png',
+  bridgeSmall: 'cenario/ponte-do-lago-ilha.png',
+  bridgeFrontSmall: 'cenario/ponte-do-lago-ilha-frente.png',
+  pot: 'cenario/pote.png',
+  planter: 'cenario/jardineira.png',
+  treeBloom: 'plantas/flor-da-copa.png',
+  worm: 'animais/minhoca.png',
+  wormCurl: 'animais/minhoca-encolhida.png'
 };
 // ferramenta grande que aparece na mão (sem ela, vale a imagem do item)
 /** Rocha com minério da mina; `v` 0 a 3 = formato (sem número, -2, -3, -4). */
 export const oreSkinPath = (type, v = 0) => `animais/minerio-${type}${v ? `-${v + 1}` : ''}.png`;
-export const HAND_SKIN = { pick: 'itens/mao-picareta.png', axe: 'itens/mao-machado.png', rod: 'itens/mao-vara-de-pesca.png' };
+export const HAND_SKIN = { pick: 'itens/mao-picareta.png', axe: 'itens/mao-machado.png', scythe: 'itens/mao-foice.png', rod: 'itens/mao-vara-de-pesca.png' };
 /** Desenha a imagem centralizada em (x, y), girada e/ou no tamanho `k`. false = não tem imagem. */
 export function drawSprite(g, path, x, y, { ang = 0, k = 1 } = {}) {
   const img = skinImg(path);
@@ -175,14 +190,20 @@ export const seasonImg = (path, season) => skinImg(seasonPath(path, season)) || 
 // moradores da vila e vendedor (cada um com sua imagem; não usa a do personagem principal)
 export const npcSkinPath = (id) => `personagens/moradores/${id}.png`;
 // mais cenários
-export const EXTRA_SCENES = { ferraria: 'cenario/ferraria.png', ferrariaBalcao: 'cenario/ferraria-balcao.png', mina: 'cenario/mina.png', madeireira: 'cenario/madeireira.png',
+export const EXTRA_SCENES = { vilaIlha: 'cenario/vila-ilha.png', ferraria: 'cenario/ferraria.png', ferrariaBalcao: 'cenario/ferraria-balcao.png', mina: 'cenario/mina.png', madeireira: 'cenario/madeireira.png',
   vila: 'cenario/vila.png',
   torre: 'cenario/torre-do-mago.png',
   loja: 'cenario/loja.png',
   balcao: 'cenario/loja-balcao.png',
   copa: 'cenario/copa.png',
-  horta: 'cenario/horta.png'
+  horta: 'cenario/horta.png',
+  hortaPraia: 'cenario/horta-praia.png',
+  hortaIlha: 'cenario/horta-ilha.png',
+  madeireiraPraia: 'cenario/madeireira-praia.png',
+  madeireiraIlha: 'cenario/madeireira-ilha.png'
 };
+/** Horta e madeireira têm o fundo do cenário: campo (a mata), praia ou ilha. */
+export const landScene = (id, scene) => EXTRA_SCENES[id + ({ praia: 'Praia', ilha: 'Ilha' }[scene] || '')];
 // horta, mina e madeireira: o nível 1 usa o nome simples, os outros <nome>-nivel-2.png e -nivel-3.png
 export const levelScene = (path, level) => (level > 1 ? path.replace(/(\.\w+)$/, `-nivel-${level}$1`) : path);
 // plantas: <planta>-<fase>.png (quadradinho de 32 × 32)
@@ -200,20 +221,25 @@ export const ANIMAL_SKINS = {
   lilyFlower: 'animais/vitoria-regia-flor.png'
 };
 // itens (inventário, loja e barra da horta)
-export const CLASS_ITEM_FILE = { wizard: 'mago', archer: 'arqueiro', warrior: 'guerreiro', elf: 'elfa' };
+export const CLASS_ITEM_FILE = { wizard: 'mago', archer: 'arqueiro', warrior: 'guerreiro', elf: 'elfa', miner: 'mineiro', fairy: 'fada' };
 export const MONEY_SKIN = { coin: 'itens/moeda.png', ticket: 'itens/ticket.png', diamond: 'itens/diamante.png', coinBag: 'itens/saco-de-moedas.png' };
+export const PICK_FILE = { 'pick:1': 'cobre', 'pick:2': 'ferro', 'pick:3': 'ouro', 'pick:4': 'ouro-ametista', 'pick:5': 'ametista' };
 export function itemSkinPath(id, cls) {
   if (id === 'weapon') return `itens/arma-${CLASS_ITEM_FILE[cls] || 'outra'}.png`;
   if (id === 'can') return 'itens/regador.png';
+  if (id === 'star') return 'itens/estrela.png';
   if (id === 'rod') return 'itens/vara-de-pesca.png';
   if (id === 'ring') return 'itens/anel.png';
   if (id === 'pick') return 'itens/picareta.png';
+  if (PICK_FILE[id]) return `itens/picareta-${PICK_FILE[id]}.png`;
   if (id === 'axe') return 'itens/machado.png';
+  if (id === 'scythe') return 'itens/foice.png';
   if (MONEY_SKIN[id]) return MONEY_SKIN[id];
   const [kind, crop] = String(id).split(':');
-  if (kind === 'big') return `itens/gigante-${crop}.png`;
+  if (kind === 'big' || kind === 'big-s') return `itens/gigante-${crop}.png`;
   if (kind === 'orb') return `itens/orbe-${crop}.png`;
   if (kind === 'fish') return `itens/peixe-${crop}.png`;
+  // colheita com estrela: a mesma imagem (a estrela é desenhada por cima)
   return kind === 'seed' ? `itens/semente-${crop}.png` : `itens/${crop}.png`;
 }
 export const iconSkinPath = (name) => {
