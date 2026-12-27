@@ -9,6 +9,7 @@
 // Shift + arrastar no vazio: selecionar vários
 // =========================================================
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSaveLater } from '../../shared/useSaveLater.js';
 import { IS_TOUCH } from '../../shared/touch.js';
 import { useActiveProfileId } from '../../shared/activeProfile.js';
 import WindowSizes from '../../shared/WindowSizes.jsx';
@@ -990,16 +991,12 @@ export default function QuadroDigital() {
     d.activeId = activeId;
     return d;
   };
-  useEffect(() => {
-    const t = setTimeout(() => {
-      try {
-        localStorage.setItem(keyFor(pid), JSON.stringify(syncCurrent()));
-      } catch {
-        /* sem espaço */
-      }
-    }, 350);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useSaveLater(() => {
+    try {
+      localStorage.setItem(keyFor(pid), JSON.stringify(syncCurrent()));
+    } catch {
+      /* sem espaço */
+    }
   }, [items, view, bg, pid, activeId, boardList]);
 
   // ---------- quadros: trocar, criar, renomear, apagar ----------

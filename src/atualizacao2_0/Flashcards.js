@@ -209,10 +209,16 @@ const tidy = (t) =>
     .trim();
 
 const splitCard = (block) => {
-  const m = BULK_SEP.exec(block);
-  if (!m) return null;
-  const front = tidy(block.slice(0, m.index));
-  const back = tidy(block.slice(m.index + m[0].length));
+  // na primeira linha que separa, vale antes o sinal com espaços em volta: "std::vector | lista"
+  const at = block.search(/\||::/);
+  if (at < 0) return null;
+  const from = block.lastIndexOf('\n', at) + 1;
+  const end = block.indexOf('\n', at);
+  const line = block.slice(from, end < 0 ? undefined : end);
+  const spaced = /[ \t]+(?:\||::)[ \t]+/.exec(line);
+  const m = spaced || BULK_SEP.exec(line);
+  const front = tidy(block.slice(0, from + m.index));
+  const back = tidy(block.slice(from + m.index + m[0].length));
   return front && back ? { front, back } : null;
 };
 

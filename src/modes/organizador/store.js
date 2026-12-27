@@ -145,7 +145,11 @@ export const eventsOn = (data, dk) => {
       const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
       return Math.min(s.getDate(), last) === d.getDate();
     }
-    if (e.repeat === 'yearly') return s.getDate() === d.getDate() && s.getMonth() === d.getMonth();
+    if (e.repeat === 'yearly') {
+      // 29 de fevereiro: nos anos sem ele, cai no dia 28
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      return s.getMonth() === d.getMonth() && Math.min(s.getDate(), last) === d.getDate();
+    }
     return dk <= (e.end && e.end > e.date ? e.end : e.date);
   });
 };

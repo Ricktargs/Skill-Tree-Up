@@ -9,6 +9,7 @@ import { installErrorLog } from '../shared/SafeBoundary.jsx';
 installErrorLog();
 import { installGlobalUndo } from '../atualizacao2_0/GlobalUndo.js';
 installGlobalUndo();
+import { installUndoKeys } from './undoKeys.js';
 import { installDialogKeys, DialogHost } from '../shared/Dialog.jsx';
 installDialogKeys();
 import { installBlockCopy } from '../shared/blockCopy.js';
@@ -72,6 +73,7 @@ window.addEventListener('orbe-open-pomodoro', () => dockCall('openPomodoro'));
 const Kanban = lazy(() => import('../modes/neuronios/Kanban.jsx'));
 
 startDockWatch();
+if (DOCK_KIND !== 'quadro') installUndoKeys(); // (o Quadro tem o desfazer dele)
 if (DOCK_KIND === 'notes') setNotesPanelOpen(true);
 if (DOCK_KIND === 'kanban') setKanbanOpen(true);
 if (DOCK_KIND === 'quadro') {

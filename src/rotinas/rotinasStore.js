@@ -143,7 +143,43 @@ export const localDay = (t = Date.now()) => {
 const dayState = () => {
   const c = ensure();
   const today = localDay();
-  return c.day.date === today ? c.day : { date: today, runs: {} };
+  return c.day.date === today ? c.day : { date: today, runs: carryRuns(c.day, today) };
+};
+/** virou meia-noite com a hora extra (ou o pagamento de atraso) ligada: o cronômetro continua */
+export const carryRuns = (day, today) => {
+  const out = {};
+  const [y, m, d] = today.split('-').map(Number);
+  if (!day || day.date !== localDay(new Date(y, m - 1, d - 1).getTime())) return out; // de dias atrás: foi esquecido ligado
+  Object.entries(day.runs || {}).forEach(([rid, run]) => {
+    const keep = {};
+    if (run && run.extraAt) keep.extraAt = run.extraAt;
+    if (run && run.payAt) keep.payAt = run.payAt;
+    if (Object.keys(keep).length) out[rid] = keep;
+  });
+  return out;
+};
+/** fechou o programa no meio da rotina e só voltou outro dia: anota o tempo dela, como se voltasse no mesmo dia */
+export const closeOldDay = () => {
+  const c = ensure();
+  const today = localDay();
+  const old = c.day;
+  if (!c.pid || !old.date || old.date >= today) return;
+  const day = { date: today, runs: carryRuns(old, today) };
+  cache = { ...c, day };
+  writeJSON(k(RT_DAY_KEY, c.pid), day);
+  const [y, m, d] = old.date.split('-').map(Number);
+  const noon = new Date(y, m - 1, d, 12).getTime();
+  c.data.routines.forEach((r) => {
+    const run = old.runs[r.id];
+    const w = windowOf(r, noon);
+    if (!w || !run || !run.startedAt || waitingCheckIn(run) || !['running', 'paused'].includes(run.status)) return;
+    const paused = run.status === 'paused' && run.pausedAt ? Math.max(0, w.end - run.pausedAt) : 0;
+    const when = { date: old.date, at: w.end, hour: new Date(w.end).getHours() };
+    const min = Math.round(Math.max(0, w.end - run.startedAt - (run.pausedMs || 0) - paused) / 60000);
+    if (run.status === 'running' && run.segFrom && w.end > run.segFrom) logAnswer({ type: 'seg', rid: r.id, rname: r.name, label: r.name, from: run.segFrom, to: w.end, ...when });
+    if (min > 0) logAnswer({ type: 'run', rid: r.id, rname: r.name, label: r.name, workedMin: min, ...when });
+  });
+  emit();
 };
 export const runOf = (rid) => dayState().runs[rid] || null;
 export const setRun = (rid, patch) => {
@@ -390,7 +426,7 @@ export const startOvertime = (r) => setRun(r.id, { extraAt: Date.now() });
 export const stopOvertime = (r) => {
   const run = runOf(r.id) || {};
   if (!run.extraAt) return 0;
-  const min = Math.round(((Date.now() - run.extraAt) / 60000) * 100) / 100;
+  const min = Math.min(1440, Math.round(((Date.now() - run.extraAt) / 60000) * 100) / 100);
   setRun(r.id, { extraAt: null });
   if (min > 0) logAnswer({ type: 'extra', rid: r.id, rname: r.name, label: r.name, extraMin: min, overtime: true });
   return min;
@@ -543,13 +579,25 @@ export const giveBackGems = (r, dks) => {
 };
 
 // ---------- Chefe Cérebro: respostas ----------
+// horas devidas, pagas e extras são somadas a partir destas linhas: elas nunca saem
+const LEDGER = ['delay', 'pay', 'extra', 'extraUse', 'gemsLost'];
+/** passou do limite: saem as anotações mais antigas que não mexem no banco de horas */
+export const trimLog = (log, max = LOG_MAX) => {
+  let extra = log.length - max;
+  if (extra <= 0) return log;
+  return log.filter((a) => {
+    if (extra <= 0 || LEDGER.includes(a.type)) return true;
+    extra -= 1;
+    return false;
+  });
+};
 export const logAnswer = (entry) => {
   const c = ensure();
   if (!c.pid) return;
   const at = Date.now();
   const d = new Date(at);
   const item = { id: rtUid('a'), at, date: localDay(at), hour: d.getHours(), ...entry };
-  const log = [...c.log, item].slice(-LOG_MAX);
+  const log = trimLog([...c.log, item]);
   cache = { ...c, log };
   writeJSON(k(CHEFE_LOG_KEY, c.pid), log);
   emit();

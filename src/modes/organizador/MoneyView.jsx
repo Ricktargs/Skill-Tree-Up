@@ -73,7 +73,7 @@ export default function MoneyView({ data, update, cursor, flash, isMobile }) {
     const e = new Date(d.getFullYear(), d.getMonth() + 1, 0);
     return `${ym}-${String(e.getDate()).padStart(2, '0')}`;
   }, [ym]);
-  const balance = totalBalance(money, ym === today.slice(0, 7) ? null : monthEnd);
+  const balance = totalBalance(money, ym === today.slice(0, 7) ? today : monthEnd);
 
   const catOf = (id) => money.cats.find((c) => c.id === id);
   const accOf = (id) => money.accounts.find((a) => a.id === id);
@@ -810,7 +810,7 @@ function BanksStrip({ money, setMoney, setPop, today }) {
   return (
     <div className="og-banks-strip" {...drag.container}>
       {money.accounts.map((acc) => {
-        const v = balanceOf(money, acc.id);
+        const v = balanceOf(money, acc.id, today);
         const cards = money.cards.filter((c) => c.accountId === acc.id);
         return (
           <div key={acc.id} {...drag.item(acc.id)} className={`og-bankcard ${drag.item(acc.id).className}`} style={{ '--c': acc.color }} title="Segure e arraste para mudar a ordem">
@@ -1290,7 +1290,7 @@ function MoneySide({ money, setMoney, ym, today, flash, setPop }) {
       setMoney((m) => ({ ...m, txs: m.txs.filter((t) => t.id !== x.paid.id) }));
       return;
     }
-    const tx = { id: uid('t'), type: x.b.type || 'out', amount: x.b.amount, note: x.b.title, catId: x.b.catId, accountId: x.b.accountId || (money.accounts[0] || {}).id, date: x.due > today && ym === today.slice(0, 7) ? today : x.due, billId: x.b.id, at: Date.now() };
+    const tx = { id: uid('t'), type: x.b.type || 'out', amount: x.b.amount, note: x.b.title, catId: x.b.catId, accountId: x.b.accountId || (money.accounts[0] || {}).id, date: x.due > today && ym === today.slice(0, 7) ? today : x.due, billId: x.b.id, billYm: ym, at: Date.now() };
     setMoney((m) => ({ ...m, txs: [...m.txs, tx] }));
     flash(`“${x.b.title}” marcada como ${x.b.type === 'in' ? 'recebida' : 'paga'} (${fmtBRL(x.b.amount)}).`);
   };
@@ -2177,7 +2177,7 @@ function PiggyPanel({ money, setMoney, accId, flash }) {
   const own = (id) => piggyBalance(money, accId, id);
   const total = (id) => own(id) + kidsOf(id).reduce((s, k) => s + total(k.id), 0);
   const saved = piggyBalance(money, accId);
-  const avail = availableOf(money, accId);
+  const avail = availableOf(money, accId, todayKey());
   const today = todayKey();
   const setPiggies = (fn) => setMoney((m) => ({ ...m, accounts: m.accounts.map((x) => (x.id === accId ? { ...x, piggies: fn(x.piggies || []) } : x)) }));
   // 📜 registro de alterações (nome, meta, emoji…) que aparece no histórico
@@ -2523,7 +2523,7 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
   // o banco usa a cor do cartão dele (o primeiro); sem cartão, a cor do banco
   const colorOfBank = (x) => (money.cards.find((c) => c.accountId === x.id) || {}).color || x.color;
   if (!acc) return null;
-  const bal = balanceOf(money, acc.id);
+  const bal = balanceOf(money, acc.id, today);
   const saved = piggyBalance(money, acc.id);
   const mine = money.txs.filter((t) => t.accountId === acc.id || t.toAccountId === acc.id);
   const monthIn = mine.filter((t) => inMonth(t.date, ym) && !t.adj && ((t.type === 'in' && t.accountId === acc.id) || (t.type === 'move' && t.toAccountId === acc.id))).reduce((s, t) => s + t.amount, 0);
@@ -2556,7 +2556,7 @@ function BanksView({ money, setMoney, ym, today, setPop, flash }) {
             <BankLogo acc={x} size={30} />
             <span className="og-banks-nav-txt">
               <b>{x.name}</b>
-              <small>{fmtBRL(balanceOf(money, x.id))}</small>
+              <small>{fmtBRL(balanceOf(money, x.id, today))}</small>
             </span>
             {piggyBalance(money, x.id) > 0 && <em title="Guardado no cofrinho">🐷</em>}
           </div>
@@ -2752,7 +2752,7 @@ function MoneyCalendar({ money, setMoney, ym: baseYm, today, setPop, flash }) {
     const paid = billPaidTx(money, b, ym);
     if (paid) return setMoney((mm) => ({ ...mm, txs: mm.txs.filter((t) => t.id !== paid.id) }));
     const due = billDue(b, ym);
-    setMoney((mm) => ({ ...mm, txs: [...mm.txs, { id: uid('t'), type: b.type || 'out', amount: b.amount, note: b.title, catId: b.catId, accountId: b.accountId || (mm.accounts[0] || {}).id, date: due > today && ym === today.slice(0, 7) ? today : due, billId: b.id, at: Date.now() }] }));
+    setMoney((mm) => ({ ...mm, txs: [...mm.txs, { id: uid('t'), type: b.type || 'out', amount: b.amount, note: b.title, catId: b.catId, accountId: b.accountId || (mm.accounts[0] || {}).id, date: due > today && ym === today.slice(0, 7) ? today : due, billId: b.id, billYm: ym, at: Date.now() }] }));
   };
   const toggleInv = (x) => {
     if (x.left === 0) return setMoney((mm) => ({ ...mm, txs: mm.txs.filter((t) => !(t.type === 'cardpay' && t.cardId === x.card.id && t.invoice === x.inv)) }));

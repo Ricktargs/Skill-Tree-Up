@@ -16,6 +16,7 @@ import { useUiTheme } from '../../shared/uiTheme.js';
 import { useActiveProfileId } from '../../shared/activeProfile.js';
 import { setPlanilhaOpen } from '../../shared/planilhaPanel.js';
 import { setOrganizadorOpen } from '../../shared/organizadorPanel.js';
+import { useSaveLater } from '../../shared/useSaveLater.js';
 import { raiseWindow } from '../../shared/windowManager.js';
 import { ask, askText } from '../../shared/Dialog.jsx';
 import { sfx } from '../arvore/lib/sound.js';
@@ -148,16 +149,13 @@ export default function Planilhas({ embedded = false }) {
   const sheet = book.sheets.find((s) => s.id === book.active) || book.sheets[0];
 
   // guardar
-  useEffect(() => {
-    const t = setTimeout(() => {
-      try {
-        localStorage.setItem(keyFor(pid), JSON.stringify(data));
-      } catch {
-        /* sem espaço */
-      }
-    }, 400);
-    return () => clearTimeout(t);
-  }, [data, pid]);
+  useSaveLater(() => {
+    try {
+      localStorage.setItem(keyFor(pid), JSON.stringify(data));
+    } catch {
+      /* sem espaço */
+    }
+  }, [data, pid], 400);
 
   // ---------- desfazer (por aba) ----------
   const past = useRef([]);

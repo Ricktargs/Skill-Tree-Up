@@ -139,7 +139,9 @@ export const parseMoney = (txt) => {
     .replace(/[R$\s]/g, '')
     .replace(/[^\d.,-]/g, '');
   if (!s) return null;
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  // com os dois sinais, o último é o decimal: "1.234,56" e "1,234.56"
+  if (s.includes(',') && s.lastIndexOf('.') > s.lastIndexOf(',')) s = s.replace(/,/g, '');
+  else if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
   else if ((s.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(s)) s = s.replace(/\./g, '');
   const v = Number(s);
   return Number.isFinite(v) ? Math.round(Math.abs(v) * 100) : null;
@@ -273,7 +275,7 @@ export const billDue = (bill, ym) => {
   return `${ym}-${String(Math.min(Math.max(1, bill.day || 1), last)).padStart(2, '0')}`;
 };
 export const billActive = (bill, ym) => (!bill.since || ym >= bill.since.slice(0, 7)) && (!bill.until || ym <= bill.until.slice(0, 7));
-export const billPaidTx = (money, bill, ym) => money.txs.find((t) => t.billId === bill.id && inMonth(t.date, ym)) || null;
+export const billPaidTx = (money, bill, ym) => money.txs.find((t) => t.billId === bill.id && (t.billYm ? t.billYm === ym : inMonth(t.date, ym))) || null; // billYm: o mês que ela quita, mesmo paga depois
 /** Contas fixas que vencem no dia dk (para o calendário do Mês) */
 export const billsOn = (money, dk) => {
   const ym = dk.slice(0, 7);
@@ -328,6 +330,7 @@ const monthsBetween = (fromDk, toDk) => {
   }
   return out;
 };
+const LATE_MONTHS = 12; // até quantos meses atrás procura contas e faturas atrasadas
 export function cashEvents(money, fromDk, toDk, { projected = true, accountId = '', today } = {}) {
   const ev = [];
   const inRange = (dk) => dk >= fromDk && dk <= toDk;
@@ -367,6 +370,21 @@ export function cashEvents(money, fromDk, toDk, { projected = true, accountId = 
       ev.push({ date: dk, amount: -(Number(x.amount) || 0), label: `${x.desc || 'Despesa da loja'} (a pagar)`, catId: 'm_loja', kind: 'prev', late: due < today, store: true });
     });
     const place = (due) => (due < today ? today : due);
+    // o que venceu em meses anteriores e não foi pago continua devendo: entra hoje
+    if (inRange(today)) {
+      const cur = today.slice(0, 7);
+      for (let n = 1; n <= LATE_MONTHS; n += 1) {
+        const ym = addYm(cur, -n);
+        money.bills.forEach((b) => {
+          // (só contas com data de início: nas antigas não dá para saber desde quando valem)
+          if (!b.since || !billActive(b, ym) || billPaidTx(money, b, ym) || !accOk(b.accountId)) return;
+          ev.push({ date: today, amount: b.type === 'in' ? b.amount : -b.amount, label: `${b.title} (${ym.slice(5)}/${ym.slice(0, 4)})`, catId: b.catId, kind: 'prev', late: true });
+        });
+        invoicesDueIn(money, ym).forEach((x) => {
+          if (x.left && accOk(x.card.accountId)) ev.push({ date: today, amount: -x.left, label: `Fatura ${x.card.name} (${ym.slice(5)}/${ym.slice(0, 4)})`, kind: 'prev', card: true, late: true });
+        });
+      }
+    }
     monthsBetween(fromDk, toDk).forEach((ym) => {
       money.bills.forEach((b) => {
         if (!billActive(b, ym) || billPaidTx(money, b, ym) || !accOk(b.accountId)) return;
@@ -418,9 +436,9 @@ export const chipBg = (c) => (c ? `linear-gradient(135deg, ${c}, color-mix(in sr
 // Venda paga e entrada de estoque viram lançamentos no Dinheiro (txId), então
 // entram no saldo dos bancos e no fluxo de caixa sozinhas.
 // =========================================================
-export const saleSubtotal = (s) => (s.items || []).reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+export const saleSubtotal = (s) => (s.items || []).reduce((t, it) => t + Math.round((Number(it.qty) || 0) * (Number(it.price) || 0)), 0);
 export const saleTotal = (s) => Math.max(0, saleSubtotal(s) - (s.discount || 0) + (s.shipping || 0));
-export const saleCost = (s) => (s.items || []).reduce((t, it) => t + (Number(it.qty) || 0) * (Number(it.cost) || 0), 0);
+export const saleCost = (s) => (s.items || []).reduce((t, it) => t + Math.round((Number(it.qty) || 0) * (Number(it.cost) || 0)), 0);
 export const soldQty = (store, productId, from, to) =>
   store.sales.reduce((t, s) => (from && s.date < from) || (to && s.date > to) ? t : t + (s.items || []).filter((it) => it.productId === productId).reduce((q, it) => q + (Number(it.qty) || 0), 0), 0);
 export const stockOf = (store, p) => {
@@ -447,7 +465,7 @@ export function syncStoreTx(money, kind, item) {
   if (kind === 'restock' && !item.loss && item.accountId && (Number(item.qty) || 0) * (Number(item.unitCost) || 0) > 0) {
     txId = item.txId || `t_rs_${item.id}`;
     const prod = money.store.products.find((p) => p.id === item.productId);
-    txs = [...txs, { id: txId, type: 'out', amount: (Number(item.qty) || 0) * (Number(item.unitCost) || 0), note: `Estoque: ${item.qty}× ${prod ? prod.name : 'produto'}${item.supplier ? ` · ${item.supplier}` : ''}`, catId: 'm_estoque', accountId: item.accountId, date: item.date, at: Date.now(), restockId: item.id }];
+    txs = [...txs, { id: txId, type: 'out', amount: Math.round((Number(item.qty) || 0) * (Number(item.unitCost) || 0)), note: `Estoque: ${item.qty}× ${prod ? prod.name : 'produto'}${item.supplier ? ` · ${item.supplier}` : ''}`, catId: 'm_estoque', accountId: item.accountId, date: item.date, at: Date.now(), restockId: item.id }];
   }
   if (kind === 'expense' && item.status === 'pago' && item.accountId && (Number(item.amount) || 0) > 0) {
     txId = item.txId || `t_exp_${item.id}`;
@@ -467,7 +485,7 @@ export function syncStoreTx(money, kind, item) {
 export const piggyBalance = (money, accId, piggyId = null) =>
   money.txs.reduce((t, x) => (x.type === 'piggy' && x.accountId === accId && (!piggyId || x.piggyId === piggyId) ? t + (x.dir === 'out' ? -x.amount : x.amount) : t), 0);
 /** 💸 Saldo do Pix/conta: o dinheiro solto do banco (sem o cofrinho). */
-export const availableOf = (money, accId) => balanceOf(money, accId) - piggyBalance(money, accId);
+export const availableOf = (money, accId, until = null) => balanceOf(money, accId, until) - piggyBalance(money, accId);
 export const pixOf = availableOf;
 /** Pix num dia (para o gráfico): total até o dia menos o guardado até o dia. */
 export const pixUntil = (money, accId, until) =>
@@ -483,7 +501,7 @@ export const piggyMoves = (money, accId, piggyId) =>
  * entrada nem gasto do mês).
  */
 export function adjustBalance(money, accId, newCents, date) {
-  const diff = newCents - balanceOf(money, accId);
+  const diff = newCents - balanceOf(money, accId, date); // o saldo de hoje, sem os lançamentos futuros
   if (!diff) return money;
   const tx = { id: `t_adj_${Date.now().toString(36)}`, type: diff > 0 ? 'in' : 'out', amount: Math.abs(diff), note: 'Ajuste de saldo', catId: null, accountId: accId, date, at: Date.now(), adj: true };
   return { ...money, txs: [...money.txs, tx] };

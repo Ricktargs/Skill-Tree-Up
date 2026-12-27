@@ -116,3 +116,28 @@ describe('guarda', () => {
     expect([...saved.keys()].filter((k) => k !== '__mirrorOk')).toEqual(['c']);
   });
 });
+
+describe('quando o IndexedDB recusa a gravação', () => {
+  it('tenta de novo sozinho, avisa na 3ª falha e grava quando volta', async () => {
+    let broken = true;
+    let warned = 0;
+    const saved = new Map();
+    const store = createStore({
+      initial: new Map(),
+      delay: 0,
+      retry: [5, 5, 5],
+      onFail: () => (warned += 1),
+      persist: async (batch) => {
+        if (broken) throw new Error('disco');
+        batch.forEach((v, k) => saved.set(k, v));
+      },
+      mirror: { set() {}, remove() {}, clear() {}, wipe() {} }
+    });
+    store.setItem('a', '1');
+    await new Promise((r) => setTimeout(r, 120));
+    expect(warned).toBeGreaterThan(0);
+    broken = false;
+    await new Promise((r) => setTimeout(r, 60));
+    expect(saved.get('a')).toBe('1');
+  });
+});

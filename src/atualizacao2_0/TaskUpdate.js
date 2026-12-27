@@ -216,8 +216,18 @@ export function useTaskUpdate(profileId, { onTaskXp, onListComplete } = {}) {
   useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
   useEffect(() => {
+    if (history.fromOutside) return; // acabou de ser lido do que a outra janela gravou
     writeProfileValue(STORAGE_KEY_LISTS, history.pid, history.present);
-  }, [history.pid, history.present]);
+  }, [history.pid, history.present, history.fromOutside]);
+
+  // 🪟 as Tarefas soltas no desktop (ou o programa, visto de lá) mudaram as listas: pega as
+  // novas. Sem isto, a próxima mudança daqui gravava a lista velha por cima das tarefas de lá.
+  useEffect(() => {
+    const onRemote = (e) =>
+      setHistory((h) => (e.detail && e.detail.key === `${STORAGE_KEY_LISTS}__${h.pid}` ? { ...h, past: [], future: [], present: loadLists(h.pid), fromOutside: true } : h));
+    window.addEventListener('orbe-remote-change', onRemote);
+    return () => window.removeEventListener('orbe-remote-change', onRemote);
+  }, []);
 
   useEffect(() => {
     try {
@@ -233,7 +243,7 @@ export function useTaskUpdate(profileId, { onTaskXp, onListComplete } = {}) {
     setHistory((h) => {
       const next = updater(h.present);
       if (next === h.present) return h;
-      return { ...h, past: [...h.past, h.present].slice(-HISTORY_LIMIT), present: next, future: [] };
+      return { ...h, past: [...h.past, h.present].slice(-HISTORY_LIMIT), present: next, future: [], fromOutside: false };
     });
   }, []);
 

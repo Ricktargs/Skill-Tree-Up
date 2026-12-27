@@ -18,6 +18,10 @@ const META = '\u0001meta'; // registro de controle (fica junto, com chave que ni
 // marca no localStorage nativo: "esta cópia está completa". Some quando a cópia
 // deixa de caber — aí, na próxima abertura, vale sempre o IndexedDB.
 export const SENTINEL = 'orbe-lsdb-mirror';
+// marca no localStorage nativo: "os dados só cabem no IndexedDB". Com ela, abrir sem o IndexedDB mostraria
+// o programa vazio, então a abertura espera (ou avisa) em vez de seguir.
+export const IDB_ONLY = 'orbe-lsdb-only';
+const RETRY = [1000, 5000, 30000];
 
 /**
  * Decide o conteúdo inicial: o do IndexedDB (idb) ou o do localStorage (ls).
@@ -30,6 +34,7 @@ export const SENTINEL = 'orbe-lsdb-mirror';
 export function pickInitial(idb, lsWithSentinel, meta) {
   const ls = new Map(lsWithSentinel);
   const complete = ls.delete(SENTINEL);
+  ls.delete(IDB_ONLY);
   if (!idb || !idb.size) return { from: 'ls', data: ls };
   // cópia do localStorage incompleta (encheu) ou sem a marca: vale o IndexedDB
   if ((meta && meta.mirrorOk === false) || !complete) return { from: 'idb', data: new Map(idb) };
@@ -47,12 +52,13 @@ export function pickInitial(idb, lsWithSentinel, meta) {
  * mirror: { set(k, v), remove(k), clear() } (localStorage nativo; pode lançar erro)
  * broadcast(msg) / onRemote: avisos entre janelas
  */
-export function createStore({ initial, persist, mirror, broadcast = () => {}, delay = 40, mirrorOk: startMirror = true }) {
+export function createStore({ initial, persist, mirror, broadcast = () => {}, onFail = () => {}, delay = 40, retry = RETRY, mirrorOk: startMirror = true }) {
   const data = new Map(initial);
   let pending = new Map();
   let timer = null;
   let mirrorOk = startMirror;
   let writing = Promise.resolve();
+  let fails = 0;
 
   const flush = () => {
     clearTimeout(timer);
@@ -61,11 +67,19 @@ export function createStore({ initial, persist, mirror, broadcast = () => {}, de
     const batch = pending;
     pending = new Map();
     const ok = mirrorOk;
-    writing = writing.then(() => persist(batch, ok)).catch((e) => {
-      // não deu para gravar no IndexedDB: tenta de novo com a próxima mudança
-      batch.forEach((v, k) => !pending.has(k) && pending.set(k, v));
-      console.warn('[guarda] IndexedDB falhou, tentando de novo', e);
-    });
+    writing = writing
+      .then(() => persist(batch, ok))
+      .then(() => {
+        fails = 0;
+      })
+      .catch((e) => {
+        // não deu para gravar no IndexedDB: tenta de novo sozinho (1 s, 5 s, 30 s…) e, na 3ª falha, avisa
+        batch.forEach((v, k) => !pending.has(k) && pending.set(k, v));
+        console.warn('[guarda] IndexedDB falhou, tentando de novo', e);
+        fails += 1;
+        if (fails >= 3) onFail(e);
+        if (!timer) timer = setTimeout(flush, retry[Math.min(fails, retry.length) - 1]);
+      });
     return writing;
   };
   const schedule = () => {
@@ -165,8 +179,9 @@ export async function installLsdb({ timeout = 4000 } = {}) {
   const nat = { get: proto.getItem, set: proto.setItem, remove: proto.removeItem, clear: proto.clear, key: proto.key };
   const lengthDesc = Object.getOwnPropertyDescriptor(proto, 'length');
   const ls = window.localStorage;
+  const only = nat.get.call(ls, IDB_ONLY) !== null;
   try {
-    const db = await Promise.race([openDb(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), timeout))]);
+    let db = await Promise.race([openDb(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), only ? 60000 : timeout))]);
     const stored = await readAll(db);
     const meta = stored.get(META) ? JSON.parse(stored.get(META)) : null;
     stored.delete(META);
@@ -181,9 +196,16 @@ export async function installLsdb({ timeout = 4000 } = {}) {
     // a cópia no localStorage já tinha enchido antes: não tenta mais (vale o IndexedDB)
     const startMirror = !(meta && meta.mirrorOk === false && pick.from === 'idb');
 
-    const persist = (batch, mirrorOk) =>
-      new Promise((resolve, reject) => {
-        const t = db.transaction(STORE, 'readwrite');
+    const persist = async (batch, mirrorOk) => {
+      let t;
+      try {
+        t = db.transaction(STORE, 'readwrite');
+      } catch {
+        // o navegador fechou a conexão: abre outra
+        db = await openDb();
+        t = db.transaction(STORE, 'readwrite');
+      }
+      return new Promise((resolve, reject) => {
         const st = t.objectStore(STORE);
         batch.forEach((v, k) => (v === null ? st.delete(k) : st.put(v, k)));
         st.put(JSON.stringify({ v: 1, mirrorOk, at: Date.now() }), META);
@@ -191,6 +213,7 @@ export async function installLsdb({ timeout = 4000 } = {}) {
         t.onerror = () => reject(t.error);
         t.onabort = () => reject(t.error);
       });
+    };
     const chan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('orbe-lsdb') : null;
     const store = createStore({
       initial: pick.data,
@@ -202,14 +225,25 @@ export async function installLsdb({ timeout = 4000 } = {}) {
           nat.clear.call(ls);
           nat.set.call(ls, SENTINEL, '1');
         },
-        wipe: () => nat.clear.call(ls)
+        wipe: () => {
+          nat.clear.call(ls);
+          nat.set.call(ls, IDB_ONLY, '1');
+        }
       },
+      onFail: (e) => window.dispatchEvent(new CustomEvent('orbe-storage-warning', { detail: { kind: /quota/i.test(`${e && e.name}`) ? 'full' : 'write', pct: 100 } })),
       mirrorOk: startMirror,
       broadcast: (m) => chan && chan.postMessage(m)
     });
     // a cópia no localStorage começa igual aos dados: põe a marca de "completa"
-    if (startMirror) {
+    if (!startMirror) {
       try {
+        nat.set.call(ls, IDB_ONLY, '1');
+      } catch {
+        /* ok */
+      }
+    } else {
+      try {
+        nat.remove.call(ls, IDB_ONLY);
         if (pick.from === 'idb' && !native.has(SENTINEL)) {
           // (não deveria acontecer: só vence o IndexedDB com a marca ou com a cópia cheia)
           nat.clear.call(ls);
@@ -272,6 +306,7 @@ export async function installLsdb({ timeout = 4000 } = {}) {
     return true;
   } catch (e) {
     console.warn('[guarda] IndexedDB indisponível: segue no localStorage', e);
+    if (only) throw new Error('orbe-data-locked'); // os dados existem, só não abriram: não segue vazio
     return false;
   }
 }

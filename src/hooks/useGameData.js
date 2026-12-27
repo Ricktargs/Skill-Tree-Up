@@ -274,7 +274,7 @@ export function useGameData() {
         };
       } catch (e) {}
     }
-    return DEFAULT_PROFILE_DATA;
+    return JSON.parse(JSON.stringify(DEFAULT_PROFILE_DATA)); // cópia: quem recebe pode mexer
   };
 
   const initialData = loadDataForProfile(activeProfileId);
@@ -710,16 +710,26 @@ export function useGameData() {
   };
 
   const acceptTransfer = (transferId) => {
-    const transfer = pendingTransfers.find((t) => t.id === transferId);
+    let transfer = pendingTransfers.find((t) => t.id === transferId);
     if (!transfer) return;
 
     const remainingTransfers = pendingTransfers.filter((t) => t.id !== transferId);
     setPendingTransfers(remainingTransfers);
 
-    const sourceData = loadDataForProfile(transfer.sourceId);
-    sourceData.skills = [];
-    sourceData.extraXp = 0;
-    localStorage.setItem(getProfileStorageKey(transfer.sourceId), JSON.stringify(sourceData));
+    // entrega o que o outro perfil tem AGORA (o que ele ganhou depois do pedido também vem)
+    const hasSource = localStorage.getItem(getProfileStorageKey(transfer.sourceId)) !== null;
+    let bonusXp = 0;
+    if (hasSource) {
+      const sourceData = loadDataForProfile(transfer.sourceId);
+      if (transfer.mode === 'all') {
+        transfer = { ...transfer, skills: sourceData.skills || [] };
+        bonusXp = sourceData.extraXp || 0; // XP que não é de habilidade: antes sumia
+      }
+      transfer = { ...transfer, xpAmount: calculateTotalXpFromSkills(sourceData.skills || []) + (sourceData.extraXp || 0) };
+      sourceData.skills = [];
+      sourceData.extraXp = 0;
+      localStorage.setItem(getProfileStorageKey(transfer.sourceId), JSON.stringify(sourceData));
+    }
 
     if (transfer.sourceId === activeProfileId) {
       setSkills([]);
@@ -734,6 +744,7 @@ export function useGameData() {
         id: `skill_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
       }));
       setSkills((prev) => [...prev, ...incomingSkills]);
+      if (bonusXp > 0) setExtraXp((prev) => prev + bonusXp);
 
       const logEntry = {
         id: `xplog_${Date.now()}`,

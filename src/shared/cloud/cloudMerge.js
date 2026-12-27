@@ -75,9 +75,12 @@ export function mergeIdList(base, local, remote, lt = 0, rt = 0) {
  * baseVal: texto da última sincronização (só para listas com id) · mode: merge | cloud | device
  * log: { key, field } = registro que só cresce: humor, recordes e histórico dos jogos (nunca perde
  * nada, nem ao trocar uma cópia pela outra nem porque sumiu da nuvem)
+ * first: primeira vez que este aparelho se junta à nuvem. A nuvem vence as diferenças (a hora daqui não
+ *   vale: os dados iniciais acabaram de ser criados). 'used' = aparelho já usado: as listas com id juntam;
+ *   'fresh' = só tem os dados iniciais: não acrescenta os exemplos à nuvem.
  * Devolve: 'same' | 'in' | 'out' | { merged: texto }
  */
-export function decideUnit({ L, B, R, mode = 'merge', now = Date.now(), baseVal = null, log = null }) {
+export function decideUnit({ L, B, R, mode = 'merge', now = Date.now(), baseVal = null, log = null, first = null }) {
   const Lh = L ? L.h : null;
   const Bh = B ? B[0] : null;
   const Rh = R && !R.d ? R.h : null;
@@ -91,7 +94,36 @@ export function decideUnit({ L, B, R, mode = 'merge', now = Date.now(), baseVal 
   if (mode === 'device') return 'out';
   if (Lh === Bh) return 'in';
   if (Rh === Bh) return 'out';
+  if (first && L && Rh) {
+    if (first !== 'used' || !isIdListValue(L.v) || !isIdListValue(R.v)) return 'in';
+    const merged = mergeIdList('[]', L.v, R.v, 0, 1);
+    return merged === mergeIdList('[]', '[]', R.v, 0, 1) ? 'in' : { merged };
+  }
   // mudou nos dois lados
   if (L && Rh && baseVal != null && isIdListValue(L.v) && isIdListValue(R.v)) return { merged: mergeIdList(baseVal, L.v, R.v, L.t || 0, R.t || 0) };
   return (L ? L.t || 0 : now) > (R ? R.t || 0 : 0) ? 'out' : 'in';
+}
+
+/**
+ * Este aparelho só tem os dados iniciais (ninguém usou ainda)? get = lê uma chave guardada.
+ */
+export function isFreshDevice(get) {
+  const read = (k) => {
+    try {
+      return JSON.parse(get(k)) || null;
+    } catch {
+      return null;
+    }
+  };
+  const list = read('rpg_profiles_list');
+  if (Array.isArray(list) && list.length > 1) return false;
+  const pid = (Array.isArray(list) && list[0] && list[0].id) || 'profile_default';
+  const p = read(`rpg_profile_data_${pid}`);
+  if (p) {
+    if (p.nickname !== 'Seu Nick' || Number(p.extraXp) > 0 || (p.diamondLog || []).length) return false;
+    if ((p.skills || []).length > 2 || (p.skills || []).some((s) => Number(s.level) > 0)) return false;
+  }
+  if (((read(`neuronios-v1__${pid}`) || {}).notes || []).length > 2) return false;
+  const lists = read(`task_update_lists_v1__${pid}`) || [];
+  return !Array.isArray(lists) || lists.reduce((a, l) => a + ((l && l.tasks) || []).length, 0) <= 2;
 }

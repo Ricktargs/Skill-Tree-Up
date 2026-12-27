@@ -23,7 +23,8 @@
 // =========================================================
 import { getImageById, imageIdsIn, putImagesById, rawGetItem, rawSetItem, flushImageStore } from '../imageStore.js';
 import { cloudAccount, cloudHasFreshToken, cloudPlatform, cloudSignIn, cloudSignOut, cloudToken, preloadCloudAuth, setCloudAccount } from './cloudAuth.js';
-import { decideUnit, isIdListValue } from './cloudMerge.js';
+import { decideUnit, isFreshDevice, isIdListValue } from './cloudMerge.js';
+import { MEDIA_DEL_KEY, RECOVER_KEY } from '../rescue.js';
 import { isLogKey } from '../logMerge.js';
 import { driveAbout, driveDelete, driveList, driveMeta, driveRead, driveWrite, gunzip, gzip } from './drive.js';
 
@@ -40,7 +41,7 @@ const SEP = '\u0001';
 const KEEP_SNAPS = 14;
 const TOMB_DAYS = 60;
 // coisas deste aparelho (não viajam): a própria nuvem, cópias locais, abas abertas…
-const LOCAL_ONLY = [/^orbe-sync/, /^orbe-cloud/, /^orbe-autobackup/, /^orbe-last-backup/, /^orbe-backup-remind/, /^og-/, /^rpg_active_profile_id$/, /^orbe-error-log$/];
+const LOCAL_ONLY = [/^orbe-sync/, /^orbe-cloud/, /^orbe-autobackup/, /^orbe-last-backup/, /^orbe-backup-remind/, /^orbe-corrompido/, /^orbe-media-trash/, /^og-/, /^rpg_active_profile_id$/, /^orbe-error-log$/];
 export const isLocalOnly = (k) => LOCAL_ONLY.some((r) => r.test(k));
 // gavetas do IndexedDB que são só deste aparelho: o histórico diário da Árvore
 // (uma cópia inteira por dia, ~1 MB cada) — não precisa viajar
@@ -128,8 +129,11 @@ export function installCloudSync() {
   const rem = proto.removeItem;
   const clr = proto.clear;
   proto.setItem = function setItem(k, v) {
+    if (this !== window.localStorage) return set.call(this, k, v);
+    // só conta como mudança se o texto mudou (telas que regravam o mesmo valor ao abrir não valem)
+    const before = rawGetItem(k);
     const r = set.call(this, k, v);
-    if (this === window.localStorage) touch(String(k));
+    if (rawGetItem(k) !== before) touch(String(k));
     return r;
   };
   proto.removeItem = function removeItem(k) {
@@ -147,6 +151,8 @@ export function installCloudSync() {
     }
     return clr.call(this);
   };
+  // 🪟 mudança feita numa janela solta (Notas, Kanban…): elas não têm a nuvem, então esta janela anota e envia
+  window.addEventListener('orbe-remote-change', (e) => e.detail && touch(e.detail.key));
   if (cloudAccount()) setStatus({ state: 'idle' });
 }
 
@@ -185,6 +191,8 @@ const reqP = (r) => new Promise((res, rej) => ((r.onsuccess = () => res(r.result
 
 async function collectLocal(base, now) {
   const units = new Map();
+  // bancos que não abriram agora: não dá para saber o que tem neles (não é "apagado")
+  units.unread = new Set();
   // localStorage
   for (let i = 0; i < localStorage.length; i += 1) {
     const k = localStorage.key(i);
@@ -210,9 +218,13 @@ async function collectLocal(base, now) {
     } else units.set(`ls:${k}`, { h: hash(raw), t, v: raw });
   }
   // IndexedDB
-  for (const name of await idbNames()) {
+  units.dbs = await idbNames();
+  for (const name of units.dbs) {
     const db = await openDb(name);
-    if (!db) continue;
+    if (!db) {
+      units.unread.add(name);
+      continue;
+    }
     try {
       for (const storeName of [...db.objectStoreNames]) {
         if (name !== 'orbe-media' && SKIP_STORES.has(storeName)) continue;
@@ -276,10 +288,8 @@ async function uploadMedia(token, byName, ids, local, remote) {
     const R = remote.units[id];
     if (id.startsWith('mb:')) {
       const name = BLOB + id.slice(3);
-      if (R && R.d) {
-        if (byName.has(name)) await driveDelete(token, byName.get(name).id).catch(() => {});
-        continue;
-      }
+      // apagado: o arquivo só sai da nuvem na faxina, 15 dias depois (uma cópia diária ainda pode precisar dele)
+      if (R && R.d) continue;
       const L = local.get(id);
       if (L && L.blob && !byName.has(name)) byName.set(name, await driveWrite(token, { name, mime: L.blob.type || 'application/octet-stream', data: L.blob }));
       continue;
@@ -294,9 +304,35 @@ async function uploadMedia(token, byName, ids, local, remote) {
   }
 }
 
+// fotos citadas nos textos daqui que não estão neste aparelho (um download falhou antes): busca de novo
+async function fetchImages(token, byName, need) {
+  const imgs = {};
+  let failed = 0;
+  for (const x of need) {
+    const f = byName.get(IMG + x);
+    if (!f) continue;
+    try {
+      const { mime, bytes } = unpackImg(await driveRead(token, f.id));
+      imgs[x] = bytesToDataUrl(bytes, mime);
+    } catch {
+      failed += 1; // tenta de novo na próxima sincronização
+    }
+  }
+  putImagesById(imgs);
+  await flushImageStore();
+  return failed;
+}
+const missingImages = (local) => {
+  const need = new Set();
+  local.forEach((u) => imageIdsIn(u.v).forEach((x) => !getImageById(x) && need.add(x)));
+  return need;
+};
+
 // ---------- gravar no aparelho o que chegou ----------
 const keyOf = (id) => (id.startsWith('lf:') ? id.slice(3, id.indexOf(SEP)) : id.slice(3));
+/** Devolve os pedacinhos que NÃO deu para gravar (só o que gravou de verdade conta como sincronizado). */
 async function applyIncoming(token, byName, remote, incoming, local) {
+  const failed = new Set();
   const inc = new Set(incoming);
   const finalOf = (id) => {
     if (inc.has(id)) {
@@ -311,19 +347,7 @@ async function applyIncoming(token, byName, remote, incoming, local) {
     const R = remote.units[id];
     if (R && !R.d && R.v && (id.startsWith('ls:') || id.startsWith('lf:'))) imageIdsIn(R.v).forEach((x) => !getImageById(x) && need.add(x));
   });
-  const imgs = {};
-  for (const x of need) {
-    const f = byName.get(IMG + x);
-    if (!f) continue;
-    try {
-      const { mime, bytes } = unpackImg(await driveRead(token, f.id));
-      imgs[x] = bytesToDataUrl(bytes, mime);
-    } catch {
-      /* fica sem a foto */
-    }
-  }
-  putImagesById(imgs);
-  await flushImageStore();
+  await fetchImages(token, byName, need);
 
   // 2) localStorage (chave por chave)
   const keys = new Set(incoming.filter((id) => /^(ls|lo|lf):/.test(id)).map(keyOf));
@@ -374,49 +398,61 @@ async function applyIncoming(token, byName, remote, incoming, local) {
       if (id.startsWith('mb:')) {
         const key = id.slice(3);
         const db = await openDb('orbe-media', { files: null });
-        if (!db) continue;
+        if (!db) throw new Error('banco fechado');
         let value = null;
         if (R && !R.d) {
           const f = byName.get(BLOB + key);
           if (!f) {
             db.close();
+            failed.add(id);
             continue;
           }
           const meta = JSON.parse(R.v || '{}');
-          value = new Blob([await driveRead(token, f.id)], { type: meta.type || '' });
+          try {
+            value = new Blob([await driveRead(token, f.id)], { type: meta.type || '' });
+          } catch (e) {
+            db.close();
+            throw e;
+          }
         }
-        await new Promise((res) => {
-          const t = db.transaction('files', 'readwrite');
-          const st = t.objectStore('files');
-          if (value) st.put(value, key);
-          else st.delete(key);
-          t.oncomplete = t.onerror = t.onabort = () => res();
-        });
-        db.close();
+        await txDone(db, 'files', (st) => (value ? st.put(value, key) : st.delete(key)));
       } else {
         const [name, storeName, keyJson] = id.slice(3).split(SEP);
         const data = R && !R.d ? JSON.parse(R.v) : null;
         const db = await openDb(name, { [storeName]: data ? data.kp : 'dateKey' });
         if (!db || !db.objectStoreNames.contains(storeName)) {
           if (db) db.close();
+          if (data) failed.add(id);
           continue;
         }
-        await new Promise((res) => {
-          const t = db.transaction(storeName, 'readwrite');
-          const st = t.objectStore(storeName);
-          if (data) (st.keyPath ? st.put(data.val) : st.put(data.val, JSON.parse(keyJson)));
-          else st.delete(JSON.parse(keyJson));
-          t.oncomplete = t.onerror = t.onabort = () => res();
+        await txDone(db, storeName, (st) => {
+          if (!data) st.delete(JSON.parse(keyJson));
+          else if (st.keyPath) st.put(data.val);
+          else st.put(data.val, JSON.parse(keyJson));
         });
-        db.close();
       }
     } catch (e) {
+      failed.add(id);
       console.warn('[nuvem] não gravou', id, e);
     }
   }
+  return failed;
 }
+// grava e só termina bem se o banco confirmou
+const txDone = (db, store, fn) =>
+  new Promise((res, rej) => {
+    const t = db.transaction(store, 'readwrite');
+    fn(t.objectStore(store));
+    t.oncomplete = () => res();
+    t.onerror = t.onabort = () => rej(t.error || new Error('não gravou'));
+  }).finally(() => db.close());
 
 // ---------- cópia do dia na nuvem ----------
+// antes de uma troca grande (primeira conexão, backup restaurado): guarda como a nuvem estava
+async function beforeSnapshot(token, text) {
+  const name = `${SNAP}${dayKey()}-antes-${Date.now().toString(36)}.json.gz`;
+  await driveWrite(token, { name, mime: 'application/gzip', data: await gzip(text) });
+}
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 async function dailySnapshot(token, files, bytes) {
   const name = `${SNAP}${dayKey()}.json.gz`;
@@ -432,7 +468,7 @@ export async function listCloudSnapshots() {
   if (!token) return [];
   return (await driveList(token))
     .filter((f) => f.name.startsWith(SNAP))
-    .map((f) => ({ id: f.id, name: f.name, day: f.name.slice(SNAP.length, SNAP.length + 10), size: Number(f.size) || 0 }))
+    .map((f) => ({ id: f.id, name: f.name, day: f.name.slice(SNAP.length, SNAP.length + 10), before: f.name.includes('-antes-'), size: Number(f.size) || 0 }))
     .sort((a, b) => b.day.localeCompare(a.day));
 }
 
@@ -520,6 +556,7 @@ async function cleanOrphans(token, files, remote, meta) {
 // ---------- sincronizar ----------
 const deviceName = () => `${cloudPlatform() === 'desktop' ? 'PC' : cloudPlatform() === 'android' ? 'Celular' : 'Site'}${navigator.userAgent.includes('Android') ? ' (Android)' : navigator.userAgent.includes('iPhone') ? ' (iPhone)' : ''}`;
 let running = null;
+let applying = false; // gravando agora o que chegou
 let again = false;
 
 /**
@@ -529,6 +566,8 @@ let again = false;
  */
 export function syncNow(opts = {}) {
   if (running) {
+    // pedido seu ("Atualizar", "Trazer da nuvem"…): espera a que está rodando e faz a seguir
+    if (opts.apply === true || opts.interactive || opts.remoteOverride || (opts.mode && opts.mode !== 'merge')) return running.catch(() => {}).then(() => syncNow(opts));
     again = true;
     return running;
   }
@@ -585,21 +624,49 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
       const meta = readMeta();
       const base = Object.fromEntries(Object.entries(meta.base || {}).filter(([id]) => !skipId(id)));
       const now = Date.now();
+      // primeira vez neste aparelho: vale o que você escolheu, mesmo se a internet caiu no meio
+      const first = !remoteOverride && meta.firstMode ? meta.firstMode : null;
+      if (first && mode === 'merge') mode = first;
       const local = await collectLocal(base, now);
+      const fresh = first === 'merge' ? (isFreshDevice((k) => rawGetItem(k)) ? 'fresh' : 'used') : null;
+      // flashcards apagados por você; dados que estragaram aqui (a nuvem devolve)
+      const mediaDel = readJson(MEDIA_DEL_KEY, {});
+      const recover = new Set(readJson(RECOVER_KEY, []));
       const incoming = [];
       const outgoing = [];
       const newBase = { ...base };
       const ids = new Set([...local.keys(), ...Object.keys(remote.units), ...Object.keys(base)]);
-      const doApply = apply === true || (apply === 'boot' && booting);
       const baseVals = await loadBaseVals();
+      // (decidido aqui, sem nenhuma espera até começar a gravar: ao abrir, se o programa já começou, fica esperando)
+      const doApply = apply === true || (apply === 'boot' && booting);
       ids.forEach((id) => {
         const L = local.get(id);
         const B = base[id];
         const R = remote.units[id];
-        const take = decideUnit({ L, B, R, mode, now, baseVal: baseVals.get(id) ?? null, log: isLogKey(id) ? { key: keyOf(id), field: id.startsWith('lf:') ? id.slice(id.indexOf(SEP) + 1) : '' } : null });
+        const alive = R && !R.d;
+        if (!L && id.startsWith('mb:')) {
+          if (local.unread.has('orbe-media')) return; // não abriu agora: não mexe
+          if (alive && mode === 'merge') {
+            // sumiu daqui sem você ter apagado (download que falhou, navegador que limpou): traz de novo
+            if (mediaDel[id.slice(3)]) {
+              remote.units[id] = { d: 1, t: now };
+              outgoing.push(id);
+            } else if (byName.has(BLOB + id.slice(3))) incoming.push(id);
+            return;
+          }
+        }
+        if (!L && id.startsWith('ix:')) {
+          const name = id.slice(3).split(SEP)[0];
+          if (local.unread.has(name)) return;
+          if (alive && mode === 'merge' && !local.dbs.includes(name)) return incoming.push(id);
+        }
+        if (recover.has(keyOf(id)) && alive && mode === 'merge' && /^(ls|lo|lf):/.test(id)) return (!L || L.h !== R.h) && incoming.push(id);
+        const take = decideUnit({ L, B, R, mode, now, first: fresh && !/^(ls|lo|lf):orbe-vault/.test(id) ? fresh : fresh && 'fresh', baseVal: baseVals.get(id) ?? null, log: isLogKey(id) ? { key: keyOf(id), field: id.startsWith('lf:') ? id.slice(id.indexOf(SEP) + 1) : '' } : null });
         if (take === 'same') {
           if (L) newBase[id] = [L.h, (R && R.t) || L.t || 0];
           else delete newBase[id];
+          // a nuvem conhece o arquivo mas ele não está lá: envia de novo
+          if (L && L.blob && !byName.has(BLOB + id.slice(3))) outgoing.push(id);
           return;
         }
         if (typeof take === 'object') {
@@ -619,9 +686,18 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
       const old = now - TOMB_DAYS * 864e5;
       Object.entries(remote.units).forEach(([id, u]) => u.d && u.t < old && delete remote.units[id]);
 
+      // troca grande: antes, guarda na nuvem uma cópia de como ela estava
+      if (remoteText && outgoing.length && !remoteOverride && (first || mode === 'device')) await beforeSnapshot(token, remoteText);
+      let notApplied = new Set();
       if (incoming.length && doApply) {
-        await applyIncoming(token, byName, remote, incoming, local);
+        applying = true;
+        try {
+          notApplied = await applyIncoming(token, byName, remote, incoming, local);
+        } finally {
+          applying = false;
+        }
         incoming.forEach((id) => {
+          if (notApplied.has(id)) return; // fica para a próxima
           const R = remote.units[id];
           if (R && !R.d) newBase[id] = [R.h, R.t];
           else delete newBase[id];
@@ -647,14 +723,16 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
         });
       }
       const held = doApply ? 0 : incoming.length;
+      const lostImgs = await fetchImages(token, byName, missingImages(local));
+      const retry = notApplied.size + lostImgs;
       // guarda o texto das listas com id (para juntar item por item da próxima vez)
       const vals = new Map();
       Object.keys(newBase).forEach((id) => {
-        if (!id.startsWith('lf:')) return;
+        if (!id.startsWith('lf:') && !id.startsWith('ls:')) return;
         const u = remote.units[id];
         // texto que bate com a última sincronização; se nenhum lado bate (mudança esperando), mantém o antigo
         const v = u && !u.d && u.h === newBase[id][0] ? u.v : local.get(id) && local.get(id).h === newBase[id][0] ? local.get(id).v : baseVals.get(id) || null;
-        if (v && v.length > 400 && isIdListValue(v)) vals.set(id, v);
+        if (v && isIdListValue(v)) vals.set(id, v);
       });
       await saveBaseVals(vals).catch(() => {});
       // uma vez por dia: apaga da nuvem fotos/áudios que nada mais usa
@@ -662,10 +740,15 @@ async function doSync({ interactive = false, apply = false, mode = 'merge', remo
         await cleanOrphans(token, files, remote, meta).catch(() => {});
         meta.lastClean = now;
       }
-      writeMeta({ ...meta, base: newBase, lastSync: now });
+      const { firstMode, ...rest } = meta;
+      writeMeta({ ...rest, ...(firstMode && held ? { firstMode } : {}), base: newBase, lastSync: now });
+      if (!held) localStorage.removeItem(RECOVER_KEY);
+      const delLeft = Object.fromEntries(Object.entries(readJson(MEDIA_DEL_KEY, {})).filter(([k]) => !mediaDel[k]));
+      if (Object.keys(delLeft).length) localStorage.setItem(MEDIA_DEL_KEY, JSON.stringify(delLeft));
+      else localStorage.removeItem(MEDIA_DEL_KEY);
       if (pushRestore) localStorage.removeItem(PUSH_DEVICE_KEY);
-      setStatus({ state: 'idle', busy: false, lastSync: now, pending: held, error: '', remoteAt: remote.at || 0, remoteDev: remote.dev || '' });
-      return { incoming: incoming.length, outgoing: outgoing.length, applied: doApply && incoming.length > 0 };
+      setStatus({ state: 'idle', busy: false, lastSync: now, pending: held, retry, error: '', remoteAt: remote.at || 0, remoteDev: remote.dev || '' });
+      return { incoming: incoming.length, outgoing: outgoing.length, applied: doApply && incoming.length > notApplied.size, retry };
     }
     throw new Error('A nuvem mudou várias vezes seguidas. Tente de novo.');
   } catch (e) {
@@ -704,6 +787,8 @@ export async function cloudBoot() {
     /* sem internet: abre com o que tem */
   }
   booting = false;
+  // passou dos 8 s mas já está gravando o que chegou: espera acabar (abrir no meio misturaria os dados)
+  if (applying && running) await running.catch(() => {});
   // com o programa aberto: confere de tempos em tempos e quando volta para a janela
   let lastCheck = Date.now();
   const check = () => {
@@ -753,6 +838,18 @@ export async function applyCloudAndReload() {
 }
 
 // ---------- conectar / desconectar ----------
+let chosenAccount = null;
+// "Fulano · 5000 diamantes · 8 habilidades" (para comparar os dois lados antes de escolher)
+const summary = (get) => {
+  try {
+    const k = `rpg_profile_data_${localStorage.getItem('rpg_active_profile_id') || 'profile_default'}`;
+    const key = get(k, 'nickname') ? k : 'rpg_profile_data_profile_default';
+    const name = get(key, 'nickname');
+    return name ? `${name} · ${Number(get(key, 'diamonds')) || 0} diamantes · ${(get(key, 'skills') || []).length} habilidades` : '';
+  } catch {
+    return '';
+  }
+};
 /** 1º passo: login + ver se a nuvem já tem dados. Devolve { email, hasRemote, remoteAt, remoteDev } */
 export async function cloudConnect() {
   installCloudSync();
@@ -763,30 +860,41 @@ export async function cloudConnect() {
   const st = files.find((f) => f.name === STATE);
   let remoteAt = 0;
   let remoteDev = '';
+  let remoteInfo = '';
   if (st) {
     try {
       const r = JSON.parse(await gunzip(await driveRead(token, st.id)));
       remoteAt = r.at || 0;
       remoteDev = r.dev || '';
+      remoteInfo = summary((k, f) => {
+        const u = r.units[`lf:${k}${SEP}${f}`];
+        return u && !u.d ? JSON.parse(u.v) : null;
+      });
     } catch {
       /* ok */
     }
   }
-  setCloudAccount({ email: user.emailAddress || '', name: user.displayName || '' });
   // nova conexão: começa a comparação do zero (e esquece o que era da conta anterior)
-  writeMeta({ base: {}, lastSync: 0 });
   await remoteCache('clear');
-  booting = false;
-  setStatus({ state: 'idle', error: '' });
-  return { email: user.emailAddress || '', hasRemote: Boolean(st), remoteAt, remoteDev };
+  // só fica "conectado" depois da escolha (cloudFirstSync): até lá nada sobe nem desce
+  chosenAccount = { email: user.emailAddress || '', name: user.displayName || '' };
+  const localInfo = summary((k, f) => (JSON.parse(rawGetItem(k)) || {})[f]);
+  return { email: user.emailAddress || '', hasRemote: Boolean(st), remoteAt, remoteDev, remoteInfo, localInfo };
 }
 /** 2º passo (depois de escolher o que fazer com os dados) */
 export async function cloudFirstSync(mode) {
-  const r = await syncNow({ apply: true, mode, interactive: true });
-  return r;
+  if (chosenAccount) {
+    writeMeta({ base: {}, lastSync: 0, firstMode: mode });
+    setCloudAccount(chosenAccount);
+    chosenAccount = null;
+    booting = false;
+    setStatus({ state: 'idle', error: '' });
+  }
+  return syncNow({ apply: true, mode, interactive: true });
 }
 
 export async function cloudDisconnect() {
+  chosenAccount = null;
   await cloudSignOut();
   localStorage.removeItem(META_KEY);
   await remoteCache('clear');

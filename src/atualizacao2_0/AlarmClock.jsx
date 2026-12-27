@@ -61,6 +61,7 @@ if (typeof window !== 'undefined') {
   };
   window.addEventListener('storage', (e) => e.key === KEY && reload());
   window.addEventListener('rpg-undo-restore', reload);
+  window.addEventListener('orbe-remote-change', (e) => e.detail && e.detail.key === KEY && reload());
 }
 
 // Quando o alarme vai tocar de novo (soneca conta primeiro). null = desligado

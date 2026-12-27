@@ -5,6 +5,7 @@
 // A carta guarda só o id ("md_…"); aqui fica o arquivo.
 // =========================================================
 import { useEffect, useState } from 'react';
+import { MEDIA_DEL_KEY } from './rescue.js';
 
 const DB_NAME = 'orbe-media';
 const STORE = 'files';
@@ -53,7 +54,34 @@ export async function getMediaUrl(id) {
   return url;
 }
 
-export async function deleteMedia(ids) {
+// Apagar uma carta não apaga a foto na hora: com Ctrl+Z a carta volta e a foto tem que estar lá.
+// Fica anotado e só sai de vez na próxima abertura, se nenhuma carta usar.
+const TRASH_KEY = 'orbe-media-trash';
+const readTrash = () => {
+  try {
+    return JSON.parse(localStorage.getItem(TRASH_KEY)) || [];
+  } catch {
+    return [];
+  }
+};
+export function deleteMedia(ids) {
+  const list = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
+  if (list.length) localStorage.setItem(TRASH_KEY, JSON.stringify([...new Set([...readTrash(), ...list])]));
+}
+export async function purgeMediaTrash() {
+  const list = readTrash();
+  if (!list.length) return;
+  let used = '';
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const k = localStorage.key(i);
+    if (k && k !== TRASH_KEY && !k.startsWith('orbe-sync')) used += localStorage.getItem(k);
+  }
+  await removeMedia(list.filter((id) => !used.includes(id)));
+  const left = readTrash().filter((id) => !list.includes(id)); // apagadas nesta abertura: ficam para a próxima
+  if (left.length) localStorage.setItem(TRASH_KEY, JSON.stringify(left));
+  else localStorage.removeItem(TRASH_KEY);
+}
+async function removeMedia(ids) {
   const list = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
   if (!list.length) return;
   list.forEach((id) => {
@@ -63,6 +91,9 @@ export async function deleteMedia(ids) {
   });
   try {
     await tx('readwrite', (s) => list.forEach((id) => s.delete(id)));
+    const del = JSON.parse(localStorage.getItem(MEDIA_DEL_KEY) || '{}');
+    list.forEach((id) => (del[id] = 1));
+    if (localStorage.getItem('orbe-cloud-v1')) localStorage.setItem(MEDIA_DEL_KEY, JSON.stringify(del));
   } catch {
     /* sem banco: nada a limpar */
   }

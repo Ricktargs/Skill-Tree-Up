@@ -14,7 +14,7 @@ import { setReleaseNotesOpen } from '../shared/ReleaseNotes.jsx';
 import { APP_VERSION, DOWNLOADS, IS_IOS_HOME, PLATFORM, PLATFORM_LABEL, RELEASES_PAGE, checkForUpdate, downloadFor, hasUpdate, installUpdate, openDownload, useUpdate, visitorSystem } from '../shared/updater.js';
 import { startTutorial } from '../shared/tutorial.js';
 import { CloudCard } from '../shared/cloud/CloudPanel.jsx';
-import { autoSnapshot, daysSince, hasDesktopFolder, lastAutoAt, lastBackupAt, listSnapshots, openDesktopFolder, readSnapshot } from '../shared/autoBackup.js';
+import { autoBackupError, autoSnapshot, daysSince, hasDesktopFolder, lastAutoAt, lastBackupAt, listSnapshots, openDesktopFolder, readSnapshot } from '../shared/autoBackup.js';
 import { useNeuronios } from '../modes/neuronios/store.js';
 
 // Interruptor no padrão das Configurações
@@ -94,6 +94,7 @@ function AutoBackupRow({ onRestore, click }) {
             {tx('Uma por dia, sozinhas')}
             {hasDesktopFolder() ? ` · ${tx('também em Documentos/ORBE-G')}` : ''} · {tx('última')}: {ago(lastAutoAt())} · {tx('backup em arquivo')}: {ago(lastBackupAt())}
           </small>
+          {autoBackupError() && <small role="alert">{tx('A última cópia automática falhou: {msg}', { msg: autoBackupError().msg })}</small>}
         </div>
         <button
           type="button"

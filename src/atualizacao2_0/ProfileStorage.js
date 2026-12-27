@@ -253,7 +253,7 @@ export const collectFullStorage = () => {
 // Coisas DESTE aparelho, que não vão no arquivo de backup nem são trocadas ao
 // restaurar: o login do Google (chaves de acesso — não podem vazar num arquivo),
 // o controle da sincronização com a nuvem e as cópias automáticas.
-const DEVICE_ONLY = [/^orbe-cloud/, /^orbe-sync/, /^orbe-autobackup/, /^orbe-error-log$/];
+const DEVICE_ONLY = [/^orbe-cloud/, /^orbe-sync/, /^orbe-autobackup/, /^orbe-corrompido/, /^orbe-error-log$/];
 export const isDeviceOnlyKey = (k) => DEVICE_ONLY.some((r) => r.test(k));
 
 /** O que vai no arquivo de backup: tudo, menos as coisas deste aparelho. */

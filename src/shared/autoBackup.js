@@ -15,6 +15,7 @@ const DB = 'orbe-autobackup';
 const STORE = 'snaps';
 const KEEP = 3;
 const AT_KEY = 'orbe-autobackup-at';
+const ERR_KEY = 'orbe-autobackup-err'; // desde quando a cópia automática falha: { at, msg }
 const DONE_KEY = 'orbe-last-backup-at';
 const SNOOZE_KEY = 'orbe-backup-remind-snooze';
 const EVERY = 20 * 60 * 60 * 1000; // no máximo uma cópia a cada ~20 h
@@ -61,13 +62,31 @@ export async function autoSnapshot({ force = false, appVersion = '' } = {}) {
   if (desktop) {
     try {
       const bytes = new Uint8Array(await blob.arrayBuffer());
-      await desktop.save(`ORBE-G-auto-${key.slice(0, 16).replace(/[:T]/g, '-')}.zip`, bytes);
-    } catch {
-      /* sem pasta: a cópia do aparelho continua valendo */
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      const r = await desktop.save(`ORBE-G-auto-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}-${p(d.getMinutes())}.zip`, bytes);
+      if (r && r.ok === false) throw new Error(r.error || 'pasta');
+    } catch (e) {
+      // a cópia do aparelho continua valendo, mas o arquivo em Documentos não saiu
+      noteError(e);
+      return { key, size: blob.size, fileFailed: true };
     }
   }
+  localStorage.removeItem(ERR_KEY);
   return { key, size: blob.size };
 }
+const noteError = (e) => {
+  const old = autoBackupError();
+  localStorage.setItem(ERR_KEY, JSON.stringify({ at: (old && old.at) || Date.now(), msg: String((e && e.message) || e) }));
+};
+/** A cópia automática está falhando? { at: desde quando, msg } ou null */
+export const autoBackupError = () => {
+  try {
+    return JSON.parse(localStorage.getItem(ERR_KEY)) || null;
+  } catch {
+    return null;
+  }
+};
 
 /** Cópias automáticas guardadas no aparelho (mais nova primeiro). */
 export async function listSnapshots() {
@@ -99,6 +118,8 @@ export const daysSince = (t) => (t ? Math.floor((Date.now() - t) / 86400000) : n
 /** Precisa lembrar? (mais de 7 dias sem backup em arquivo e sem adiar) */
 export function needsReminder() {
   if (Date.now() < num(SNOOZE_KEY)) return false;
+  const err = autoBackupError();
+  if (err && Date.now() - err.at > 3 * 86400000) return true; // 3 dias sem conseguir fazer a cópia automática
   const last = lastBackupAt();
   if (!last) {
     // primeira vez: só depois de uns dias usando (para não assustar logo de cara)
@@ -114,7 +135,7 @@ let installed = false;
 export function installAutoBackup(appVersion) {
   if (installed || typeof window === 'undefined') return;
   installed = true;
-  const run = () => autoSnapshot({ appVersion }).catch(() => {});
+  const run = () => autoSnapshot({ appVersion }).catch(noteError);
   setTimeout(run, 30000);
   setInterval(run, 6 * 60 * 60 * 1000);
 }

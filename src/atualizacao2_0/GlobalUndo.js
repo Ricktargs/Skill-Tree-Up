@@ -42,7 +42,11 @@ const IGNORED = [
   // nuvem: horários e controle internos da sincronização (gravados ~1 s depois de
   // cada mudança; antes viravam uma "ação" própria e o Ctrl+Z parecia não fazer nada)
   /^orbe-sync/,
-  /^orbe-cloud/
+  /^orbe-cloud/,
+  // controles internos (cópias automáticas, fotos de cartas apagadas)
+  /^orbe-autobackup/,
+  /^orbe-corrompido/,
+  /^orbe-media-trash/
 ];
 
 // Timers extras: só a configuração conta (iniciar/pausar/tocar não entra no histórico)
@@ -94,6 +98,11 @@ const neuroniosComparable = (raw) => {
       }),
       folders: v.folders || [],
       presets: v.presets || [],
+      // Kanban: quadros, pastas deles, filtros e modelos
+      boards: v.boards || [],
+      boardFolders: v.boardFolders || [],
+      boardFilters: v.boardFilters || [],
+      boardPresets: v.boardPresets || [],
       tagColors: (v.view && v.view.tagColors) || {}
     });
   } catch (e) {
@@ -165,7 +174,25 @@ export function installGlobalUndo() {
     if (this === window.localStorage) track(String(key), null);
     return rawRemove.call(this, key);
   };
+  window.addEventListener('orbe-remote-change', (e) => e.detail && forgetKey(e.detail.key));
 }
+
+// Outra janela do programa mudou esta chave: o valor antigo guardado aqui não tem o que ela
+// fez, e desfazer apagaria aquilo. As ações daqui que mexem nessa chave saem do histórico.
+export const forgetKey = (key) => {
+  if (!isTracked(key)) return;
+  closePending();
+  const has = (e) => key in e.before;
+  if (!past.some(has) && !future.some(has)) return;
+  const keep = past.filter((e) => !has(e));
+  past.length = 0;
+  past.push(...keep);
+  future = future.filter((e) => !has(e));
+  notify();
+};
+
+// o valor de agora (com o que não conta como ação, ex.: posição no mapa), para o caminho de volta
+const currentOf = (values) => Object.fromEntries(Object.keys(values).map((k) => [k, rawGetItem(k)]));
 
 const applyValues = (values) => {
   suppressUntil = Date.now() + SETTLE_MS;
@@ -184,7 +211,7 @@ export function globalUndo() {
   closePending();
   const entry = past.pop();
   if (!entry) return false;
-  future.unshift(entry);
+  future.unshift({ ...entry, after: currentOf(entry.after) });
   applyValues(entry.before);
   notify();
   toast('undo');
@@ -195,7 +222,7 @@ export function globalRedo() {
   closePending();
   const entry = future.shift();
   if (!entry) return false;
-  past.push(entry);
+  past.push({ ...entry, before: currentOf(entry.before) });
   applyValues(entry.after);
   notify();
   toast('redo');

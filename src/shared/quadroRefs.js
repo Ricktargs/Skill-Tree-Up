@@ -7,6 +7,7 @@
 // Ficam salvos por perfil.
 // =========================================================
 import { useSyncExternalStore } from 'react';
+import { createSaver, flushOnLeave } from './useSaveLater.js';
 
 const KEY = 'orbe-quadro-refs-v1';
 const pidNow = () => {
@@ -27,17 +28,24 @@ const readAll = () => {
 let all = readAll();
 const listeners = new Set();
 const emit = () => listeners.forEach((l) => l());
-let saveTimer = null;
-const save = () => {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
+const saver = createSaver(250);
+const save = () =>
+  saver.later(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(all));
     } catch {
       /* sem espaço */
     }
-  }, 250);
-};
+  });
+flushOnLeave(saver.now);
+// o Quadro solto (outra janela) mexeu nas referências: pega as dele, para não gravar por cima
+if (typeof window !== 'undefined') {
+  window.addEventListener('orbe-remote-change', (e) => {
+    if (!e.detail || e.detail.key !== KEY || saver.isWaiting()) return;
+    all = readAll();
+    emit();
+  });
+}
 const subscribe = (l) => {
   listeners.add(l);
   return () => listeners.delete(l);

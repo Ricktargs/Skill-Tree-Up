@@ -10,7 +10,7 @@
 // =========================================================
 import { useEffect, useSyncExternalStore } from 'react';
 import { markHabit } from '../modes/organizador/habits.js';
-import { closeSeg, delayLoggedToday, localDay, waitingCheckIn, dayOn, windowOf, itemsOn, answeredToday, getRotinas, hmToMin, logAnswer, logRun, onRoutineFinished, routineFinished, runOf, setRun, startNow, statusOf } from './rotinasStore.js';
+import { closeOldDay, closeSeg, delayLoggedToday, localDay, waitingCheckIn, dayOn, windowOf, itemsOn, answeredToday, getRotinas, hmToMin, logAnswer, logRun, onRoutineFinished, routineFinished, runOf, setRun, startNow, statusOf } from './rotinasStore.js';
 import { triggerHabits } from '../modes/organizador/habits.js';
 import { itemInfo, readSources } from './rotinasItems.js';
 import { emoText } from '../shared/Emo.jsx';
@@ -203,6 +203,7 @@ export function useRotinasEngine(pid, playSound) {
   useEffect(() => {
     if (!pid) return undefined;
     const tick = () => {
+      closeOldDay();
       const { data } = getRotinas();
       const now = Date.now();
       const chefeOn = data.prefs.chefe !== false;

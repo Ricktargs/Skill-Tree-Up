@@ -15,7 +15,9 @@ import MissionsPanel from './missions/MissionsPanel.jsx';
 import { usePomodoro, PomodoroModal, PomodoroWidget } from './atualizacao2_0/Update_2.jsx';
 import { useTaskUpdate } from './atualizacao2_0/TaskUpdate.js';
 import { rewardFlashcards, rewardList, rewardTask } from './shared/rewards.js';
-import { daysSince, installAutoBackup, lastBackupAt, markBackupDone, needsReminder, snoozeReminder } from './shared/autoBackup.js';
+import { autoSnapshot, daysSince, installAutoBackup, lastBackupAt, listSnapshots, markBackupDone, needsReminder, readSnapshot, snoozeReminder } from './shared/autoBackup.js';
+import { rescuedNames, takeRescued } from './shared/rescue.js';
+import { purgeMediaTrash } from './shared/mediaStore.js';
 import XpPanel from './shared/XpPanel.jsx';
 import LevelsPanel from './shared/LevelsPanel.jsx';
 import { useLanguage } from './atualizacao2_0/UpIdioma.jsx';
@@ -2060,6 +2062,7 @@ const handleSaveEdit = (e) => {
   const [backupReminder, setBackupReminder] = useState(false);
   useEffect(() => {
     installAutoBackup(APP_VERSION);
+    purgeMediaTrash().catch(() => {});
     const t = setTimeout(() => setBackupReminder(needsReminder()), 60000);
     return () => clearTimeout(t);
   }, []);
@@ -2083,16 +2086,22 @@ const handleSaveEdit = (e) => {
 
   // 🛡️ espaço do navegador acabando (ou acabou): avisa e oferece o backup na hora
   const exportRef = useRef(null);
+  const lastWriteWarn = useRef(0);
   exportRef.current = handleExportData;
   useEffect(() => {
     const on = async (e) => {
       const full = e.detail && e.detail.kind === 'full';
+      const write = e.detail && e.detail.kind === 'write';
+      if (write && Date.now() - lastWriteWarn.current < 10 * 60000) return;
+      if (write) lastWriteWarn.current = Date.now();
       playSound('error');
       const ok = await ask({
         icon: '⚠️',
-        title: full ? tx('O espaço para salvar acabou') : tx('O espaço para salvar está quase cheio'),
+        title: write ? tx('Não estou conseguindo salvar') : full ? tx('O espaço para salvar acabou') : tx('O espaço para salvar está quase cheio'),
         message:
-          (full
+          (write
+            ? tx('O aparelho recusou as últimas gravações. O programa continua tentando sozinho, mas não feche sem fazer um backup.')
+            : full
             ? tx('O navegador não deixou salvar a última mudança: as próximas também podem se perder.')
             : tx('Já foram usados {pct}% do espaço que o navegador dá para o programa.', { pct: (e.detail && e.detail.pct) || 85 })) +
           '\n\n' +
@@ -2107,7 +2116,46 @@ const handleSaveEdit = (e) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 🛟 algum dado não abriu nesta vez: o original foi guardado à parte (shared/rescue.js)
+  useEffect(() => {
+    const keys = takeRescued();
+    if (!keys.length) return;
+    (async () => {
+      const copies = await listSnapshots();
+      const last = copies[0];
+      const ok = await ask({
+        title: tx('Alguns dados estavam estragados'),
+        message:
+          `${tx('Não consegui abrir')}: ${rescuedNames(keys)}.\n\n${tx('Guardei o original à parte: nada foi apagado.')}` +
+          (cloudAccount() ? `\n\n${tx('A nuvem devolve a versão dela na próxima sincronização.')}` : '') +
+          (last ? `\n\n${tx('Quer voltar tudo para a cópia automática de {d}?', { d: last.date.toLocaleString() })}` : ''),
+        yes: last ? tx('Restaurar a cópia') : tx('Entendi'),
+        no: last ? tx('Agora não') : tx('Fechar')
+      });
+      if (!ok || !last) return;
+      const bytes = await readSnapshot(last.key);
+      if (bytes) importRef.current(bytes, last.date.toLocaleString());
+    })();
+  }, []);
+
   // ---------- Importar ----------
+  // antes de trocar tudo, guarda uma cópia do que está aqui (Configurações → Cópias automáticas)
+  const safetyCopy = async () => {
+    try {
+      const r = await autoSnapshot({ force: true, appVersion: APP_VERSION });
+      if (r) return true;
+    } catch {
+      /* pergunta abaixo */
+    }
+    return ask({
+      title: tx('Não deu para guardar uma cópia antes'),
+      message: tx('Se continuar, não vai dar para desfazer esta restauração.'),
+      yes: tx('Continuar assim mesmo'),
+      no: tx('Cancelar'),
+      danger: true
+    });
+  };
+  const importRef = useRef(null);
   const importBackupBytes = async (bytes, fileLabel = '') => {
     let parsed;
     try {
@@ -2133,7 +2181,7 @@ const handleSaveEdit = (e) => {
         message: tx('Este é um backup antigo da Árvore. Ele vai substituir a Árvore do perfil atual.'),
         yes: tx('Importar')
       });
-      if (!ok) return;
+      if (!ok || !(await safetyCopy())) return;
       const pid = activeProfileId;
       const put = (base, value) => localStorage.setItem(`${base}__${pid}`, JSON.stringify(value));
       put('eu-sou-arvore-tree', legacy.tree);
@@ -2154,12 +2202,13 @@ const handleSaveEdit = (e) => {
         title: tx('Restaurar o backup?'),
         message:
           tx('Tudo o que está no programa agora será trocado pelo que está no arquivo: perfis, habilidades, tarefas, flashcards, Neurônios, Santuário e configurações.') +
+          `\n\n${tx('Antes, guardo uma cópia do que está aqui. Para desfazer: Configurações, Cópias automáticas.')}` +
           (when ? `\n\n${tx('Backup de')} ${when}${m.appVersion ? ` · v${m.appVersion}` : ''}` : '') +
           (cloudAccount() ? `\n\n☁️ ${tx('A nuvem continua conectada e também fica igual a este backup — os outros aparelhos seguem.')}` : ''),
         yes: tx('Restaurar'),
         no: tx('Cancelar')
       });
-      if (!ok) return;
+      if (!ok || !(await safetyCopy())) return;
       if (restoreFullStorage(parsed.fullStorage)) {
         const failed = await restoreIndexedDb(parsed.indexedDb);
         await restoreDesktopSettings(parsed.desktopSettings);
@@ -2193,6 +2242,7 @@ const handleSaveEdit = (e) => {
       inform({ title: tx('Backup inválido'), message: tx('Este arquivo não parece ser um backup do programa.') });
       return;
     }
+    if (!(await safetyCopy())) return;
     const success = importData(legacy);
     // Checklists, pastas, favoritos de cada perfil + Pomodoro, temas e idioma.
     // Backups antigos (sem dados por perfil) vão para o perfil ativo do backup.
@@ -2207,6 +2257,8 @@ const handleSaveEdit = (e) => {
       inform({ title: tx('Backup inválido'), message: tx('Este arquivo não parece ser um backup do programa.') });
     }
   };
+
+  importRef.current = importBackupBytes;
 
   // Celular: pergunta se procura no Google Drive ou nos arquivos do celular
   const openBackupPicker = () => fileInputRef.current && fileInputRef.current.click();

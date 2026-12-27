@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { todayKey } from './store.js';
 import { splitAmount, installmentTxs, invoiceClose, invoiceDue, invoiceOf, parseMoney, shiftMonths, saleTotal, centsToInput } from './money.js';
 
 describe('parcelas', () => {
@@ -83,8 +84,44 @@ describe('Pix e cofrinho separados', () => {
     expect(M.balanceOf(m, 'a1')).toBe(130000);
     const again = M.normalizeMoney(M.normalizeMoney(m));
     expect(again.txs.filter((t) => t.id === 't_pixsplit_a1').length).toBe(1);
-    const fixed = M.adjustPix(again, 'a1', 50000, '2026-12-08');
+    const fixed = M.adjustPix(again, 'a1', 50000, todayKey()); // o programa sempre corrige com a data de hoje
     expect(M.pixOf(fixed, 'a1')).toBe(50000);
     expect(M.piggyBalance(fixed, 'a1')).toBe(30000);
+  });
+});
+
+describe('contas certas (auditoria 6.0.1)', () => {
+  const base = {
+    accounts: [{ id: 'a', initial: 100000, pixSplit: true }],
+    cards: [{ id: 'c', type: 'credit', accountId: 'a', closeDay: 20, dueDay: 28 }],
+    bills: [{ id: 'luz', title: 'Luz', amount: 5000, day: 10, accountId: 'a', since: '2026-11-01' }],
+    txs: [{ id: 't', type: 'out', amount: 20000, accountId: 'a', cardId: 'c', date: '2026-11-15' }]
+  };
+  it('fatura e conta fixa atrasadas do mês passado entram hoje na previsão', async () => {
+    const M = await import('./money.js');
+    const m = M.normalizeMoney(base);
+    const ev = M.cashEvents(m, '2026-12-01', '2026-12-31', { today: '2026-12-15' });
+    expect(ev.filter((e) => e.late).map((e) => [e.date, e.amount]).sort()).toEqual([['2026-12-15', -20000], ['2026-12-15', -5000], ['2026-12-15', -5000]]);
+    // num período que não tem hoje, nada muda
+    expect(M.cashEvents(m, '2027-01-01', '2027-01-31', { today: '2026-12-15' })).toHaveLength(1);
+  });
+  it('conta paga com atraso quita o mês dela', async () => {
+    const M = await import('./money.js');
+    const m = M.normalizeMoney({ ...base, txs: [{ id: 'p', type: 'out', amount: 5000, accountId: 'a', billId: 'luz', billYm: '2026-11', date: '2026-12-02' }] });
+    expect(M.billPaidTx(m, m.bills[0], '2026-11')).toBeTruthy();
+    expect(M.billPaidTx(m, m.bills[0], '2026-12')).toBe(null);
+  });
+  it('corrigir o saldo ignora o que ainda vai acontecer', async () => {
+    const M = await import('./money.js');
+    const m = M.normalizeMoney({ ...base, txs: [{ id: 'f', type: 'out', amount: 30000, accountId: 'a', date: '2026-12-25' }] });
+    expect(M.availableOf(m, 'a', '2026-12-15')).toBe(100000);
+    const n = M.adjustPix(m, 'a', 90000, '2026-12-15');
+    expect(M.availableOf(n, 'a', '2026-12-15')).toBe(90000);
+    expect(M.availableOf(n, 'a')).toBe(60000);
+  });
+  it('valor no jeito americano e quantidade quebrada', () => {
+    expect(parseMoney('1,234.56')).toBe(123456);
+    expect(parseMoney('1.234.567,89')).toBe(123456789);
+    expect(saleTotal({ items: [{ qty: 0.333, price: 1000 }] })).toBe(333);
   });
 });

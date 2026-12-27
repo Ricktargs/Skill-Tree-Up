@@ -58,7 +58,7 @@ export function CloudCard({ click = () => {} }) {
         mode = await choose({
           icon: '☁️',
           title: 'A nuvem já tem dados',
-          message: `Conectado como ${info.email}.\nÚltima mudança na nuvem: ${info.remoteAt ? ago(info.remoteAt) : '—'}${info.remoteDev ? ` (${info.remoteDev})` : ''}.\n\nO que fazer com os dados deste aparelho?`,
+          message: `Conectado como ${info.email}.\nÚltima mudança na nuvem: ${info.remoteAt ? ago(info.remoteAt) : '—'}${info.remoteDev ? ` (${info.remoteDev})` : ''}.${info.remoteInfo ? `\n\nNa nuvem: ${info.remoteInfo}` : ''}${info.localInfo ? `\nNeste aparelho: ${info.localInfo}` : ''}\n\nO que fazer com os dados deste aparelho?`,
           options: [
             { value: 'merge', label: '🔀 Juntar os dois (recomendado)', hint: 'O que só existe aqui sobe; o que mudou nos dois lados fica com a versão da nuvem.' },
             { value: 'cloud', label: '⬇️ Trazer da nuvem', hint: 'Este aparelho fica igual à nuvem (o que só existe aqui sai).' },
@@ -118,7 +118,9 @@ export function CloudCard({ click = () => {} }) {
           ? '🔑 Toque em “Sincronizar agora” para continuar'
           : st.pending
             ? `📥 ${st.pending} mudança(s) de outro aparelho esperando`
-            : `✅ Sincronizado ${ago(st.lastSync)}`;
+            : st.retry
+              ? `Sincronizado ${ago(st.lastSync)} · ${st.retry} arquivo(s) não baixaram, vou tentar de novo`
+              : `✅ Sincronizado ${ago(st.lastSync)}`;
   return (
     <div className="st-backup cl-card on">
       <span className="st-backup-ico" aria-hidden="true">☁️</span>
@@ -134,7 +136,7 @@ export function CloudCard({ click = () => {} }) {
             {!snaps.length && <small>Nenhuma ainda (a primeira sai na próxima sincronização).</small>}
             {snaps.map((s) => (
               <div key={s.id} className="cl-snap">
-                <span>{new Date(`${s.day}T12:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</span>
+                <span>{new Date(`${s.day}T12:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}{s.before ? ' (antes da troca)' : ''}</span>
                 <small>{fmtSize(s.size)}</small>
                 <button
                   type="button"

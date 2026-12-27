@@ -38,9 +38,10 @@ export const parseInput = (raw) => {
   if (date) {
     const y = Number(date[3].length === 2 ? `20${date[3]}` : date[3]);
     const d = new Date(Date.UTC(y, Number(date[2]) - 1, Number(date[1])));
+    if (d.getUTCDate() !== Number(date[1]) || d.getUTCMonth() !== Number(date[2]) - 1) return { kind: 'text', value: s }; // 31/02 não existe
     return { kind: 'num', value: toSerial(d), fmt: 'date' };
   }
-  let t = s;
+  let t = s.replace(/^-\s*R\$\s*(?=\d)/i, 'R$ -'); // "-R$ 5" = "R$ -5"
   let fmt = null;
   if (/^R\$\s*/i.test(t)) {
     t = t.replace(/^R\$\s*/i, '');
@@ -94,6 +95,7 @@ const isErr = (v) => v && typeof v === 'object' && v.error;
 
 function tokenize(src) {
   const semi = src.includes(';');
+  const calls = []; // parênteses abertos: true = de uma função (ali a vírgula separa)
   const out = [];
   let i = 0;
   while (i < src.length) {
@@ -116,7 +118,7 @@ function tokenize(src) {
       i = j + 1;
       continue;
     }
-    const num = (semi ? /^\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?/ : /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/).exec(src.slice(i)) || (/^\.\d+/.exec(src.slice(i)));
+    const num = (semi || !calls.includes(true) ? /^\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?/ : /^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/).exec(src.slice(i)) || (/^\.\d+/.exec(src.slice(i)));
     if (num) {
       out.push({ t: 'num', v: Number(num[0].replace(',', '.')) });
       i += num[0].length;
@@ -141,6 +143,8 @@ function tokenize(src) {
       continue;
     }
     if ('+-*/^&=<>%(),;:'.includes(ch)) {
+      if (ch === '(') calls.push(Boolean(out.length && out[out.length - 1].t === 'name'));
+      if (ch === ')') calls.pop();
       out.push({ t: ch === '(' || ch === ')' ? ch : ch === ',' || ch === ';' ? 'sep' : 'op', v: ch });
       i += 1;
       continue;
@@ -284,34 +288,37 @@ const matchCrit = (v, crit) => {
   }
 };
 
+// arredonda sem o erro das casas binárias (0,07×100 dá 7,000000000000001) e igual para negativos
+const roundTo = (x, d, how) => {
+  const k = 10 ** d;
+  return (Math.sign(x) * Number((how(Number((Math.abs(x) * k).toPrecision(15))) / k).toPrecision(15))) || 0;
+};
+// funções de conta: um texto no lugar do número mostra o erro, em vez de um resultado errado
+const calc = (f) => (args) => {
+  const n = args.map((a) => toNum(Array.isArray(a) ? (a[0] || [])[0] : a));
+  return n.find(isErr) || f(...n);
+};
+const finite = (v) => (typeof v === 'number' && !Number.isFinite(v) ? ERR('#NÚM!') : v);
+
 const FN = {
   SUM: (a) => nums(a).reduce((s, x) => s + x, 0),
   AVERAGE: (a) => {
     const n = nums(a);
     return n.length ? n.reduce((s, x) => s + x, 0) / n.length : ERR('#DIV/0!');
   },
-  MIN: (a) => (nums(a).length ? Math.min(...nums(a)) : 0),
-  MAX: (a) => (nums(a).length ? Math.max(...nums(a)) : 0),
+  MIN: (a) => nums(a).reduce((m, x) => (m === null || x < m ? x : m), null) ?? 0,
+  MAX: (a) => nums(a).reduce((m, x) => (m === null || x > m ? x : m), null) ?? 0,
   COUNT: (a) => nums(a).length,
   COUNTA: (a) => flat(a).filter((v) => v !== '' && v !== null && v !== undefined).length,
   COUNTBLANK: (a) => flat(a).filter((v) => v === '' || v === null || v === undefined).length,
-  ROUND: ([x, d]) => {
-    const k = 10 ** (toNum(d ?? 0) || 0);
-    return Math.round(toNum(x) * k) / k;
-  },
-  ROUNDUP: ([x, d]) => {
-    const k = 10 ** (toNum(d ?? 0) || 0);
-    return Math.ceil(toNum(x) * k) / k;
-  },
-  ROUNDDOWN: ([x, d]) => {
-    const k = 10 ** (toNum(d ?? 0) || 0);
-    return Math.floor(toNum(x) * k) / k;
-  },
-  ABS: ([x]) => Math.abs(toNum(x)),
-  SQRT: ([x]) => (toNum(x) < 0 ? ERR('#NÚM!') : Math.sqrt(toNum(x))),
-  POWER: ([x, y]) => toNum(x) ** toNum(y),
-  MOD: ([x, y]) => (toNum(y) === 0 ? ERR('#DIV/0!') : toNum(x) % toNum(y)),
-  INT: ([x]) => Math.floor(toNum(x)),
+  ROUND: calc((x, d = 0) => roundTo(x, d, Math.round)),
+  ROUNDUP: calc((x, d = 0) => roundTo(x, d, Math.ceil)),
+  ROUNDDOWN: calc((x, d = 0) => roundTo(x, d, Math.floor)),
+  ABS: calc((x) => Math.abs(x)),
+  SQRT: calc((x) => (x < 0 ? ERR('#NÚM!') : Math.sqrt(x))),
+  POWER: calc((x, y) => x ** y),
+  MOD: calc((x, y) => (y === 0 ? ERR('#DIV/0!') : x - y * Math.floor(x / y))),
+  INT: calc((x) => Math.floor(x)),
   CONCAT: (a) => flat(a).map(toStr).join(''),
   UPPER: ([x]) => toStr(x).toUpperCase(),
   LOWER: ([x]) => toStr(x).toLowerCase(),
@@ -319,7 +326,7 @@ const FN = {
   LEN: ([x]) => toStr(x).length,
   TRIM: ([x]) => toStr(x).trim().replace(/\s+/g, ' '),
   LEFT: ([x, n]) => toStr(x).slice(0, n === undefined ? 1 : toNum(n)),
-  RIGHT: ([x, n]) => toStr(x).slice(-(n === undefined ? 1 : toNum(n))),
+  RIGHT: ([x, n]) => (toNum(n ?? 1) > 0 ? toStr(x).slice(-toNum(n ?? 1)) : ''),
   TODAY: () => toSerial(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()))),
   NOW: () => (Date.now() - EPOCH) / 86400000,
   AND: (a) => flat(a).every(toBool),
@@ -389,6 +396,26 @@ export const FUNCTION_LIST = [
 export function makeEvaluator(getRaw) {
   const cache = new Map();
   const visiting = new Set();
+  // corrente comprida (saldo que soma a linha de cima, 2000 vezes): resolve em pedaços
+  const DEEP = 150;
+  const top = (r, c) => {
+    const todo = [[r, c]];
+    while (todo.length) {
+      const [y, x] = todo[todo.length - 1];
+      try {
+        const v = valueAt(y, x);
+        todo.pop();
+        if (!todo.length) return v;
+      } catch (e) {
+        visiting.clear();
+        if (!e.deep) throw e;
+        const key = `${e.deep[0]},${e.deep[1]}`;
+        if (todo.some(([a, b]) => `${a},${b}` === key)) cache.set(key, ERR('#CIRC!'));
+        else todo.push(e.deep);
+      }
+    }
+    return '';
+  };
   const valueAt = (r, c) => {
     if (r < 0 || c < 0) return ERR('#REF!');
     const key = `${r},${c}`;
@@ -398,10 +425,12 @@ export function makeEvaluator(getRaw) {
     let out;
     if (raw === undefined || raw === null || raw === '') out = '';
     else if (typeof raw === 'string' && raw.startsWith('=')) {
+      if (visiting.size >= DEEP) throw Object.assign(new Error('deep'), { deep: [r, c] });
       visiting.add(key);
       try {
         out = evalAst(compile(raw.slice(1)));
-      } catch {
+      } catch (e) {
+        if (e.deep) throw e;
         out = ERR('#ERRO!');
       }
       visiting.delete(key);
@@ -471,11 +500,11 @@ export function makeEvaluator(getRaw) {
         const y = toNum(Array.isArray(b) ? b[0]?.[0] : b);
         if (isErr(x)) return x;
         if (isErr(y)) return y;
-        if (n.op === '+') return x + y;
-        if (n.op === '-') return x - y;
-        if (n.op === '*') return x * y;
-        if (n.op === '/') return y === 0 ? ERR('#DIV/0!') : x / y;
-        if (n.op === '^') return x ** y;
+        if (n.op === '+') return finite(x + y);
+        if (n.op === '-') return finite(x - y);
+        if (n.op === '*') return finite(x * y);
+        if (n.op === '/') return y === 0 ? ERR('#DIV/0!') : finite(x / y);
+        if (n.op === '^') return finite(x ** y);
         return ERR('#ERRO!');
       }
       case 'fn': {
@@ -495,13 +524,13 @@ export function makeEvaluator(getRaw) {
         const args = n.args.map(evalAst);
         const bad = args.find((a) => isErr(a));
         if (bad && !['COUNT', 'COUNTA', 'COUNTBLANK'].includes(name)) return bad;
-        return f(args);
+        return finite(f(args));
       }
       default:
         return ERR('#ERRO!');
     }
   };
-  return valueAt;
+  return top;
 }
 
 // ---------- copiar fórmulas: as referências andam junto ----------
@@ -515,9 +544,28 @@ export const shiftFormula = (raw, dr, dc) => {
     return `${d1}${colName(c)}${d2}${r + 1}`;
   });
 };
+// excluir n linhas/colunas a partir de `at`: o intervalo (A1:A10) encolhe; só vira #REF! se sumiu inteiro
+const shrinkRefs = (raw, axis, at, n) => {
+  const REF = '(\\$?)([A-Za-z]{1,3})(\\$?)(\\d+)';
+  const pos = (col, row) => (axis === 'row' ? Number(row) - 1 : colIndex(col));
+  const put = (d1, col, d2, row, p) => (axis === 'row' ? `${d1}${col}${d2}${p + 1}` : `${d1}${colName(p)}${d2}${row}`);
+  return raw.replace(new RegExp(`("[^"]*")|${REF}(?::${REF})?(?![A-Za-z0-9_(])`, 'g'), (m, str, d1, col, d2, row, e1, ecol, e2, erow) => {
+    if (str) return str;
+    const a = pos(col, row);
+    if (!erow) return a < at ? m : a < at + n ? '#REF!' : put(d1, col, d2, row, a - n);
+    const b = pos(ecol, erow);
+    const first = (p) => (p < at ? p : Math.max(at, p - n));
+    const last = (p) => (p < at ? p : p < at + n ? at - 1 : p - n);
+    const a2 = a <= b ? first(a) : last(a);
+    const b2 = a <= b ? last(b) : first(b);
+    if (a <= b ? a2 > b2 : b2 > a2) return '#REF!';
+    return `${put(d1, col, d2, row, a2)}:${put(e1, ecol, e2, erow, b2)}`;
+  });
+};
 // inserir/excluir linha ou coluna: as fórmulas acompanham
 export const remapFormula = (raw, axis, at, delta) => {
   if (typeof raw !== 'string' || !raw.startsWith('=')) return raw;
+  if (delta < 0) return shrinkRefs(raw, axis, at, -delta);
   return raw.replace(/("[^"]*")|(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(])/g, (m, str, d1, col, d2, row) => {
     if (str) return str;
     let c = colIndex(col);
