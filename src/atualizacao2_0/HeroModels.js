@@ -1,249 +1,152 @@
 // =========================================================
 // PERSONAGENS 2D — dados (o desenho fica em Hero2D.js)
-// 3 personagens padrão no formato do Ricardo: Mago, Arqueiro e Guerreiro.
-// Cada um guarda a própria aparência (looks2d) e os upgrades (stats).
+// Cada personagem criado tem uma RAÇA (corpo, tamanho e poder) e uma
+// HABILIDADE (arma e ataque). As 12 combinações são os moldes (HERO_CLASSES);
+// o gênero troca o molde da raça, e por cima vai a aparência própria.
 // =========================================================
 
 export const DEFAULT_HERO = { cls: 'wizard', looks2d: {}, stats: {}, customs: [] };
 
-const CLASS_IDS = ['wizard', 'archer', 'warrior', 'elf', 'miner', 'fairy'];
-
-// Aceita o formato antigo (3D) e devolve o novo: os upgrades continuam,
-// a aparência antiga (blocos) não serve mais e volta ao padrão 2D.
-export const normalizeHero = (raw) => {
-  const h = raw && typeof raw === 'object' ? raw : {};
-  // personagens desenhados no criador (pixel art)
-  const customs = Array.isArray(h.customs) ? h.customs.filter((c) => c && c.id && c.pixels) : [];
-  const isCustom = typeof h.cls === 'string' && h.cls.startsWith('custom:') && customs.some((c) => `custom:${c.id}` === h.cls);
-  const cls = CLASS_IDS.includes(h.cls) || isCustom ? h.cls : 'wizard';
-  // desenho em pixel art que substitui um personagem principal (até voltar ao original)
-  const pixelOverrides = h.pixelOverrides && typeof h.pixelOverrides === 'object' ? { ...h.pixelOverrides } : {};
-  return { cls, looks2d: { ...(h.looks2d || {}) }, stats: { ...(h.stats || {}) }, customs, pixelOverrides };
-};
-
-export const isCustomClass = (id) => typeof id === 'string' && id.startsWith('custom:');
-export const findCustom = (hero, id) => (hero.customs || []).find((c) => `custom:${c.id}` === id) || null;
-
-/** Classe de qualquer personagem (os 3 padrão ou um desenhado) */
-export const classFor = (hero, id) => {
-  const cid = id || hero.cls;
-  if (isCustomClass(cid)) {
-    const c = findCustom(hero, cid);
-    if (c) {
-      return {
-        id: cid,
-        name: c.name || 'Meu personagem',
-        icon: '🎨',
-        custom: true,
-        base: { atk: 5, def: 5, agi: 5, mag: 5, hp: 5 },
-        statOverrides: { mag: { icon: '🎨', name: 'Criatividade', desc: 'Poder do que você inventa' } }
-      };
-    }
-  }
-  return getHeroClass(cid);
-};
-
-// ---------- Atributos (upgrades pagos com diamantes) ----------
-export const MAX_STAT_LEVEL = 10;
-export const STAT_DEFS = [
-  { id: 'atk', icon: '⚔️', name: 'Ataque', desc: 'Dano dos golpes' },
-  { id: 'def', icon: '🛡️', name: 'Defesa', desc: 'Resistência a dano' },
-  { id: 'agi', icon: '💨', name: 'Agilidade', desc: 'Velocidade e esquiva' },
-  { id: 'mag', icon: '✨', name: 'Magia', desc: 'Poder dos feitiços' },
-  { id: 'hp', icon: '❤️', name: 'Vida', desc: 'Pontos de vida' }
+// ---------- Raças e habilidades ----------
+// `g`: o gênero de quando não se escolhe nenhum; `names`: como se chama em cada um
+export const GENDERS = [
+  { id: 'm', name: 'Masculino' },
+  { id: 'f', name: 'Feminino' }
 ];
-export const statsFor = (heroClass) =>
-  STAT_DEFS.map((st) => ({ ...st, ...((heroClass && heroClass.statOverrides && heroClass.statOverrides[st.id]) || {}) }));
-export const upgradeCost = (currentLevel) => currentLevel + 1;
-export const getStatLevels = (hero, cls) => ({ atk: 0, def: 0, agi: 0, mag: 0, hp: 0, ...((hero.stats || {})[cls] || {}) });
-export const heroPower = (heroClass, levels) =>
-  STAT_DEFS.reduce((sum, st) => sum + ((heroClass.base?.[st.id] || 0) + (levels[st.id] || 0)) * 10, 0);
+export const RACES = [
+  { id: 'human', g: 'm', names: { m: 'Humano', f: 'Humana' }, desc: 'Tamanho normal. Pula, nada e escala.' },
+  { id: 'elf', g: 'f', names: { m: 'Elfo', f: 'Elfa' }, desc: 'Orelhas pontudas. Na magia, usa o cajado de folhas.' },
+  { id: 'miner', g: 'm', names: { m: 'Mineiro', f: 'Mineira' }, size: 0.86, desc: 'Muita força. Quebra qualquer minério com 2 golpes.' },
+  { id: 'fairy', g: 'f', names: { m: 'Fada', f: 'Fada' }, size: 0.7, desc: 'Tem asas. Voa e não entra na água.' }
+];
+export const SKILLS = [
+  { id: 'mage', names: { m: 'Mago', f: 'Maga' }, desc: 'Lança magia de longe.' },
+  { id: 'archer', names: { m: 'Arqueiro', f: 'Arqueira' }, desc: 'Atira flechas que caem com a distância.' },
+  { id: 'warrior', names: { m: 'Guerreiro', f: 'Guerreira' }, desc: 'Golpeia de perto.' }
+];
+// nome de cada arma (o desenho é o `weapon:<id>` de itemArt.js)
+export const WEAPON_NAMES = { wizard: 'Cajado', archer: 'Arco', warrior: 'Espada e escudo', elf: 'Cajado de folhas', miner: 'Picareta de ametista', fairy: 'Varinha de estrela' };
 
-// ---------- Os 3 personagens ----------
+// ---------- Moldes ----------
 const SKIN = '#fde28f';
-export const HERO_CLASSES = [
-  {
-    id: 'wizard',
-    name: 'Mago',
-    icon: '🧙',
-    base: { atk: 3, def: 2, agi: 3, mag: 9, hp: 4 },
-    hatName: 'Chapéu de mago',
-    itemName: 'Cajado',
-    look: {
-      skin: SKIN,
-      hair: '#e5e7eb',
-      hairStyle: 'longo',
-      beard: 'longa',
-      eye: '#0b0b0d',
-      eyes: 'grande',
-      mouth: 'sorriso',
-      outfit: '#4c1d95',
-      outfit2: '#2e1065',
-      shirt: '#ede9fe',
-      pants: '#2e1065',
-      shoes: '#3b2416',
-      trim: '#facc15',
-      hat: 'chapeu-mago',
-      headgear: true,
-      item: true
-    }
+const BODY = {
+  human: { skin: SKIN, eye: '#0b0b0d', eyes: 'grande', mouth: 'sorriso', cut: 'tunica' },
+  elf: {
+    skin: '#fde2cf', hair: '#fde68a', hairStyle: 'longo', beard: 'nenhuma', eye: '#15803d', eyes: 'cilios', mouth: 'batom', blush: true, ears: 'elfo',
+    outfit: '#166534', outfit2: '#78350f', shirt: '#d9f99d', pants: '#14532d', shoes: '#78350f', trim: '#facc15', hat: 'tiara', cut: 'tunica', chest: 'alca'
   },
-  {
-    id: 'archer',
-    name: 'Arqueiro',
-    icon: '🏹',
-    base: { atk: 8, def: 3, agi: 7, mag: 2, hp: 5 },
-    statOverrides: { mag: { icon: '🎯', name: 'Mira', desc: 'Precisão das flechas' } },
-    itemName: 'Arco',
-    // o personagem desenhado pelo Ricardo
-    look: {
-      skin: SKIN,
-      hair: '#4a1010',
-      hairStyle: 'topete',
-      beard: 'nenhuma',
-      eye: '#0b0b0d',
-      eyes: 'grande',
-      mouth: 'sorriso',
-      outfit: '#0b2530',
-      outfit2: '#3a2a1e',
-      shirt: '#e7e7e7',
-      pants: '#141a1c',
-      shoes: '#3b2c22',
-      trim: '#dc2626',
-      hat: null,
-      headgear: false,
-      item: true
-    }
+  miner: {
+    skin: '#7b4a2d', hair: '#20110b', hairStyle: 'curto', beard: 'curta', beardMouth: true, eye: '#2f8fe8', eyes: 'grande', mouth: 'sorriso',
+    outfit: '#a63d26', outfit2: '#5a3519', shirt: '#d9c7a3', pants: '#4a4038', shoes: '#2f1d11', trim: '#f2b632', hat: 'capacete-chifres', cut: 'couro', chest: 'nada'
   },
-  {
-    id: 'warrior',
-    name: 'Guerreiro',
-    icon: '⚔️',
-    base: { atk: 8, def: 8, agi: 3, mag: 1, hp: 7 },
-    statOverrides: { mag: { icon: '🗡️', name: 'Espada', desc: 'Domínio da espada' } },
-    hatName: 'Elmo',
-    itemName: 'Espada e escudo',
-    look: {
-      skin: '#c08552',
-      hair: '#7c2d12',
-      hairStyle: 'curto',
-      beard: 'curta',
-      eye: '#0b0b0d',
-      eyes: 'grande',
-      mouth: 'sorriso',
-      outfit: '#7f1d1d',
-      outfit2: '#3f2814',
-      shirt: '#e7e7e7',
-      pants: '#27272a',
-      shoes: '#3b2416',
-      trim: '#facc15',
-      hat: 'elmo',
-      headgear: true,
-      item: true
-    }
-  },
-  {
-    id: 'elf',
-    name: 'Elfa',
-    icon: '🧝',
-    base: { atk: 5, def: 3, agi: 8, mag: 7, hp: 4 },
-    statOverrides: { mag: { icon: '🍃', name: 'Natureza', desc: 'Magia das plantas' } },
-    hatName: 'Tiara',
-    itemName: 'Cajado de folhas',
-    look: {
-      skin: '#fde2cf',
-      hair: '#fde68a',
-      hairStyle: 'longo',
-      beard: 'nenhuma',
-      eye: '#15803d',
-      eyes: 'cilios',
-      mouth: 'batom',
-      blush: true,
-      ears: 'elfo',
-      outfit: '#166534',
-      outfit2: '#78350f',
-      shirt: '#d9f99d',
-      pants: '#14532d',
-      shoes: '#78350f',
-      trim: '#facc15',
-      hat: 'tiara',
-      headgear: true,
-      item: true
-    }
-  },
-  {
-    id: 'miner',
-    name: 'Mineiro',
-    icon: '⛏️',
-    base: { atk: 7, def: 6, agi: 4, mag: 2, hp: 7 },
-    statOverrides: { mag: { icon: '⛏️', name: 'Mineração', desc: 'Força para quebrar minérios' } },
-    size: 0.86, // um pouco menor que os outros
-    hatName: 'Capacete',
-    itemName: 'Picareta de ametista',
-    look: {
-      skin: '#7b4a2d',
-      hair: '#20110b',
-      hairStyle: 'curto',
-      beard: 'curta',
-      beardMouth: true,
-      eye: '#2f8fe8',
-      eyes: 'grande',
-      mouth: 'sorriso',
-      outfit: '#a63d26',
-      outfit2: '#5a3519',
-      shirt: '#d9c7a3',
-      pants: '#4a4038',
-      shoes: '#2f1d11',
-      trim: '#f2b632',
-      hat: 'capacete-chifres',
-      headgear: true,
-      item: true
-    }
-  },
-  {
-    id: 'fairy',
-    name: 'Fada',
-    icon: '🧚',
-    base: { atk: 3, def: 2, agi: 10, mag: 9, hp: 3 },
-    statOverrides: { agi: { icon: '🧚', name: 'Voo', desc: 'Leveza das asas' } },
-    size: 0.7, // a menor de todas: flutua e voa
-    hatName: 'Coroa de flores',
-    itemName: 'Varinha de estrela',
-    look: {
-      skin: '#d6eefc',
-      hair: '#f9a8d4',
-      hairStyle: 'longo',
-      beard: 'nenhuma',
-      eye: '#7c3aed',
-      eyes: 'cilios',
-      mouth: 'leve',
-      blush: true,
-      ears: 'elfo',
-      wings: '#bfe9ff',
-      outfit: '#8f6fe6',
-      outfit2: '#f79ccb',
-      shirt: '#fce7f3',
-      pants: '#e9e2ff',
-      shoes: '#6b48c8',
-      trim: '#fde047',
-      hat: 'coroa-flores',
-      headgear: true,
-      item: true
-    }
+  fairy: {
+    skin: '#d6eefc', hair: '#f9a8d4', hairStyle: 'longo', beard: 'nenhuma', eye: '#7c3aed', eyes: 'cilios', mouth: 'leve', blush: true, ears: 'elfo', wings: '#bfe9ff',
+    outfit: '#8f6fe6', outfit2: '#f79ccb', shirt: '#fce7f3', pants: '#e9e2ff', shoes: '#6b48c8', trim: '#fde047', hat: 'coroa-flores', cut: 'petalas', chest: 'nada'
   }
+};
+// o outro gênero de cada raça: o que muda no molde (`by`: só naquela habilidade)
+const OTHER = {
+  human: { beard: 'nenhuma', eyes: 'cilios', mouth: 'batom', blush: true, hairStyle: 'longo', by: { mage: { hair: '#b4532a' }, archer: { hairStyle: 'rabo' } } },
+  elf: { eyes: 'grande', mouth: 'leve', blush: false, hairStyle: 'franja' },
+  miner: { beard: 'nenhuma', beardMouth: false, eyes: 'cilios', mouth: 'batom', blush: true, hairStyle: 'longo' },
+  fairy: { eyes: 'grande', mouth: 'sorriso', blush: false, hair: '#e3e8f0', hairStyle: 'franja', cut: 'tunica', headgear: false }
+};
+// [id, raça, habilidade, arma, o que muda no corpo da raça]. Os 6 primeiros são os personagens de antes (ids iguais).
+const MOLDS = [
+  ['wizard', 'human', 'mage', 'wizard', {
+    hair: '#e5e7eb', hairStyle: 'longo', beard: 'longa', outfit: '#4c1d95', outfit2: '#2e1065', shirt: '#ede9fe', pants: '#2e1065', shoes: '#3b2416', trim: '#facc15', hat: 'chapeu-mago', chest: 'alca'
+  }],
+  // o personagem desenhado pelo Ricardo
+  ['archer', 'human', 'archer', 'archer', {
+    hair: '#4a1010', hairStyle: 'topete', beard: 'nenhuma', outfit: '#0b2530', outfit2: '#3a2a1e', shirt: '#e7e7e7', pants: '#141a1c', shoes: '#3b2c22', trim: '#dc2626', hat: null, headgear: false, chest: 'alca'
+  }],
+  ['warrior', 'human', 'warrior', 'warrior', {
+    skin: '#c08552', hair: '#7c2d12', hairStyle: 'curto', beard: 'curta', outfit: '#7f1d1d', outfit2: '#3f2814', shirt: '#e7e7e7', pants: '#27272a', shoes: '#3b2416', trim: '#facc15', hat: 'elmo', chest: 'peitoral'
+  }],
+  ['elf', 'elf', 'mage', 'elf', {}],
+  ['miner', 'miner', 'warrior', 'miner', {}],
+  ['fairy', 'fairy', 'mage', 'fairy', {}],
+  ['elf-archer', 'elf', 'archer', 'archer', { hairStyle: 'rabo', outfit: '#4d7c0f', outfit2: '#5b3a1e', pants: '#3f3a1e', shoes: '#4a2c14' }],
+  ['elf-warrior', 'elf', 'warrior', 'warrior', { outfit: '#0f5c4a', outfit2: '#4a3218', pants: '#1f3b36', chest: 'peitoral' }],
+  ['miner-mage', 'miner', 'mage', 'wizard', { outfit: '#5b2a86', outfit2: '#33204a', pants: '#2f2740' }],
+  ['miner-archer', 'miner', 'archer', 'archer', { outfit: '#5c6f2b', outfit2: '#4a2f17', pants: '#3d3a2a', chest: 'alca' }],
+  ['fairy-archer', 'fairy', 'archer', 'archer', { outfit: '#3fa66a', outfit2: '#f6cf5a', pants: '#e6f7e4', shoes: '#2c7a4b', chest: 'alca' }],
+  ['fairy-warrior', 'fairy', 'warrior', 'warrior', { outfit: '#cf3f68', outfit2: '#f9b0c5', pants: '#fde4ea', shoes: '#8f2547', chest: 'peitoral' }]
 ];
-
+export const HERO_CLASSES = MOLDS.map(([id, race, skill, weapon, own]) => {
+  const R = RACES.find((x) => x.id === race);
+  const S = SKILLS.find((x) => x.id === skill);
+  return { id, race, skill, weapon, size: R.size || 1, name: `${R.names[R.g]} ${S.names[R.g].toLowerCase()}`, itemName: WEAPON_NAMES[weapon], look: { headgear: true, item: true, ...BODY[race], ...own } };
+});
+const known = (id) => HERO_CLASSES.some((c) => c.id === id);
 export const getHeroClass = (id) => HERO_CLASSES.find((c) => c.id === id) || HERO_CLASSES[1];
+/** O molde de uma raça com uma habilidade. */
+export const moldOf = (race, skill) => HERO_CLASSES.find((c) => c.race === race && c.skill === skill) || HERO_CLASSES[0];
+export const raceOf = (cls) => getHeroClass(cls).race;
+/** Desenho e ataque da arma: 'wizard', 'archer', 'warrior', 'elf', 'miner' ou 'fairy'. */
+export const weaponOf = (cls) => getHeroClass(cls).weapon;
 /** Tamanho do personagem (1 = normal). */
-export const heroSize = (cls) => HERO_CLASSES.find((c) => c.id === cls)?.size || 1;
-export const heroNameFor = (heroClass) => heroClass.name;
+export const heroSize = (cls) => getHeroClass(cls).size;
+const raceInfo = (cls) => RACES.find((x) => x.id === raceOf(cls));
+/** Gênero do personagem (ou da raça, se ele não escolheu). */
+export const genderOf = (c) => (c.g === 'm' || c.g === 'f' ? c.g : raceInfo(c.cls).g);
+/** Está no outro gênero da raça? (usa o molde OTHER e a imagem dele) */
+export const isOther = (cls, g) => (g === 'm' || g === 'f') && g !== raceInfo(cls).g;
+export const raceName = (c) => raceInfo(c.cls).names[genderOf(c)];
+export const skillName = (c) => SKILLS.find((x) => x.id === getHeroClass(c.cls).skill).names[genderOf(c)];
 
-export const newCustomId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+// ---------- Personagens criados ----------
+// { id, name, cls (molde), g (gênero), looks: { raça e gênero: aparência própria }, px: { molde e gênero: desenho feito à mão } }
+// A raça e a habilidade são escolhidas ao criar. Trocar o gênero mostra o outro molde; ao voltar, o que foi feito nele continua lá.
+export const lookKey = (c) => `${raceOf(c.cls)}${isOther(c.cls, c.g) ? `-${c.g}` : ''}`;
+export const pxKey = (c) => `${c.cls}${isOther(c.cls, c.g) ? `-${c.g}` : ''}`;
+export const newCharId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
-/** Aparência final de um personagem: padrão dele + o que foi personalizado */
+// de antes: um personagem por classe (com cores próprias ou em uso) e os desenhados do zero
+function oldChars(h) {
+  const list = Array.isArray(h.customs) ? h.customs.filter((c) => c && c.id && c.pixels).map((c) => ({ id: String(c.id), name: c.name || '', cls: 'warrior', looks: {}, px: { warrior: c.pixels } })) : [];
+  const cur = String(h.cls || '').startsWith('custom:') && list.some((c) => `custom:${c.id}` === h.cls) ? h.cls.slice(7) : null;
+  const used = known(h.cls) ? h.cls : 'wizard';
+  const own = HERO_CLASSES.filter((c) => (!cur && c.id === used) || Object.keys(obj(obj(h.looks2d)[c.id])).length || obj(h.pixelOverrides)[c.id]).map((c) => {
+    const pixels = obj(h.pixelOverrides)[c.id];
+    const me = { cls: c.id, ...(c.id === used && h.g ? { g: h.g } : {}) };
+    return { id: `m-${c.id}`, name: '', ...me, looks: { [lookKey(me)]: obj(obj(h.looks2d)[c.id]) }, px: pixels ? { [pxKey(me)]: pixels } : {} };
+  });
+  return { chars: [...own, ...list], cur: cur || `m-${used}` };
+}
+
+/** Confere os dados e completa com o personagem em uso: `cls`, `g`, `looks2d` e `pixelOverrides` são sempre os dele. */
+export const normalizeHero = (raw) => {
+  const h = obj(raw);
+  const made = Array.isArray(h.chars) ? h.chars.filter((c) => c && c.id && known(c.cls)).map((c) => ({ ...c, name: String(c.name || ''), looks: obj(c.looks), px: obj(c.px) })) : [];
+  const { chars, cur } = made.length ? { chars: made, cur: h.cur } : oldChars(h);
+  const me = chars.find((c) => c.id === cur) || chars[0];
+  const drawn = me.px[pxKey(me)];
+  return { chars, cur: me.id, cls: me.cls, g: genderOf(me), looks2d: { [me.cls]: obj(me.looks[lookKey(me)]) }, pixelOverrides: drawn ? { [me.cls]: drawn } : {}, customs: [], stats: obj(h.stats) };
+};
+/** Os mesmos dados, com outro personagem em uso. */
+export const heroAs = (hero, id) => normalizeHero({ ...hero, cur: id });
+export const currentChar = (hero) => hero.chars.find((c) => c.id === hero.cur);
+/** O nome dado ao personagem; sem um, o nickname da conta. */
+export const charName = (c, nick) => c.name || nick || getHeroClass(c.cls).name;
+/** Muda o personagem em uso. */
+export const patchChar = (hero, fields) => normalizeHero({ ...hero, chars: hero.chars.map((c) => (c.id === hero.cur ? { ...c, ...fields } : c)) });
+/** Cria com a raça e a habilidade escolhidas (depois disso elas não mudam) e já põe em uso. */
+export const addChar = (hero, { cls, g, name = '', id = newCharId() }) => normalizeHero({ ...hero, chars: [...hero.chars, { id, name, cls, g, looks: {}, px: {} }], cur: id });
+/** Apaga (sempre sobra pelo menos um); o vizinho entra em uso. */
+export const removeChar = (hero, id) => {
+  if (hero.chars.length < 2) return hero;
+  const i = hero.chars.findIndex((c) => c.id === id);
+  const chars = hero.chars.filter((c) => c.id !== id);
+  return normalizeHero({ ...hero, chars, cur: hero.cur === id ? chars[Math.max(0, i - 1)].id : hero.cur });
+};
+
+/** Aparência final: o molde (da raça, da habilidade e do gênero) + o que foi personalizado */
 export const getLook = (hero, cls) => {
   const c = getHeroClass(cls || hero.cls);
-  return { ...c.look, ...(((hero.looks2d || {})[c.id]) || {}) };
+  const { by, ...other } = isOther(c.id, c.id === hero.cls ? hero.g : null) ? OTHER[c.race] : {};
+  return { ...c.look, ...other, ...(by && by[c.skill]), ...((hero.looks2d || {})[c.id] || {}) };
 };
 
 // ---------- Paletas para o editor ----------

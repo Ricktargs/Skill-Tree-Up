@@ -12,7 +12,7 @@ export const VB = OUT_VB;
 export const VILLAGE_BOUNDS = [40, VILLAGE_W - 40];
 export const GRID_VILLAGE = { cols: VILLAGE_W / TILE, rows: (VPAD + VB) / TILE, oy: VPAD };
 export const TRUNK_X = 720;
-export const FORGE_X = 1130; // ferraria do José (no chão)
+export const FORGE_X = 1130; // couraria do José (no chão)
 
 export const DECKS = [
   { id: "a1", x0: 104, x1: 512, y: 68 },

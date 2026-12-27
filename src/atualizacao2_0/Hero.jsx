@@ -3,7 +3,9 @@ import './Hero.css';
 import ThoughtBubble from './ThoughtBubble.jsx';
 import { tx, useLanguage } from '../i18n/index.jsx';
 import {
-  HERO_CLASSES,
+  RACES,
+  GENDERS,
+  SKILLS,
   OUTFIT_COLORS,
   DETAIL_COLORS,
   PANTS_COLORS,
@@ -12,43 +14,60 @@ import {
   WING_COLORS,
   normalizeHero,
   getLook,
-  heroNameFor,
   heroSize,
   SKIN_COLORS,
   EYE_COLORS,
   HAIR_COLORS,
-  classFor,
-  findCustom,
-  isCustomClass,
-  newCustomId
+  WEAPON_NAMES,
+  addChar,
+  charName,
+  currentChar,
+  getHeroClass,
+  genderOf,
+  heroAs,
+  isOther,
+  lookKey,
+  pxKey,
+  moldOf,
+  patchChar,
+  raceName,
+  raceOf,
+  removeChar,
+  skillName
 } from './HeroModels.js';
-import { GRID, backCells, buildHero2D, cellsFromPixels, pixelsFromHero, HAIR_STYLES_2D, BEARD_STYLES_2D, MOUTH_STYLES_2D, EYE_STYLES_2D } from './Hero2D.js';
+import { GRID, backCells, buildHero2D, cellsFromPixels, pixelsFromHero, HAIR_STYLES_2D, BEARD_STYLES_2D, MOUTH_STYLES_2D, EYE_STYLES_2D, CUTS_2D, CHESTS_2D, HATS_2D } from './Hero2D.js';
 import { CellsSvg } from './Hero2DView.jsx';
 import PixelEditor from './PixelEditor.jsx';
 import { ask } from '../shared/Dialog.jsx';
-import { heroSkinPath, loadSkinPixels, useSkinPixels } from '../shared/skins.js';
+import { hasSkin, heroSkinPath, itemSkinPath, loadSkinPixels, skinUrl, useSkinPixels } from '../shared/skins.js';
+import CharSheet, { ClassTraits, GemCount, RaceTraits } from './CharSheet.jsx';
+import { settleGems } from './heroGems.js';
+import { perksOf } from './heroSkills.js';
+import { profileKey, readProfileValue } from './ProfileStorage.js';
+import { useUndoRestore } from './GlobalUndo.js';
+import { getActiveProfileId } from '../shared/activeProfile.js';
+import { iconUrl } from '../modes/arvore/components/pixelIcons.jsx';
 
 // =========================================================
 // HERÓI 2D EM PIXEL (no formato desenhado pelo Ricardo)
 // Clique abre o personagem · arraste para os lados vira de lado
 // =========================================================
 
-// Desenho do personagem: os 3 padrão (montados por camadas) ou um desenhado no criador
-// Ordem: desenhado no criador > redesenho em pixel art > skin da pasta (public/skins) > código
+// Desenho do personagem: o molde da raça e da habilidade, montado por camadas, ou feito à mão no criador
+// Ordem: desenho à mão > skin da pasta (public/skins) > código
 // `skinPath`: imagem própria (moradores da vila); sem ela, não usa a skin do personagem principal
 function Hero2DSvg({ hero, cls, skinPath, noItem = false, held = null, heldL = null, raised = false, back = false }) {
-  const custom = isCustomClass(cls) ? findCustom(hero, cls) : null;
-  const override = !custom && hero.pixelOverrides ? hero.pixelOverrides[cls] : null;
-  const skin = useSkinPixels(custom || override ? null : skinPath !== undefined ? skinPath : heroSkinPath(cls), GRID.c0, GRID.r0);
-  const base = custom || override || skin ? null : getLook(hero, cls);
+  const override = hero.pixelOverrides ? hero.pixelOverrides[cls] : null;
+  const skin = useSkinPixels(override ? null : skinPath !== undefined ? skinPath : heroSkinPath(cls, isOther(cls, hero.g)), GRID.c0, GRID.r0);
+  const base = override || skin ? null : getLook(hero, cls);
   // `noItem`: sem a arma da classe (no Santuário, só aparece quando está na mão)
   const look = base && noItem ? { ...base, item: false } : base;
   const lookKey = look ? JSON.stringify(look) : '';
   const cells = useMemo(
     () =>
-      custom ? cellsFromPixels(custom.pixels) : override ? cellsFromPixels(override) : skin ? cellsFromPixels(skin) : buildHero2D(cls, look),
+      override ? cellsFromPixels(override) : skin ? cellsFromPixels(skin) : buildHero2D(cls, look),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [custom, override, skin, cls, lookKey]
+    [override, skin, cls, lookKey]
   );
   const shown = useMemo(() => (back ? backCells(cells, look, cls) : cells), [cells, back]); // eslint-disable-line react-hooks/exhaustive-deps
   return <CellsSvg cells={shown} extra={held} extraL={heldL} raised={raised} back={back} fine={Boolean(look)} />;
@@ -63,10 +82,10 @@ export function HeroModel({ hero, cls, rotation = 0, hop = 0, size = 1, still = 
   const deg = (((rotation % 360) + 360) % 360);
   const back = pose === 'climb';
   // morador da vila: tamanho normal, menos as fadas e os mineiros
-  const own = skinPath === undefined || id === 'fairy' || id === 'miner' ? id : '';
+  const own = skinPath === undefined || ['fairy', 'miner'].includes(raceOf(id)) ? id : '';
   const left = flip !== undefined ? flip : deg > 90 && deg < 270;
   return (
-    <div className={`h2d-model ${still ? 'still' : ''} ${limbs ? 'limbs' : ''} ${pose ? `pose-${pose}` : ''} ${own ? `is-${own.split(':')[0]}` : ''}`} style={{ '--h2d-size': size, '--h2d-k': own ? heroSize(own) : 1, '--h2d-lean': left ? '-5deg' : '5deg' }}>
+    <div className={`h2d-model ${still ? 'still' : ''} ${limbs ? 'limbs' : ''} ${pose ? `pose-${pose}` : ''} ${own ? `is-${raceOf(own)}` : ''}`} style={{ '--h2d-size': size, '--h2d-k': own ? heroSize(own) : 1, '--h2d-lean': left ? '-5deg' : '5deg' }}>
       <div className="h2d-shadow" />
       <div className={`h2d-hop ${hop ? 'hopping' : ''}`} key={hop}>
         <div className={`h2d-flip ${left ? 'left' : ''}`}>
@@ -237,61 +256,166 @@ function OptionChips({ options, value, onPick, click }) {
   );
 }
 
+// Nome e gênero (na criação e na edição)
+function NameAndGender({ name, nick, g, onName, onGender, children }) {
+  return (
+    <div className="hm-name">
+      <label>
+        <span>{tx('Nome')}</span>
+        <input value={name} maxLength={24} placeholder={nick} onChange={(e) => onName(e.target.value)} />
+      </label>
+      <div className="hm-tabs" role="group" aria-label={tx('Gênero')}>
+        {GENDERS.map((q) => (
+          <button key={q.id} type="button" className={g === q.id ? 'active' : ''} aria-pressed={g === q.id} onClick={() => g !== q.id && onGender(q.id)}>
+            {tx(q.name)}
+          </button>
+        ))}
+      </div>
+      {children}
+    </div>
+  );
+}
+const weaponPic = (weapon) => {
+  const own = itemSkinPath('weapon', weapon);
+  return hasSkin(own) ? skinUrl(own) : iconUrl(`weapon:${weapon}`);
+};
+
+// Vitrine: só mostra as raças e as habilidades que existem
+function KindsShowcase() {
+  return (
+    <div className="hm-colors">
+      <section>
+        <h4>{tx('Raças')}</h4>
+        <div className="hm-info-grid">
+          {RACES.map((r) => {
+            const cls = moldOf(r.id, 'archer').id;
+            return (
+              <article key={r.id} className="hm-info">
+                <span className="hm-info-models">
+                  {GENDERS.map((q) => (
+                    <span key={q.id}>
+                      <HeroModel hero={{ cls, g: q.id }} size={0.56} still noItem />
+                    </span>
+                  ))}
+                </span>
+                <b>{[...new Set([tx(r.names.m), tx(r.names.f)])].join(' · ')}</b>
+                <small>{tx(r.desc)}</small>
+                <RaceTraits race={r.id} />
+              </article>
+            );
+          })}
+        </div>
+      </section>
+      <section>
+        <h4>{tx('Habilidades')}</h4>
+        <div className="hm-skills">
+          {SKILLS.map((sk) => (
+            <article key={sk.id} className="hm-info">
+              <span className="hm-info-arms">
+                {[...new Set(RACES.map((r) => moldOf(r.id, sk.id).weapon))].map((w) => (
+                  <img key={w} src={weaponPic(w)} alt={tx(WEAPON_NAMES[w])} title={tx(WEAPON_NAMES[w])} draggable={false} />
+                ))}
+              </span>
+              <b>{`${tx(sk.names.m)} · ${tx(sk.names.f)}`}</b>
+              <small>{tx(sk.desc)}</small>
+              <ClassTraits skill={sk.id} />
+            </article>
+          ))}
+        </div>
+      </section>
+      <p className="hm-hint hm-base">{tx('A raça e a habilidade são escolhidas ao criar um personagem.')}</p>
+    </div>
+  );
+}
+
+const NEW_CHAR = { name: '', cls: 'wizard', g: 'm' };
+
 // ---------- Menu do personagem ----------
-export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound }) {
+export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: rawHero, setHero, playSound }) {
   useLanguage();
-  const [tab, setTab] = useState('classes');
-  const [drawing, setDrawing] = useState(null); // { id?, name, pixels } aberto no criador
+  const [tab, setTab] = useState('chars'); // chars (a ficha) · info · new (criando) · edit (aparência do que está em uso)
+  const [draft, setDraft] = useState(NEW_CHAR);
+  const [drawing, setDrawing] = useState(null); // { name, pixels } aberto no criador
   const { rotation, handlers } = useHeroGestures();
 
-  // Ao abrir, começa sempre na escolha do personagem
+  // Ctrl+Z e Ctrl+Y numa skill (ou num personagem excluído): a conta de ametistas acompanha
+  useUndoRestore(
+    (k) => k === profileKey('rpg_hero_v1', getActiveProfileId()),
+    () => settleGems(normalizeHero(readProfileValue('rpg_hero_v1', getActiveProfileId(), null)))
+  );
+
+  // skill melhorada pela janela do Santuário (PixelSanctuary.jsx)
+  const heroNow = useRef(rawHero);
+  heroNow.current = rawHero;
   useEffect(() => {
-    if (isOpen) setTab('classes');
-  }, [isOpen]);
+    const onUp = (e) => {
+      const next = patchChar(normalizeHero(heroNow.current), { up: e.detail });
+      heroNow.current = next;
+      setHero(next);
+      settleGems(next);
+    };
+    window.addEventListener('orbe-hero-up', onUp);
+    return () => window.removeEventListener('orbe-hero-up', onUp);
+  }, [setHero]);
+
+  // Ao abrir, começa na lista de personagens (ou na aparência, pelo guarda-roupa do Santuário)
+  useEffect(() => {
+    if (isOpen) setTab(start);
+  }, [isOpen, start]);
 
   if (!isOpen) return null;
 
   const hero = normalizeHero(rawHero);
-  const heroClass = classFor(hero, hero.cls);
-  const look = getLook(hero, heroClass.id);
-  const heroName = heroNameFor(heroClass);
+  const me = currentChar(hero);
+  const mold = getHeroClass(me.cls);
+  const making = tab === 'new';
+  const plan = getHeroClass(draft.cls); // o que está sendo criado
+  const shown = making ? draft : me;
+  const look = getLook(hero, me.cls);
+  const g = genderOf(me);
+  const drawn = me.px[pxKey(me)]; // desenho à mão deste molde
+  const nameOf = (c) => charName(c, nick);
+  const kind = (c) => `${tx(raceName(c))} · ${tx(skillName(c))}`;
 
+  const power = perksOf(shown);
   const click = (type = 'click') => playSound && playSound(type);
   const close = () => {
     click();
     onClose();
   };
-  const save = (fn) => setHero((prev) => fn(normalizeHero(prev)));
-  // Tudo que for personalizado fica só no personagem atual
-  const updateLook = (fields) =>
-    save((h) => ({ ...h, looks2d: { ...h.looks2d, [h.cls]: { ...((h.looks2d || {})[h.cls] || {}), ...fields } } }));
-
-  const saveDrawing = ({ name, pixels }) => {
-    if (drawing && drawing.mode === 'override') {
-      const cid = drawing.cls;
-      save((h) => ({ ...h, pixelOverrides: { ...h.pixelOverrides, [cid]: pixels } }));
-      setDrawing(null);
-      return;
-    }
-    const id = drawing && drawing.id ? drawing.id : newCustomId();
-    save((h) => {
-      const list = h.customs.filter((c) => c.id !== id);
-      const idx = h.customs.findIndex((c) => c.id === id);
-      const item = { id, name, pixels };
-      if (idx >= 0) list.splice(idx, 0, item);
-      else list.push(item);
-      return { ...h, customs: list, cls: `custom:${id}` };
-    });
-    setDrawing(null);
-    setTab('classes');
+  const go = (id) => {
+    click();
+    setTab(id);
   };
-  const deleteDrawing = () => {
-    const id = drawing && drawing.id;
-    if (id) {
-      click('delete');
-      save((h) => ({ ...h, customs: h.customs.filter((c) => c.id !== id), cls: h.cls === `custom:${id}` ? 'wizard' : h.cls }));
-    }
-    setDrawing(null);
+  const save = (fn) => setHero((prev) => fn(normalizeHero(prev)));
+  const patch = (fields) => save((h) => patchChar(h, fields));
+  // Tudo que for personalizado fica só no personagem atual (cada raça e gênero lembra a sua aparência)
+  const updateLook = (fields) =>
+    save((h) => {
+      const c = currentChar(h);
+      const k = lookKey(c);
+      return patchChar(h, { looks: { ...c.looks, [k]: { ...(c.looks[k] || {}), ...fields } } });
+    });
+  const startNew = () => {
+    click();
+    setDraft(NEW_CHAR);
+    setTab('new');
+  };
+  const choose = (race, skill) => {
+    click('train');
+    setDraft((d) => ({ ...d, cls: moldOf(race, skill).id }));
+  };
+  const create = () => {
+    click('train');
+    save((h) => addChar(h, { ...draft, name: draft.name.trim() }));
+    setTab('edit');
+  };
+  const remove = async () => {
+    if (!(await ask({ title: tx('Excluir personagem?'), message: `${nameOf(me)} (${kind(me)}). ${tx('As ametistas usadas nas skills voltam para você.')}`, yes: tx('Excluir'), danger: true }))) return;
+    click('delete');
+    save((h) => removeChar(h, me.id));
+    settleGems(removeChar(hero, me.id));
+    setTab('chars');
   };
 
   return (
@@ -299,166 +423,146 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound })
       {drawing && (
         <PixelEditor
           initial={drawing.pixels ? drawing : null}
-          lockedName={drawing.mode === 'override' ? drawing.name : null}
+          lockedName={drawing.name}
           hero={hero}
           playSound={playSound}
           onCancel={() => setDrawing(null)}
-          onSave={saveDrawing}
-          onDelete={drawing.id && drawing.mode !== 'override' ? deleteDrawing : null}
+          onSave={({ pixels }) => {
+            patch({ px: { ...me.px, [pxKey(me)]: pixels } });
+            setDrawing(null);
+          }}
         />
       )}
       <div className="modal-window hm-window hm2-window" onClick={(e) => e.stopPropagation()}>
         <div className="hm-header">
-          <div>
-            <h3>🛡️ {tx('Personagem')}</h3>
-            <p>{tx('Escolha seu personagem e deixe do seu jeito')}</p>
+          <h3>{tx('Personagens')}</h3>
+          <div className="hm-tabs">
+            {[
+              ['chars', 'Meus personagens'],
+              ['info', 'Raças e habilidades']
+            ].map(([id, label]) => (
+              <button key={id} type="button" className={(tab === 'info') === (id === 'info') ? 'active' : ''} onClick={() => go(id)}>
+                {tx(label)}
+              </button>
+            ))}
           </div>
+          {tab === 'chars' && <GemCount hero={hero} />}
           <button type="button" className="st-close" onClick={close} title={tx('Fechar (Esc)')}>
             ✕
           </button>
         </div>
 
+        {tab === 'chars' && (
+          <CharSheet
+            hero={hero}
+            me={me}
+            nameOf={nameOf}
+            kind={kind(me)}
+            model={<HeroModel hero={hero} rotation={rotation} size={1} />}
+            portrait={(c) => <HeroModel hero={heroAs(hero, c.id)} size={0.4} still />}
+            gestures={handlers}
+            click={click}
+            onPick={(id) => save((h) => heroAs(h, id))}
+            onNew={startNew}
+            onEdit={() => go('edit')}
+            onRaise={(up) => {
+              patch({ up });
+              settleGems(patchChar(hero, { up }));
+            }}
+          />
+        )}
+        {tab === 'info' && (
+          <div className="hm-body hm2 hm-wide">
+            <KindsShowcase />
+          </div>
+        )}
+        {(making || tab === 'edit') && (
         <div className="hm-body hm2">
           {/* Prévia grande, gira arrastando */}
           <div className="hm-preview-col">
-            <div className="hm-preview" {...handlers}>
+            <div className="hm-preview" {...handlers} title={tx('Arraste para virar de lado')}>
               <div className="hm-preview-model">
-                <HeroModel hero={hero} rotation={rotation} size={1.25} />
+                <HeroModel hero={making ? { cls: draft.cls, g: draft.g } : hero} rotation={rotation} size={1.25} />
               </div>
               <div className="hm-pedestal" />
               <div className="hm-preview-info">
-                <strong>{tx(heroName)}</strong>
-                <span>↔ {tx('Arraste para virar de lado')}</span>
+                <strong>{nameOf(shown)}</strong>
+                <span>{kind(shown)}</span>
+                <span className="sk-power" title={tx('Para as batalhas')}>
+                  {tx('Vida')} <b>{power.life}</b> · {tx('Ataque')} <b>{power.attack}</b>
+                </span>
               </div>
             </div>
-
           </div>
 
           <div className="hm-panel">
-            <div className="hm-tabs">
-              {[
-                ['classes', `⚔️ ${tx('Personagens')}`],
-                ['custom', `🎨 ${tx('Personalizar')}`]
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={tab === id ? 'active' : ''}
-                  onClick={() => {
-                    click();
-                    setTab(id);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {tab === 'classes' && (
-              <div className="hm-slots">
-                {HERO_CLASSES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className={`hm-slot ${hero.cls === c.id ? 'active' : ''}`}
-                    onClick={() => {
-                      click('train');
-                      save((h) => ({ ...h, cls: c.id }));
-                    }}
-                  >
-                    <div className="hm-slot-model">
-                      <HeroModel hero={hero} cls={c.id} size={0.62} still />
-                    </div>
-                    <span className="hm-slot-name">{tx(c.name)}</span>
+            {making && (
+              <div className="hm-colors">
+                <div className="hm-bar">
+                  <button type="button" className="hm-reset" onClick={() => go('chars')}>
+                    {tx('Voltar')}
                   </button>
-                ))}
-                {hero.customs.map((c) => (
-                  <div key={c.id} className={`hm-slot custom ${hero.cls === `custom:${c.id}` ? 'active' : ''}`}>
-                    <button
-                      type="button"
-                      className="hm-slot-pick"
-                      onClick={() => {
-                        click('train');
-                        save((h) => ({ ...h, cls: `custom:${c.id}` }));
-                      }}
-                    >
-                      <div className="hm-slot-model">
-                        <HeroModel hero={hero} cls={`custom:${c.id}`} size={0.62} still />
-                      </div>
-                      <span className="hm-slot-name">{c.name}</span>
-                    </button>
-                    <button type="button" className="hm-slot-edit" title={tx('Editar desenho')} onClick={() => { click(); setDrawing({ ...c }); }}>
-                      ✏️
-                    </button>
-                  </div>
-                ))}
-                <button type="button" className="hm-slot hm-slot-new" onClick={() => { click(); setDrawing({ name: '', pixels: null }); }}>
-                  <span className="hm-slot-plus">＋</span>
-                  <span className="hm-slot-name">{tx('Criar do zero')}</span>
-                </button>
-              </div>
-            )}
-
-            {tab === 'custom' && heroClass.custom && (
-              <div className="hm-colors">
-                <p className="hm-hint">
-                  <strong>{heroClass.name}</strong> {tx('foi desenhado por você, pixel por pixel.')}
-                </p>
-                <button type="button" className="hm-chip active" onClick={() => { click(); setDrawing({ ...findCustom(hero, hero.cls) }); }}>
-                  ✏️ {tx('Abrir no criador')}
-                </button>
-              </div>
-            )}
-
-            {tab === 'custom' && !heroClass.custom && (
-              <div className="hm-colors">
-                <p className="hm-hint">
-                  {tx('Vale só para este personagem:')} <strong>{tx(heroName)}</strong>
-                </p>
-                <section className="hm-pixel-box">
-                  <h4>{tx('Pixel art')}</h4>
-                  <p className="hm-hint">
-                    {hero.pixelOverrides[hero.cls]
-                      ? tx('Este personagem está com o seu desenho. As opções abaixo voltam a valer quando você voltar ao original.')
-                      : tx('Abra o personagem no criador e pinte pixel por pixel o que quiser mudar.')}
-                  </p>
-                  <div className="hm-chips">
-                    <button
-                      type="button"
-                      className="hm-chip active"
-                      onClick={async () => {
-                        click();
-                        const skinPx = hero.pixelOverrides[hero.cls] ? null : await loadSkinPixels(heroSkinPath(hero.cls), GRID.c0, GRID.r0);
-                        setDrawing({
-                          mode: 'override',
-                          cls: hero.cls,
-                          name: heroName,
-                          pixels: hero.pixelOverrides[hero.cls] || skinPx || pixelsFromHero(hero.cls, look)
-                        });
-                      }}
-                    >
-                      ✏️ {tx('Editar em pixel art')}
-                    </button>
-                    {hero.pixelOverrides[hero.cls] && (
-                      <button
-                        type="button"
-                        className="hm-chip"
-                        onClick={async () => {
-                          if (!(await ask({ title: tx('Voltar ao original?'), message: tx('O desenho em pixel art deste personagem será apagado.'), yes: tx('Voltar') }))) return;
-                          click('delete');
-                          save((h) => {
-                            const po = { ...h.pixelOverrides };
-                            delete po[h.cls];
-                            return { ...h, pixelOverrides: po };
-                          });
-                        }}
-                      >
-                        ↺ {tx('Voltar ao original')}
-                      </button>
-                    )}
+                  <strong>{tx('Novo personagem')}</strong>
+                  <button type="button" className="hm-create" onClick={create}>
+                    {tx('Criar personagem')}
+                  </button>
+                </div>
+                <NameAndGender name={draft.name} nick={nick} g={draft.g} onName={(name) => setDraft((d) => ({ ...d, name }))} onGender={(v) => { click(); setDraft((d) => ({ ...d, g: v })); }} />
+                <section>
+                  <h4>{tx('Raça')}</h4>
+                  <div className="hm-races">
+                    {RACES.map((r) => {
+                      const cls = moldOf(r.id, plan.skill).id;
+                      return (
+                        <button key={r.id} type="button" className={`hm-race ${plan.race === r.id ? 'active' : ''}`} aria-pressed={plan.race === r.id} onClick={() => plan.race !== r.id && choose(r.id, plan.skill)}>
+                          <span className="hm-race-model">
+                            <HeroModel hero={{ cls, g: draft.g }} size={0.56} still />
+                          </span>
+                          <b>{tx(r.names[draft.g])}</b>
+                          <small>{tx(r.desc)}</small>
+                          <RaceTraits race={r.id} />
+                        </button>
+                      );
+                    })}
                   </div>
                 </section>
-                {!hero.pixelOverrides[hero.cls] && (
+                <section>
+                  <h4>{tx('Habilidade')}</h4>
+                  <div className="hm-skills">
+                    {SKILLS.map((sk) => {
+                      const c = moldOf(plan.race, sk.id);
+                      return (
+                        <button key={sk.id} type="button" className={`hm-skill ${plan.skill === sk.id ? 'active' : ''}`} aria-pressed={plan.skill === sk.id} onClick={() => plan.skill !== sk.id && choose(plan.race, sk.id)}>
+                          <img src={weaponPic(c.weapon)} alt="" draggable={false} />
+                          <span>
+                            <b>{tx(sk.names[draft.g])}</b>
+                            <small>{tx(WEAPON_NAMES[c.weapon])}</small>
+                            <small>{tx(sk.desc)}</small>
+                            <ClassTraits skill={sk.id} />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {tab === 'edit' && (
+              <div className="hm-colors">
+                <div className="hm-bar">
+                  <button type="button" className="hm-reset" onClick={() => go('chars')}>
+                    {tx('Voltar')}
+                  </button>
+                  <strong>{kind(me)}</strong>
+                  {hero.chars.length > 1 && (
+                    <button type="button" className="hm-reset" onClick={remove}>
+                      {tx('Excluir')}
+                    </button>
+                  )}
+                </div>
+                <NameAndGender name={me.name} nick={nick} g={g} onName={(name) => patch({ name })} onGender={(v) => { click('train'); patch({ g: v }); }} />
+                {!drawn && (
                   <>
                 <section>
                   <h4>{tx('Cabelo')}</h4>
@@ -488,6 +592,10 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound })
                 </section>
                 <section>
                   <h4>{tx('Roupa')}</h4>
+                  <OptionChips options={CUTS_2D} value={look.cut} onPick={(v) => updateLook({ cut: v })} click={click} />
+                  <p className="hm-hint hm-hint-gap">{tx('No peito')}</p>
+                  <OptionChips options={CHESTS_2D} value={look.chest} onPick={(v) => updateLook({ chest: v })} click={click} />
+                  <p className="hm-hint hm-hint-gap">{tx('Cor da roupa')}</p>
                   <Swatches colors={OUTFIT_COLORS} value={look.outfit} onPick={(v) => updateLook({ outfit: v })} click={click} />
                   <p className="hm-hint hm-hint-gap">{tx('Mangas, alça e detalhes')}</p>
                   <Swatches colors={DETAIL_COLORS} value={look.outfit2} onPick={(v) => updateLook({ outfit2: v })} click={click} />
@@ -502,37 +610,80 @@ export function HeroMenu({ isOpen, onClose, hero: rawHero, setHero, playSound })
                     <Swatches colors={WING_COLORS} value={look.wings} onPick={(v) => updateLook({ wings: v })} click={click} />
                   </section>
                 )}
+                    <section>
+                      <h4>{tx('Na cabeça e na mão')}</h4>
+                      <OptionChips
+                        options={[{ id: 'nada', name: 'Nada' }, ...HATS_2D]}
+                        value={look.headgear && look.hat ? look.hat : 'nada'}
+                        onPick={(v) => updateLook(v === 'nada' ? { headgear: false } : { headgear: true, hat: v })}
+                        click={click}
+                      />
+                      <div className="hm-chips hm-chips-gap">
+                        <button type="button" className={`hm-chip ${look.item ? 'active' : ''}`} aria-pressed={Boolean(look.item)} onClick={() => { click(); updateLook({ item: !look.item }); }}>
+                          {tx(mold.itemName)}
+                        </button>
+                      </div>
+                      <p className="hm-hint hm-hint-gap">{tx('Detalhes (gema, pena, penacho)')}</p>
+                      <Swatches colors={TRIM_COLORS} value={look.trim} onPick={(v) => updateLook({ trim: v })} click={click} />
+                    </section>
+                  </>
+                )}
                 <section>
-                  <h4>{tx('Acessórios')}</h4>
+                  <h4>{tx('Pixel art')}</h4>
+                  <p className="hm-hint">
+                    {drawn
+                      ? tx('Este personagem está com o seu desenho. As outras opções voltam a valer quando você voltar ao molde.')
+                      : tx('Abra o personagem no criador e pinte pixel por pixel o que quiser mudar.')}
+                  </p>
                   <div className="hm-chips">
-                    {heroClass.hatName && (
-                      <button type="button" className={`hm-chip ${look.headgear ? 'active' : ''}`} onClick={() => { click(); updateLook({ headgear: !look.headgear }); }}>
-                        {look.headgear ? '✓ ' : ''}{tx(heroClass.hatName)}
+                    <button
+                      type="button"
+                      className="hm-chip active"
+                      onClick={async () => {
+                        click();
+                        const skinPx = drawn ? null : await loadSkinPixels(heroSkinPath(me.cls, isOther(me.cls, me.g)), GRID.c0, GRID.r0);
+                        setDrawing({ name: nameOf(me), pixels: drawn || skinPx || pixelsFromHero(me.cls, look) });
+                      }}
+                    >
+                      {tx('Editar em pixel art')}
+                    </button>
+                    {drawn ? (
+                      <button
+                        type="button"
+                        className="hm-chip"
+                        onClick={async () => {
+                          if (!(await ask({ title: tx('Voltar ao molde?'), message: tx('O desenho em pixel art deste personagem será apagado.'), yes: tx('Voltar') }))) return;
+                          click('delete');
+                          const { [pxKey(me)]: _, ...px } = me.px;
+                          patch({ px });
+                        }}
+                      >
+                        {tx('Voltar ao molde')}
+                      </button>
+                    ) : (
+                      <button type="button" className="hm-chip" onClick={() => { click(); setDrawing({ name: nameOf(me), pixels: null }); }}>
+                        {tx('Desenhar do zero')}
                       </button>
                     )}
-                    <button type="button" className={`hm-chip ${look.item ? 'active' : ''}`} onClick={() => { click(); updateLook({ item: !look.item }); }}>
-                      {look.item ? '✓ ' : ''}{tx(heroClass.itemName)}
-                    </button>
                   </div>
-                  <p className="hm-hint hm-hint-gap">{tx('Detalhes (gema, pena, penacho)')}</p>
-                  <Swatches colors={TRIM_COLORS} value={look.trim} onPick={(v) => updateLook({ trim: v })} click={click} />
                 </section>
-                <button
-                  type="button"
-                  className="hm-reset"
-                  onClick={() => {
-                    click('delete');
-                    save((h) => ({ ...h, looks2d: { ...h.looks2d, [h.cls]: {} } }));
-                  }}
-                >
-                  ↺ {tx('Restaurar padrão')}
-                </button>
-                  </>
+                {!drawn && (
+                  <button
+                    type="button"
+                    className="hm-reset"
+                    onClick={() => {
+                      click('delete');
+                      patch({ looks: { ...me.looks, [lookKey(me)]: {} } });
+                    }}
+                  >
+                    {tx('Restaurar padrão')}
+                  </button>
                 )}
               </div>
             )}
           </div>
         </div>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,14 @@
 // Traduções: português → it. Chave = texto original em português.
 // Gerado a partir da lista de textos do app; para ajustar, edite o valor da direita.
 export default {
+  "Minério de ferro": "Minerale di ferro",
+  "Minério bruto de ferro": "Minerale di ferro grezzo",
+  "Minério de cobre": "Minerale di rame",
+  "Minério bruto de cobre": "Minerale di rame grezzo",
+  "Minério de ouro": "Minerale d’oro",
+  "Minério bruto de ouro": "Minerale d’oro grezzo",
+  "Minério de ametista": "Minerale di ametista",
+  "Minério bruto de ametista": "Minerale di ametista grezzo",
   "— a marcação zera sozinha a cada dia.": "— la spunta si azzera da sola ogni giorno.",
   ". O XP só sairá deste perfil quando o destinatário aceitar a carta ✉️.": ". L'XP lascerà questo profilo solo quando il destinatario accetterà la lettera ✉️.",
   "\" para:": "\" in:",

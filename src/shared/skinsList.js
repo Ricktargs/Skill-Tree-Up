@@ -1,11 +1,12 @@
 // Todas as imagens do Santuário que dá para trocar em public/skins.
 // O exportador confere esta lista e o teste garante que "_originais" tem todas.
-import { MINER, NPCS, RUBI, SMITH, VENDOR } from '../modes/arvore/components/villageWorld.js';
+import { ALCHEMIST, MINER, NPCS, RUBI, LEATHER, VENDOR } from '../modes/arvore/components/villageWorld.js';
 import { PICKED, ALL_TREES, treeFile } from '../modes/arvore/components/zonesWorld.js';
 import { FISH_COLORS, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
 import { WINDOW_PIECES, windowSkin } from '../modes/arvore/components/windowArt.js';
-import { WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, ORB_IDS, ORE_IDS } from '../modes/arvore/lib/garden.js';
-import { ANIMAL_SKINS, CLASS_ITEM_FILE, CLASS_SKIN, EXTRA_SCENES, HAND_SKIN, LAYER_SKIN, MONEY_SKIN, PICK_FILE, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, itemSkinPath, levelScene, npcSkinPath, oreSkinPath, sceneSkinPath } from './skins.js';
+import { WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, ORB_IDS, ORE_IDS, ORE_ITEMS, ESSENCE_IDS, RAW_IDS, PACKS, PREP_IDS, DYE_IDS, CRAFT_IDS } from '../modes/arvore/lib/garden.js';
+import { BOMB_ID, POTION_IDS, POTION_ITEMS, potionPlain } from '../modes/arvore/lib/potions.js';
+import { ANIMAL_SKINS, CLASS_ITEM_FILE, CLASS_SKIN, OTHER_SKIN, EXTRA_SCENES, HAND_SKIN, LAYER_SKIN, MONEY_SKIN, PICK_FILE, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, itemSkinPath, levelScene, npcSkinPath, oreSkinPath, sceneSkinPath } from './skins.js';
 
 const scenes = SCENE_IDS.flatMap((k) => Object.keys(LAYER_SKIN).map((l) => sceneSkinPath(k, l)));
 
@@ -13,8 +14,8 @@ const PLANT_IDS = [...CROP_IDS, ...WEED_IDS];
 export function sanctuarySkins() {
   const stages = STAGE_FILE.map((_, i) => i);
   return [
-    ...Object.values(CLASS_SKIN).map((n) => `personagens/${n}.png`),
-    ...[...NPCS, VENDOR, SMITH, MINER, RUBI].map((n) => npcSkinPath(n.id)),
+    ...[...Object.values(CLASS_SKIN), ...Object.values(OTHER_SKIN)].map((n) => `personagens/${n}.png`),
+    ...[...NPCS, VENDOR, LEATHER, MINER, RUBI, ALCHEMIST].map((n) => npcSkinPath(n.id)),
     // a praia não tem o fundo de perto
     ...scenes.filter((p) => p !== 'cenario/praia-fundo-perto.png'),
     'cenario/casa.png',
@@ -34,10 +35,14 @@ export function sanctuarySkins() {
     ...PLANT_IDS.flatMap((id) => [itemSkinPath(`crop:${id}`), itemSkinPath(`big:${id}`)]),
     ...CROP_IDS.map((id) => itemSkinPath(`seed:${id}`)),
     ...FISH_IDS.map((id) => itemSkinPath(`fish:${id}`)),
-    ...ORE_IDS.map((id) => itemSkinPath(`ore:${id}`)),
+    ...ORE_ITEMS.map((id) => itemSkinPath(id)),
+    ...ESSENCE_IDS.map((id) => itemSkinPath(`essence:${id}`)),
+    ...RAW_IDS.map((id) => itemSkinPath(`melt:${id}`)),
+    ...[...POTION_ITEMS, ...POTION_IDS.map(potionPlain)].map((id) => itemSkinPath(id)),
+    ...['cauldron', 'forge', 'hammer', 'bookPotions', BOMB_ID, ...PREP_IDS.map((id) => `prep:${id}`), ...DYE_IDS.map((id) => `dye:${id}`), ...CRAFT_IDS.map((id) => `craft:${id}`), ...PACKS.map((_, i) => `pack:${i}`)].map((id) => itemSkinPath(id)),
     ...ORB_IDS.map((id) => itemSkinPath(`orb:${id}`)),
     ...Object.keys(CLASS_ITEM_FILE).map((c) => itemSkinPath('weapon', c)),
-    ...['soil:humus', 'soil:esterco', 'soil:cesto', 'soil:cesto-cheio', 'star', 'decor:pote', 'decor:jardineira', 'can', 'rod', 'ring', 'pick', ...Object.keys(PICK_FILE), 'axe', 'scythe', ...Object.keys(WOODS).map((id) => `wood:${id}`), ...FRUIT_IDS].map((id) => itemSkinPath(id)),
+    ...['soil:humus', 'soil:esterco', 'soil:cesto', 'soil:cesto-cheio', 'star', 'decor:pote', 'decor:jardineira', 'can', 'can:1', 'can:2', 'can:3', 'rod', 'ring', 'pick', ...Object.keys(PICK_FILE), 'axe', 'scythe', ...Object.keys(WOODS).map((id) => `wood:${id}`), ...FRUIT_IDS].map((id) => itemSkinPath(id)),
     'itens/vara-de-macas.png',
     ...Object.values(HAND_SKIN),
     ...Object.values(MONEY_SKIN),

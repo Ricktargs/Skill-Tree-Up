@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { autoNight } from './night.js';
-import { treeTime, humusPot, potTreeIn, moveSlot, buyBasket, buyDung, dungAt, growing, loadBasket, spillAt, sowAll, sowBlock, addItem, BLOOM_MAX, bloomCount, pickBlooms, buyPot, clearPot, harvestPot, placePot, plantPot, takePot, waterPot, HUMUS_ID, HUMUS_MS, buyHumus, humusAt, humusUntil, isStar, itemInfo, isSapling, plantTree, treeStage, treeType, FRUIT_IDS, regrowMs, FRUIT_OF, TREE_NAMES, groveFull, hasFruit, pickGrove, pickTree, CROP_IDS, WEED_IDS, reapAt, ripeIn, chopTree, blockAt, thirstyBlock, waterBlock, BED_COLS, BED_ROWS, bedsAt, nextPlaceCost, placeLevel, upgradePlace, CROPS, TILES, WET_MS, countItem, harvestAt, isBig, outsideTiles, plantAt, priceOf, stageOf, tickGarden, waterAt } from './garden.js';
+import { upgradeCan, refillCan, treeTime, humusPot, potTreeIn, moveSlot, buyBasket, buyDung, dungAt, growing, loadBasket, spillAt, sowAll, sowBlock, addItem, BLOOM_MAX, bloomCount, pickBlooms, buyPot, clearPot, harvestPot, placePot, plantPot, takePot, waterPot, HUMUS_ID, HUMUS_MS, buyHumus, humusAt, humusUntil, isStar, itemInfo, isSapling, plantTree, treeStage, treeType, FRUIT_IDS, regrowMs, FRUIT_OF, TREE_NAMES, groveFull, hasFruit, pickGrove, pickTree, CROP_IDS, WEED_IDS, reapAt, ripeIn, chopTree, blockAt, thirstyBlock, waterBlock, BED_COLS, BED_ROWS, bedsAt, nextPlaceCost, placeLevel, upgradePlace, CROPS, TILES, WET_MS, countItem, harvestAt, isBig, outsideTiles, plantAt, priceOf, stageOf, tickGarden, waterAt } from './garden.js';
 
 const T0 = Date.UTC(2026, 0, 10, 12);
 const garden = (b, i = 0) => {
@@ -291,6 +291,24 @@ describe('plantas gigantes', () => {
       g = dungAt(dungAt(g, { pot: 'j' }, now).g, { tree: 0, of: 2 }, now).g;
       expect([harvestPot(g, 'j', now, () => 0.9).ok, growing(g, { tree: 0, of: 2 }, now), countItem(g, 'soil:esterco')]).toEqual([true, false, 0]);
     });
+    it('regador: cada nível leva mais água e molha uma área maior, até o canteiro todo', () => {
+      let g = { ...start(), coins: 12000, tiles: start().tiles.map(() => ({ crop: 'tomate', grown: 0, wetUntil: 0, last: Date.now() })) };
+      const area = () => { const b = thirstyBlock(g, 30, [0, 0]); expect(b).toContain(30); expect(b.every((k) => k >= 24 && k < 48)).toBe(true); return b.length; };
+      const seen = [area()];
+      for (const water of [60, 120, 240]) {
+        g = upgradeCan({ ...g, can: 0 }).g;
+        expect([g.can, refillCan({ ...g, can: 1 }).can]).toEqual([water, water]);
+        seen.push(area());
+      }
+      expect([seen, g.coins, upgradeCan(g).ok]).toEqual([[4, 9, 16, 24], 0, false]);
+      const r = waterBlock(g, thirstyBlock(g, 30), 'inverno');
+      expect([r.n, r.g.can, thirstyBlock(r.g, 30)]).toEqual([24, 216, null]);
+    });
+    it('cesto também faz mato crescer', () => {
+      const g = { ...give(start(), 'soil:cesto', 1), dung: 5, tiles: start().tiles.map((_, i) => (i ? null : { crop: 'capim', grown: 0, wetUntil: 0, last: now })) };
+      const r = spillAt(g, { tile: 0 }, now);
+      expect([r.ok, stageOf(r.g.tiles[0]), r.g.dung]).toEqual([true, 1, 4]);
+    });
     it('cesto: um só, cada esterco soma 100 e cresce uma fase gastando 1', () => {
       let g = buyBasket(give({ ...start(), coins: 900 }, 'soil:esterco', 1)).g;
       expect([g.coins, buyBasket(g).ok]).toEqual([800, false]);
@@ -375,8 +393,8 @@ describe('plantas gigantes', () => {
     it('item novo vai para o primeiro espaço vazio (barra e depois mochila); as mãos por último', () => {
       const full = start().inv.map((_, i) => (i === 3 || i === 9 || i === 15 || i === 40 ? null : { id: `fish:x${i}`, n: 1 }));
       let g = { ...start(), inv: full };
-      ['seed:tomate', 'seed:trigo', 'seed:arroz'].forEach((id) => (g = addItem(g, id, 1).g));
-      expect([3, 15, 9].map((i) => g.inv[i].id)).toEqual(['seed:tomate', 'seed:trigo', 'seed:arroz']);
+      ['seed:tomate', 'seed:trigo', 'seed:batatinha'].forEach((id) => (g = addItem(g, id, 1).g));
+      expect([3, 15, 9].map((i) => g.inv[i].id)).toEqual(['seed:tomate', 'seed:trigo', 'seed:batatinha']);
       expect(addItem(g, 'seed:trigo', 2).g.inv[15].n).toBe(3); // junta com o que já tem
     });
     it('flores da copa: colhidas voltam em 10 minutos', () => {

@@ -564,6 +564,7 @@ function drawWeed(g, cx, by, crop, stage, t) {
 }
 /* ---------- rasteiras: melão, jerimum e melancia ---------- */
 const RIND = {
+  batatinha: ["#8a5a2a", "#b8843f", "#d9ab62", "#edcb8c", "#fbe8bf"],
   melao: ["#a8740f", "#d9a31c", "#f3c93a", "#fbe272", "#fff7c4"],
   jerimum: ["#8f3a0c", "#c25712", "#e8791f", "#f79f45", "#fdd09a"],
   melancia: ["#123f1f", "#1f6a2f", "#3f9440", "#86c464", "#d3efa8"]
@@ -697,62 +698,68 @@ function drawMelancia(g, cx, by, stage, sw) {
   cut(cx - 3, by - 15, -1);
 }
 const hash2 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
-/** Arroz: touceira de folhas arqueadas dentro da poça; pronto, os cachos dourados pesam e caem para os lados. */
-function drawRice(g, cx, by, stage, sw) {
-  const ripe = stage === 3;
-  const [dark, mid, light] = ripe ? ["#4c6b1e", "#8aa632", "#d3dc6c"] : ["#1f6427", "#4a9e36", "#a9dc62"];
-  // poça do arrozal: beira de barro, água e o brilho do céu
-  const pool = [[-2, 7], [-1, 10], [0, 12], [1, 12], [2, 10], [3, 6]].map(([y, w]) => [y, stage === 1 ? w - 2 : w]);
-  pool.forEach(([y, w]) => rect(g, cx - w - 1, by + y, w * 2 + 3, 1, "#4a2c14"));
-  pool.slice(1, -1).forEach(([y, w], i) => rect(g, cx - w, by + y, w * 2 + 1, 1, ["#2f6f9e", "#3f8bbd", "#5aa9d6", "#3f8bbd"][i]));
-  const shine = Math.round(sw(2));
-  rect(g, cx - 8 + shine, by + 1, 4, 1, "#c4ecff");
-  rect(g, cx + 5 - shine, by, 3, 1, "#9ad4f2");
-  // folha: sobe, dobra e a ponta cai (bow = quanto cai)
-  const blade = (x0, dx, h, bow, i, thick) => {
-    const n = h * 2 + Math.abs(dx);
-    const at = (f) => [Math.round(x0 + dx * f ** 1.6 + sw(i) * 0.6 * f), Math.round(by - (Math.sin(f * bow) / Math.sin(Math.min(bow, Math.PI / 2))) * h)];
-    for (let q = 0; q <= n; q++) {
-      const [x, y] = at(q / n);
-      px(g, x + (dx < 0 ? 1 : -1), y + 1, dark);
-      if (thick && q < n * 0.6) px(g, x + (dx < 0 ? 1 : -1), y, mid);
-    }
-    for (let q = 0; q <= n; q++) {
-      const f = q / n;
-      px(g, ...at(f), f > 0.62 ? light : mid);
-    }
+/** Batata: moita de folhas miúdas com florzinhas brancas; pronta, as batatas aparecem na terra. */
+function drawPotato(g, cx, by, stage, sw) {
+  const [dark, mid, light] = stage === 3 ? ["#4a6b22", "#7d9c36", "#bccf6a"] : ["#23602e", "#469143", "#94cf6c"];
+  // raminho com as folhas aos pares e uma maior na ponta
+  const sprig = (dx, h, i) => {
+    const top = [cx + dx + Math.round(sw(i) * 0.6), by - 1 - h];
+    line(g, cx + Math.round(dx * 0.25), by - 1, top[0], top[1], dark, 1);
+    const pair = (x, y) => { rect(g, x - 4, y, 3, 2, mid); rect(g, x + 2, y, 3, 2, mid); rect(g, x - 4, y, 2, 1, light); rect(g, x + 2, y, 2, 1, light); px(g, x - 2, y + 1, dark); px(g, x + 2, y + 1, dark); };
+    if (h > 7) pair(Math.round(cx + dx * 0.65), by - 1 - Math.round(h * 0.5));
+    rect(g, top[0] - 2, top[1] - 2, 5, 3, mid);
+    rect(g, top[0] - 1, top[1] - 3, 3, 1, light);
+    rect(g, top[0] - 2, top[1] - 2, 2, 1, light);
+    rect(g, top[0] - 1, top[1] + 1, 3, 1, dark);
+    return top;
   };
-  if (stage === 1) {
-    // três mudinhas saindo da água
-    [[-6, 6], [0, 8], [6, 6]].forEach(([x, h], i) => {
-      blade(cx + x, -3, h - 2, 1.9, i, false);
-      blade(cx + x, 3, h - 2, 1.9, i + 3, false);
-      blade(cx + x, 0, h, 1.5, i + 6, false);
-    });
+  if (stage === 1) return [[-4, 5], [4, 5], [0, 7]].forEach(([dx, h], i) => sprig(dx, h, i));
+  // o montinho de terra em volta do pé
+  rect(g, cx - 11, by - 1, 23, 3, "#5e381a");
+  rect(g, cx - 9, by - 2, 19, 1, "#7a4a24");
+  const tops = (stage === 2 ? [[-9, 8], [9, 8], [-5, 13], [6, 13], [0, 17]] : [[-11, 8], [11, 8], [-6, 13], [6, 12], [0, 16]]).map(([dx, h], i) => sprig(dx, h, i));
+  if (stage === 2) {
+    [tops[2], tops[4], tops[3]].forEach(([x, y]) => { dots(g, x, y - 4, [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1]], "#f6f1ff"); dots(g, x, y - 4, [[-1, 1], [1, 1]], "#c9b8ea"); px(g, x, y - 4, "#f4b81e"); });
     return;
   }
-  const leaves = ripe
-    ? [[-3, -11, 9, 2.4], [3, 11, 9, 2.4], [-2, -8, 13, 2.1], [2, 8, 13, 2.1], [-1, -3, 15, 1.7], [1, 4, 15, 1.7]]
-    : [[-3, -11, 9, 2.4], [3, 11, 9, 2.4], [-2, -9, 13, 2.2], [2, 9, 13, 2.2], [-1, -5, 17, 1.9], [1, 5, 16, 1.9], [0, -1, 19, 1.6]];
-  leaves.forEach(([x, dx, h, bow], i) => blade(cx + x, dx, h, bow, i, true));
-  if (!ripe) return;
-  // cachos: cada um é [até onde vai, altura, quantos grãos]; os do meio por último, na frente
-  const G = ["#8a5710", "#d79a22", "#f6cd4c", "#fff0a6"];
-  [[-11, 15, 5], [12, 14, 5], [-5, 21, 6], [6, 19, 6]].forEach(([dx, h, n], i) => {
-    const d = dx < 0 ? -1 : 1;
-    const topX = cx + Math.round(dx * 0.7 + sw(i) * 0.7);
-    line(g, cx + Math.sign(dx), by - 2, topX, by - h, "#a8a03a", 0);
-    const spots = Array.from({ length: n }, (_, k) => [topX + d * Math.round(3.4 * Math.sin((k / n) * 1.5)), by - h - 1 + Math.round(k * k * 0.12 + k * 1.1)]);
-    spots.forEach(([x, y]) => rect(g, x + (d > 0 ? 0 : -1), y + 1, 3, 2, G[0])); // sombra embaixo e por fora
-    spots.forEach(([x, y], k) => {
-      rect(g, x, y, 2, 2, G[1]);
-      px(g, x + (k % 2), y, G[2]);
-      px(g, x + ((k + 1) % 2), y + 1, G[2]);
-      if (k % 2 === 0) px(g, x, y, G[3]);
-    });
+  [[-8, -1, 5, 3], [8, -1, 5, 3], [0, 0, 6, 4]].forEach(([x, y, rx, ry], i) => {
+    gourd(g, cx + x, by + y, rx, ry, "batatinha");
+    dots(g, cx + x, by + y, i === 2 ? [[-3, 1], [1, -1], [3, 1]] : [[-1, 0], [2, 1]], "#8a5a2a");
   });
 }
-const VINES = { melao: drawMelon, jerimum: drawPumpkin, melancia: drawMelancia };
+/* cana-de-açúcar: colmos em gomos, com as folhas compridas caindo para os lados */
+function drawCane(g, cx, by, stage, sw) {
+  const [dark, mid, light] = ["#1f6b2a", "#3f9a3c", "#93d467"];
+  const blade = (x, y, d, len, k) => {
+    for (let i = 0; i <= len; i++) {
+      const u = i / len;
+      const lx = Math.round(x + d * i * 0.85);
+      const ly = Math.round(y - Math.sin(u * 2.5) * len * 0.5 + sw(k) * u * 0.8);
+      px(g, lx, ly, i < 2 ? dark : u > 0.75 ? light : mid);
+      if (u < 0.7) px(g, lx, ly + 1, dark);
+    }
+  };
+  if (stage === 1) return [[-3, -1, 5], [0, 1, 6], [3, 1, 5], [0, -1, 7]].forEach(([dx, d, len], i) => blade(cx + dx, by - 2, d, len, i));
+  const ripe = stage === 3;
+  const S = ripe ? ["#6d5a1a", "#b9a236", "#dccb5c", "#f6eea0"] : ["#2a6b2a", "#5aa03c", "#8cc858", "#c8ec90"];
+  (ripe ? [[-8, 15], [8, 16], [-3, 20], [4, 19]] : [[-5, 9], [5, 10], [0, 13]]).forEach(([dx, h], i) => {
+    const lean = Math.sign(dx) * (ripe ? 1 : 0);
+    const at = (k) => cx + dx + Math.round((lean * k) / h);
+    for (let k = 0; k < h; k++) {
+      const joint = k % 5 === 4;
+      const x = at(k);
+      px(g, x - 1, by - 1 - k, joint ? S[0] : S[3]);
+      px(g, x, by - 1 - k, joint ? S[0] : S[2]);
+      px(g, x + 1, by - 1 - k, joint ? S[0] : S[1]);
+    }
+    const x = at(h);
+    const y = by - 1 - h;
+    [[-1, 6], [1, 6], [dx < 0 ? -1 : 1, 8]].forEach(([d, len], j) => blade(x, y + j, d, ripe ? len : len - 1, i + j));
+    line(g, x, y, x + (dx < 0 ? -1 : 1), y - 3, light, 1);
+  });
+  rect(g, cx - 9, by - 1, 19, 2, "#5e381a");
+}
+const VINES = { cana: drawCane, melao: drawMelon, jerimum: drawPumpkin, melancia: drawMelancia };
 function drawCropArt(g, x, y, crop, stage, t) {
   const cx = x + 16;
   const by = y + 27;
@@ -819,8 +826,8 @@ function drawCropArt(g, x, y, crop, stage, t) {
     }
   } else if (crop === "trigo") {
     drawWheat(g, cx, by, stage, t, x);
-  } else if (crop === "arroz") {
-    drawRice(g, cx, by, stage, sw);
+  } else if (crop === "batatinha") {
+    drawPotato(g, cx, by, stage, sw);
   } else if (crop === "tomate") {
     const h = stage === 1 ? 7 : stage === 2 ? 17 : 24;
     // estaca de madeira

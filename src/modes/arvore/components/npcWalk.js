@@ -3,6 +3,8 @@
 // Cada um tem o seu cantinho (x0 a x1 no andar dele). De vez em
 // quando vai visitar outro andar pelos mesmos caminhos da pessoa
 // (escada, cipó, corda, cesto, teleférico e pontes) e depois volta.
+// As fadas (`flies`) não usam os caminhos: metade do tempo passeiam
+// num andar e a outra metade voam pela vila inteira.
 // =========================================================
 import { GROUND } from "./pixelWorld.js";
 import { BRIDGES, DECKS, RIDES, RIDE_SPEED, VILLAGE_BOUNDS, bridgeY, rideAt, rideLength } from "./villageLayout.js";
@@ -52,13 +54,18 @@ export function rangeOf(n, s) {
 export function stepNpc(n, s, dt, busy = () => false, rand = Math.random) {
   s.moving = false;
   s.pose = null;
+  if (n.flies) {
+    if (s.air) return fly(s, dt, rand);
+    s.walkLeft = (s.walkLeft ?? 6 + rand() * 14) - dt;
+    if (s.walkLeft <= 0) return takeOff(s, rand);
+  }
   if (s.ride) return onLink(n, s, dt);
   if (s.wait > 0) {
     s.wait -= dt;
     return;
   }
   s.next -= dt;
-  if (!s.trip.length && s.next <= 0 && !n.stay) {
+  if (!s.trip.length && s.next <= 0 && !n.stay && !n.flies) {
     // fora de casa: volta; em casa: escolhe um andar a até 3 caminhos dali
     const near = FLOORS.filter((f) => f.id !== s.floor && pathTo(s.floor, f.id)?.length <= 3);
     const to = s.floor !== s.home && rand() < 0.6 ? s.home : near[Math.floor(rand() * near.length)].id;
@@ -100,6 +107,62 @@ export function stepNpc(n, s, dt, busy = () => false, rand = Math.random) {
     s.pose = null;
     s.wait = 1 + rand() * 2.5;
   } else if (rand() < dt * 0.15) s.wait = 1 + rand() * 2;
+}
+/* ---------- voo das fadas ---------- */
+const SKY = { x0: 80, x1: VILLAGE_BOUNDS[1] - 40, y0: -720, y1: GROUND - 26 };
+const FLY_SPEED = 74;
+const FLY_TURN = 95; // aceleração: curvas largas, sem virar de repente
+function takeOff(s, rand) {
+  s.air = { t: 0, left: 22 + rand() * 16, vx: 0, vy: -30, hover: 0, land: null, to: skyPoint(s, rand) };
+}
+// qualquer ponto da vila, a uma distância que valha o voo
+function skyPoint(s, rand) {
+  for (;;) {
+    const q = { x: SKY.x0 + rand() * (SKY.x1 - SKY.x0), y: SKY.y0 + rand() * (SKY.y1 - SKY.y0) };
+    if (Math.hypot(q.x - s.x, q.y - s.y) > 160) return q;
+  }
+}
+function fly(s, dt, rand) {
+  const A = s.air;
+  A.t += dt;
+  if (A.t >= A.left && !A.land) {
+    // hora de pousar: escolhe um lugar em qualquer andar
+    const f = FLOORS[Math.floor(rand() * FLOORS.length)];
+    const x0 = Math.max(f.x0 + 30, 90);
+    A.land = f.id;
+    A.hover = 0;
+    A.to = { x: x0 + rand() * (Math.min(f.x1 - 30, VILLAGE_BOUNDS[1] - 60) - x0), y: f.y };
+  }
+  const dx = A.to.x - s.x;
+  const dy = A.to.y - s.y;
+  const d = Math.hypot(dx, dy);
+  A.hover -= dt;
+  const v = A.hover > 0 ? 0 : Math.min(FLY_SPEED, 10 + d * 1.1); // freia ao chegar
+  const wantX = d ? (dx / d) * v : 0;
+  const wantY = (d ? (dy / d) * v : 0) + (A.land ? 0 : Math.sin(A.t * 2.4) * 7); // sobe e desce de leve
+  const turn = FLY_TURN * dt;
+  A.vx += Math.max(-turn, Math.min(turn, wantX - A.vx));
+  A.vy += Math.max(-turn, Math.min(turn, wantY - A.vy));
+  s.x = Math.max(SKY.x0 - 30, Math.min(SKY.x1 + 30, s.x + A.vx * dt));
+  s.y = Math.min(GROUND, s.y + A.vy * dt);
+  s.moving = Math.abs(A.vx) > 8;
+  if (s.moving) s.dir = Math.sign(A.vx);
+  s.pose = s.moving ? "walk" : null;
+  if (d > 5 || A.hover > 0) return;
+  if (!A.land) {
+    // parou no ar para olhar a vila (nem sempre) e já escolhe outro lugar
+    if (rand() < 0.6) A.hover = 1.2 + rand() * 2.6;
+    A.to = skyPoint(s, rand);
+    return;
+  }
+  s.floor = A.land;
+  s.x = A.to.x;
+  s.y = A.to.y;
+  s.walkLeft = A.t; // passeia pelo mesmo tempo que voou
+  s.air = null;
+  s.wait = 0.6;
+  s.moving = false;
+  s.pose = null;
 }
 function onLink(n, s, dt) {
   const R = s.ride;

@@ -15,6 +15,7 @@
    As informações dos galhos ficam escondidas; os dados continuam
    guardados e voltam em "Ver como Árvore".
 ========================================================= */
+import { cleanRain, setRainMode } from "../lib/weather.js";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { saveTextFile } from "../../../shared/saveFile.js";
 import { BASE_Y, groundY, smoothPath, treeGeometry } from "../lib/growth";
@@ -113,6 +114,7 @@ const read = () => {
     // passou das 2 horas: o céu volta a seguir o relógio
     night: ["dia", "noite"].includes(v.night) && Number(v.nightUntil) > Date.now() ? v.night : "auto",
     nightUntil: Number(v.nightUntil) || 0,
+    rain: cleanRain(v.rain),
     grass: v.grass !== false,
     layouts,
     active,
@@ -125,7 +127,10 @@ const read = () => {
   };
 };
 const get = () => {
-  if (!state) state = read();
+  if (!state) {
+    state = read();
+    setRainMode(state.rain);
+  }
   return state;
 };
 const notify = () => listeners.forEach((l) => l());
@@ -135,8 +140,9 @@ export function setSanctuary(patch) {
   state = { ...get(), ...patch };
   // céu "Dia"/"Noite" (escolhido ou ao dormir) vale por 2 horas; depois volta ao relógio
   if (patch && patch.night !== undefined) state.nightUntil = patch.night === "auto" ? 0 : Date.now() + 2 * 3600 * 1000;
-  const { on, lanterns, season, layouts, active, grass, scene, night, nightUntil } = state;
-  saveJSON(KEY, { on, lanterns, season, layouts, active, grass, scene, night, nightUntil });
+  setRainMode(state.rain);
+  const { on, lanterns, season, layouts, active, grass, scene, night, nightUntil, rain } = state;
+  saveJSON(KEY, { on, lanterns, season, layouts, active, grass, scene, night, nightUntil, rain });
   notify();
 }
 /** Muda sem salvar (enquanto arrasta). */
@@ -152,6 +158,7 @@ const subscribe = (l) => {
 export function useSanctuary() {
   useEffect(() => {
     state = read();
+    setRainMode(state.rain);
     notify();
   }, []);
   return useSyncExternalStore(subscribe, get);

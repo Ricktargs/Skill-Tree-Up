@@ -6,13 +6,14 @@
 // =========================================================
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GRID, pixelsFromHero } from '../atualizacao2_0/Hero2D.js';
-import { DEFAULT_HERO, getLook, normalizeHero } from '../atualizacao2_0/HeroModels.js';
+import { DEFAULT_HERO, getLook, isOther, normalizeHero } from '../atualizacao2_0/HeroModels.js';
 import { fishSprite } from '../modes/arvore/components/lake.js';
 import { BRIDGE_SIZE, drawBridgeArt } from '../modes/arvore/components/lakeBridge.js';
-import { LAKES, FISH_COLORS, drawStarShot, groveSprite, FLOOR1, drawCloud, drawMoon, drawPendulum, drawRoomWindow, drawSun, buildFar, buildMid, buildWorld, drawFrog, drawLily, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
+import { LAKES, FISH_COLORS, drawStarShot, groveSprite, FLOOR1, drawCloud, drawMoon, drawPendulum, drawRoomWindow, drawTallWindow, drawSun, buildFar, buildMid, buildWorld, drawFrog, drawLily, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
 import { buildPreview, previewFile } from '../modes/arvore/components/scenePreview.js';
 import { buildVillage } from '../modes/arvore/components/giantVillage.js';
-import { MINER, NPCS, RUBI, SMITH, VENDOR, buildForge, buildForgeFront, buildMage, buildShop, buildShopFront } from '../modes/arvore/components/villageWorld.js';
+import { buildAlchemy, buildAlchemyFront } from '../modes/arvore/components/alchemyHouse.js';
+import { ALCHEMIST, MINER, NPCS, RUBI, LEATHER, VENDOR, buildTannery, buildTanneryFront, buildMage, buildShop, buildShopFront } from '../modes/arvore/components/villageWorld.js';
 import { PLANET_R, buildCanopy, craterPlanet, ringPlanet } from '../modes/arvore/components/canopyWorld.js';
 import { canopyTile } from '../modes/arvore/components/clearing.js';
 import { bigCropSprite, buildFarm, drawCrop, drawSignBoard, drawWet } from '../modes/arvore/components/farmWorld.js';
@@ -20,17 +21,19 @@ import { POT_SIZE, drawPotArt } from '../modes/arvore/components/pots.js';
 import { WORM_H, WORM_W, drawWorm } from '../modes/arvore/components/worms.js';
 import { POLE_LEN, drawBloom, drawBasketIcon, drawStickIcon } from '../modes/arvore/components/appleTree.js';
 import { buildMine, buildWoods } from '../modes/arvore/components/zonesWorld.js';
-import { CROPS, WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, ORB_IDS, ORE_IDS } from '../modes/arvore/lib/garden.js';
+import { CROPS, WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, ORB_IDS, ORE_IDS, ORE_ITEMS, ESSENCE_IDS, RAW_IDS, PACKS, PREP_IDS, DYE_IDS, CRAFT_IDS } from '../modes/arvore/lib/garden.js';
+import { BOMB_ID, POTION_IDS, POTION_ITEMS, potionPlain } from '../modes/arvore/lib/potions.js';
 import { PICKED, ALL_TREES, treeFile, drawFlame, ORE_VARIANTS, oreSprite, treeSpriteFor } from '../modes/arvore/components/zonesWorld.js';
 import { SEED_PX, drawSapling, drawSeedPacket } from '../modes/arvore/components/seedIcons.js';
 import { drawHandTool, handToolSize } from '../modes/arvore/components/heldItems.jsx';
 import { buildInterior } from '../modes/arvore/components/houseInterior.js';
+import { buildCellar, buildCellarDark } from '../modes/arvore/components/cellar.js';
 import { drawItem, iconGrid } from '../modes/arvore/components/pixelIcons.jsx';
 import { WINDOW_PIECES, drawWindowPiece, windowSkin } from '../modes/arvore/components/windowArt.js';
 import { sanctuarySkins } from './skinsList.js';
 import { APP_ICON_NAMES, appIconBody } from './AppIcon.jsx';
 import { sceneTile } from '../modes/arvore/components/clearingScenes.js';
-import { landScene, CLASS_ITEM_FILE, CLASS_SKIN, EXTRA_SCENES, HAND_SKIN, ICON_SKIN, LAYER_SKIN, MONEY_SKIN, PICK_FILE, SEASON_IDS, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, seasonPath, itemSkinPath, oreSkinPath, levelScene, npcSkinPath, setSkinBypass } from './skins.js';
+import { landScene, CLASS_ITEM_FILE, CLASS_SKIN, OTHER_SKIN, EXTRA_SCENES, HAND_SKIN, ICON_SKIN, LAYER_SKIN, MONEY_SKIN, PICK_FILE, SEASON_IDS, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, seasonPath, itemSkinPath, oreSkinPath, levelScene, npcSkinPath, setSkinBypass } from './skins.js';
 
 // o Windows às vezes segura o arquivo por um instante: tenta de novo
 const write = async (path, payload, tries = 4) => {
@@ -112,8 +115,9 @@ export async function exportOriginalSkins() {
     // ----- personagens principais -----
     const hero = normalizeHero(DEFAULT_HERO);
     for (const [cls, name] of Object.entries(CLASS_SKIN)) await put(`personagens/${name}.png`, { data: heroPng(hero, cls) });
+    for (const [cls, name] of Object.entries(OTHER_SKIN)) await put(`personagens/${name}.png`, { data: heroPng({ cls, g: isOther(cls, 'f') ? 'f' : 'm' }, cls) });
     // ----- moradores da vila e vendedor -----
-    for (const n of [...NPCS, VENDOR, SMITH, MINER, RUBI]) await put(npcSkinPath(n.id), { data: heroPng(n.hero, n.hero.cls) });
+    for (const n of [...NPCS, VENDOR, LEATHER, MINER, RUBI, ALCHEMIST]) await put(npcSkinPath(n.id), { data: heroPng(n.hero, n.hero.cls) });
 
     // ----- miniaturas da janela Cenário (vão direto para o jogo) -----
     for (const kind of SCENE_IDS) for (const s of SEASON_IDS) await write(previewFile(kind, s), { data: png(buildPreview(kind, s)) });
@@ -124,13 +128,17 @@ export async function exportOriginalSkins() {
       for (const [layer, build] of Object.entries(layers)) if (build('verao')) await putSeasons(`cenario/${kind}-${LAYER_SKIN[layer]}.png`, build);
     }
     await putSeasons('cenario/casa.png', (s) => buildInterior(s).c);
+    await put(EXTRA_SCENES.porao, { data: png(buildCellar().c) });
+    await put(EXTRA_SCENES.poraoEscuro, { data: png(buildCellarDark()) });
     await putSeasons(EXTRA_SCENES.vila, (s) => buildVillage(s).c);
     await putSeasons(EXTRA_SCENES.vilaIlha, (s) => buildVillage(s, true).c);
     await putSeasons(EXTRA_SCENES.loja, (s) => buildShop(s).c);
     await put(EXTRA_SCENES.balcao, { data: png(buildShopFront()) });
     await putSeasons(EXTRA_SCENES.torre, (s) => buildMage(s).c);
-    await putSeasons(EXTRA_SCENES.ferraria, (s) => buildForge(s).c);
-    await put(EXTRA_SCENES.ferrariaBalcao, { data: png(buildForgeFront()) });
+    await putSeasons(EXTRA_SCENES.alquimista, (s) => buildAlchemy(s).c);
+    await put(EXTRA_SCENES.alquimistaBalcao, { data: png(buildAlchemyFront()) });
+    await putSeasons(EXTRA_SCENES.couraria, (s) => buildTannery(s).c);
+    await put(EXTRA_SCENES.courariaBalcao, { data: png(buildTanneryFront()) });
     await putSeasons(EXTRA_SCENES.copa, (s) => buildCanopy(s).c);
     for (const lv of [1, 2, 3]) {
       await putSeasons(levelScene(EXTRA_SCENES.horta, lv), (s) => buildFarm(s, lv));
@@ -189,6 +197,8 @@ export async function exportOriginalSkins() {
     });
     for (const night of [false, true]) await draw(night ? SPRITES.windowNight : SPRITES.windowDay, 29, 29, (g) => drawRoomWindow(g, { x: 14, y: 14, r: 14 }, 0, night, 0));
 
+    for (const night of [false, true]) await draw(night ? SPRITES.tallWindowNight : SPRITES.tallWindowDay, 13, 29, (g) => drawTallWindow(g, 6, 14, night, 0));
+
     // ----- plantas: cada uma nas 4 fases (32 × 32) -----
     const fracs = [0, 0.3, 0.7, 1];
     for (const id of [...CROP_IDS, ...WEED_IDS]) {
@@ -240,8 +250,11 @@ export async function exportOriginalSkins() {
     for (const id of ['pick', ...Object.keys(PICK_FILE)]) await put(itemSkinPath(id), { data: itemPng(id) });
     await put(itemSkinPath('axe'), { data: itemPng('axe') });
     await put(itemSkinPath('scythe'), { data: itemPng('scythe') });
+    for (const id of RAW_IDS) await put(itemSkinPath(`melt:${id}`), { data: itemPng(`melt:${id}`) });
+    for (const id of ESSENCE_IDS) await put(itemSkinPath(`essence:${id}`), { data: itemPng(`essence:${id}`) });
+    for (const id of [...POTION_ITEMS, ...POTION_IDS.map(potionPlain), 'cauldron', 'forge', 'hammer', 'bookPotions', BOMB_ID, ...PREP_IDS.map((id) => `prep:${id}`), ...DYE_IDS.map((id) => `dye:${id}`), ...CRAFT_IDS.map((id) => `craft:${id}`), ...PACKS.map((_, i) => `pack:${i}`)]) await put(itemSkinPath(id), { data: itemPng(id) });
+    for (const id of ORE_ITEMS) await put(itemSkinPath(id), { data: itemPng(id) });
     for (const id of ORE_IDS) {
-      await put(itemSkinPath(`ore:${id}`), { data: itemPng(`ore:${id}`) });
       for (let v = 0; v < ORE_VARIANTS; v++) await put(oreSkinPath(id, v), { data: png(oreSprite(id, v)) });
     }
     for (const id of [...Object.keys(WOODS).filter((w) => w !== 'muda').map((w) => `wood:${w}`), ...FRUIT_IDS]) await put(itemSkinPath(id), { data: itemPng(id) });
@@ -264,7 +277,7 @@ export async function exportOriginalSkins() {
     for (const id of Object.keys(HAND_SKIN)) await draw(HAND_SKIN[id], ...handToolSize(id), (g) => drawHandTool(g, id));
     for (const id of ['coin', 'ticket', 'diamond', 'coinBag']) await put(MONEY_SKIN[id], { data: itemPng(id) });
     for (const id of ORB_IDS) await put(itemSkinPath(`orb:${id}`), { data: itemPng(`orb:${id}`) });
-    await put(itemSkinPath('can'), { data: itemPng('can') });
+    for (const id of ['can', 'can:1', 'can:2', 'can:3']) await put(itemSkinPath(id), { data: itemPng(id) });
 
     // ----- ícones dos botões (SVG) -----
     for (const name of APP_ICON_NAMES) {

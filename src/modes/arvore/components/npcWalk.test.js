@@ -11,7 +11,7 @@ describe("passeio dos moradores", () => {
     ["chao", ...DECKS.map((d) => d.id)].forEach((a) => ["chao", ...DECKS.map((d) => d.id)].forEach((b) => expect(pathTo(a, b), `${a} > ${b}`).not.toBe(null)));
   });
   it("sobem e descem pelos caminhos, sempre pisando num andar, e olham para onde andam", () => {
-    NPCS.forEach((n, i) => {
+    NPCS.filter((n) => !n.flies).forEach((n, i) => {
       const rand = rng(i + 7);
       const s = startNpc(n, i, rand);
       const floors = new Set();
@@ -38,6 +38,40 @@ describe("passeio dos moradores", () => {
         expect(home, n.id).toBeGreaterThan(5000);
       }
       expect(rangeOf(n, { ...s, floor: s.home })).toEqual([n.x0, n.x1]);
+    });
+  });
+  it("as fadas passam metade do tempo no andar e metade voando pela vila toda", () => {
+    const fairies = NPCS.filter((n) => n.flies);
+    expect(fairies.map((n) => n.id)).toEqual(["florina", "melissa", "zefiro"]);
+    fairies.forEach((n, i) => {
+      const rand = rng(i + 3);
+      const s = startNpc(n, i, rand);
+      const box = [1e9, -1e9, 1e9, -1e9];
+      const floors = new Set();
+      let air = 0;
+      let still = 0;
+      let wrong = 0;
+      const N = 60 * 60 * 20;
+      for (let k = 0; k < N; k++) {
+        const { x, y } = s;
+        const was = s.air;
+        stepNpc(n, s, 1 / 20, () => false, rand);
+        wrong += Math.hypot(s.x - x, s.y - y) > 6 || Boolean(s.ride) || !Number.isFinite(s.x + s.y);
+        if (s.air) {
+          air++;
+          still += s.air.hover > 0;
+          box[0] = Math.min(box[0], s.x); box[1] = Math.max(box[1], s.x); box[2] = Math.min(box[2], s.y); box[3] = Math.max(box[3], s.y);
+        } else {
+          if (was) floors.add(s.floor);
+          wrong += s.y !== (s.floor === "chao" ? GROUND : DECKS.find((d) => d.id === s.floor).y);
+        }
+      }
+      expect(wrong, n.id).toBe(0);
+      expect(air / N).toBeGreaterThan(0.45);
+      expect(air / N).toBeLessThan(0.55);
+      expect(still / air).toBeGreaterThan(0.05);
+      expect(floors.size).toBeGreaterThan(6);
+      expect([box[0] < 160, box[1] > 1360, box[2] < -640, box[3] > 100]).toEqual([true, true, true, true]);
     });
   });
   it("espera a vez quando o cesto está ocupado", () => {

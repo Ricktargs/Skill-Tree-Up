@@ -636,13 +636,14 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 .pw-weather { margin: 0; font-size: 12.5px; font-weight: 700; }
 .pw-slot-count { position: absolute; top: 2px; right: 5px; font: 900 11px/1 ui-monospace, Consolas, monospace; color: #5a3820; }
 .pw-wrap .pw-bag-btn { top: calc(var(--pw-top, 0px) + 108px); color: #1f130a; }
+.pw-wrap .pw-skill-btn { top: calc(var(--pw-top, 0px) + 156px); }
 
 /* inventário e lojinha (madeira aconchegante) */
 
 /* sentado no banco */
 .pw-hero.sitting .h2d-model { transform: translate(-49%, calc(-2px * var(--pw-s, 3))); }
 .pw-hero.sitting .h2d-legL,
-.pw-hero.sitting .h2d-legR { animation: none; transform: scaleY(0.62); transform-box: fill-box; transform-origin: 50% 0; }
+.pw-hero.sitting .h2d-legR { animation: none !important; transform: scaleY(0.7); transform-box: view-box; transform-origin: 20px 33px; }
 .pw-hero { transition: opacity 0.4s linear; }
 /* legenda ao olhar as estrelas */
 .pw-wrap .pw-gaze-caption {
@@ -846,7 +847,7 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 .pw-wrap .pw-hotbar .pw-slot.hand .pw-slot-word { opacity: 0.75; }
 /* baú */
 
-/* José (ferreiro): um pouco menor que os outros */
+/* José (coureiro): um pouco menor que os outros */
 .pw-hero.pw-small .h2d-model { scale: 0.82; transform-origin: 50% 100%; }
 
 /* =========================================================
@@ -933,6 +934,7 @@ html.pw-sanct-touch .pw-wrap .pw-joy-toggle {
   bottom: calc(22px + 200px * var(--ps) + env(safe-area-inset-bottom, 0px));
 }
 html.pw-sanct-touch .pw-wrap .pw-bag-btn { right: calc(12px + 48px * var(--ps) + env(safe-area-inset-right, 0px)); }
+html.pw-sanct-touch .pw-wrap .pw-skill-btn { right: calc(12px + 96px * var(--ps) + env(safe-area-inset-right, 0px)); }
 /* joystick escondido: os botões descem para cima da troca de modos */
 html.pw-sanct-touch:not(.pw-joy-on) .pw-wrap .pw-joy-toggle { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
 html.pw-sanct-touch .pw-wrap .pw-hot-name { top: auto; bottom: calc(100% + 4px); }
@@ -1090,6 +1092,7 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
    ========================================================= */
 .pw-hero.fishing .h2d-model.is-fairy .h2d-flip { animation: none; translate: 0 -9%; }
 .pw-hero.flying .h2d-model.is-fairy .h2d-wings { animation-duration: 0.12s; }
+.pw-npc.flying .h2d-model.is-fairy .h2d-svg g.h2d-wings { animation: h2dWings 0.14s steps(4) infinite alternate !important; }
 .pw-fly {
   position: absolute;
   left: 0;
@@ -1118,4 +1121,9 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
 /* Rubi: atrás do balcão da loja na parede da mina (só aparece da cintura para cima) */
 .pw-hero.pw-rubi .h2d-model { clip-path: inset(-20% -20% calc(9px * var(--pw-s, 3)) -20%); }
 /* as fadas da vila batem as asas também paradas */
-.pw-npc .h2d-model.is-fairy:not(.pose-walk):not(.pose-climb):not(.pose-zip) .h2d-svg g.h2d-wings { animation: h2dWings 0.34s steps(4) infinite alternate !important; }
+.pw-npc:not(.flying) .h2d-model.is-fairy:not(.pose-walk):not(.pose-climb):not(.pose-zip) .h2d-svg g.h2d-wings { animation: h2dWings 0.34s steps(4) infinite alternate !important; }
+
+/* poções fazendo efeito: na borda esquerda, no meio da tela */
+.pw-fx { position: absolute; left: 14px; top: 36%; z-index: 6; display: grid; gap: 6px; }
+.pw-fx span { display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 5px; border: 3px solid #1f130a; border-radius: 8px; background: #fff8e7; color: #2a1a0e; font: 800 12px/1 ui-monospace, Consolas, monospace; }
+.pw-fx img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }

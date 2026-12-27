@@ -431,6 +431,7 @@ export default function App() {
     custom: ['Um passo de cada vez.', 'Bora treinar uma habilidade?', 'Foco no que importa.', 'Pequenas vitórias contam!']
   });
   const [isHeroMenuOpen, setIsHeroMenuOpen] = useState(false);
+  const [heroTab, setHeroTab] = useState('chars'); // onde a janela abre (o guarda-roupa do Santuário vai direto na aparência)
   // Santuário: o personagem acompanha as mudanças, e os móveis da casa abrem as janelas
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('orbe-hero-changed', { detail: hero }));
@@ -506,7 +507,10 @@ export default function App() {
     };
   }, []);
   useEffect(() => {
-    const onHero = () => setIsHeroMenuOpen(true);
+    const onHero = (e) => {
+      setHeroTab(e.detail === 'edit' ? 'edit' : 'chars');
+      setIsHeroMenuOpen(true);
+    };
     const onNotes = () => setNotesPanelOpen(true);
     const onPomodoro = () => pomodoroToggleRef.current && pomodoroToggleRef.current();
     window.addEventListener('orbe-open-hero-menu', onHero);
@@ -2958,6 +2962,7 @@ if (folderSortOrder === 'a-z') {
               hero={hero}
               onOpenMenu={() => {
                 playSound('train');
+                setHeroTab('chars');
                 setIsHeroMenuOpen(true);
               }}
               emoji={avatar}
@@ -3291,7 +3296,9 @@ if (folderSortOrder === 'a-z') {
       <UndoToast />
       <HeroMenu
         isOpen={isHeroMenuOpen}
+        start={heroTab}
         onClose={() => setIsHeroMenuOpen(false)}
+        nick={nickname}
         hero={hero}
         setHero={setHero}
         playSound={playSound}

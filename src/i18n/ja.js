@@ -1,6 +1,14 @@
 // Traduções: português → ja. Chave = texto original em português.
 // Gerado a partir da lista de textos do app; para ajustar, edite o valor da direita.
 export default {
+  "Minério de ferro": "鉄鉱石",
+  "Minério bruto de ferro": "未精錬の鉄鉱石",
+  "Minério de cobre": "銅鉱石",
+  "Minério bruto de cobre": "未精錬の銅鉱石",
+  "Minério de ouro": "金鉱石",
+  "Minério bruto de ouro": "未精錬の金鉱石",
+  "Minério de ametista": "アメジスト鉱石",
+  "Minério bruto de ametista": "未精錬のアメジスト鉱石",
   "— a marcação zera sozinha a cada dia.": "— チェックは毎日自動でリセットされます。",
   ". O XP só sairá deste perfil quando o destinatário aceitar a carta ✉️.": "。受取人が手紙 ✉️ を受け取るまで、XP はこのプロフィールから引かれません。",
   "\" para:": "\" の移動先：",

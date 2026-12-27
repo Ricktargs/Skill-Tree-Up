@@ -12,9 +12,21 @@ export const GROUND = 196; // onde o chão começa (fora)
 export const OUT_W = 4500; // mapa de fora (com o lago grande)
 export const TX = 2200; // centro da árvore
 export const IN_W = 440;
+export const HOUSE_W = 676; // a casa inteira: embaixo a sala e a cozinha, em cima o quarto e a biblioteca
+export const KITCHEN_R = 652;
+export const BOARD_X = 566; // bancada com a tábua e a faca
+export const MORTAR_X = 618;
 export const FLOOR1 = 212;
 export const FLOOR2 = 120;
-export const LADDER_X = 140;
+export const LADDER_X = 394; // escada na divisória entre a sala e a cozinha
+export const DOOR_X = 337; // porta no meio da casa
+export const SKYLIGHT_X = 337; // claraboia do teto
+export const CLOCK_X = 76;
+export const CELLAR = 340; // chão do porão (embaixo da casa)
+export const CELLAR_TOP = FLOOR1 + 32;
+export const CELLAR_X = 170; // alçapão e escada do porão
+export const CELLAR_W = HOUSE_W;
+export const CELLAR_R = KITCHEN_R;
 export const FAR = 0.3;
 export const MID = 0.55;
 export const PAD = 172; // espaço acima da tela (copa e céu em telas altas)
@@ -32,7 +44,6 @@ export const SCENES = {
 export const SCENE_IDS = Object.keys(SCENES);
 
 // limites para andar dentro de casa
-export const IN_BOUNDS = [34, 404];
 export const DECK_Y = 104; // varanda da árvore
 export const DECK = [TX + 60, TX + 160];
 export const BALCONY_DOOR = TX + 76;
@@ -80,21 +91,61 @@ export const SPOTS = [
   { id: 'door', where: 'out', x: TX, y: GROUND, w: 40, label: 'Entrar em casa', act: 'enter' },
   { id: 'garden', where: 'out', x: GARDEN_X, y: GROUND, w: 40, label: 'Entrar na horta', act: 'farm' },
   { id: 'deckdoor', where: 'out', x: BALCONY_DOOR, y: DECK_Y, w: 24, label: 'Entrar pela varanda', act: 'deckIn' },
-  { id: 'exit', where: 'in', x: 50, y: FLOOR1, w: 32, label: 'Sair de casa', act: 'exit' },
+  { id: 'exit', where: 'in', x: DOOR_X, y: FLOOR1, w: 32, label: 'Sair de casa', act: 'exit' },
   { id: 'up', where: 'in', x: LADDER_X, y: FLOOR1, w: 26, label: 'Subir a escada', act: 'up' },
-  { id: 'chest', where: 'in', x: 308, y: FLOOR1, w: 40, label: 'Baú (guardar itens)', act: 'chest' },
-  { id: 'clock', where: 'in', x: 354, y: FLOOR1, w: 24, label: 'Relógio (Pomodoro)', act: 'pomodoro' },
-  { id: 'shelf', where: 'in', x: 80, y: FLOOR2, w: 56, label: 'Estante (Notas)', act: 'notes' },
+  // porão: só aparece o que já foi comprado (`need`)
+  { id: 'cellarDown', where: 'in', x: CELLAR_X, y: FLOOR1, w: 24, label: 'Descer ao porão', act: 'down', to: 'cellarUp', need: 'cellar' },
+  // a bigorna com um balde em cima vira "bater" (antes da escada, que fica colada)
+  { id: 'anvilHit', where: 'in', x: 146, y: CELLAR, w: 36, label: 'Bater com a marreta', act: 'anvilHit', need: 'anvil' },
+  { id: 'cellarUp', where: 'in', x: CELLAR_X, y: CELLAR, w: 24, label: 'Subir para a casa', act: 'up', to: 'cellarDown', need: 'cellar' },
+  { id: 'shelfWeeds', where: 'in', x: 407, y: CELLAR, w: 56, up: 100, label: 'Estante de plantas', act: 'cellar', tab: 'matos', need: 'cauldron' },
+  { id: 'shelfEssences', where: 'in', x: 319, y: CELLAR, w: 56, up: 100, label: 'Estante de essências', act: 'cellar', tab: 'essencias', need: 'cauldron' },
+  { id: 'forge', where: 'in', x: 72, y: CELLAR, w: 84, label: 'Usar a forja', act: 'smelt', need: 'forge' },
+  { id: 'anvil', where: 'in', x: 138, y: CELLAR, w: 28, label: 'Usar a bigorna', act: 'anvil', need: 'forge' },
+  { id: 'lectern', where: 'in', x: 570, y: CELLAR, w: 28, label: 'Ler os livros', act: 'books', need: 'cauldron' },
+  { id: 'brew', where: 'in', x: 618, y: CELLAR, w: 44, label: 'Fazer poções', act: 'cellar', tab: 'fazer', need: 'cauldron' },
+  { id: 'shelfPotions', where: 'in', x: 500, y: CELLAR, w: 64, up: 100, label: 'Estante de poções', act: 'cellar', tab: 'pocoes', need: 'cauldron' },
+  { id: 'shelfMaterials', where: 'in', x: 235, y: CELLAR, w: 56, up: 100, label: 'Estante de materiais', act: 'cellar', tab: 'materiais', need: 'cauldron' },
+  { id: 'chest', where: 'in', x: 124, y: FLOOR1, w: 40, label: 'Baú (guardar itens)', act: 'chest' },
+  { id: 'board', where: 'in', x: BOARD_X, y: FLOOR1, w: 44, label: 'Picar plantas', act: 'cook', tab: 'faca' },
+  { id: 'mortar', where: 'in', x: MORTAR_X, y: FLOOR1, w: 30, label: 'Usar o pilão', act: 'cook', tab: 'pilao' },
+  { id: 'clock', where: 'in', x: CLOCK_X + 10, y: FLOOR1, w: 24, label: 'Relógio (Pomodoro)', act: 'pomodoro' },
+  { id: 'shelf', where: 'in', x: 218, y: FLOOR2, w: 104, label: 'Estante (Notas)', act: 'notes' },
+  { id: 'armchair', where: 'in', x: 304, y: FLOOR2, w: 24, label: 'Sentar na poltrona', act: 'sit' },
   { id: 'down', where: 'in', x: LADDER_X, y: FLOOR2, w: 26, label: 'Descer a escada', act: 'down' },
-  { id: 'bed', where: 'in', x: 214, y: FLOOR2, w: 72, label: 'Dormir', act: 'sleep' },
-  { id: 'deck', where: 'in', x: 404, y: FLOOR2, w: 24, label: 'Ir para a varanda', act: 'deckOut' },
-  { id: 'skylight', where: 'in', x: 366, y: FLOOR2, w: 22, label: 'Subir pela claraboia (copa)', act: 'toCanopy' }
+  { id: 'wardrobe', where: 'in', x: 451, y: FLOOR2, w: 40, label: 'Guarda-roupa (editar personagem)', act: 'wardrobe' },
+  { id: 'bed', where: 'in', x: 536, y: FLOOR2, w: 72, label: 'Dormir', act: 'sleep' },
+  { id: 'deck', where: 'in', x: 636, y: FLOOR2, w: 24, label: 'Ir para a varanda', act: 'deckOut' },
+  { id: 'skylight', where: 'in', x: SKYLIGHT_X, y: FLOOR2, w: 22, label: 'Subir pela claraboia (copa)', act: 'toCanopy' }
 ];
 
 /* ---------------- blocos (colisão em quadradinhos de 4 pixels) ---------------- */
 export const TILE = 4;
 export const GRID_OUT = { cols: OUT_W / TILE, rows: (PAD + VH + BOT + DEEPER) / TILE, oy: PAD };
 export const GRID_IN = { cols: IN_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
+// o porão tem os blocos dele: assim a casa editada no modo desenvolvedor continua igual
+export const GRID_CELLAR = { cols: CELLAR_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
+export const CELLAR_BOUNDS = [34, CELLAR_R - 12];
+export const inCellar = (p) => p.where === 'in' && p.y > CELLAR_TOP;
+// o lado novo também (cozinha embaixo, biblioteca em cima): vale da abertura em diante
+export const GRID_KITCHEN = { cols: HOUSE_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
+export const inKitchen = (p) => p.where === 'in' && !inCellar(p) && (p.x > 406 || (p.x > 390 && p.y > FLOOR2 + 4));
+export const HOUSE_BOUNDS = [34, KITCHEN_R - 12];
+export function kitchenSolid() {
+  const { cols, rows } = GRID_KITCHEN;
+  return Uint8Array.from({ length: cols * rows }, (_, i) => {
+    const [x, y] = [(i % cols) * TILE, Math.floor(i / cols) * TILE];
+    if (y >= FLOOR1 || x >= KITCHEN_R || (y >= FLOOR2 && y < FLOOR2 + 8)) return 1;
+    return x >= 416 && x < IN_W && y > FLOOR2 && y < FLOOR1 - 56 ? 1 : 0; // parede em cima da abertura
+  });
+}
+export function cellarSolid() {
+  const { cols, rows } = GRID_CELLAR;
+  return Uint8Array.from({ length: cols * rows }, (_, i) => {
+    const [x, y] = [(i % cols) * TILE, Math.floor(i / cols) * TILE];
+    return x >= 24 && x < CELLAR_R && y >= CELLAR_TOP && y < CELLAR ? 0 : 1;
+  });
+}
 export function defaultSolid(where, kind) {
   const G = where === 'out' ? GRID_OUT : GRID_IN;
   const grid = new Uint8Array(G.cols * G.rows);
@@ -921,13 +972,29 @@ function villagePath(g, kind) {
 // largura da sala em cada altura (o teto é arredondado como o tronco)
 export const roomEdge = (y) => {
   const L = 22;
-  if (y > 70) return [L, IN_W - L];
+  if (y > 70) return [L, KITCHEN_R];
   const d = Math.round(((70 - y) / 50) ** 2 * 120);
-  return [L + d, IN_W - L - d];
+  return [L + d, KITCHEN_R - d];
 };
+
+// vidro das janelas da biblioteca (13 × 29, em volta de x, y)
+export const LIB_WINDOWS = [62, 138];
+export function drawTallWindow(g, x, y, night, t) {
+  for (let k = 0; k < 29; k++) {
+    const w = k < 4 ? 3 + k : 6;
+    rect(g, x - w, y - 14 + k, w * 2 + 1, 1, night ? (k < 12 ? '#101a3e' : k < 22 ? '#1b2a5c' : '#14301f') : k < 10 ? '#7cc8ff' : k < 22 ? '#a9ddfa' : '#4f9a45');
+  }
+  if (night) [[-3, -8], [3, -5], [-4, 1], [4, 4]].forEach(([a, b], i) => Math.sin(t * 2 + i + x) > -0.3 && px(g, x + a, y + b, '#ffffff'));
+  else { rect(g, x - 4, y - 6, 6, 2, '#ffffff'); rect(g, x - 2, y - 8, 4, 2, '#ffffff'); rect(g, x + 1, y + 2, 5, 2, '#ffffff'); }
+  for (let k = -5; k < 6; k += 2) rect(g, x + k, y + 7 - (Math.abs(k) % 3), 2, 3, night ? '#1f4a2c' : '#6fbf52');
+  rect(g, x, y - 14, 1, 29, '#3b2a1a');
+  [-5, 5].forEach((d) => rect(g, x - 6, y + d, 13, 1, '#3b2a1a'));
+}
+const drawLibraryWindows = (g, ox, night, t) => LIB_WINDOWS.forEach((x) => drawSprite(g, night ? SPRITES.tallWindowNight : SPRITES.tallWindowDay, x + ox, FLOOR2 - 50) || drawTallWindow(g, x + ox, FLOOR2 - 50, night, t));
 
 // janela do 2º andar (desenhada a cada quadro)
 export function drawRoomWindow(g, win, ox, night, t) {
+  drawLibraryWindows(g, ox, night, t);
   const { x, y, r } = win;
   if (drawSprite(g, night ? SPRITES.windowNight : SPRITES.windowDay, x + ox, y)) return;
   disc(g, x + ox, y, r, night ? '#16204a' : '#7cc8ff');
@@ -955,7 +1022,7 @@ export function drawRoomWindow(g, win, ox, night, t) {
 
 // pêndulo do relógio
 export function drawPendulum(g, ox, t) {
-  const kx = 344 + ox;
+  const kx = CLOCK_X + ox;
   const a = Math.sin(t * 3.2) * 0.35;
   const top = FLOOR1 - 44;
   const img = skinImg(SPRITES.pendulum);

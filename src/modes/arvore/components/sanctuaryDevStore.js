@@ -28,7 +28,8 @@ function grow(key, rec) {
 }
 // imagem guardada mais estreita: quanto ela anda (nos 2800 de antes, 1200 dos 1700 pixels novos ficaram à esquerda;
 // 935 e 510 são o mesmo nas camadas do meio e do fundo)
-const growShare = (extra) => ([1700, 935, 510].some((v) => Math.abs(v - extra) < 2) ? 1200 / 1700 : 1);
+// a casa cresceu só para a direita (440 -> 676): o que já estava pintado fica no lugar
+const growShare = (extra) => (extra === 236 ? 0 : [1700, 935, 510].some((v) => Math.abs(v - extra) < 2) ? 1200 / 1700 : 1);
 
 const DB = "orbe-sanctuary-dev";
 const STORE = "records";

@@ -18,6 +18,15 @@ const listeners = new Set();
 
 export const getActiveProfileId = () => current;
 
+/** Nickname da conta ativa. */
+export function getProfileNick() {
+  try {
+    return (JSON.parse(localStorage.getItem('rpg_profiles_list')) || []).find((p) => p.id === current)?.name || '';
+  } catch {
+    return '';
+  }
+}
+
 export function publishActiveProfile(id) {
   if (!id || id === current) return;
   current = id;

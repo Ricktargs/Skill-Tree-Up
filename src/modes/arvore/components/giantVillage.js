@@ -5,6 +5,7 @@
    espiral, cipós, elevador de cesto e cabos com ganchos.
    O mapa (alturas, caminhos) está em villageLayout.js.
 ========================================================= */
+import { drawAlchemyHut } from "./alchemyHouse.js";
 import { softCanvas } from "./artCache.js";
 import { barrel, beam, boulder, greens, lamp, moss, post, roof, vine, wall } from "./entrances.js";
 import { WOOD } from "./mineEntrance.js";
@@ -13,6 +14,7 @@ import { cobbles, drawGround } from "./ground.js";
 import { drawMageTower } from "./mageTower.js";
 import { treeRow } from "./backForest.js";
 import { drawIsle } from "./skyIsle.js";
+import { HIDES, drawFrame, drawPack, drawRoll } from "./leatherShop.js";
 import { BRIDGES, DECKS, FORGE_X, RIDES, SAG, TRUNK_X, VB, VILLAGE_W, VPAD, bridgeY, cableK, rideAt } from "./villageLayout.js";
 import { treeTools } from "./villageTree.js";
 
@@ -583,6 +585,7 @@ export function buildVillage(season, isle = false) {
     rect(g, x - 5, y - 5, 9, 3, "#ffffff");
     rect(g, x + 4, y - 2, 3, 5, "#facc15");
   });
+  drawAlchemyHut(g, P, lights); // casa do Traceiro, o alquimista
   barrel(g, 1256, 36);
   barrel(g, 1267, 36);
   barrel(g, 1261, 23);
@@ -617,24 +620,14 @@ export function buildVillage(season, isle = false) {
     }
   });
 
-  // no chão: poço, feira, ferraria e a saída
+  // no chão: poço, feira, couraria e a saída
   well(g, 480, P, r);
   stall(g, 930, P, lights, r);
-  house(g, FORGE_X, GROUND, { w: 108, h: 54, stone: true, roof: "slate", chimney: true, door: FORGE_X + 14, windows: [] }, P, lights, r);
-  rect(g, FORGE_X - 44, GROUND - 33, 36, 22, "#1f2937");
-  rect(g, FORGE_X - 41, GROUND - 30, 30, 16, "#ea580c");
-  rect(g, FORGE_X - 37, GROUND - 25, 22, 11, "#fbbf24");
-  rect(g, FORGE_X - 32, GROUND - 20, 12, 6, "#fef08a");
-  lights.push({ x: FORGE_X - 26, y: GROUND - 22, r: 3, glow: 40 });
-  sign(g, FORGE_X - 26, GROUND - 53, 32, (x, y) => {
-    rect(g, x - 9, y, 14, 3, "#374151");
-    rect(g, x - 5, y + 3, 7, 3, "#374151");
-    rect(g, x + 5, y - 4, 2, 7, WOOD[0]);
-    rect(g, x + 2, y - 5, 8, 3, "#cbd5e1");
-  });
-  rect(g, FORGE_X + 62, GROUND - 12, 18, 5, "#4b5563");
-  rect(g, FORGE_X + 62, GROUND - 12, 18, 1, "#9ca3af");
-  rect(g, FORGE_X + 67, GROUND - 7, 8, 7, "#1f2937");
+  house(g, FORGE_X, GROUND, { w: 108, h: 54, roof: "gold", chimney: true, door: FORGE_X + 14, windows: [] }, P, lights, r);
+  // couraria: couro esticado na moldura, placa com a mochila e rolos de couro
+  drawFrame(g, FORGE_X - 26, GROUND - 5, 34, 32, HIDES[0]);
+  sign(g, FORGE_X - 26, GROUND - 53, 32, (x, y) => drawPack(g, x - 5, y + 6, HIDES[1], 0.62));
+  [[60, 1], [68, 0], [64, 2]].forEach(([x, k], i) => drawRoll(g, FORGE_X + x, GROUND - (i === 2 ? 7 : 0), HIDES[k]));
   barrel(g, FORGE_X - 68, GROUND);
   [[150, 1], [560, 0], [860, 2], [1010, 0], [1290, 1]].forEach(([x, pal]) => boulder(g, x, GROUND, 12, 8, pal));
   [250, 560, 860, 1030, 1330].forEach((x) => {

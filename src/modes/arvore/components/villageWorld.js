@@ -4,6 +4,7 @@
    mapa (andares, pontes, caminhos) em villageLayout.js.
 ========================================================= */
 import { BOT, FLOOR1, GROUND, IN_W, TILE, VH } from "./pixelWorld.js";
+import { HUT_DOOR } from "./alchemyHouse.js";
 import { FORGE_X, RIDE_SPOTS, VILLAGE_W } from "./villageLayout.js";
 
 export const SHOP_BOUNDS = [34, 168];
@@ -17,7 +18,7 @@ const home = (id, x, y, label, what) => ({ id, where: "village", x, y, w: 18, la
 export const VILLAGE_SPOTS = [
   { id: "home", where: "village", x: VILLAGE_W - 60, y: GROUND, w: 40, label: "Voltar para casa", act: "toHome" },
   { id: "shopdoor", where: "village", x: SHOP_DOOR.x, y: SHOP_DOOR.y, w: 30, label: "Entrar na lojinha", act: "toShop" },
-  { id: "forgedoor", where: "village", x: FORGE_X + 14, y: GROUND, w: 30, label: "Entrar na ferraria", act: "toForge" },
+  { id: "forgedoor", where: "village", x: FORGE_X + 14, y: GROUND, w: 30, label: "Entrar na couraria", act: "toForge" },
   ...RIDE_SPOTS,
   home("house1", 176, 68, "Casa do Velho Fubá", "A casa do Velho Fubá"),
   home("house2", 190, -92, "Casa da Velara", "A casa da Velara"),
@@ -32,15 +33,19 @@ export const VILLAGE_SPOTS = [
   { id: "magedoor", where: "village", x: MAGE_DOOR.x, y: MAGE_DOOR.y, w: 24, label: "Entrar na torre do mago", act: "toMage" },
   { id: "shopexit", where: "shop", x: 50, y: FLOOR1, w: 32, label: "Sair da loja", act: "fromShop" },
   { id: "vendor", where: "shop", x: 160, y: FLOOR1, w: 30, label: "Falar com o Seu Bartolomeu", act: "trade" },
-  { id: "forgeexit", where: "forge", x: 50, y: FLOOR1, w: 32, label: "Sair da ferraria", act: "fromForge" },
+  { id: "forgeexit", where: "forge", x: 50, y: FLOOR1, w: 32, label: "Sair da couraria", act: "fromForge" },
   { id: "mageexit", where: "mage", x: 50, y: FLOOR1, w: 32, label: "Sair da torre", act: "fromMage" },
   { id: "cauldron", where: "mage", x: 296, y: FLOOR1, w: 34, label: "Olhar o caldeirão", act: "cauldron" },
+  { id: "alchemydoor", where: "village", x: HUT_DOOR.x, y: HUT_DOOR.y, w: 24, label: "Entrar na casa do Traceiro", act: "toAlchemy" },
+  { id: "alchemyexit", where: "alchemy", x: 50, y: FLOOR1, w: 32, label: "Sair da casa", act: "fromAlchemy" },
+  { id: "alchemist", where: "alchemy", x: 160, y: FLOOR1, w: 30, label: "Falar com o Traceiro", act: "alchemist" },
   { id: "smith", where: "forge", x: 160, y: FLOOR1, w: 30, label: "Falar com o José", act: "smith" }
 ];
 
 // o desenho das lojas por dentro fica em shops.js
 export { buildMage, drawCauldron } from "./mageTower.js";
-export { buildForge, buildForgeFront, buildShop, buildShopFront } from "./shops.js";
+export { buildShop, buildShopFront } from "./shops.js";
+export { buildTannery, buildTanneryFront } from "./leatherShop.js";
 
 export function shopSolid() {
   const G = GRID_SHOP;
@@ -103,7 +108,7 @@ export const NPCS = [
     x1: 1200,
     y: -120,
     speed: 26,
-    lines: ["Os tomates da feira acabaram cedo hoje!", "Reguei as jardineiras agorinha, olha que lindas!", "O Seu Bartolomeu paga bem por arroz.", "Eu cuido da torre daqui, e a Joice cuida da de lá!"]
+    lines: ["Os tomates da feira acabaram cedo hoje!", "Reguei as jardineiras agorinha, olha que lindas!", "O Seu Bartolomeu paga bem por batata.", "Eu cuido da torre daqui, e a Joice cuida da de lá!"]
   },
   {
     id: "thalion",
@@ -138,7 +143,8 @@ NPCS.push({
   speed: 24,
   lines: ["De plantão na torre: daqui de cima eu vejo a vila inteira!", "Meu cabelo é da cor do outono, não é?", "Se aparecer perigo, eu aviso com uma flecha no ar!", "Olho firme, mão leve e respira. Pronto, na mosca!"]
 });
-// as 3 fadas: moram nas casinhas de cogumelo, nos andares do tronco, e passeiam flutuando
+// as 3 fadas: moram nas casinhas de cogumelo, nos andares do tronco, e passeiam flutuando;
+// metade do tempo voam pela vila toda (npcWalk.js)
 NPCS.push(
   {
     id: "florina",
@@ -147,7 +153,7 @@ NPCS.push(
     x0: 650,
     x1: 800,
     y: -244,
-    speed: 22,
+    speed: 22, flies: true,
     lines: ["Psiu! Cuidado para não pisar nas flores!", "Minha casinha era um cogumelo. Bom, ainda é!", "Eu sopro o pólen de flor em flor, e a vila fica colorida."]
   },
   {
@@ -157,7 +163,7 @@ NPCS.push(
     x0: 660,
     x1: 800,
     y: -84,
-    speed: 26,
+    speed: 26, flies: true,
     lines: ["As abelhas me contaram que você vinha!", "Bater asa cansa, viu? Dez batidas e já quero mel.", "De noite as luzinhas da vila parecem estrelas."]
   },
   {
@@ -167,7 +173,7 @@ NPCS.push(
     x0: 650,
     x1: 800,
     y: 60,
-    speed: 24,
+    speed: 24, flies: true,
     lines: ["O vento hoje está ótimo para voar!", "Fada não entra na água: asa molhada não bate.", "Eu levo recado de andar em andar, rapidinho!"]
   }
 );
@@ -200,28 +206,29 @@ export const FROG = {
   lines: ["Croac! Trouxe tickets do Videogame?", "10 tickets, 1 moeda. Negócio limpo, croac!", "Eu sou Alberto, o Anfíbio. Pulo de alegria com tickets!"]
 };
 NPCS.push(FROG);
-// José, o ferreiro mineiro (humano, um pouco menor)
-export const SMITH = {
+// José, o coureiro mineiro (humano, um pouco menor): costura e aumenta a mochila
+export const LEATHER = {
   id: "jose",
   name: "José",
   x: 260,
   small: true,
   hero: npcHero("archer", {
-    hat: "capacete-mineiro",
-    headgear: true,
+    headgear: false,
     item: false,
     hair: "#3f2a1a",
     hairStyle: "curto",
     beard: "bigode",
     skin: "#e0a77a",
-    outfit: "#78350f",
-    outfit2: "#451a03",
-    shirt: "#9ca3af",
-    pants: "#1e3a8a",
-    shoes: "#3f2a1a",
-    trim: "#facc15"
+    cut: "couro",
+    chest: "alca",
+    outfit: "#a5623a",
+    outfit2: "#5a2f18",
+    shirt: "#efe0bd",
+    pants: "#4a3526",
+    shoes: "#2f1d11",
+    trim: "#f2c14e"
   }),
-  lines: ["Ô trem bão! Trouxe minério?", "Pedra boa é pedra quebrada, uai.", "Com cobre e moedas eu deixo sua picareta tinindo!"]
+  lines: ["Ô trem bão! Bora aumentar essa mochila?", "Couro bom é couro bem curtido, uai.", "Com linha encerada, a costura não abre nunca!"]
 };
 // Tião: anda pela mina e bate a picareta na parede
 export const MINER = {
@@ -237,6 +244,13 @@ export const RUBI = {
   name: "Rubi",
   hero: npcHero("miner", { eye: "#2fb765", skin: "#7b4a2d", hair: "#b91c1c", hairStyle: "longo", beard: "nenhuma", eyes: "cilios", mouth: "leve", blush: true, item: false, outfit: "#7e22ce", outfit2: "#581c87", shirt: "#fef3c7" }),
   lines: ["Pode olhar à vontade! Minério e picareta é comigo.", "Essa de ametista corta pedra feito manteiga!", "Trouxe minério? Eu compro na hora."]
+};
+// Traceiro, o alquimista: mago de roupa preta que mora na árvore da vila e vende ametistas (alchemyHouse.js)
+export const ALCHEMIST = {
+  id: "traceiro",
+  name: "Traceiro, o Alquimista",
+  hero: npcHero("wizard", { item: false, outfit: "#23212b", outfit2: "#121118", trim: "#a855f7", shirt: "#3a3645", pants: "#17161d", shoes: "#0e0d12", hair: "#3b3340", beard: "curta", eye: "#7c2fe0", skin: "#e8bd95" }),
+  lines: ["Ametista fresquinha, recém-cristalizada!", "Uma pitada de sálvia, duas de paciência...", "Se explodir, foi de propósito.", "Cada erva daqui tem um segredo. Eu só conto a metade!"]
 };
 export const VENDOR = {
   id: "bartolomeu",

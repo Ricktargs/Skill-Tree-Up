@@ -93,6 +93,32 @@ export function drawMageTower(g, cx, y, P, lights, r) {
   vine(g, cx + 18, y - 70, 24, P, 5, "#c084fc");
 }
 
+/** Caldeirão de ferro em cima da lenha; `brew` = cor da poção e do brilho dela. */
+export function paintCauldron(g, X, brew = ["#22c55e", "#bbf7d0"]) {
+  [[-15, 0], [-4, 1], [7, 0]].forEach(([d, k]) => {
+    rect(g, X + d, F - 4 - k, 12, 4, WOOD[1]);
+    rect(g, X + d, F - 4 - k, 12, 1, WOOD[3]);
+    rect(g, X + d + 11, F - 4 - k, 1, 4, "#e2bb80");
+  });
+  for (let j = 0; j < 25; j++) {
+    const w = Math.round(20 * Math.sqrt(1 - ((j - 9) / 17) ** 2 * 0.95));
+    for (let i = -w; i <= w; i++) {
+      const u = i / w;
+      px(g, X + i, F - 33 + j, Math.abs(i) === w || j === 24 ? "#0b0a12" : u < -0.55 ? "#4a4d63" : u < -0.1 ? "#33354a" : u < 0.5 ? "#232436" : "#181827");
+    }
+  }
+  rect(g, X - 21, F - 36, 43, 4, "#0b0a12");
+  rect(g, X - 20, F - 35, 41, 2, "#565a74");
+  rect(g, X - 17, F - 35, 35, 2, brew[0]);
+  rect(g, X - 13, F - 35, 20, 1, brew[1]);
+  rect(g, X - 12, F - 25, 3, 9, "#6b7089");
+  [X - 23, X + 21].forEach((x) => {
+    rect(g, x, F - 30, 3, 6, "#565a74");
+    rect(g, x + 1, F - 28, 1, 2, "#0b0a12");
+  });
+  [X - 14, X + 11].forEach((x) => rect(g, x, F - 9, 4, 7, "#0b0a12"));
+}
+
 /* ---------- por dentro ---------- */
 export function buildMage(season) {
   const P = PAL[season];
@@ -196,30 +222,8 @@ export function buildMage(season) {
   rect(g, 150, F - 1, 106, 3, HAT[2]);
   rect(g, 150, F - 1, 106, 1, HAT[0]);
   for (let x = 156; x < 254; x += 10) rect(g, x, F, 3, 1, "#fde047");
-  // caldeirão de ferro em cima da lenha
   const X = CAULDRON_X;
-  [[-15, 0], [-4, 1], [7, 0]].forEach(([d, k]) => {
-    rect(g, X + d, F - 4 - k, 12, 4, WOOD[1]);
-    rect(g, X + d, F - 4 - k, 12, 1, WOOD[3]);
-    rect(g, X + d + 11, F - 4 - k, 1, 4, "#e2bb80");
-  });
-  for (let j = 0; j < 25; j++) {
-    const w = Math.round(20 * Math.sqrt(1 - ((j - 9) / 17) ** 2 * 0.95));
-    for (let i = -w; i <= w; i++) {
-      const u = i / w;
-      px(g, X + i, F - 33 + j, Math.abs(i) === w || j === 24 ? "#0b0a12" : u < -0.55 ? "#4a4d63" : u < -0.1 ? "#33354a" : u < 0.5 ? "#232436" : "#181827");
-    }
-  }
-  rect(g, X - 21, F - 36, 43, 4, "#0b0a12");
-  rect(g, X - 20, F - 35, 41, 2, "#565a74");
-  rect(g, X - 17, F - 35, 35, 2, "#22c55e");
-  rect(g, X - 13, F - 35, 20, 1, "#bbf7d0");
-  rect(g, X - 12, F - 25, 3, 9, "#6b7089");
-  [X - 23, X + 21].forEach((x) => {
-    rect(g, x, F - 30, 3, 6, "#565a74");
-    rect(g, x + 1, F - 28, 1, 2, "#0b0a12");
-  });
-  [X - 14, X + 11].forEach((x) => rect(g, x, F - 9, 4, 7, "#0b0a12"));
+  paintCauldron(g, X);
   lights.push({ x: X, y: F - 36, r: 1, glow: 52 });
   // gato dormindo no tapete
   const q = 222;
@@ -236,8 +240,8 @@ export function buildMage(season) {
 }
 
 /** Caldeirão vivo: bolhas, vapor e chamas (por quadro). */
-export function drawCauldron(g, ox, t) {
-  const X = CAULDRON_X + ox;
+export function drawCauldron(g, ox, t, at = CAULDRON_X, brew = ["#22c55e", "#bbf7d0"]) {
+  const X = at + ox;
   for (let i = -13; i <= 13; i++) {
     const h = 3 + Math.round(2.5 + 2.5 * Math.sin(t * 11 + i * 1.3) * Math.cos(t * 6 - i));
     for (let k = 0; k < h; k++) px(g, X + i, F - 4 - k, k > h - 2 ? "#ea580c" : k > 2 ? "#fbbf24" : "#fff3b0");
@@ -247,9 +251,9 @@ export function drawCauldron(g, ox, t) {
     const x = X - 14 + ((i * 11) % 29);
     if (k < 0.75) {
       const R = k < 0.35 ? 1 : 2;
-      disc(g, x, F - 36 - Math.round(k * 3), R, "#22c55e");
-      px(g, x - 1, F - 37 - Math.round(k * 3), "#dcfce7");
-    } else [[-3, -5], [0, -7], [3, -5]].forEach(([a, b]) => px(g, x + a, F - 36 + b, "#86efac"));
+      disc(g, x, F - 36 - Math.round(k * 3), R, brew[0]);
+      px(g, x - 1, F - 37 - Math.round(k * 3), brew[1]);
+    } else [[-3, -5], [0, -7], [3, -5]].forEach(([a, b]) => px(g, x + a, F - 36 + b, brew[1]));
   }
   for (let i = 0; i < 16; i++) {
     const k = (t * 0.17 + i / 16) % 1;

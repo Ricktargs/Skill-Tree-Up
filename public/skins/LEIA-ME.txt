@@ -27,10 +27,19 @@ Ela NÃO é usada pelo programa — é só o ponto de partida:
 personagens/            (PNG 50 x 57, fundo transparente)
   mago.png  arqueiro.png  guerreiro.png  elfa.png
   mineiro.png  fada.png
+    (o Humano mago, arqueiro e guerreiro, a Elfa maga, o Mineiro
+     guerreiro e a Fada maga)
+  elfa-arqueira.png  elfa-guerreira.png  mineiro-mago.png
+  mineiro-arqueiro.png  fada-arqueira.png  fada-guerreira.png
+    O outro gênero de cada um:
+  maga  arqueira  guerreira  elfo  elfo-arqueiro  elfo-guerreiro
+  mineira  mineira-maga  mineira-arqueira
+  fada-homem  fada-homem-arqueiro  fada-homem-guerreiro
   moradores/  velara  thalion  nilson  elina  bruno  fuba  joice
               bartolomeu (o vendedor porco da lojinha)
-              jose (o ferreiro mineiro da ferraria)
+              jose (o coureiro mineiro da couraria)
               florina  melissa  zefiro (as fadas da vila)
+              traceiro (o alquimista de roupa preta)
               tiao (o mineiro da mina)  rubi (a mineira da loja)
   - 1 pixel da imagem = 1 pixel do personagem.
   - Mantenha a posição do molde (cabeça, corpo, braços e
@@ -46,14 +55,19 @@ cenario/                (PNG do mesmo tamanho do original)
   campo-mundo  campo-fundo-perto  campo-fundo-longe
   ilha-mundo   ilha-fundo-perto   ilha-fundo-longe
   praia-mundo  praia-fundo-longe
-  casa          dentro da árvore
+  casa          dentro da árvore: sala e cozinha embaixo, biblioteca
+                e quarto em cima (676 x 392)
   vila          a vila na árvore gigante, com casas e plataformas (1520 × 1552)
   vila-ilha     a mesma vila, em cima da ilha voadora
   torre-do-mago dentro da torre do Mestre Nilson
+  casa-porao          o porão embaixo da casa (com o caldeirão e a forja)
+  casa-porao-escuro   o porão antes de comprar o caldeirão
+  casa-do-alquimista  dentro da casa do Traceiro
+  casa-do-alquimista-balcao  a bancadinha (fica na frente dele)
   loja          dentro da lojinha
   loja-balcao   o balcão (fica na frente do vendedor)
-  ferraria      dentro da ferraria do José
-  ferraria-balcao  a bancada (fica na frente do José)
+  couraria      dentro da couraria do José
+  couraria-balcao  a bancada (fica na frente do José)
   copa          o topo da árvore (claraboia, banco, luneta)
   (a mina, a madeireira e a cidade lá no fundo fazem parte
    do campo-mundo / praia-mundo e do campo-fundo-longe)
@@ -79,7 +93,8 @@ cenario/                (PNG do mesmo tamanho do original)
     lá atrás (andam mais devagar que o mundo).
   - O topo da imagem fica acima da tela (é onde está a copa).
   relogio-pendulo   o pêndulo (gira pelo meio da borda de cima)
-  janela-dia  janela-noite   a janela redonda do quarto
+  janela-dia  janela-noite   a janela redonda da biblioteca
+  janela-biblioteca-dia  janela-biblioteca-noite   as janelas altas ao lado do mapa
   - ESTAÇÕES: a imagem sem estação no nome vale o ano todo.
     Para mudar só uma estação, ponha o nome dela no fim:
     -primavera  -verao  -outono  -inverno
@@ -89,7 +104,9 @@ cenario/                (PNG do mesmo tamanho do original)
     no app, em Cenário (L) > Modo desenvolvedor > Blocos.
 
 plantas/                (PNG 32 x 32 = um quadradinho da horta)
-  cenoura  batata  trigo  arroz  tomate  melao  jerimum  melancia
+  cenoura  batata  trigo  batatinha  tomate  melao  jerimum  melancia
+  cana (a cana-de-açúcar)
+  (batata = a batata-doce; batatinha = a batata comum)
   cada uma em 4 fases:  -0-semente  -1-broto  -2-crescendo  -3-pronta
   ex.: plantas/tomate-3-pronta.png
   matos (nascem ao regar terra vazia), com as mesmas 4 fases:
@@ -132,8 +149,8 @@ efeitos/
   (os tiros das armas e o fogo das tochas da mina)
 
 itens/                  (inventário, lojinha e barra da horta)
-  cenoura  batata  trigo  arroz  tomate     (a colheita)
-  melao  jerimum  melancia
+  cenoura  batata  trigo  batatinha  tomate     (a colheita)
+  melao  jerimum  melancia  cana
   semente-cenoura ... semente-tomate        (os saquinhos)
   capim  dente-de-leao  samambaia  amora  pitanga  laranjinha   (os matos)
   gigante-cenoura ... gigante-laranjinha    (a colheita gigante)
@@ -146,10 +163,30 @@ itens/                  (inventário, lojinha e barra da horta)
   arma-mago  arma-arqueiro  arma-guerreiro  arma-elfa
   arma-mineiro (a picareta de ametista)  arma-fada (a varinha)
   regador  vara-de-pesca  anel  picareta  machado  foice
+  regador-cobre  regador-ferro  regador-ametista   (os do José)
   picareta-cobre  picareta-ferro  picareta-ouro
   picareta-ouro-ametista  picareta-ametista   (as melhores)
   (as sementes e a muda já vêm com skin nesta pasta: edite à vontade)
-  pedra  carvao  cobre  ferro  ouro  ametista  madeira  muda
+  pedra  carvao  madeira  muda
+  cobre  ferro  ouro  ametista   (o minério já refinado)
+  cobre-bruto  ferro-bruto  ouro-bruto  ametista-bruto   (na pedra,
+    como sai da mina)
+  pocao-velocidade  pocao-salto  pocao-sorte  pocao-flutuacao
+  pocao-forca  pocao-regeneracao      (3 estrelas)
+  pocao-NOME-1-estrela  pocao-NOME-2-estrelas
+  pocao-NOME-sem-estrela   (nas receitas: livro, caldeirão e aba das estantes)
+  caldeirao  forja  marreta
+  picado-NOME     (toda planta, mato e fruta tem a sua: picado-cenoura,
+    picado-capim, picado-maca...)
+  corante-NOME    (vermelho laranja amarelo verde ciano azul roxo rosa
+    marrom preto cinza branco)
+  capa-de-livro  papel  tinteiro  polvora  saquinho-de-bombas
+  mochila-nivel-0 a mochila-nivel-6   (0 = a de pano, do começo)
+  livro-pocoes    o livro de receitas, no atril do porão
+  balde-ferro  balde-cobre  balde-ouro  balde-ametista
+                  (o metal derretido que sai da forja)
+  essencia-NOME   (cenoura batata trigo batatinha tomate melao jerimum
+    melancia cana maca manga jabuticaba coco pinho-bravo)
   madeira-<árvore>  muda-<árvore>   a tora e a muda de cada uma:
     ex.: madeira-mangueira.png  muda-ipe-roxo.png
     (madeira e muda sozinhas são as antigas, de quem já tinha)
@@ -172,6 +209,14 @@ itens/                  (inventário, lojinha e barra da horta)
 janelas/                (inventário, baú, lojinhas e placas)
   moldura  tabuas  fundo  papel  espaco
   botao-madeira  botao-verde  botao-ouro
+  as oficinas do porão têm as delas:
+    forja-moldura  forja-parede  forja-espaco  forja-papel
+    forja-botao  forja-botao-fogo
+    bigorna-moldura  bigorna-parede  bigorna-espaco
+    bigorna-papel  bigorna-botao  bigorna-botao-aco
+    caldeirao-moldura  caldeirao-parede  caldeirao-espaco
+    caldeirao-papel  caldeirao-botao  caldeirao-botao-pocao
+    livro-moldura  livro-pagina  livro-botao   (o livro do atril)
   - São peças pequenas, esticadas pelas bordas: mantenha o
     tamanho e a grossura da borda do original.
   - Com "-noite" no nome: a versão da noite (sem ela, vale a do dia).

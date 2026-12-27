@@ -315,6 +315,17 @@ const SOUNDS = {
     noise(c, { type: "lowpass", freq: 1800, to: 300, decay: 0.3, gain: 0.25 });
     tone(c, { freq: 160, to: 70, type: "triangle", decay: 0.25, gain: 0.12 });
   },
+  // marreta na bigorna: batida seca e o sino do ferro
+  anvil(c) {
+    noise(c, { type: "highpass", freq: 2400, decay: 0.04, gain: 0.12 });
+    tone(c, { freq: 190, to: 110, type: "triangle", decay: 0.12, gain: 0.16 });
+    [[1180, 0.05, 0.55], [1790, 0.03, 0.4], [2660, 0.018, 0.28]].forEach(([freq, gain, decay]) => tone(c, { freq, type: "sine", decay, gain }));
+  },
+  boom(c) {
+    noise(c, { type: "lowpass", freq: 1400, to: 90, decay: 0.55, gain: 0.34 });
+    tone(c, { freq: 130, to: 34, type: "sine", decay: 0.5, gain: 0.34 });
+    noise(c, { type: "highpass", freq: 2200, decay: 0.07, gain: 0.1 });
+  },
   chop(c) {
     tone(c, { freq: 240, to: 150, type: "triangle", decay: 0.1, gain: 0.16 });
     noise(c, { type: "bandpass", freq: 900, q: 1.5, decay: 0.08, gain: 0.14 });

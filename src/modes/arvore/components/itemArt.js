@@ -150,6 +150,18 @@ function wedge(g, cx, cy, r, C, pip) {
 
 /* ---------- colheitas ---------- */
 const crops = {
+  // três colmos amarrados, com um cortado mostrando o miolo
+  cana: (g) => {
+    const T = ['#6d5a1a', '#a8902c', '#d3bf4e', '#efe383', '#fffbd0'];
+    [[6, 21, 10, 6], [17, 21, 14, 5], [11.5, 22, 12.5, 4]].forEach(([x0, y0, x1, y1]) => {
+      g.rod(x0, y0, x1, y1, 1.9, 1.7, T);
+      for (let k = 1; k < 5; k++) { const u = k / 5; const x = Math.round(x0 + (x1 - x0) * u), y = Math.round(y0 + (y1 - y0) * u); g.box(x - 1, y, 3, 1, T[0]); }
+    });
+    [[10, 5, -2.6], [10, 6, -1.9], [14, 4, -0.5], [14, 5, 0.1], [12, 4, -1.4]].forEach(([x, y, a]) => leaf(g, x, y, 7, a));
+    g.box(7, 14, 11, 2, '#b43a4a');
+    g.box(7, 14, 11, 1, '#e76a7a');
+    [[6, 21], [12, 22], [17, 21]].forEach(([x, y]) => { g.box(x - 1, y, 3, 1, '#fff9da'); g.set(x, y, '#e6d489'); });
+  },
   cenoura: (g) => {
     g.rod(15, 9, 4, 20, 8, 1.5, ['#9a3412', '#d9520f', '#f5751b', '#fd9f4e', '#ffd0a0']);
     [[13, 11], [10, 12], [10, 15], [7, 16]].forEach(([x, y]) => { g.set(x, y, '#c2410c'); g.set(x + 1, y + 1, '#c2410c'); });
@@ -175,13 +187,12 @@ const crops = {
     g.box(8, 15, 9, 3, '#b43a4a');
     g.box(8, 15, 9, 1, '#e76a7a');
   },
-  arroz: (g) => {
-    g.ball(12, 10.5, 8.5, 5.5, ['#c5cbd6', '#dfe4ec', '#f4f6fa', '#ffffff', '#ffffff']);
-    [[8, 8], [11, 6], [15, 8], [13, 10], [9, 11], [17, 10], [6, 10]].forEach(([x, y]) => { g.set(x, y, '#c5cbd6'); g.set(x + 1, y, '#ffffff'); });
-    const B = ['#173a78', '#2456a6', '#3676cf', '#6fa5ec', '#bcd9ff'];
-    for (let j = 0; j < 9; j++) { const w = Math.round(10 * Math.sqrt(1 - (j / 9.5) ** 2)); for (let i = -w; i <= w; i++) g.set(12 + i, 12 + j, B[j === 0 ? 4 : i < -w * 0.5 ? 3 : i > w * 0.45 ? 1 : 2]); }
-    for (let i = -8; i <= 8; i++) g.set(12 + i, 15 + (Math.abs(i) % 4 < 2 ? 0 : 1), '#ffffff');
-    g.box(8, 20, 9, 2, B[1]);
+  batatinha: (g) => {
+    const T = ['#8a5a2a', '#b8843f', '#d9ab62', '#edcb8c', '#fbe8bf'];
+    g.ball(15.5, 9, 6.6, 5.2, T, 0.5);
+    g.ball(9.5, 14.5, 8, 6, T, -0.3);
+    [[13, 7], [18, 9], [19, 12], [5, 14], [9, 12], [13, 15], [9, 18]].forEach(([x, y]) => { g.set(x, y, T[0]); g.set(x + 1, y, T[1]); });
+    g.box(6, 11, 2, 1, '#fffaea');
   },
   tomate: (g) => {
     g.ball(12, 14, 9.4, 7.8, ['#7f1220', '#b91c26', '#e2322f', '#f76a57', '#ffb9a6']);
@@ -280,7 +291,85 @@ const crops = {
 };
 
 /* ---------- pedras ---------- */
-function ore(gem) {
+// ametista: cristal em pé, com a face da esquerda clara, a da direita na sombra e a ponta lapidada
+const AMETHYST = ['#4a148c', '#7425d8', '#a05cf5', '#cfa6ff', '#fbf5ff'];
+function shard(g, x, base, w, h, lean, T = AMETHYST) {
+  const cap = w * 1.7;
+  for (let j = 0; j < h; j++) {
+    const half = h - j <= cap ? Math.floor(((h - j) / cap) * w) : w;
+    for (let i = -half; i <= half; i++) {
+      const u = i / w;
+      let k = u < -0.3 ? 3 : u < 0.3 ? 2 : 1;
+      if (h - j <= cap) k = u < 0.1 ? 4 : 2;
+      else if (j < 3) k = Math.max(0, k - 1);
+      g.set(x + lean * j + i, base - j, T[k]);
+    }
+    if (j > 2 && h - j > cap) g.set(x + lean * j - Math.round(w * 0.3), base - j, T[4]);
+  }
+}
+const METAL = {
+  ferro: ['#3f4650', '#6d7785', '#9aa6b5', '#cfd8e2', '#ffffff'],
+  cobre: ['#6e2a0d', '#b04d1a', '#e4783a', '#ffab74', '#ffe6d0'],
+  ouro: ['#80500a', '#c58a10', '#f2bd24', '#ffe066', '#fffbd2']
+};
+// regador: `T` = cores do metal
+function canOf(g, T) {
+  for (let y = 9; y <= 20; y++) for (let x = 7; x <= 17; x++) g.set(x, y, T[y < 11 ? 4 : x < 9 ? 3 : x < 11 ? 4 : x > 15 ? 1 : 2]);
+  g.box(7, 14, 11, 1, GOLD[2]);
+  g.box(7, 19, 11, 1, T[0]);
+  g.rod(8, 18, 2, 8, 2.6, 2, T);
+  g.rod(0.6, 9, 4.4, 6, 2, 2, GOLD);
+  for (let a = 0; a <= 30; a++) { const t = -1.5 + (a / 30) * 2.9; g.set(17 + Math.cos(t) * 4.6, 14 + Math.sin(t) * 5, T[2]); g.set(17 + Math.cos(t) * 5.4, 14 + Math.sin(t) * 5.6, T[1]); }
+  for (let a = 0; a <= 24; a++) { const t = -Math.PI + (a / 24) * Math.PI; g.set(12 + Math.cos(t) * 4.5, 9 + Math.sin(t) * 5, T[1]); g.set(12 + Math.cos(t) * 4.5, 8.4 + Math.sin(t) * 5, T[3]); }
+}
+// pedaço de metal lapidado: `n` lados, cada um com a sua luz, e o topo plano mais claro
+function chunk(g, cx, cy, rx, ry, n, turn, T) {
+  for (let y = -ry; y <= ry; y++)
+    for (let x = -rx; x <= rx; x++) {
+      const a = Math.atan2(y / ry, x / rx) + turn;
+      const step = (Math.PI * 2) / n;
+      const mid = (Math.floor(a / step) + 0.5) * step;
+      const d = (Math.hypot(x / rx, y / ry) * Math.cos(a - mid)) / Math.cos(step / 2);
+      if (d > 1) continue;
+      const lit = -Math.cos(mid - turn) * 0.55 - Math.sin(mid - turn) * 0.85;
+      g.set(cx + x, cy + y, T[d < 0.45 ? 3 : clamp(Math.round(1.7 + lit * 2.2), 0, 4)]);
+    }
+  g.set(cx - 1, cy - 1, T[4]);
+  g.set(cx, cy - 1, T[4]);
+}
+const spark = (g, x, y) => { g.set(x, y, '#ffffff'); [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([a, b]) => g.set(x + a, y + b, '#fffbe0')); };
+/** Minério refinado: só o metal ou o cristal, sem pedra. */
+const PURE = {
+  ametista: (g) => {
+    [[8, 19, 2, 13, -0.34], [16, 19, 2, 12, 0.36], [12, 20, 3, 18, 0], [6, 21, 2, 7, -0.3], [18, 21, 2, 6, 0.3], [10, 22, 2, 7, -0.08], [14, 22, 2, 8, 0.1]].forEach((q) => shard(g, ...q));
+  },
+  ferro: (g) => {
+    const T = METAL.ferro;
+    chunk(g, 12, 9, 6, 6, 6, 0.3, T);
+    chunk(g, 7, 16, 5, 5, 5, 0.9, T);
+    chunk(g, 16, 16, 6, 5, 6, 0, T);
+  },
+  // cobre: gomos arredondados com um pouco de azinhavre
+  cobre: (g) => {
+    const T = METAL.cobre;
+    [[8, 8, 4, 4], [15, 7, 5, 4], [18, 13, 4, 4], [6, 15, 4, 5], [12, 14, 6, 6], [17, 18, 4, 3]].forEach(([x, y, a, b]) => g.ball(x, y, a, b, T));
+    [[9, 10], [10, 10], [15, 11], [16, 11], [16, 12], [7, 19], [8, 19], [14, 18]].forEach(([x, y], i) => g.set(x, y, i % 2 ? '#2a8a7a' : '#4cc2aa'));
+  },
+  // ouro: um montinho de pepitas brilhando
+  ouro: (g) => {
+    const T = METAL.ouro;
+    chunk(g, 12, 7, 4, 4, 7, 0.2, T);
+    chunk(g, 7, 12, 5, 4, 6, 0.5, T);
+    chunk(g, 17, 12, 5, 4, 7, 0.8, T);
+    chunk(g, 5, 18, 4, 3, 6, 0.1, T);
+    chunk(g, 12, 17, 5, 4, 7, 0.4, T);
+    chunk(g, 19, 18, 4, 3, 6, 0.7, T);
+    spark(g, 17, 5);
+    spark(g, 4, 8);
+  }
+};
+/** Pedra, carvão e os minérios brutos: a rocha com o minério encravado. */
+function rockOre(gem) {
   return (g) => {
     const C = gem === 'carvao' ? ['#0c0f16', '#1b2130', '#2c3445', '#48526a', '#75819c'] : STONE[gem === 'pedra' ? 2 : 0];
     for (let y = -9; y <= 8; y++)
@@ -290,16 +379,61 @@ function ore(gem) {
         const k = y < -2 + x * 0.35 ? (x < 0 ? 4 : 3) : x > 4 + y * 0.3 ? 1 : 2;
         g.set(12 + x, 13 + y, y > 5 ? C[1] : C[k]);
       }
-    const T = { ferro: ['#7b6a62', '#b9a79c', '#e6d9cf', '#fff8f1'], cobre: ['#8a3a12', '#d9652a', '#fb9a5b', '#ffd9b8'], ouro: ['#93640a', '#e0a214', '#fdd943', '#fff7bf'], ametista: ['#4c1d95', '#8b3fe8', '#c08bfa', '#f5e8ff'] }[gem];
+    if (gem === 'ametista') {
+      // cristais brotando da pedra
+      [[7, 13, 1, 7, -0.25], [12, 12, 2, 11, 0], [17, 14, 1, 8, 0.25], [9, 19, 1, 5, -0.15], [15, 20, 2, 6, 0.12]].forEach((q) => shard(g, ...q));
+      return;
+    }
+    const T = gem === 'ferro' ? ['#4a3229', '#8f5a44', '#c08d74', '#e6cdbd', '#ffffff'] : METAL[gem]; // na pedra, o ferro ainda tem ferrugem
     if (!T) {
       [[8, 9], [15, 11], [11, 16]].forEach(([x, y]) => { g.set(x, y, C[0]); g.set(x + 1, y + 1, C[0]); g.set(x + 2, y + 1, C[4]); });
       return;
     }
-    // cristais ou pepitas encravadas
-    const tall = gem === 'ametista';
+    // pepitas encravadas, com a sombra do buraco embaixo
     [[8, 10, 3], [15, 9, 2], [12, 15, 3], [18, 14, 2], [6, 15, 2]].forEach(([x, y, r]) => {
-      for (let j = -r - (tall ? 3 : 0); j <= r; j++) { const w = tall ? Math.min(r - 1, j + r + 3) : Math.round(Math.sqrt(r * r - j * j)); for (let i = -w; i <= w; i++) g.set(x + i, y + j, Math.abs(i) === w && i > 0 ? T[0] : i < 0 ? (j < 0 ? T[3] : T[2]) : T[1]); }
+      g.ball(x + 0.6, y + 0.8, r + 0.7, r + 0.7, Array(5).fill(C[0]));
+      g.ball(x, y, r, r, T);
     });
+  };
+}
+const ore = (gem) => PURE[gem] || rockOre(gem);
+
+// poções: cada uma com o seu frasco, o líquido na cor do efeito e um símbolo
+const BREWS = {
+  velocidade: { T: ['#0b4a78', '#1583c4', '#22b8f0', '#7fe0ff', '#e2f9ff'], shape: [3, 3, 3, 4, 5, 6, 7, 7, 8, 8, 8, 7, 6], mark: ['.w...w..', '..w...w.', '...w...w', '..w...w.', '.w...w..'] },
+  salto: { T: ['#1c5c14', '#318f1e', '#4cc22c', '#9cec6c', '#eaffd8'], shape: [3, 3, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6], mark: ['...ww...', '..wwww..', '.ww..ww.', '...ww...', '..wwww..', '.ww..ww.'] },
+  sorte: { T: ['#7a4a06', '#bf7f0c', '#f2b01e', '#ffdc62', '#fffad2'], shape: [3, 3, 5, 7, 8, 8, 8, 8, 8, 8, 7, 6, 4], mark: ['..ww.ww.', '..wwwww.', '...wwww.', '..wwwww.', '..ww.ww.', '....w...'] },
+  flutuacao: { T: ['#7a2670', '#b8479f', '#f07bd0', '#ffb6ea', '#fff0fb'], shape: [2, 2, 3, 4, 5, 6, 7, 8, 8, 7, 6, 5, 3], mark: ['...ww...', '..wwww..', '.wwwwww.', 'wwwwwwww'] },
+  forca: { T: ['#7a2606', '#b8420c', '#ee6a1f', '#ffa968', '#fff0dc'], shape: [3, 3, 6, 7, 7, 7, 7, 7, 7, 7, 7, 6, 5], mark: ['......ww', '.....ww.', '.w..ww..', '..www...', '..ww....', '.w..w...'] },
+  regeneracao: { T: ['#6e0c22', '#a81838', '#e2304c', '#ff8494', '#ffe6e9'], shape: [2, 2, 4, 6, 7, 8, 8, 8, 8, 8, 7, 6, 5], mark: ['.ww..ww.', 'wwwwwwww', 'wwwwwwww', '.wwwwww.', '..wwww..', '...ww...'] }
+};
+function potion(id, stars = 3) {
+  const { T, shape, mark } = BREWS[id];
+  const glass = ['#8fb3c4', '#d5edf5'];
+  return (g) => {
+    g.box(10, 1, 5, 3, '#a8703a');
+    g.box(10, 1, 2, 3, '#d9a566');
+    g.box(9, 4, 7, 2, glass[0]);
+    g.box(9, 4, 2, 2, '#ffffff');
+    shape.forEach((w, j) => {
+      const y = 6 + j + (13 - shape.length);
+      for (let x = -w; x <= w; x++) {
+        const edge = Math.abs(x) === w;
+        const k = j < 4 ? -1 : j === 4 ? 4 : x < -w * 0.45 ? 3 : x > w * 0.45 || j > shape.length - 3 ? 1 : 2;
+        g.set(12 + x, y, edge ? glass[x < 0 ? 1 : 0] : k < 0 ? glass[1] : T[k]);
+      }
+    });
+    g.map(8, 12, mark, { w: T[4] });
+    [[9, 10], [15, 9], [13, 7]].forEach(([x, y]) => g.set(x, y, T[3]));
+    g.box(7, 11, 1, 3, '#ffffff');
+    // estrelas do frasco, por cima do contorno
+    return (h) => {
+      for (let i = 0; i < stars; i++) {
+        const x = 13 - stars * 3 + i * 6 + 2, y = 21;
+        for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (Math.abs(a) + Math.abs(b) <= 3) h.set(x + a, y + b, '#4a2606');
+        for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (Math.abs(a) + Math.abs(b) <= 2) h.set(x + a, y + b, a + b < 0 ? '#fff0a0' : a + b > 1 ? '#e8950c' : '#ffcf33');
+      }
+    };
   };
 }
 
@@ -409,16 +543,10 @@ const ART = {
     ART.rod(g);
     ART.rodLine = line;
   },
-  can: (g) => {
-    const T = ['#1c4d4a', '#2a746c', '#3f9d90', '#74c9b8', '#c3f1e4'];
-    for (let y = 9; y <= 20; y++) for (let x = 7; x <= 17; x++) g.set(x, y, T[y < 11 ? 4 : x < 9 ? 3 : x < 11 ? 4 : x > 15 ? 1 : 2]);
-    g.box(7, 14, 11, 1, GOLD[2]);
-    g.box(7, 19, 11, 1, T[0]);
-    g.rod(8, 18, 2, 8, 2.6, 2, T);
-    g.rod(0.6, 9, 4.4, 6, 2, 2, GOLD);
-    for (let a = 0; a <= 30; a++) { const t = -1.5 + (a / 30) * 2.9; g.set(17 + Math.cos(t) * 4.6, 14 + Math.sin(t) * 5, T[2]); g.set(17 + Math.cos(t) * 5.4, 14 + Math.sin(t) * 5.6, T[1]); }
-    for (let a = 0; a <= 24; a++) { const t = -Math.PI + (a / 24) * Math.PI; g.set(12 + Math.cos(t) * 4.5, 9 + Math.sin(t) * 5, T[1]); g.set(12 + Math.cos(t) * 4.5, 8.4 + Math.sin(t) * 5, T[3]); }
-  },
+  can: (g) => canOf(g, ['#1c4d4a', '#2a746c', '#3f9d90', '#74c9b8', '#c3f1e4']),
+  'can:1': (g) => canOf(g, METAL.cobre),
+  'can:2': (g) => canOf(g, METAL.ferro),
+  'can:3': (g) => { canOf(g, VIOLET); gem(g, 12, 15, 3, VIOLET); [[3, 3], [20, 5]].forEach(([x, y]) => { g.set(x, y, '#ffffff'); [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([a, b]) => g.set(x + a, y + b, '#e9c6ff')); }); },
   ring: (g) => {
     for (let a = 0; a < 140; a++) { const t = (a / 140) * Math.PI * 2; for (let q = 0; q < 3; q += 0.5) g.set(12 + Math.cos(t) * (5.4 + q), 15 + Math.sin(t) * (4.6 + q), GOLD[clamp(Math.round(2 + (-Math.cos(t) * 0.6 - Math.sin(t) * 0.8) * (q > 1.4 ? 2 : -1)), 0, 4)]); }
     g.box(8, 7, 9, 3, GOLD[1]);
@@ -546,6 +674,57 @@ const ART = {
     for (let y = 5; y < 10; y++) { const m = Math.sqrt(1 - ((y - 7) / 2.9) ** 2) * 10.4; for (let x = Math.ceil(11.5 - m); x <= 11.5 + m; x++) g.set(x, y, Math.abs(x - 11.5) > m - 1.6 || y === 5 || y === 9 ? T[x < 12 ? 4 : 3] : (x * 5 + y * 3) % 7 ? '#3d2415' : '#6b4427'); }
   },
   // selo da colheita que cresceu com húmus
+  // livro de receitas de poções
+  bookPotions: (g) => {
+    const L = ['#2a0f3f', '#4a1d70', '#6b2f9c', '#8f52c4', '#c39ae8'];
+    for (let y = 2; y <= 20; y++) for (let x = 4; x <= 19; x++) g.set(x, y, x < 7 ? L[1] : y < 4 ? L[3] : x > 17 ? L[1] : L[2]);
+    g.box(6, 2, 1, 19, L[0]);
+    g.box(6, 19, 14, 3, '#f6e9c6');
+    g.box(6, 20, 14, 1, '#cdb07a');
+    g.box(4, 21, 16, 1, L[0]);
+    [[17, 3], [17, 16], [8, 3], [8, 16]].forEach(([x, y]) => g.box(x, y, 2, 2, GOLD[2]));
+    // frasco dourado na capa
+    g.box(12, 5, 2, 4, GOLD[3]);
+    g.box(11, 5, 4, 1, GOLD[2]);
+    g.ball(13, 12, 3.6, 3.4, ['#1f7a34', '#2fa34a', '#5fd070', '#a8f0a0', '#e8ffe0']);
+    g.box(14, 19, 2, 4, '#c22f3c');
+  },
+  // forja do porão: arco de pedra com fogo e chaminé
+  forge: (g) => {
+    const M = ['#3a3640', '#5a5562', '#7d7786', '#a39dab'];
+    const block = (x, y) => (y % 4 === 0 || (x + (Math.floor(y / 4) % 2) * 3) % 6 === 0 ? M[0] : x < 9 ? M[3] : x > 16 ? M[1] : M[2]);
+    for (let y = 1; y < 8; y++) for (let x = 8; x < 17; x++) g.set(x, y, block(x, y));
+    for (let y = 8; y < 22; y++) for (let x = 2; x < 23; x++) g.set(x, y, block(x, y));
+    g.box(1, 8, 23, 2, M[3]);
+    for (let y = 11; y < 21; y++) { const w = y < 15 ? Math.round(Math.sqrt(25 - (15 - y) ** 2)) : 5; for (let x = -w; x <= w; x++) g.set(12 + x, y, '#2a1210'); }
+    for (let x = -4; x <= 4; x++) { const h = [3, 5, 4, 7, 6, 7, 5, 4, 3][x + 4]; for (let k = 0; k < h; k++) g.set(12 + x, 20 - k, k > h - 2 ? '#dc4a12' : k > h * 0.5 ? '#f97316' : k > 1 ? '#fbbf24' : '#fff3b0'); }
+    g.box(6, 21, 13, 1, '#1f2329');
+  },
+  // marreta: cabeça de ferro larga
+  hammer: (g) => {
+    shaft(g, 5, 21, 14, 8);
+    g.box(5, 18, 2, 2, '#7a2f24');
+    g.rod(10, 3, 20, 12, 7, 7, STEEL);
+    g.rod(9, 2, 11, 4, 8, 8, ['#3b4454', '#7a8699', '#b3bfce', '#e3eaf2', '#ffffff']);
+    g.rod(19, 11, 21, 13, 8, 8, ['#2b3342', '#4b5668', '#738196', '#a3b0c2', '#cdd7e3']);
+  },
+  // caldeirão do porão, com o fogo embaixo
+  cauldron: (g) => {
+    const M = ['#181827', '#232436', '#33354a', '#4a4d63', '#6b7089'];
+    for (let y = 8; y <= 19; y++) {
+      const w = Math.round(9.4 * Math.sqrt(Math.max(0, 1 - ((y - 12) / 9.5) ** 2)));
+      for (let x = -w; x <= w; x++) { const u = x / w; g.set(12 + x, y, u < -0.6 ? M[4] : u < -0.2 ? M[3] : u < 0.4 ? M[2] : u < 0.8 ? M[1] : M[0]); }
+    }
+    g.box(2, 6, 21, 3, M[3]);
+    g.box(2, 6, 21, 1, M[4]);
+    g.box(4, 5, 17, 2, '#7c2fe0');
+    g.box(6, 5, 9, 1, '#d9b8ff');
+    [[7, 2], [12, 1], [16, 3]].forEach(([x, y]) => { g.box(x, y, 2, 2, '#a56bf0'); g.set(x, y, '#f0e2ff'); });
+    g.box(6, 19, 3, 3, M[1]);
+    g.box(16, 19, 3, 3, M[1]);
+    [[10, 21, '#ea580c'], [11, 20, '#fbbf24'], [12, 20, '#fff3b0'], [13, 20, '#fbbf24'], [14, 21, '#ea580c'], [11, 21, '#fbbf24'], [12, 21, '#fff3b0'], [13, 21, '#fbbf24']].forEach(([x, y, c]) => g.set(x, y, c));
+    [[5, 11], [5, 12], [6, 13]].forEach(([x, y]) => g.set(x, y, '#ffffff'));
+  },
   star: (g) => {
     const T = ['#c47a08', '#f0ae1a', '#ffd23f', '#ffe67a', '#fffbd6'];
     for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
@@ -700,14 +879,75 @@ export const SEED_PICS = {
   cenoura: ['...gg.g.', '....ggg.', '...OOg..', '..OOO...', '.OOo....', 'OO......'],
   batata: ['........', '..vvvv..', '.vVvvvv.', 'vvvvvvVv', '.vvvVvv.', '..vvvv..'],
   trigo: ['...y....', '..yYy...', '...y.y..', '..yYyYy.', '...g.y..', '...g....'],
-  arroz: ['..w.w.w.', '.wWwWwW.', 'bbbbbbbb', '.bbbbbb.', '..bBbb..', '...bb...'],
+  batatinha: ['..tttt..', '.tTTttt.', 'tTttotTt', 'ttottttt', '.ttttot.', '..tttt..'],
   tomate: ['...gg...', '..gRRg..', '.RRRRRR.', '.RrRRRR.', '.RRRRRR.', '..RRRR..'],
   melao: ['....g...', '..YYYY..', '.YyYYyY.', 'YYyYYyYY', '.YyYYyY.', '..YYYY..'],
   jerimum: ['...gg...', '.OOoOoO.', 'OOoOOoOO', 'OOoOOoOO', '.OoOOoO.', '..OoOO..'],
-  melancia: ['........', 'gGgGgGgG', 'gWWWWWWg', '.gRRkRg.', '..gRRg..', '...gg...']
+  melancia: ['........', 'gGgGgGgG', 'gWWWWWWg', '.gRRkRg.', '..gRRg..', '...gg...'],
+  cana: ['.GgG.gG.', '..YgYG..', '..yYyY..', '..YyYy..', '..yYyY..', '..YyYy..']
 };
-const PICCOL = { g: '#1f8a3f', G: '#6fb552', k: '#2a0f12', O: '#f0701a', o: '#c2410c', v: '#a23a5e', V: '#d9839b', y: '#c48a14', Y: '#f2c230', w: '#ffffff', W: '#cfd6e2', b: '#3676cf', B: '#6fa5ec', R: '#dc2a2a', r: '#ffb9a6' };
-const TIE = { cenoura: '#e0701f', batata: '#a23a5e', trigo: '#d19a1a', arroz: '#3676cf', tomate: '#c8242b', melao: '#e0b01e', jerimum: '#c25712', melancia: '#1f8a3f' };
+const PICCOL = { g: '#1f8a3f', G: '#6fb552', k: '#2a0f12', O: '#f0701a', o: '#c2410c', v: '#a23a5e', V: '#d9839b', y: '#c48a14', Y: '#f2c230', w: '#ffffff', W: '#cfd6e2', b: '#3676cf', B: '#6fa5ec', R: '#dc2a2a', r: '#ffb9a6', t: '#c99a55', T: '#efcf94' };
+// essências: um montinho de pó da cor da planta, com folhas picadas, pedacinhos dela e brilho.
+// [pó (escuro -> claro), folha (escura, média, clara), pedacinhos, jeito do corte da folha]
+const DUST = {
+  cenoura: [['#9c3c08', '#d4600f', '#f58a2a', '#ffb566', '#ffe3bd'], ['#1f6b2a', '#3da544', '#8ede6f'], ['#ff6a10', '#ffd9a6'], 'fio'],
+  batata: [['#5e1f3d', '#93385f', '#c4608b', '#e79bb9', '#ffe0ec'], ['#2c6b3a', '#4f9f52', '#a5dc86'], ['#7a2348', '#ffd39a'], 'larga'],
+  trigo: [['#8a5f0c', '#c08e1c', '#e8bb42', '#ffe08a', '#fff8d6'], ['#6f7a1c', '#9fae34', '#d8e27a'], ['#fff3c0', '#8a5a0c'], 'palha'],
+  batatinha: [['#8f6a3a', '#bf9558', '#e3c48a', '#f6e3b8', '#fffbea'], ['#23602e', '#469143', '#94cf6c'], ['#c9b8ea', '#8a5a2a'], 'larga'],
+  tomate: [['#7c1012', '#b7231f', '#e4433a', '#ff8a78', '#ffdcd4'], ['#1c5f2c', '#359648', '#83d472'], ['#ffd23f', '#fff0b8'], 'larga'],
+  melao: [['#85901a', '#b3bc2e', '#dfe35c', '#f5f6a4', '#ffffe2'], ['#3c7a2a', '#68b03e', '#b6e67a'], ['#fff6cf', '#f0b93a'], 'larga'],
+  jerimum: [['#7c3406', '#b5530c', '#e2781c', '#fbab58', '#ffe5c4'], ['#2a5a1c', '#4b8a2c', '#97c85a'], ['#fff1cf', '#5c7a20'], 'fio'],
+  melancia: [['#a01e3a', '#d63c58', '#f56a80', '#ffa3b0', '#ffe4e8'], ['#0f4a24', '#1f8a40', '#8fdc7c'], ['#1c0f12', '#1c0f12'], 'larga'],
+  cana: [['#7f8a2a', '#b2bd48', '#dfe57e', '#f6f8b8', '#ffffee'], ['#1f6b2a', '#3f9a3c', '#93d467'], ['#ffffff', '#b9a236'], 'palha'],
+  maca: [['#7d0f26', '#b81c36', '#e63c50', '#ff8c94', '#ffe2e2'], ['#246b22', '#46a83a', '#a4e472'], ['#fffbe0', '#5a2c14'], 'ponta'],
+  manga: [['#a34c08', '#dd7f12', '#ffae30', '#ffd374', '#fff4d2'], ['#1d5a34', '#2f8f4e', '#7fd08a'], ['#e8402a', '#fff0b0'], 'ponta'],
+  jabuticaba: [['#241340', '#40286c', '#6446a0', '#9c80d2', '#e6dcff'], ['#1e5030', '#38824a', '#80c47c'], ['#140a24', '#f4eeff'], 'ponta'],
+  coco: [['#a3937c', '#cdc0ab', '#ebe4d5', '#faf6ee', '#ffffff'], ['#2a6b30', '#4ca048', '#a0dc74'], ['#6a4020', '#8f5c30'], 'palha'],
+  'pinho-bravo': [['#143a5c', '#24608f', '#3f8dc2', '#86c4e6', '#e0f4ff'], ['#0f4032', '#1f7055', '#5fb890'], ['#c9ecff', '#0c2844'], 'agulha']
+};
+// folhinhas picadas: três cortes miúdos de cada jeito (1 = escuro, 2 = médio, 3 = claro)
+const CUTS = {
+  larga: [['.3', '32', '21'], ['332', '.21'], ['32.', '.21']],
+  ponta: [['.3', '22', '1.'], ['3..', '.21'], ['.32', '21.']],
+  fio: [['3.3', '.2.'], ['3.', '.2', '.1'], ['..3', '12.']],
+  palha: [['..3', '12.'], ['3..', '.21'], ['332']],
+  agulha: [['3.3', '.2.'], ['..3', '.2.', '1..'], ['3..', '.21']]
+};
+// metade da largura do monte, de cima para baixo: topo redondo e o pé espalhado
+const HEAP = [2.4, 4.2, 5.4, 6.4, 7.2, 8, 8.8, 9.7, 10.8, 10];
+function essence(id) {
+  const [T, F, [bitA, bitB], cut] = DUST[id];
+  const seed = [...id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7);
+  const rnd = (i, k) => ((Math.sin(i * 127.1 + k * 311.7 + seed) * 43758.5453) % 1 + 1) % 1;
+  const col = { 1: F[0], 2: F[1], 3: F[2] };
+  const side = rnd(1, 1) < 0.5 ? -1 : 1; // cada monte cai para um lado
+  const draw = (g) => {
+    HEAP.forEach((half, j) => {
+      const y = 11 + j;
+      const mid = 12 + side * (1.6 - j * 0.18);
+      for (let x = Math.round(mid - half); x <= mid + half; x++) {
+        // luz de cima e da esquerda, com a passagem entre os tons granulada: é pó
+        const l = 3.1 - ((x - mid) / 11) * 1.7 - j * 0.17 + (rnd(x, y) - 0.5) * 1.5;
+        g.set(x, y, T[clamp(Math.round(l), 1, 4)]);
+      }
+    });
+    // farelos da planta, bem poucos
+    for (let i = 0; i < 4; i++) g.set(12 + Math.round((rnd(i, 9) - 0.5) * 12), 15 + Math.floor(rnd(i, 8) * 5), i % 2 ? bitA : bitB);
+    [[8, 13, 0], [14, 15, 1], [6, 18, 2], [16, 18, 0]].forEach(([x, y, k]) => g.map(side < 0 ? 22 - x : x, y, CUTS[cut][k], col));
+    // por cima do contorno: pó solto em volta, poeirinha no ar e o brilho
+    return (h) => {
+      [[1, 20], [2, 21], [4, 22], [7, 22], [11, 22], [15, 22], [18, 22], [21, 21], [23, 20], [0, 22], [22, 22]].forEach(([x, y], i) => h.set(x, y, T[1 + (i % 3)]));
+      [[6, 10], [17, 9], [9, 8], [14, 6], [4, 13], [20, 13]].forEach(([x, y], i) => h.set(x, y, T[2 + (i % 2)]));
+      const star = (x, y) => { [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([a, b]) => h.set(x + a, y + b, T[3])); h.set(x, y, '#ffffff'); };
+      star(12 - side * 7, 6);
+      star(12 + side * 5, 3);
+      [[12 - side * 2, 13], [12 + side * 5, 16], [12 - side * 7, 19], [12 - side * 1, 4]].forEach(([x, y]) => h.set(x, y, '#ffffff'));
+    };
+  };
+  draw.edge = T[0]; // contorno na cor do próprio pó, para não parecer duro
+  return draw;
+}
+const TIE = { cenoura: '#e0701f', batata: '#a23a5e', trigo: '#d19a1a', batatinha: '#9a6b34', tomate: '#c8242b', melao: '#e0b01e', jerimum: '#c25712', melancia: '#1f8a3f', cana: '#7fae2c' };
 function seed(id) {
   return (g) => {
     const S = ['#7d6238', '#a88a56', '#cfb27c', '#e8d1a0', '#fbecc6'];
@@ -722,12 +962,209 @@ function seed(id) {
   };
 }
 
+// balde de ferro cheio de metal derretido: [escuro, médio, claro, brilho]
+const MOLTEN = { ferro: ['#8794a8', '#b9c5d4', '#e2e9f1', '#ffffff'], cobre: ['#a8430c', '#e06a1c', '#ffa04a', '#ffe0b0'], ouro: ['#b57a08', '#efb41c', '#ffde55', '#fffbd0'], ametista: ['#5b1e9c', '#9540df', '#c98cff', '#f5e4ff'] };
+export const metalOf = (id) => MOLTEN[id];
+const bucket = (id) => {
+  const M = MOLTEN[id];
+  return (g) => {
+    const S = ['#2b313c', '#434c5b', '#606b7d', '#8792a4', '#b4bdca'];
+    // alça
+    for (let a = 0; a <= 40; a++) { const k = (a / 40) * Math.PI; g.set(12 - Math.cos(k) * 9, 9 - Math.sin(k) * 7, a < 16 ? S[4] : S[2]); }
+    // corpo, mais estreito embaixo
+    for (let y = 9; y <= 21; y++) { const w = 9 - (y - 9) * 0.22; for (let x = -Math.round(w); x <= w; x++) g.set(12 + x, y, S[x < -w * 0.55 ? 3 : x < w * 0.2 ? 2 : x < w * 0.7 ? 1 : 0]); }
+    g.box(5, 15, 15, 1, S[0]);
+    g.box(6, 15, 4, 1, S[4]);
+    // boca com o metal
+    for (let y = -3; y <= 3; y++) { const w = 9.4 * Math.sqrt(1 - (y / 3.6) ** 2); for (let x = -Math.round(w); x <= w; x++) { const rim = Math.abs(x) > w - 1.5 || Math.abs(y) === 3; g.set(12 + x, 9 + y, rim ? (y < 0 ? S[3] : S[4]) : y < -1 ? M[0] : (x + y * 3) % 7 === 0 ? M[3] : x < 1 ? M[2] : M[1]); } }
+    // escorridos do metal por fora
+    [[7, 5], [8, 7], [15, 4], [16, 3]].forEach(([x, h]) => { g.box(x, 11, 1, h, M[1]); g.set(x, 11, M[2]); g.set(x, 11 + h, M[0]); });
+    return (h) => { [[4, 3], [19, 4]].forEach(([x, y]) => { h.set(x, y, '#ffffff'); [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([a, b]) => h.set(x + a, y + b, M[2])); }); };
+  };
+};
+
+// mochilas do José: a cada nível ganha uma peça (bolsos, tachas, saco de dormir, corda, ametista)
+const PACK_T = [
+  ['#6d5c3f', '#96825c', '#bda87c', '#dcca9f', '#f3e8c8'],
+  ['#4f2812', '#7d441f', '#a8632f', '#cf8a4c', '#efb87a'],
+  ['#5a2413', '#8a3d1d', '#b85c2b', '#dd8344', '#f8b67c'],
+  ['#2e1c14', '#4f3222', '#6f4a33', '#94684a', '#c09372'],
+  ['#1b3a24', '#2f5c39', '#477f4c', '#69a566', '#a1d192'],
+  ['#1c2f55', '#2f4d86', '#4571b8', '#6b9ae0', '#a9cbfa'],
+  ['#35175c', '#542890', '#7a42c4', '#a46be8', '#d7b2ff']
+];
+const pack = (lv) => (g) => {
+  const T = PACK_T[lv], METAL_T = lv > 4 ? GOLD : lv > 2 ? ['#4b5563', '#7f8b9c', '#b3bdcb', '#dbe2ea', '#ffffff'] : GOLD;
+  if (lv > 3) {
+    // saco de dormir enrolado em cima
+    const R = lv === 4 ? ['#7a2420', '#b8432f', '#e0705a'] : lv === 5 ? ['#8a5a14', '#c98a1c', '#f5c65a'] : ['#1f6b7a', '#35a3b3', '#8fe3e8'];
+    g.box(4, 1, 16, 5, R[1]);
+    g.box(4, 1, 16, 1, R[2]);
+    g.box(4, 5, 16, 1, R[0]);
+    [7, 15].forEach((x) => g.box(x, 1, 2, 5, T[0]));
+  } else {
+    g.box(9, 2, 6, 1, T[1]);
+    g.box(9, 3, 1, 3, T[1]);
+    g.box(14, 3, 1, 3, T[1]);
+  }
+  if (lv > 1) [2, 18].forEach((x, k) => { g.box(x, 13, 4, 8, T[k ? 1 : 2]); g.box(x, 13, 4, 2, T[k ? 2 : 3]); g.box(x, 15, 4, 1, T[0]); });
+  for (let y = 6; y <= 21; y++) for (let x = 5; x <= 18; x++) if (!((y === 6 || y === 21) && (x === 5 || x === 18))) g.set(x, y, x < 8 ? T[3] : x > 15 ? T[1] : T[2]);
+  // tampa, fivela e bolso da frente
+  g.box(5, 7, 14, 6, T[3]);
+  g.box(6, 6, 12, 1, T[4]);
+  g.box(5, 7, 1, 5, T[4]);
+  g.box(17, 7, 2, 6, T[2]);
+  g.box(5, 13, 14, 1, T[0]);
+  g.box(8, 15, 8, 5, T[0]);
+  g.box(9, 16, 6, 3, T[3]);
+  g.box(9, 16, 6, 1, T[4]);
+  if (!lv) { g.box(14, 8, 3, 3, '#c25a45'); g.set(15, 9, '#e9917c'); } // remendo
+  if (lv > 2) [[6, 8], [16, 8], [6, 19], [17, 19]].forEach(([x, y]) => g.box(x, y, 2, 2, METAL_T[3]));
+  if (lv === 5) for (let k = 0; k < 4; k++) { g.box(19 + (k % 2), 14 + k, 2, 1, '#f0dfb0'); g.box(3 + (k % 2), 17 + (k >> 1), 1, 1, '#f0dfb0'); }
+  if (lv === 6) return (h) => {
+    [[0, -3, 0], [-1, -2, 2], [-2, -1, 4], [-2, 0, 4], [-1, 1, 2], [0, 2, 0]].forEach(([a, b, w]) => { for (let x = 0; x <= w; x++) h.set(11 + a + x, 12 + b, x < 1 ? '#ffffff' : x < w ? '#e08cff' : '#a02fd6'); });
+    [[3, 9], [21, 10]].forEach(([x, y]) => { h.set(x, y, '#ffffff'); [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([a, b]) => h.set(x + a, y + b, '#e9c6ff')); });
+  };
+  g.box(11, 11, 2, 4, METAL_T[2]);
+  g.set(11, 11, METAL_T[4]);
+};
+
+// picados da cozinha: um monte de tiras grossinhas, com folhas amassadas. [fora (escuro, médio), dentro (médio, claro), raiz?]
+const PREP_T = {
+  cenoura: ['#b4480a', '#ee7418', '#ff9d42', '#ffd49a', 1], batata: ['#5b1a34', '#a03a60', '#d98a4a', '#ffd29a', 1], trigo: ['#8a6414', '#cc9a26', '#eec654', '#fff2b4', 1], batatinha: ['#6b4a28', '#a37a44', '#ddc290', '#fff0cc'],
+  tomate: ['#7f1220', '#d62c2a', '#f2705c', '#ffc2b0'], melao: ['#a8740f', '#ecc030', '#f8e48a', '#fffbd8'], jerimum: ['#8f3a0c', '#dc6a18', '#f9a040', '#ffe0a8'], melancia: ['#123f1f', '#2f8438', '#a4d878', '#ffb0b0'], cana: ['#6d5a1a', '#b9a236', '#ece8a0', '#ffffee'],
+  capim: ['#3a5a1e', '#6d9438', '#cfd89a', '#f8f6d6', 1], 'dente-de-leao': ['#6b4a1e', '#a87a34', '#ecd68e', '#fffbe0', 1], samambaia: ['#2a3a1c', '#4f7034', '#a8b87a', '#e6ecc0', 1], amora: ['#241a4a', '#46389a', '#8f84d8', '#d8d2ff', 1], pitanga: ['#8a1238', '#d83c6c', '#f58ab0', '#ffd4e4'], laranjinha: ['#a34808', '#ee8414', '#ffb950', '#ffecc0'],
+  maca: ['#7d0f26', '#cc2438', '#f4d9a8', '#fffbe6'], manga: ['#a35a08', '#f0a020', '#ffcc5a', '#fff0b8'], jabuticaba: ['#0e0a18', '#2c2140', '#6b5688', '#d8c8ec'], coco: ['#3f2410', '#7a4a26', '#b8895a', '#ffffff'], 'pinho-bravo': ['#0f3a4a', '#1f7a92', '#6cc4d6', '#d8f6ff']
+};
+const BRUISED = ['#1f3a1c', '#4a5a22', '#4f8a34', '#8fb84a', '#c8d878'];
+// [x0, y0, x1, y1]: as de trás descem para a direita, as da frente sobem
+const STICKS = [[12, 3, 22, 10], [4, 4, 20, 19], [2, 9, 13, 21], [2, 15, 13, 5], [4, 20, 19, 8], [12, 21, 22, 13]];
+const half = (hex) => `#${[1, 3, 5].map((q) => Math.round(parseInt(hex.slice(q, q + 2), 16) * 0.5).toString(16).padStart(2, '0')).join('')}`;
+const prep = (id) => (g) => {
+  const [D, M, I, H, root] = PREP_T[id];
+  const gap = half(D);
+  const leafAt = (x, y, len, a) => {
+    leaf(g, x, y, len, a, BRUISED);
+    [0.4, 0.7].forEach((k) => g.set(x + Math.cos(a) * len * k, y + Math.sin(a) * len * k + 1, '#6b4a1e')); // machucados
+  };
+  leafAt(9, 7, 9, -2.3);
+  STICKS.forEach(([x0, y0, x1, y1], i) => {
+    const flesh = i % 2 === 0; // metade mostra o lado de dentro
+    const [lo, mid, hi] = flesh ? [M, I, H] : [D, M, I];
+    g.rod(x0, y0, x1, y1, 4.6, 4.6, [gap, gap, gap, gap, gap]);
+    g.rod(x0, y0, x1, y1, 2.8, 2.8, [lo, lo, mid, hi, hi]);
+    // pontas: raiz cortada mostra o miolo claro; casca acaba com o avesso virado
+    const ends = root ? [[x0, y0], [x1, y1]] : [[x1, y1]];
+    ends.forEach(([x, y]) => { g.box(x - 1, y - 1, 2, 2, H); g.set(x, y, root ? I : H); });
+    if (root && i > 2) [0.35, 0.7].forEach((k) => g.set(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, lo)); // anéis da raiz
+  });
+  if (root) [[1, 12], [1, 11], [2, 6], [21, 21], [22, 21], [22, 6], [9, 22]].forEach(([x, y]) => g.set(x, y, M)); // fiapos
+  leafAt(12, 13, 7, 2.6);
+  leafAt(15, 16, 8, 0.6);
+};
+Object.keys(PREP_T).forEach((id) => { ART[`prep:${id}`] = prep(id); });
+// corantes do José: potinho de barro cheio de tinta, com um pingo escorrendo
+const DYE_T = {
+  vermelho: ['#7f1220', '#d92c2c', '#ff7a6a'], laranja: ['#9a4208', '#f07a1a', '#ffb870'], amarelo: ['#a87c08', '#f4c81e', '#fff08a'], verde: ['#1c5f24', '#3aa53a', '#8fe07a'],
+  ciano: ['#0e6a86', '#22b8d8', '#9cf0ff'], azul: ['#182f7c', '#2f5fd0', '#86aefc'], roxo: ['#43186e', '#8038c8', '#c892ff'], rosa: ['#a83478', '#f078b8', '#ffc4e4'],
+  marrom: ['#3f2410', '#7a4a26', '#b8804e'], preto: ['#0e0e14', '#2b2b35', '#62626f'], cinza: ['#4b525e', '#8b93a0', '#cdd3dc'], branco: ['#b9b4a6', '#f2f0ea', '#ffffff']
+};
+const dye = (id) => (g) => {
+  const [D, M, H] = DYE_T[id];
+  const T = ['#6b3a20', '#96562f', '#bd7844', '#dc9c66', '#f2c497'];
+  for (let y = 10; y <= 21; y++) { const w = y < 12 ? 7 : y < 19 ? 8 : 8 - (y - 18); for (let x = -w; x <= w; x++) g.set(12 + x, y, T[x < -w * 0.6 ? 3 : x < w * 0.25 ? 2 : x < w * 0.75 ? 1 : 0]); }
+  // boca com a tinta
+  for (let y = -3; y <= 3; y++) { const w = 9 * Math.sqrt(1 - (y / 3.6) ** 2); for (let x = -Math.round(w); x <= w; x++) { const rim = Math.abs(x) > w - 1.6 || Math.abs(y) === 3; g.set(12 + x, 8 + y, rim ? (y < 0 ? T[1] : T[4]) : y < -1 ? D : M); } }
+  g.box(7, 8, 4, 1, H);
+  g.box(13, 9, 2, 1, H);
+  [[8, 4], [9, 7], [10, 5], [15, 3]].forEach(([x, h]) => { g.box(x, 11, 1, h, M); g.set(x, 11, H); g.set(x, 11 + h, D); });
+  // faixa pintada da cor da tinta
+  g.box(4, 18, 17, 1, D);
+  g.box(5, 17, 15, 1, M);
+};
+Object.keys(DYE_T).forEach((id) => { ART[`dye:${id}`] = dye(id); });
+// capa de livro: couro aberto, com cantoneiras e fecho
+ART['craft:capa'] = (g) => {
+  const T = ['#4a1a14', '#7a2c20', '#a8432f', '#cf6a4c', '#f0a080'];
+  for (let y = 4; y <= 20; y++) for (let x = 1; x <= 22; x++) g.set(x, y, x === 11 || x === 12 ? T[0] : x < 11 ? (x < 3 || y < 6 ? T[3] : T[2]) : y > 18 || x > 20 ? T[0] : T[1]);
+  g.box(10, 4, 1, 17, T[1]);
+  g.box(13, 4, 1, 17, T[2]);
+  [[1, 4], [20, 4], [1, 18], [20, 18]].forEach(([x, y]) => { g.box(x, y, 3, 3, GOLD[2]); g.set(x, y, GOLD[4]); });
+  // moldura e losango dourados na frente
+  [[15, 7], [15, 17]].forEach(([x, y]) => g.box(x, y, 5, 1, GOLD[2]));
+  [[17, 9, 1], [16, 10, 3], [15, 11, 5], [15, 12, 5], [16, 13, 3], [17, 14, 1]].forEach(([x, y, w]) => g.box(x, y, w, 1, y < 12 ? GOLD[3] : GOLD[1]));
+  g.box(4, 9, 5, 1, T[1]);
+  g.box(4, 15, 5, 1, T[1]);
+};
+ART['craft:papel'] = (g) => {
+  const T = ['#b0935c', '#d8c08a', '#f2e2b6', '#fff8e0'];
+  [[6, 6], [4, 4], [3, 2]].forEach(([x, y], k) => {
+    g.box(x, y, 15, 17, T[k === 2 ? 2 : 1]);
+    g.box(x, y + 16, 15, 1, T[0]);
+    g.box(x + 14, y, 1, 17, T[0]);
+  });
+  g.box(3, 2, 14, 1, T[3]);
+  g.box(3, 2, 1, 16, T[3]);
+  // cantinho dobrado e fibras do papel
+  g.box(14, 2, 4, 4, T[1]);
+  [[14, 5, 3], [14, 4, 2], [14, 3, 1]].forEach(([x, y, w]) => g.box(x, y, w, 1, T[3]));
+  [[6, 7, 5], [8, 10, 6], [5, 13, 4], [11, 15, 3]].forEach(([x, y, w]) => g.box(x, y, w, 1, '#e6d19c'));
+};
+ART['craft:tinteiro'] = (g) => {
+  const T = ['#141a30', '#232f56', '#3a4d86', '#6480c2', '#bcd0ff'];
+  // pena
+  for (let k = 0; k <= 13; k++) { const x = 12 + Math.round(k * 0.62), y = 13 - k; g.set(x, y, '#c9b28a'); if (k > 4) { const w = k > 11 ? 1 : 2; g.box(x - w, y, w, 1, '#f5f0e2'); g.box(x + 1, y, w, 1, '#cfc7b2'); } }
+  // vidro de tinta
+  for (let y = 14; y <= 22; y++) { const w = y < 16 ? 5 : y > 21 ? 7 : 8; for (let x = -w; x <= w; x++) g.set(10 + x, y, T[x < -w * 0.5 ? 2 : x < w * 0.5 ? 1 : 0]); }
+  g.box(6, 12, 9, 2, '#8a5a2a');
+  g.box(6, 12, 9, 1, '#c48a4e');
+  g.box(4, 16, 2, 4, T[4]);
+  g.box(8, 17, 6, 4, '#f2e2b6');
+  g.box(9, 18, 4, 1, '#6b4a26');
+  g.box(9, 20, 3, 1, '#6b4a26');
+};
+// barrilzinho de pólvora aberto, com o montinho preto e um pouco derramado
+ART['craft:polvora'] = (g) => {
+  const W = ['#3a2010', '#6b3f1f', '#96602f', '#c08a4c', '#e8bd80'], K = ['#0d0f14', '#1e222b', '#363d4a', '#5d6778'];
+  for (let y = 8; y <= 21; y++) {
+    const w = 6 + Math.round(Math.sin(((y - 8) / 13) * Math.PI) * 2);
+    for (let x = -w; x <= w; x++) g.set(11 + x, y, (x + 20) % 4 === 0 ? W[1] : x < -w * 0.4 ? W[3] : x > w * 0.5 ? W[1] : W[2]);
+    g.set(11 - w + 1, y, W[4]);
+  }
+  [[10, 7], [18, 7]].forEach(([y, w]) => { g.box(11 - w, y, w * 2 + 1, 2, '#59636f'); g.box(11 - w, y, w * 2 + 1, 1, '#a9b5c2'); });
+  g.box(5, 7, 13, 2, W[0]);
+  for (let x = -5; x <= 5; x++) { const h = Math.round(4 * Math.sqrt(1 - (x / 5.6) ** 2)); for (let k = 0; k < h; k++) g.set(11 + x, 7 - k, k === h - 1 ? K[2] : (x + k) % 3 ? K[1] : K[0]); }
+  [[9, 5], [12, 4], [14, 6]].forEach(([x, y]) => g.set(x, y, K[3]));
+  // caveirinha de aviso
+  g.map(8, 12, ['.www.', 'wwwww', 'wkwkw', '.www.', '.w.w.'], { w: '#f3e6c8', k: '#1e222b' });
+  for (let x = 16; x <= 22; x++) { const h = x < 18 || x > 20 ? 1 : 2; g.box(x, 22 - h, 1, h, K[x % 2 ? 1 : 2]); }
+};
+// saquinho de pano com as bombas aparecendo na boca, uma já com o pavio aceso
+ART['bomb:saquinho'] = (g) => {
+  const S = ['#4a3520', '#75552f', '#9c7644', '#c29a62', '#e2c08c'], B = ['#101319', '#232833', '#3b4352', '#6a7488', '#c4cddc'];
+  g.ball(7.5, 9, 4, 4, B);
+  g.ball(16.5, 9, 4, 4, B);
+  g.ball(12, 7.5, 4.4, 4.4, B);
+  g.ball(12, 17, 9.4, 6, S);
+  g.box(5, 11, 15, 2, S[1]);
+  g.box(5, 11, 15, 1, S[4]);
+  g.box(5, 13, 15, 1, '#b43a4a');
+  g.box(15, 14, 1, 4, '#b43a4a');
+  g.box(17, 14, 1, 3, '#e76a7a');
+  [[10, 17], [11, 18], [12, 19], [13, 18], [14, 17], [12, 17], [12, 16]].forEach(([x, y]) => g.set(x, y, S[0]));
+  g.box(12, 2, 1, 2, '#d8c08a');
+  g.set(13, 1, '#d8c08a');
+  return (h) => { [[14, 0], [15, 1], [13, 0], [14, 2]].forEach(([x, y]) => h.set(x, y, '#ff9a2a')); h.set(14, 1, '#fff6bd'); };
+};
+
 /** Grade pronta (com contorno) do item `id`, ou null se não tiver desenho. */
 export function paintItem(id, k = 1) {
   const [kind, name] = String(id).split(':');
-  const fn = ART[id] || (kind === 'crop' && crops[name]) || (kind === 'wood' && BARKS[name.slice(5)] && saplingItem(name.slice(5))) || (kind === 'ore' && ore(name)) || (kind === 'seed' && SEED_PICS[name] && seed(name)) || (kind === 'weapon' && ART['weapon:warrior']);
+  const fn = ART[id] || (kind === 'crop' && crops[name]) || (kind === 'wood' && BARKS[name.slice(5)] && saplingItem(name.slice(5))) || (kind === 'ore' && ore(name)) || (kind === 'raw' && rockOre(name)) || (kind === 'melt' && MOLTEN[name] && bucket(name)) || (kind === 'essence' && DUST[name] && essence(name)) || (kind === 'pack' && PACK_T[name] && pack(+name)) || (kind === 'potion' && BREWS[name] && potion(name, +(String(id).split(':')[2] ?? 3))) || (kind === 'seed' && SEED_PICS[name] && seed(name)) || (kind === 'weapon' && ART['weapon:warrior']);
   if (!fn) return null;
   const g = grid(k);
-  fn(g);
-  return g.outline();
+  const after = fn(g);
+  g.outline(fn.edge);
+  if (typeof after === 'function') after(g); // o que fica por cima do contorno
+  return g;
 }

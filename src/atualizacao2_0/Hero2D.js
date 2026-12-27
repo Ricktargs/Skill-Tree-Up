@@ -9,6 +9,7 @@
 // =========================================================
 
 import { paintItem } from '../modes/arvore/components/itemArt.js';
+import { weaponOf } from './HeroModels.js';
 
 // Área total da grade (sobra espaço para chapéu, arco e cajado)
 export const GRID = { c0: -7, c1: 42, r0: -17, r1: 39 };
@@ -499,7 +500,25 @@ function drawHeadgear(cv, kind, look) {
 }
 
 // ---------- roupa ----------
-function drawOutfit(cv, look, cls) {
+export const CUTS_2D = [
+  { id: 'tunica', name: 'Túnica' },
+  { id: 'couro', name: 'Couro e pele' },
+  { id: 'petalas', name: 'Vestido de pétalas' }
+];
+export const CHESTS_2D = [
+  { id: 'nada', name: 'Nada' },
+  { id: 'alca', name: 'Alça' },
+  { id: 'peitoral', name: 'Peitoral de metal' }
+];
+export const HATS_2D = [
+  { id: 'chapeu-mago', name: 'Chapéu de mago' },
+  { id: 'elmo', name: 'Elmo' },
+  { id: 'tiara', name: 'Tiara' },
+  { id: 'capacete-chifres', name: 'Capacete de chifres' },
+  { id: 'coroa-flores', name: 'Coroa de flores' },
+  { id: 'capacete-mineiro', name: 'Capacete com lanterna' }
+];
+function drawOutfit(cv, look) {
   const o = look.outfit;
   const oD = shade(o, -0.32);
   const oL = shade(o, 0.14);
@@ -531,18 +550,23 @@ function drawOutfit(cv, look, cls) {
       cv.set(c, r, col, 'body');
     }
   cv.rect(19, 25, 21, 25, skin, 'body'); // pescoço
-  if (cls === 'warrior') {
-    // peitoral de metal
-    for (let r = 25; r <= 30; r++) for (let c = 15; c <= 26; c++) cv.set(c, r, c <= 17 ? '#7c8594' : c >= 24 ? '#e6ebf2' : '#b8c0cc', 'body');
-    cv.rect(20, 26, 21, 29, look.trim, 'body');
+}
+// por cima da roupa: a alça da aljava ou o peitoral. No couro e no vestido, para antes do cinto.
+function drawChest(cv, look) {
+  const end = look.cut === 'couro' ? 28 : look.cut === 'petalas' ? 27 : 30;
+  if (look.chest === 'peitoral') {
+    for (let r = 25; r <= end; r++) for (let c = 15; c <= 26; c++) cv.set(c, r, c <= 17 ? '#7c8594' : c >= 24 ? '#e6ebf2' : '#b8c0cc', 'body');
+    cv.rect(20, 26, 21, end - 1, look.trim, 'body');
     cv.rect(18, 27, 23, 27, look.trim, 'body');
-  } else {
-    // alça / cinto em diagonal (como no desenho original)
+  }
+  if (look.chest === 'alca') {
+    // em diagonal (como no desenho original)
+    const o2 = look.outfit2 || shade(look.outfit, -0.45);
     for (let i = 0; i <= 13; i++) {
       const c = 14 + i;
-      const r = 25 + Math.floor(i / 2.4);
+      const r = 25 + Math.floor((i / 2.4) * ((end - 25) / 5));
       cv.set(c, r, o2, 'body');
-      if (r + 1 <= 30) cv.set(c, r + 1, shade(o2, -0.25), 'body');
+      if (r + 1 <= end) cv.set(c, r + 1, shade(o2, -0.25), 'body');
     }
   }
 }
@@ -707,10 +731,11 @@ export function buildHero2D(cls, look) {
 
   // itens que ficam atrás do corpo (arco) vão primeiro
   drawTemplate(cv);
-  drawOutfit(cv, look, cls);
+  drawOutfit(cv, look);
   drawLegs(cv, look);
-  if (cls === 'miner') drawMinerOutfit(cv, look);
-  if (cls === 'fairy') drawFairyOutfit(cv, look);
+  if (look.cut === 'couro') drawMinerOutfit(cv, look);
+  if (look.cut === 'petalas') drawFairyOutfit(cv, look);
+  drawChest(cv, look);
 
   // cabeça: pele com sombra à esquerda e brilho à direita
   for (let r = 1; r <= 23; r++)
@@ -739,7 +764,7 @@ export function buildHero2D(cls, look) {
   drawBeard(cv, look, hair);
   if (hasHat) drawHeadgear(cv, look.hat, look);
   if (look.wings) drawWings(cv, look.wings);
-  if (look.item !== false) drawItem(cv, cls, look);
+  if (look.item !== false) drawItem(cv, weaponOf(cls), look);
   return cv.cells;
 }
 
@@ -811,7 +836,7 @@ export function backCells(front, look = null, cls = '') {
     for (let c = 14; c <= 27; c++) {
       const v = cv.get(c, r);
       if (!v || v.part !== 'body') continue;
-      if (cls === 'warrior') {
+      if (look.chest === 'peitoral') {
         if (v.color === look.trim) cv.set(c, r, '#9aa3b1', 'body');
       } else if (v.color === (look.shirt || '#e7e7e7') || v.color === skin) cv.set(c, r, c === 20 ? shade(o, -0.2) : o, 'body');
     }

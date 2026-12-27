@@ -1,11 +1,12 @@
 /* =========================================================
-   LOJINHA DO SEU BARTOLOMEU E FERRARIA DO JOSÉ (por dentro)
-   Fundo (`buildShop`, `buildForge`) e balcões que passam na
+   LOJINHA DO SEU BARTOLOMEU (por dentro)
+   A couraria do José, com as mesmas peças, fica em leatherShop.js
+   Fundo (`buildShop`) e balcões que passam na
    frente do vendedor (`...Front`). O vendedor fica em x = 260.
 ========================================================= */
 import { softCanvas } from "./artCache.js";
-import { barrel, beam, boulder, greens, lamp, post, vine, wall } from "./entrances.js";
-import { CUT, STONE, WOOD } from "./mineEntrance.js";
+import { barrel, beam, greens, post, vine, wall } from "./entrances.js";
+import { CUT, WOOD } from "./mineEntrance.js";
 import { FLOOR1, IN_W, PAL, VH, BOT, disc, px, rect, rng } from "./pixelWorld.js";
 import { hash } from "./villageTree.js";
 
@@ -49,18 +50,17 @@ export function glow(g, x, y, R, col, a) {
   }
   g.restore();
 }
-export function floor(g, tones, seed) {
-  planks(g, 0, F, IN_W, F + 30, tones, 10, seed);
-  rect(g, 0, F, IN_W, 2, tones[4]);
-  rect(g, 0, F + 2, IN_W, 1, tones[0]);
+export function floor(g, tones, seed, W = IN_W) {
+  planks(g, 0, F, W, F + 30, tones, 10, seed);
+  rect(g, 0, F, W, 2, tones[4]);
+  rect(g, 0, F + 2, W, 1, tones[0]);
   // alicerce de pedra embaixo do assoalho
-  wall(g, -2, IN_W + 2, VB, () => VB - F - 30, rng(seed));
+  wall(g, -2, W + 2, VB, () => VB - F - 30, rng(seed));
   g.fillStyle = "rgba(18, 10, 22, 0.45)";
-  g.fillRect(0, F + 30, IN_W, VB);
-  rect(g, 0, F + 30, IN_W, 3, tones[0]);
+  g.fillRect(0, F + 30, W, VB);
+  rect(g, 0, F + 30, W, 3, tones[0]);
 }
-export function exitDoor(g) {
-  const x = 50;
+export function exitDoor(g, x = 50) {
   for (let j = 0; j < 58; j++) {
     const R = 22;
     const w = j < R ? Math.round(Math.sqrt(R * R - (R - j) ** 2)) : R;
@@ -350,188 +350,5 @@ export function buildShopFront() {
   disc(g, x + 145, T - 3, 3, "#fde047");
   rect(g, x + 140, T - 2, 11, 2, WOOD[1]);
   px(g, x + 145, T - 8, "#92660a");
-  return c;
-}
-
-/* ---------------- ferraria ---------------- */
-export function buildForge(season) {
-  const P = PAL[season];
-  const { c, g } = mk();
-  const r = rng(707);
-  const lights = [];
-  rect(g, 0, 0, IN_W, VB, "#15131a");
-  wall(g, A, B, F, () => F - 40, r);
-  g.fillStyle = "rgba(24, 16, 34, 0.5)";
-  g.fillRect(A, 40, B - A, F - 40);
-  // madeirame
-  [A, 104, 180, B - 7].forEach((x) => post(g, x, F, 7, F - 44));
-  beam(g, A - 4, 44, B - A + 8, 8);
-  [[111, 1], [180, -1], [29, 1]].forEach(([x, s]) => { for (let k = 0; k < 20; k++) rect(g, x + s * k, 72 - k, 3, 3, k % 6 ? WOOD[2] : WOOD[1]); });
-  porthole(g, 66, 112, 14, P, lights);
-
-  // fornalha: arco de pedra, coifa e fogo
-  const fx = 362;
-  for (let j = 0; j < 80; j++) {
-    const w = 17 + Math.round((j / 80) ** 2 * 26);
-    for (let i = -w; i <= w; i++) {
-      const row = Math.floor(j / 7);
-      const seam = j % 7 === 0 || (i + 60 + (row % 2) * 6) % 13 === 0;
-      const C = CUT[(row * 2 + Math.floor((i + 60 + (row % 2) * 6) / 13)) % 3];
-      px(g, fx + i, 52 + j, Math.abs(i) === w ? "#1d1b22" : seam ? "#2f2b30" : i < -w * 0.3 ? C[3] : i > w * 0.5 ? C[1] : C[2]);
-    }
-  }
-  rect(g, fx - 48, 130, 97, 7, WOOD[1]);
-  rect(g, fx - 48, 130, 97, 2, WOOD[4]);
-  wall(g, fx - 45, fx + 45, F, () => F - 137, r);
-  for (let j = 0; j < 50; j++) {
-    const R = 30;
-    const w = j < R ? Math.round(Math.sqrt(R * R - (R - j) ** 2)) : R;
-    rect(g, fx - w, F - 62 + j, w * 2 + 1, 1, "#17100f");
-    if (j > 5) rect(g, fx - Math.max(0, w - 5), F - 62 + j, Math.max(0, w - 5) * 2 + 1, 1, j > 34 ? "#5b1e0d" : j > 20 ? "#3a160d" : "#241010");
-  }
-  for (let k = 0; k < 9; k++) {
-    const a = ((k + 0.5) / 9) * Math.PI;
-    const C = STONE[k % 4];
-    const cx = Math.round(fx + Math.cos(a) * 33);
-    const cy = Math.round(F - 32 - Math.sin(a) * 33);
-    rect(g, cx - 5, cy - 4, 10, 8, "#1d1b22");
-    rect(g, cx - 4, cy - 3, 8, 6, C[2]);
-    rect(g, cx - 4, cy - 3, 8, 2, C[4]);
-  }
-  for (let i = -24; i <= 24; i++) {
-    const h = 10 + Math.round((1 - Math.abs(i) / 25) * 14 + Math.sin(i * 0.9) * 4 + Math.sin(i * 0.37) * 3);
-    for (let k = 0; k < h; k++) px(g, fx + i, F - 13 - k, k > h - 3 ? "#dc4a12" : k > h * 0.6 ? "#f97316" : k > h * 0.3 ? "#fbbf24" : "#fff3b0");
-  }
-  for (let i = -26; i <= 26; i++) rect(g, fx + i, F - 14 - Math.floor(hash(i, 3, 2) * 3), 1, 4, hash(i, 4, 2) < 0.4 ? "#f97316" : "#2a1a1a");
-  rect(g, fx - 34, F - 12, 69, 4, "#374151");
-  rect(g, fx - 34, F - 12, 69, 1, "#9ca3af");
-  lights.push({ x: fx, y: F - 24, r: 2, glow: 74 });
-  g.save();
-  g.beginPath();
-  g.rect(A, 44, B - A, F - 44);
-  g.clip();
-  glow(g, fx, F - 26, 96, "255, 120, 40", 0.07);
-  g.restore();
-  // fole
-  rect(g, fx - 62, F - 20, 20, 3, WOOD[3]);
-  for (let k = 0; k < 9; k++) rect(g, fx - 60 + k, F - 17 + k * 0.6, 17 - k, 1, k % 2 ? "#6b3a2a" : "#9a5a40");
-  rect(g, fx - 62, F - 11, 20, 3, WOOD[2]);
-  rect(g, fx - 43, F - 16, 8, 3, "#6b7280");
-
-  // estante de lingotes atrás do José
-  [[196, 304, 96], [196, 304, 124], [196, 304, 152]].forEach(([a, b, y], s) => {
-    rect(g, a, y, b - a, 4, WOOD[2]);
-    rect(g, a, y, b - a, 1, WOOD[4]);
-    rect(g, a, y + 3, b - a, 1, WOOD[0]);
-    for (let x = a + 5, i = 0; x < b - 16; x += 21, i++) {
-      const C = [["#9a4a1c", "#e08a4a", "#ffc794"], ["#6b7280", "#b8c2d0", "#f1f5f9"], ["#a16207", "#facc15", "#fef9c3"], ["#1e3a5f", "#3f7cb8", "#a9d4f2"]][(i + s) % 4];
-      if ((i + s) % 5 === 4) {
-        disc(g, x + 8, y - 8, 7, "#4b5563");
-        disc(g, x + 8, y - 8, 6, "#a33d2c");
-        rect(g, x + 7, y - 14, 2, 12, "#facc15");
-        rect(g, x + 2, y - 9, 12, 2, "#facc15");
-        disc(g, x + 8, y - 8, 2, "#fde047");
-        continue;
-      }
-      [[0, 0], [8, 0], [4, 5]].forEach(([dx, dy]) => {
-        rect(g, x + dx, y - 5 - dy, 8, 5, C[0]);
-        rect(g, x + dx + 1, y - 5 - dy, 6, 3, C[1]);
-        rect(g, x + dx + 1, y - 5 - dy, 5, 1, C[2]);
-      });
-    }
-  });
-  [190, 304].forEach((x) => post(g, x, F, 5, F - 78));
-  beam(g, 184, 74, 131, 5);
-
-  // painel de ferramentas
-  rect(g, 116, 84, 60, 66, WOOD[0]);
-  planks(g, 118, 86, 174, 148, WOOD, 9, 77);
-  const metal = (x, y, w, h) => {
-    rect(g, x, y, w, h, "#374151");
-    rect(g, x, y, w, Math.max(1, h - 1), "#9aa6b8");
-    rect(g, x, y, w, 1, "#eef2f7");
-  };
-  [[126, "pick"], [141, "axe"], [155, "ham"], [168, "sword"]].forEach(([x, kind]) => {
-    rect(g, x - 1, 90, 4, 2, "#1f2329");
-    if (kind !== "sword") {
-      rect(g, x, 92, 3, 44, "#4a2a12");
-      rect(g, x, 92, 2, 44, "#b98048");
-    }
-    if (kind === "pick") {
-      metal(x - 6, 93, 15, 3);
-      metal(x - 8, 95, 3, 4);
-      metal(x + 8, 95, 3, 4);
-    }
-    if (kind === "axe") {
-      metal(x + 2, 92, 6, 10);
-      rect(g, x + 8, 91, 1, 12, "#eef2f7");
-    }
-    if (kind === "ham") metal(x - 4, 92, 11, 8);
-    if (kind === "sword") {
-      metal(x - 1, 100, 4, 34);
-      rect(g, x, 134, 2, 3, "#eef2f7");
-      rect(g, x - 4, 98, 10, 2, "#facc15");
-      rect(g, x, 91, 2, 7, "#7c2d12");
-    }
-  });
-  // correntes com gancho
-  [[318, 34], [410, 26]].forEach(([x, n]) => {
-    for (let k = 0; k < n; k += 4) {
-      rect(g, x, 52 + k, 2, 3, "#8b95a5");
-      px(g, x + 1, 55 + k, "#4b5563");
-    }
-    rect(g, x - 2, 52 + n, 5, 1, "#8b95a5");
-    rect(g, x - 2, 52 + n, 1, 4, "#8b95a5");
-  });
-  lamp(g, 92, 92, lights);
-  lamp(g, 184, 96, lights);
-  exitDoor(g);
-  floor(g, ["#2b1c14", "#46301f", "#5c402a", "#6f5036", "#94704c"], 17);
-  // barris de minério, tina de água e carvão
-  [[84, ["#9a4a1c", "#fb923c"]], [108, ["#94a3b8", "#f8fafc"]], [132, ["#111827", "#475569"]]].forEach(([x, C]) => {
-    barrel(g, x, F);
-    for (let k = 0; k < 3; k++) {
-      disc(g, x + 2 + k * 2, F - 14 - (k % 2) * 2, 2, C[0]);
-      px(g, x + 1 + k * 2, F - 15 - (k % 2) * 2, C[1]);
-    }
-  });
-  [[156, 11, 7, 1], [168, 8, 5, 3]].forEach(([x, w, h, pal]) => boulder(g, x, F, w, h, pal));
-  return { c, lights };
-}
-export function buildForgeFront() {
-  const { c, g } = mk();
-  const x = 176;
-  wall(g, x, x + 150, F, () => 29, rng(44));
-  rect(g, x - 5, F - 33, 160, 6, WOOD[2]);
-  rect(g, x - 5, F - 33, 160, 1, WOOD[4]);
-  rect(g, x - 5, F - 28, 160, 1, WOOD[0]);
-  [x + 6, x + 74, x + 140].forEach((a) => {
-    rect(g, a, F - 34, 5, 34, "#374151");
-    rect(g, a, F - 34, 2, 34, "#6b7280");
-    [F - 24, F - 12].forEach((y) => rect(g, a + 1, y, 2, 2, "#d1d5db"));
-  });
-  const T = F - 33;
-  // bigorna
-  rect(g, x + 108, T - 3, 20, 3, "#1f2937");
-  rect(g, x + 112, T - 8, 12, 5, "#2f3948");
-  rect(g, x + 104, T - 15, 30, 7, "#1f2937");
-  rect(g, x + 98, T - 14, 7, 4, "#1f2937");
-  rect(g, x + 105, T - 14, 28, 5, "#5b6778");
-  rect(g, x + 99, T - 14, 34, 2, "#b4bfce");
-  // lâmina em brasa e faíscas
-  rect(g, x + 104, T - 17, 22, 2, "#f97316");
-  rect(g, x + 108, T - 17, 14, 1, "#fff3b0");
-  [[102, -20], [116, -22], [128, -20], [122, -25]].forEach(([a, b]) => px(g, x + a, T + b, "#fde047"));
-  // martelo e lingotes
-  rect(g, x + 26, T - 3, 20, 3, "#8a5a2e");
-  rect(g, x + 26, T - 3, 20, 1, "#d19a5c");
-  rect(g, x + 16, T - 9, 11, 9, "#374151");
-  rect(g, x + 17, T - 9, 9, 6, "#9aa6b8");
-  rect(g, x + 17, T - 9, 9, 1, "#eef2f7");
-  [[50, 0], [58, 0]].forEach(([a, b]) => {
-    rect(g, x + a, T - 5 - b, 8, 5, "#a16207");
-    rect(g, x + a + 1, T - 5 - b, 6, 3, "#facc15");
-    rect(g, x + a + 1, T - 5 - b, 5, 1, "#fef9c3");
-  });
   return c;
 }

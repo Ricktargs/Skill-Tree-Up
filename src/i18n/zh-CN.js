@@ -1,6 +1,14 @@
 // Traduções: português → zh-CN. Chave = texto original em português.
 // Gerado a partir da lista de textos do app; para ajustar, edite o valor da direita.
 export default {
+  "Minério de ferro": "铁矿石",
+  "Minério bruto de ferro": "未提炼的铁矿石",
+  "Minério de cobre": "铜矿石",
+  "Minério bruto de cobre": "未提炼的铜矿石",
+  "Minério de ouro": "金矿石",
+  "Minério bruto de ouro": "未提炼的金矿石",
+  "Minério de ametista": "紫水晶矿石",
+  "Minério bruto de ametista": "未提炼的紫水晶矿石",
   "— a marcação zera sozinha a cada dia.": "— 勾选状态每天会自动重置。",
   ". O XP só sairá deste perfil quando o destinatário aceitar a carta ✉️.": "。只有在收件人接受信件 ✉️ 后，XP 才会从此档案中扣除。",
   "\" para:": "\" 移动到：",

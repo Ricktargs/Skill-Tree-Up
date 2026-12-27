@@ -114,8 +114,16 @@ export function useSkinPixels(path, c0, r0) {
 }
 
 // nomes dos arquivos
-export const CLASS_SKIN = { wizard: 'mago', archer: 'arqueiro', warrior: 'guerreiro', elf: 'elfa', miner: 'mineiro', fairy: 'fada' };
-export const heroSkinPath = (cls) => (CLASS_SKIN[cls] ? `personagens/${CLASS_SKIN[cls]}.png` : null);
+export const CLASS_SKIN = {
+  wizard: 'mago', archer: 'arqueiro', warrior: 'guerreiro', elf: 'elfa', miner: 'mineiro', fairy: 'fada',
+  'elf-archer': 'elfa-arqueira', 'elf-warrior': 'elfa-guerreira', 'miner-mage': 'mineiro-mago', 'miner-archer': 'mineiro-arqueiro', 'fairy-archer': 'fada-arqueira', 'fairy-warrior': 'fada-guerreira'
+};
+// o outro gênero de cada raça
+export const OTHER_SKIN = {
+  wizard: 'maga', archer: 'arqueira', warrior: 'guerreira', elf: 'elfo', 'elf-archer': 'elfo-arqueiro', 'elf-warrior': 'elfo-guerreiro',
+  miner: 'mineira', 'miner-mage': 'mineira-maga', 'miner-archer': 'mineira-arqueira', fairy: 'fada-homem', 'fairy-archer': 'fada-homem-arqueiro', 'fairy-warrior': 'fada-homem-guerreiro'
+};
+export const heroSkinPath = (cls, other = false) => ((other ? OTHER_SKIN : CLASS_SKIN)[cls] ? `personagens/${(other ? OTHER_SKIN : CLASS_SKIN)[cls]}.png` : null);
 export const LAYER_SKIN = { world: 'mundo', mid: 'fundo-perto', far: 'fundo-longe' };
 export const sceneSkinPath = (kind, layer) => (layer === 'house' ? 'cenario/casa.png' : `cenario/${kind}-${LAYER_SKIN[layer]}.png`);
 export const ICON_SKIN = {
@@ -151,6 +159,8 @@ export const SPRITES = {
   pendulum: 'cenario/relogio-pendulo.png',
   windowDay: 'cenario/janela-dia.png',
   windowNight: 'cenario/janela-noite.png',
+  tallWindowDay: 'cenario/janela-biblioteca-dia.png',
+  tallWindowNight: 'cenario/janela-biblioteca-noite.png',
   wetSoil: 'plantas/terra-molhada.png',
   bridge: 'cenario/ponte-do-lago.png',
   bridgeFront: 'cenario/ponte-do-lago-frente.png',
@@ -190,9 +200,13 @@ export const seasonImg = (path, season) => skinImg(seasonPath(path, season)) || 
 // moradores da vila e vendedor (cada um com sua imagem; não usa a do personagem principal)
 export const npcSkinPath = (id) => `personagens/moradores/${id}.png`;
 // mais cenários
-export const EXTRA_SCENES = { vilaIlha: 'cenario/vila-ilha.png', ferraria: 'cenario/ferraria.png', ferrariaBalcao: 'cenario/ferraria-balcao.png', mina: 'cenario/mina.png', madeireira: 'cenario/madeireira.png',
+export const EXTRA_SCENES = { vilaIlha: 'cenario/vila-ilha.png', couraria: 'cenario/couraria.png', courariaBalcao: 'cenario/couraria-balcao.png', mina: 'cenario/mina.png', madeireira: 'cenario/madeireira.png',
   vila: 'cenario/vila.png',
   torre: 'cenario/torre-do-mago.png',
+  alquimista: 'cenario/casa-do-alquimista.png',
+  alquimistaBalcao: 'cenario/casa-do-alquimista-balcao.png',
+  porao: 'cenario/casa-porao.png',
+  poraoEscuro: 'cenario/casa-porao-escuro.png',
   loja: 'cenario/loja.png',
   balcao: 'cenario/loja-balcao.png',
   copa: 'cenario/copa.png',
@@ -224,10 +238,16 @@ export const ANIMAL_SKINS = {
 export const CLASS_ITEM_FILE = { wizard: 'mago', archer: 'arqueiro', warrior: 'guerreiro', elf: 'elfa', miner: 'mineiro', fairy: 'fada' };
 export const MONEY_SKIN = { coin: 'itens/moeda.png', ticket: 'itens/ticket.png', diamond: 'itens/diamante.png', coinBag: 'itens/saco-de-moedas.png' };
 export const PICK_FILE = { 'pick:1': 'cobre', 'pick:2': 'ferro', 'pick:3': 'ouro', 'pick:4': 'ouro-ametista', 'pick:5': 'ametista' };
+export const CAN_FILE = { 'can:1': 'cobre', 'can:2': 'ferro', 'can:3': 'ametista' };
 export function itemSkinPath(id, cls) {
   if (id === 'weapon') return `itens/arma-${CLASS_ITEM_FILE[cls] || 'outra'}.png`;
   if (id === 'can') return 'itens/regador.png';
+  if (CAN_FILE[id]) return `itens/regador-${CAN_FILE[id]}.png`;
   if (id === 'star') return 'itens/estrela.png';
+  if (id === 'cauldron') return 'itens/caldeirao.png';
+  if (id === 'bookPotions') return 'itens/livro-pocoes.png';
+  if (id === 'forge') return 'itens/forja.png';
+  if (id === 'hammer') return 'itens/marreta.png';
   if (id === 'rod') return 'itens/vara-de-pesca.png';
   if (id === 'ring') return 'itens/anel.png';
   if (id === 'pick') return 'itens/picareta.png';
@@ -238,6 +258,15 @@ export function itemSkinPath(id, cls) {
   const [kind, crop] = String(id).split(':');
   if (kind === 'big' || kind === 'big-s') return `itens/gigante-${crop}.png`;
   if (kind === 'orb') return `itens/orbe-${crop}.png`;
+  if (kind === 'essence') return `itens/essencia-${crop}.png`;
+  if (kind === 'prep') return `itens/picado-${crop}.png`;
+  if (kind === 'dye') return `itens/corante-${crop}.png`;
+  if (kind === 'bomb') return 'itens/saquinho-de-bombas.png';
+  if (id === 'craft:capa') return 'itens/capa-de-livro.png';
+  if (kind === 'pack') return `itens/mochila-nivel-${crop}.png`;
+  if (kind === 'potion') { const n = String(id).split(':')[2]; return `itens/pocao-${crop}${n === '0' ? '-sem-estrela' : n ? `-${n}-estrela${n > 1 ? 's' : ''}` : ''}.png`; }
+  if (kind === 'melt') return `itens/balde-${crop}.png`;
+  if (kind === 'raw') return `itens/${crop}-bruto.png`;
   if (kind === 'fish') return `itens/peixe-${crop}.png`;
   // colheita com estrela: a mesma imagem (a estrela é desenhada por cima)
   return kind === 'seed' ? `itens/semente-${crop}.png` : `itens/${crop}.png`;
