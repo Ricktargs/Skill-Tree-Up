@@ -3,6 +3,7 @@
 import { ALCHEMIST, MINER, NPCS, RUBI, LEATHER, VENDOR } from '../modes/arvore/components/villageWorld.js';
 import { PICKED, ALL_TREES, treeFile } from '../modes/arvore/components/zonesWorld.js';
 import { FISH_COLORS, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
+import { MOB_KINDS, TOTEM_SKIN, mobSkin } from '../modes/arvore/components/huntMobs.js';
 import { WINDOW_PIECES, windowSkin } from '../modes/arvore/components/windowArt.js';
 import { WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, ORB_IDS, ORE_IDS, ORE_ITEMS, ESSENCE_IDS, RAW_IDS, PACKS, PREP_IDS, DYE_IDS, CRAFT_IDS } from '../modes/arvore/lib/garden.js';
 import { BOMB_ID, POTION_IDS, POTION_ITEMS, potionPlain } from '../modes/arvore/lib/potions.js';
@@ -31,6 +32,8 @@ export function sanctuarySkins() {
     'plantas/frutas-ipe-roxo-grande.png',
     ...FISH_COLORS.map((_, i) => ANIMAL_SKINS.fish(i + 1)),
     ...Object.values(ANIMAL_SKINS).filter((v) => typeof v === 'string'),
+    ...MOB_KINDS.map(mobSkin),
+    TOTEM_SKIN,
     ...ORE_IDS.flatMap((id) => [0, 1, 2, 3].map((v) => oreSkinPath(id, v))),
     ...PLANT_IDS.flatMap((id) => [itemSkinPath(`crop:${id}`), itemSkinPath(`big:${id}`)]),
     ...CROP_IDS.map((id) => itemSkinPath(`seed:${id}`)),

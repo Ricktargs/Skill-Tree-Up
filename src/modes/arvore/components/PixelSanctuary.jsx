@@ -13,7 +13,7 @@
    A D / ← → andar · Espaço pular/nadar · 1 interagir · ↑ porta/escada
    Na horta: WASD andar · 1 colher/sair · 2 plantar · 3 regar · Q semente
 ========================================================= */
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HeroModel } from "../../../atualizacao2_0/Hero.jsx";
 import { DEFAULT_HERO, normalizeHero } from "../../../atualizacao2_0/HeroModels.js";
@@ -38,8 +38,9 @@ import { PICK_LEVELS, buyOre, buyPick, levelsOf, pickArt, rubiPrice, sellToRubi,
 import { ALCHEMIST, mageSolid, MAGE_BOUNDS, MAGE_DOOR, MAGE_SPOT, MINER, RUBI, LEATHER, buildTannery, buildTanneryFront, buildMage, drawCauldron } from "./villageWorld.js";
 import { BREW, BREW_POT_X, HUT_DOOR, SELL_SPOT, buildAlchemy, buildAlchemyFront, drawAlert, drawHutSmoke, drawToss, newAlchemist, stepAlchemist, tossK } from "./alchemyHouse.js";
 import { WALL_HIT, stepMiner } from "./minerWalk.js";
-import { ORE_SPOTS, ORE_VARIANTS, oreInLevel, rubiShop, TREE_SPOTS, ZONE_EXIT_Y, ZONE_SIGN, ZONE_START, PICKED, buildMine, buildWoods, drawOre, drawTorchFlames, drawWoodTree, inZoneLevel, isZoneGate, oreAt, treeAt, zoneBox, zoneCount, zoneIn, zoneSolid } from "./zonesWorld.js";
+import { HUNT_TOTEM, ORE_SPOTS, ORE_VARIANTS, oreInLevel, rubiShop, TREE_SPOTS, ZONE_EXIT_Y, ZONE_SIGN, ZONE_START, PICKED, buildMine, buildWoods, drawOre, drawTorchFlames, drawWoodTree, inZoneLevel, isZoneGate, oreAt, treeAt, zoneBox, zoneCount, zoneIn, zoneSolid } from "./zonesWorld.js";
 import { PICKED as BARE, drawForest, putTree } from "./trees.js";
+import { drawTotem } from "./huntMobs.js";
 import { drawWaves, SEA_WATER } from "./beach.js";
 import { drawFalls } from "./skyIsle.js";
 import { rangeOf, startNpc, stepNpc } from "./npcWalk.js";
@@ -191,7 +192,8 @@ const JOY_KEY = "pw-joystick-v2"; // no toque: só joystick (o botão mostra/esc
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 const isTyping = (el) => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
-const modalOpen = () => document.querySelector(".modal-backdrop, .ui-dialog-backdrop, .pwd-editor, .pw-win-back");
+const modalOpen = () => document.querySelector(".modal-backdrop, .ui-dialog-backdrop, .pwd-editor, .pw-win-back, .pw-hunt");
+const MOUSE_REST = 2000; // mouse parado some depois disso
 const FLOOR1 = 212; // chão dentro de casa
 const FLOOR1_SHOP = FLOOR1 - 18; // o vendedor fica num degrau atrás do balcão
 const WEAPON_ICON = { wizard: "🪄", archer: "🏹", warrior: "⚔️", elf: "🌿", miner: "⛏️", fairy: "🪄" };
@@ -230,6 +232,17 @@ const topBox = (where, level) => (where === "farm" ? { x: 0, y: 0, w: farmLayout
 const isSign = (where, c, r, level) => (where === "farm" ? isFarmSign(c, r, level) : c === ZONE_SIGN.c && r === ZONE_SIGN.r);
 // aviso "aperte para abrir" quando o herói chega perto da placa
 const SIGN_SPOTS = new Map();
+const HuntStage = lazy(() => import("./HuntStage.jsx")); // só carrega quando a caçada abre
+const HUNT_SPOT = { id: "hunt", where: "woods", x: (HUNT_TOTEM.c + 0.5) * FT, y: (HUNT_TOTEM.r + 1) * FT, up: 66, label: "Entrar na mata", act: "hunt" };
+/** Totem da caçada: vale quando ele está mais perto que a placa do nível (ou de frente para ele). */
+function huntSpotNear(p) {
+  if (p.where !== "woods" || p.busy) return null;
+  const d = Math.abs(p.fx - HUNT_SPOT.x);
+  if (d > FT * 1.7 || Math.abs(p.fy - HUNT_SPOT.y) > FT * 1.7) return null;
+  const [, dy] = FACE[p.fdir] || FACE.down;
+  if (dy > 0 && p.fy > HUNT_SPOT.y - 4) return null; // de frente para a saída
+  return d < Math.abs(p.fx - (ZONE_SIGN.c + 0.5) * FT) - 2 ? HUNT_SPOT : null;
+}
 function signSpotNear(p, level, tiles) {
   const s = p.where === "farm" ? farmLayout(level).sign : ZONE_SIGN;
   const x = (s.c + 0.5) * FT;
@@ -679,6 +692,8 @@ export default function PixelSanctuary({ prefs }) {
   const alchemist = useRef(null); // o que o Traceiro está fazendo (começa de novo cada vez que você entra)
   const sellerMove = useRef({}); // passinhos dos vendedores atrás do balcão
   const minerRef = useRef(null); // Tião, o mineiro que anda pela mina
+  const [huntOpen, setHuntOpen] = useState(false); // acampamento da caçada (totem da madeireira)
+  const hunting = useRef(false); // no meio da caçada: o Santuário fica parado embaixo
   const [toast, setToast] = useState(null);
   const [cine, setCine] = useState(() => ({ ...CINE.santuario, id: Date.now() }));
   const cineRef = useRef(cine);
@@ -1565,7 +1580,28 @@ export default function PixelSanctuary({ prefs }) {
         setDragging(false);
       }
     };
+    // mouse parado por 2 segundos: some da tela e larga o que estava marcando, até mexer de novo
+    let restT = 0;
+    let restAt = "";
+    const rest = () => {
+      wrap.dataset.mouse = "off";
+      hoverTile.current = null;
+      mouseAt.current = null;
+    };
+    const wake = (e) => {
+      if (e.pointerType === "touch") return;
+      const at = `${e.clientX},${e.clientY}`;
+      if (e.type === "pointermove" && at === restAt) return; // a tela mexeu embaixo do mouse, ele não
+      restAt = at;
+      delete wrap.dataset.mouse;
+      clearTimeout(restT);
+      if (!e.buttons) restT = setTimeout(rest, MOUSE_REST); // segurando o botão ele não some
+    };
+    const WAKE = ["pointermove", "pointerdown", "pointerup", "wheel"];
+    WAKE.forEach((k) => wrap.addEventListener(k, wake, { capture: true, passive: true }));
+    restT = setTimeout(rest, MOUSE_REST);
     const onHover = (e) => {
+      if (wrap.dataset.mouse) return;
       const v = view.current;
       const r = wrap.getBoundingClientRect();
       mouseAt.current = ui(e) || e.pointerType === "touch" ? null : { sx: e.clientX - r.left, sy: e.clientY - r.top };
@@ -1599,6 +1635,8 @@ export default function PixelSanctuary({ prefs }) {
       window.removeEventListener("pointercancel", onUp);
       wrap.removeEventListener("dblclick", onDbl);
       wrap.removeEventListener("pointermove", onHover);
+      WAKE.forEach((k) => wrap.removeEventListener(k, wake, { capture: true }));
+      clearTimeout(restT);
       wrap.removeEventListener("pointerleave", onLeave);
     };
   }, [setZoom, say]);
@@ -1932,6 +1970,12 @@ export default function PixelSanctuary({ prefs }) {
           }
           break;
         }
+        case "hunt":
+          if (IS_TOUCH) return say(tx("A mata por enquanto só funciona com teclado"));
+          keys.current.clear();
+          sfx.play("open");
+          setHuntOpen(true);
+          break;
         case "toMine":
         case "toWoods":
           sfx.play(s.act === "toMine" ? "door" : "rustle");
@@ -2624,7 +2668,7 @@ export default function PixelSanctuary({ prefs }) {
     }
     else if (isTop(w0)) {
       const tgt = farmTarget();
-      if (s && ["fruit", "rubi", "talk"].includes(s.act)) actRef.current(s);
+      if (s && ["fruit", "rubi", "talk", "hunt"].includes(s.act)) actRef.current(s);
       else if (isSign(w0, tgt.c, tgt.r, 1)) openSignRef.current(w0);
       else if (isZoneGate(tgt.c, tgt.r) || tgt.r > ZONE_SIGN.r) leaveFarm();
       else if (nearSign) openSignRef.current(w0);
@@ -2678,7 +2722,13 @@ export default function PixelSanctuary({ prefs }) {
         stop();
         if (e.repeat) return;
         if (raw === "escape") fishApi.current.quit();
-        else if (space || raw === "enter" || num === "1" || num === "3") fishApi.current.tap();
+        else if (space || raw === "enter" || num === "1" || num === "3" || dg?.[1] === "3") fishApi.current.tap();
+        return;
+      }
+      // balde na bigorna: Espaço ou 3 também batem com a marreta
+      if (isActKey(e) && spotRef.current?.act === "anvilHit") {
+        stop();
+        if (!e.repeat) actRef.current(spotRef.current);
         return;
       }
       if (raw === "+" || raw === "=" || raw === "-" || code === "NumpadAdd" || code === "NumpadSubtract" || num === "0") {
@@ -4372,7 +4422,7 @@ export default function PixelSanctuary({ prefs }) {
           return minerSpot;
         }
       }
-      return fruitSpotNear(p, lv, gardenRef.current, true) || signSpotNear(p, lv, gardenRef.current.tiles) || fruitSpotNear(p, lv, gardenRef.current, false);
+      return fruitSpotNear(p, lv, gardenRef.current, true) || huntSpotNear(p) || signSpotNear(p, lv, gardenRef.current.tiles) || fruitSpotNear(p, lv, gardenRef.current, false);
     };
     // morador perto (para conversar com o 1)
     const npcSpots = Object.fromEntries(NPCS.map((n) => [n.id, { id: `npc:${n.id}`, where: "village", x: 0, y: n.y ?? GROUND, w: 30, label: tx('Conversar com {name}', { name: tx(n.name) }), act: "talk", npc: n }]));
@@ -4580,6 +4630,7 @@ export default function PixelSanctuary({ prefs }) {
           drawWoodTree(!chopping && s0.r >= heroRow && stg >= 2 ? gf : g, s0.c * FT + ox, s0.r * FT + top, stg, A.season, t, shakeOf(`woods:${i}`), type);
         });
       }
+      if (zone === "woods") drawTotem(HUNT_TOTEM.r > heroRow ? gf : g, HUNT_TOTEM.c * FT + ox, HUNT_TOTEM.r * FT + top, t);
       drawLevelSign(ZONE_SIGN.r > heroRow ? gf : g, ZONE_SIGN.c * FT + ox, ZONE_SIGN.r * FT + top, lv, t, canUpgrade(zone));
       // quadradinho alvo
       const c = Math.floor(p.fx / FT);
@@ -4653,7 +4704,7 @@ export default function PixelSanctuary({ prefs }) {
     const frame = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      if (!document.querySelector(".pwd-editor")) {
+      if (!hunting.current && !document.querySelector(".pwd-editor")) {
         update(dt);
         render(now / 1000);
       }
@@ -4679,9 +4730,10 @@ export default function PixelSanctuary({ prefs }) {
     canopy: "No topo da copa: sente no banco ou deite na toalha para olhar as estrelas"
   };
   const hint = spot || inTop ? null : tx(HINTS[where] || HINTS.out);
-  const keyFor = (s) => (UPISH.includes(s.act) ? "Num1 / ↑" : s.act === "down" || s.act === "rideDown" ? "Num1 / ↓" : "Num1");
+  const keyFor = (s) => (s.act === "anvilHit" ? `${tx("Espaço")} / 3` : UPISH.includes(s.act) ? "Num1 / ↑" : s.act === "down" || s.act === "rideDown" ? "Num1 / ↓" : "Num1");
   const seedCrop = CROPS[garden.seed] || CROPS.cenoura;
   const heroClass = getHeroClass(hero.cls);
+  const huntIcon = (id) => <ItemIcon id={id} cls={weaponOf(hero.cls)} fallback={null} />;
   const heldNow = heldAt(hot, garden, where);
   // mão direita: o espaço escolhido (ou o do 0, quando a escolhida é a esquerda). A esquerda mostra sempre o item dela.
   // A vara precisa da mão direita para lançar: escolhida na esquerda, passa para lá enquanto usa
@@ -4952,6 +5004,23 @@ export default function PixelSanctuary({ prefs }) {
         />
       )}
       {signOf && <LevelPanel place={signOf} garden={garden} update={updateGarden} onClose={() => setSignOf(null)} />}
+      {huntOpen && (
+        <Suspense fallback={null}>
+          <HuntStage
+            Win={Win}
+            icon={huntIcon}
+            hero={hero}
+            garden={garden}
+            update={updateGarden}
+            perks={perksRef.current}
+            weapon={ATTACK[weaponOf(hero.cls)] || "sword"}
+            season={season}
+            night={night}
+            onRun={(on) => (hunting.current = on)}
+            onClose={() => { hunting.current = false; sfx.play("close"); setHuntOpen(false); }}
+          />
+        </Suspense>
+      )}
       {forgeOpen && <PackPanel garden={garden} update={updateGarden} onClose={() => setForgeOpen(false)} />}
       {smeltOpen && <SmeltPanel garden={garden} update={updateGarden} onClose={() => setSmeltOpen(false)} />}
       {cook && <CookPanel garden={garden} update={updateGarden} start={cook} onClose={() => setCook(null)} />}
@@ -5370,6 +5439,24 @@ function usePanelKeys(keysToClose, onClose) {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+/** Espaço ou 3 (o de cima ou o Num3): a mesma tecla em todas as atividades. */
+const isActKey = (e) => !e.ctrlKey && !e.metaKey && !e.altKey && (e.code === "Space" || e.key === " " || e.code === "Digit3" || e.code === "Numpad3");
+/** Nas janelas de atividade, Espaço e 3 fazem o mesmo que o clique principal. */
+function useActKey(fn) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!isActKey(e) || document.querySelector(".modal-backdrop, .ui-dialog-backdrop")) return;
+      e.preventDefault(); // sem isto, o Espaço também clicaria no último botão usado
+      e.stopImmediatePropagation();
+      if (!e.repeat) ref.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 }
 
@@ -6359,6 +6446,7 @@ function AnvilPanel({ garden, onPick, onClose }) {
   useLanguage();
   usePanelKeys(["1"], onClose);
   const list = bucketsOf(garden);
+  useActKey(() => list.length && onPick(list[0]));
   return (
     <Win kind="work anvil" title={tx("Bigorna")} lead={<span className="pw-cap">{tx(!garden.hammer ? "Falta a marreta: a Rubi vende, lá na mina" : list.length ? "Escolha um balde e bata 3 vezes com a marreta" : "Nenhum balde: funda minério bruto na forja")}</span>} onClose={onClose}>
       <div className="pw-anvil-top">
@@ -6405,6 +6493,13 @@ function SmeltPanel({ garden, update, onClose }) {
     run((g) => startMelt(g, type, Math.max(1, Math.min(n, meltRoom(g, type)))), "spell");
   };
   const drag = usePwDrag((it, to) => to !== it.from && move(it, Infinity));
+  // Espaço ou 3: pega o que está pronto; se não, põe o carvão; se não, o primeiro minério que couber
+  useActKey(() => {
+    if (ready) return take(null);
+    if (!inside && coal) return move({ from: "bag", id: "ore:carvao" }, Infinity);
+    const raw = raws.find((id) => meltRoom(garden, id) > 0);
+    if (raw) move({ from: "bag", id: `raw:${raw}` }, Infinity);
+  });
   // arrastar ou clicar leva tudo; o botão direito leva 1
   const grab = (it) => ({
     onPointerDown: (e) => drag.start(e, it, <ItemIcon id={it.id} fallback={null} />),
@@ -6491,10 +6586,11 @@ function CookPanel({ garden, update, start, onClose }) {
     if (r.ok) sfx.play("pop");
     setMsg(r.ok ? `+${r.n} ${tx(itemInfo(r.item).name).toLowerCase()}` : tx(r.msg));
   };
+  useActKey(hit);
   const swap = (id) => { hitAt.current = -1e4; setTool(id); setOn(null); setMsg(""); };
   const out = on && outOf(on);
   return (
-    <Win kind="work kitchen" title={tx("Cozinha")} lead={<span className="pw-cap" aria-live="polite">{msg || tx(on ? (knife ? "Clique na tábua para picar" : "Clique no pilão para bater") : knife ? "Ponha uma planta na tábua" : "Ponha 3 ou mais picados no pilão")}</span>} onClose={onClose}>
+    <Win kind="work kitchen" title={tx("Cozinha")} lead={<span className="pw-cap" aria-live="polite">{msg || tx(on ? (IS_TOUCH ? (knife ? "Clique na tábua para picar" : "Clique no pilão para bater") : knife ? "Clique na tábua, Espaço ou 3 para picar" : "Clique no pilão, Espaço ou 3 para bater") : knife ? "Ponha uma planta na tábua" : "Ponha 3 ou mais picados no pilão")}</span>} onClose={onClose}>
       <Tabs tab={tool} setTab={swap} list={COOK_TABS} />
       <div className={`pw-cook ${drag.over === "station" ? "over" : ""}`} data-drop="station">
         <span className="pw-cook-side">{on ? <ItemSlot id={on.id} n={on.n} {...grab({ from: "station", id: on.id })} /> : <span className="pw-cell" />}<small>{tx(knife ? "Planta" : "Picado")}</small></span>
@@ -6530,6 +6626,7 @@ function BrewPanel({ garden, update, level, onClose }) {
     sfx.play(r.stars ? "spell" : "fail");
     setMsg(r.stars ? { good: true, text: bomb ? `${tx("Deu certo!")} +${r.stars} ${tx(BOMB.name).toLowerCase()}` : tx("Deu certo!"), stars: bomb ? 0 : r.stars } : { bad: true, text: tx("Deu errado: a mistura queimou e os ingredientes se perderam") });
   };
+  useActKey(() => canBrew(garden, pick) && brew());
   return (
     <Win kind="work brew" title={tx("Caldeirão")} coins={`${tx("Alquimia")} ${level}`} lead={<span className={`pw-cap pw-brew-msg ${msg?.bad ? "bad" : msg?.good ? "good" : ""}`} aria-live="polite">{msg ? <>{msg.text} {msg.stars > 0 && <Stars n={msg.stars} />}</> : tx("Escolha uma receita")}</span>} onClose={onClose}>
       <div className="pw-brew-main">

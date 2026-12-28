@@ -5,6 +5,7 @@
 // =========================================================
 import { NAMES } from 'virtual:orbe-skins';
 import { BASKET, DUNG, CROPS, FISH, FRUITS, HUMUS, POTS, ORBS, TREE_NAMES, nameWoods } from '../modes/arvore/lib/garden.js';
+import { MOBS } from '../modes/arvore/lib/hunt.js';
 import { MINER, NPCS, RUBI, VENDOR, VILLAGE_SPOTS } from '../modes/arvore/components/villageWorld.js';
 
 const N = NAMES && typeof NAMES === 'object' ? NAMES : {};
@@ -29,6 +30,7 @@ Object.keys(TREE_NAMES).forEach((id) => {
 });
 Object.values(POTS).forEach((p) => (p.name = pick('itens', p.id) || p.name));
 [DUNG, BASKET].forEach((q) => (q.name = pick('itens', q.id) || q.name));
+Object.entries(MOBS).forEach(([id, m]) => (m.name = pick('cacada', id) || m.name));
 HUMUS.name = pick('itens', HUMUS.id) || HUMUS.name;
 Object.values(FRUITS).forEach((f) => (f.name = pick('itens', f.id) || f.name));
 [...NPCS, MINER, RUBI].forEach((n) => (n.name = pick('moradores', n.id) || n.name));

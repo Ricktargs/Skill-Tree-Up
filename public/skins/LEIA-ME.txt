@@ -138,6 +138,16 @@ animais/
   minerio-pedra  minerio-carvao  minerio-cobre  minerio-ferro
   minerio-ouro   minerio-ametista   (32 x 32, as pedras da mina)
   cada uma tem 4 formatos: sem número, -2, -3 e -4 (minerio-ouro-2.png)
+  mob-cernudo  mob-boi-raiz  mob-dama-corca  mob-galhada
+                os mobs da caçada: poses lado a lado, todas do mesmo
+                tamanho, com os pés no fundo da imagem
+                  mob-cernudo (2 de 164 x 184): parado, braço erguido
+                  mob-boi-raiz (5 de 316 x 228): parado, passo, passo,
+                    machado no alto, machado no chão
+                  mob-dama-corca (2 de 160 x 194): parada, orbes no alto
+                  mob-galhada (5 de 230 x 180, olhando para a
+                    ESQUERDA): parada, passo, passo, chifres baixos,
+                    dormindo
 
 ceu/
   sol  lua  nuvem  nuvem-noite
@@ -182,6 +192,7 @@ itens/                  (inventário, lojinha e barra da horta)
     marrom preto cinza branco)
   capa-de-livro  papel  tinteiro  polvora  saquinho-de-bombas
   mochila-nivel-0 a mochila-nivel-6   (0 = a de pano, do começo)
+  totem-da-caca   o totem ao lado da saída da madeireira (40 x 58)
   livro-pocoes    o livro de receitas, no atril do porão
   balde-ferro  balde-cobre  balde-ouro  balde-ametista
                   (o metal derretido que sai da forja)
@@ -242,7 +253,7 @@ NOME que aparece no jogo, edite o "nomes.json" desta pasta:
   "nilson": "Mestre Nilson"   ->   "nilson": "Arquimago Nilson"
 
 Mude só o texto da direita. Vale para moradores, vendedor,
-plantas, peixes, maçã, regador, vara de pesca, anel e orbes.
+mobs da caçada, plantas, peixes, maçã, regador, vara de pesca, anel e orbes.
 
 Quer personagens, bichos ou itens NOVOS? Coloque as imagens
 numa pasta (ex.: personagens/novos/) e peça para o Claude

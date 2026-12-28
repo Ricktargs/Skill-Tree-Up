@@ -14,6 +14,7 @@ import { TOWN_POTS } from "./townPlots.js";
 import { loadJSON, saveJSON } from "./storage";
 import { rainIntervals } from "./weather.js";
 import { BOMB, BOMB_ID, POTIONS, RECIPES, POTION_MAX, STAR_MS, activeFx, potionItem, potionSell, rollBrew, starsOf } from "./potions.js";
+import { cleanHunt } from "./hunt.js";
 import { gameNow } from '../../../shared/gameDay.js';
 
 const KEY = "eu-sou-arvore-canteiro";
@@ -614,6 +615,7 @@ export function loadGarden() {
   // poções que já deram certo: { poção: melhor resultado em estrelas }
   out.brewed = Object.fromEntries(Object.entries((typeof v.brewed === "object" && v.brewed) || {}).filter(([id, n]) => RECIPES[id] && n >= 1).map(([id, n]) => [id, Math.min(3, Math.floor(n))]));
   out.fx = activeFx(v.fx); // poções que ainda fazem efeito
+  out.hunt = cleanHunt(v.hunt); // caçada na mata: essências, melhorias e vitórias
   out.fishLog = v.fishLog && typeof v.fishLog === "object" ? v.fishLog : {};
   out.inv2 = true;
   // nenhuma ferramenta some: se não está na bolsa nem no baú, volta para a bolsa

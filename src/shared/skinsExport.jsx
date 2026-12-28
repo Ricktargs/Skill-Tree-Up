@@ -31,6 +31,7 @@ import { buildCellar, buildCellarDark } from '../modes/arvore/components/cellar.
 import { drawItem, iconGrid } from '../modes/arvore/components/pixelIcons.jsx';
 import { WINDOW_PIECES, drawWindowPiece, windowSkin } from '../modes/arvore/components/windowArt.js';
 import { sanctuarySkins } from './skinsList.js';
+import { MOB_KINDS, TOTEM_SKIN, mobSheet, mobSkin, totemArt } from '../modes/arvore/components/huntMobs.js';
 import { APP_ICON_NAMES, appIconBody } from './AppIcon.jsx';
 import { sceneTile } from '../modes/arvore/components/clearingScenes.js';
 import { landScene, CLASS_ITEM_FILE, CLASS_SKIN, OTHER_SKIN, EXTRA_SCENES, HAND_SKIN, ICON_SKIN, LAYER_SKIN, MONEY_SKIN, PICK_FILE, SEASON_IDS, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, seasonPath, itemSkinPath, oreSkinPath, levelScene, npcSkinPath, setSkinBypass } from './skins.js';
@@ -118,6 +119,10 @@ export async function exportOriginalSkins() {
     for (const [cls, name] of Object.entries(OTHER_SKIN)) await put(`personagens/${name}.png`, { data: heroPng({ cls, g: isOther(cls, 'f') ? 'f' : 'm' }, cls) });
     // ----- moradores da vila e vendedor -----
     for (const n of [...NPCS, VENDOR, LEATHER, MINER, RUBI, ALCHEMIST]) await put(npcSkinPath(n.id), { data: heroPng(n.hero, n.hero.cls) });
+
+    // ----- caçada na mata -----
+    for (const kind of MOB_KINDS) await put(mobSkin(kind), { data: png(mobSheet(kind)) });
+    await put(TOTEM_SKIN, { data: png(totemArt().c) });
 
     // ----- miniaturas da janela Cenário (vão direto para o jogo) -----
     for (const kind of SCENE_IDS) for (const s of SEASON_IDS) await write(previewFile(kind, s), { data: png(buildPreview(kind, s)) });

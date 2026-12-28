@@ -45,6 +45,7 @@ export const zoneBox = (level) => {
 const within = (Z, c, r) => c >= Z.c0 && c <= Z.c1 && r >= Z.r0 && r <= Z.r1;
 export const inZoneLevel = (s, level) => within(zoneIn(level), s.c, s.r);
 export const ZONE_SIGN = { c: 16, r: 24 }; // placa do nível, ao lado da saída
+export const HUNT_TOTEM = { c: 13, r: 24 }; // totem da caçada, do outro lado da saída (só na madeireira)
 const GATE = [14, 15];
 export const ZONE_START = { x: 15 * FT, y: 25 * FT - 2 };
 export const ZONE_EXIT_Y = 26 * FT - 6;
@@ -103,6 +104,7 @@ export function zoneSolid(zone, c, r, ctx) {
     const i = oreAt(c, r, ctx.level);
     return i >= 0 && !ctx.mined.includes(i);
   }
+  if (c === HUNT_TOTEM.c && r === HUNT_TOTEM.r) return true;
   const i = treeAt(c, r, ctx.level);
   if (i < 0) return false;
   const st = treeStage(ctx.trees[i], ctx.now);

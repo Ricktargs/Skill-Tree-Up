@@ -23,6 +23,8 @@
 .pw-wrap.dragging { cursor: grabbing; }
 .pw-wrap.in-farm { cursor: pointer; }
 .pw-wrap.in-farm.dragging { cursor: grabbing; }
+/* mouse parado por 2 segundos: some, e nada fica marcado embaixo dele */
+.pw-wrap[data-mouse='off'], .pw-wrap[data-mouse='off'] * { cursor: none !important; }
 
 /* horta */
 .pw-farm-top {
@@ -214,7 +216,7 @@
   font: inherit;
   font-size: 11px;
 }
-.pw-prompt:hover { background: #fff1c2; }
+:where(.pw-wrap:not([data-mouse='off'])) .pw-prompt:hover { background: #fff1c2; }
 @keyframes pw-bob {
   0% { margin-top: 0; }
   100% { margin-top: -2px; }
