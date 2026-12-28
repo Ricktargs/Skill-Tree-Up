@@ -11,6 +11,7 @@
    - Moedas: vende a colheita e compra sementes na loja da vila.
 ========================================================= */
 import { TOWN_POTS } from "./townPlots.js";
+import { BICHOS, BICHO_IDS } from "./bichos.js";
 import { loadJSON, saveJSON } from "./storage";
 import { rainIntervals } from "./weather.js";
 import { BOMB, BOMB_ID, POTIONS, RECIPES, POTION_IDS, POTION_MAX, STAR_MS, activeFx, potionItem, potionSell, rollBrew, starsOf } from "./potions.js";
@@ -177,6 +178,9 @@ const cropItem = (b, rich = b.rich) => `${isBig(b) ? "big" : "crop"}${rich ? "-s
 // adubo de esterco: faz crescer na hora. No cesto (só ele entra), rende 100 e vai somando: cada fase de um quadradinho gasta 1
 export const DUNG_ID = "soil:esterco";
 export const BASKET_ID = "soil:cesto";
+// apito de nuvem: chama o Jabu na mata (ele mesmo dá, no primeiro encontro). Não se vende
+export const WHISTLE_ID = "jabu:apito-de-nuvem";
+export const WHISTLE = { id: "apito-de-nuvem", name: "Apito de nuvem", icon: "☁️" };
 export const DUNG = { id: "esterco", name: "Adubo de esterco", icon: "💩", price: 700 };
 export const BASKET = { id: "cesto", name: "Cesto de adubo", icon: "🧺", price: 100 };
 export const BASKET_FILL = 100;
@@ -205,10 +209,20 @@ export const weedOf = (id) => {
 // weight = chance relativa de morder a isca
 export const FISH = {
   lambari: { id: "lambari", name: "Lambari", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 5, weight: 44, difficulty: 0.3 },
+  neon: { id: "neon", name: "Neon-cardinal", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 6, weight: 30, difficulty: 0.34 },
   tilapia: { id: "tilapia", name: "Tilápia", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 9, weight: 30, difficulty: 0.42 },
+  bagre: { id: "bagre", name: "Bagre", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 11, weight: 24, difficulty: 0.46 },
+  traira: { id: "traira", name: "Traíra", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 13, weight: 20, difficulty: 0.5 },
   carpa: { id: "carpa", name: "Carpa-dourada", icon: "🐠", rarity: "Incomum", color: "#22c55e", sell: 18, weight: 16, difficulty: 0.58 },
+  piranha: { id: "piranha", name: "Piranha-vermelha", icon: "🐟", rarity: "Incomum", color: "#22c55e", sell: 20, weight: 12, difficulty: 0.61 },
+  acara: { id: "acara", name: "Acará-bandeira", icon: "🐟", rarity: "Incomum", color: "#22c55e", sell: 22, weight: 10, difficulty: 0.64 },
+  tucunare: { id: "tucunare", name: "Tucunaré", icon: "🐟", rarity: "Incomum", color: "#22c55e", sell: 26, weight: 9, difficulty: 0.68 },
   truta: { id: "truta", name: "Truta-arco-íris", icon: "🐠", rarity: "Rara", color: "#3b82f6", sell: 35, weight: 8, difficulty: 0.74 },
-  lua: { id: "lua", name: "Peixe-lua", icon: "🐡", rarity: "Lendário", color: "#f59e0b", sell: 100, weight: 2, difficulty: 0.9 }
+  dourado: { id: "dourado", name: "Dourado", icon: "🐟", rarity: "Rara", color: "#3b82f6", sell: 42, weight: 5, difficulty: 0.77 },
+  pintado: { id: "pintado", name: "Pintado", icon: "🐟", rarity: "Rara", color: "#3b82f6", sell: 48, weight: 4, difficulty: 0.8 },
+  poraque: { id: "poraque", name: "Poraquê", icon: "🐟", rarity: "Épico", color: "#a855f7", sell: 70, weight: 2.5, difficulty: 0.85 },
+  lua: { id: "lua", name: "Peixe-lua", icon: "🐡", rarity: "Lendário", color: "#f59e0b", sell: 100, weight: 2, difficulty: 0.9 },
+  pirarucu: { id: "pirarucu", name: "Pirarucu", icon: "🐟", rarity: "Lendário", color: "#f59e0b", sell: 120, weight: 1.5, difficulty: 0.93 }
 };
 export const FISH_IDS = Object.keys(FISH);
 export function pickFish(rand = Math.random) {
@@ -411,11 +425,13 @@ export function itemInfo(id) {
   if (POTS[String(id).slice(6)] && String(id).startsWith("decor:")) return { name: POTS[id.slice(6)].name, icon: POTS[id.slice(6)].icon, kind: "decor", pot: id.slice(6) };
   if (id === DUNG_ID) return { name: DUNG.name, icon: DUNG.icon, kind: "dung" };
   if (id === BASKET_ID) return { name: BASKET.name, icon: BASKET.icon, kind: "basket" };
+  if (id === WHISTLE_ID) return { name: WHISTLE.name, icon: WHISTLE.icon, kind: "whistle" };
   if (id === HUMUS_ID) return { name: HUMUS.name, icon: HUMUS.icon, kind: "soil" };
   if (id === "weapon") return { name: "Arma", icon: "⚔️", kind: "weapon" };
   const [kind, cid] = String(id).split(":");
   if (kind === "tool" && TOOL_INFO[cid]) return { ...TOOL_INFO[cid], kind: "tool", tool: cid };
   if (kind === "fish" && FISH[cid]) return { name: FISH[cid].name, icon: FISH[cid].icon, fish: FISH[cid], kind: "fish" };
+  if (kind === "bicho" && BICHOS[cid]) return { name: BICHOS[cid].name, icon: BICHOS[cid].icon, fish: BICHOS[cid], kind: "fish" };
   if (FRUITS[id]) return { name: FRUITS[id].name, icon: FRUITS[id].icon, kind };
   if (kind === "potion" && POTIONS[cid]) return { name: `${POTIONS[cid].name} (${starsOf(id)} ${starsOf(id) > 1 ? "estrelas" : "estrela"})`, icon: POTIONS[cid].icon, potion: POTIONS[cid], stars: starsOf(id), kind: "potion" };
   if (kind === "essence" && ESSENCES[cid]) return { name: ESSENCES[cid].name, icon: ESSENCES[cid].icon, essence: cid, kind: "essence" };
@@ -440,9 +456,9 @@ const OLD_ITEMS = { "wood:madeira": "wood:madeira-mangueira", "wood:muda": "wood
 const nowId = (id) => OLD_ITEMS[id] || id;
 const validItem = (raw) => {
   const id = plainId(raw);
-  if (id === HUMUS_ID || id === DUNG_ID || id === BASKET_ID || (id.startsWith("decor:") && POTS[id.slice(6)])) return true;
+  if (id === HUMUS_ID || id === DUNG_ID || id === BASKET_ID || id === WHISTLE_ID || (id.startsWith("decor:") && POTS[id.slice(6)])) return true;
   const [kind, cid] = String(id).split(":");
-  return (kind === "tool" && TOOL_INFO[cid]) || id === BOMB_ID || (kind === "prep" && PREPS[cid]) || (kind === "dye" && DYES[cid]) || (kind === "craft" && CRAFTS[cid]) || FRUITS[id] || oreOf(id) || (kind === "melt" && RAW[cid]) || (kind === "potion" && POTIONS[cid] && id === potionItem(cid, starsOf(id))) || (kind === "essence" && ESSENCES[cid]) || (kind === "wood" && WOODS[cid]) || (kind === "fish" && FISH[cid]) || ((kind === "crop" || kind === "big") && CROPS[cid]) || (kind === "seed" && CROP_IDS.includes(cid));
+  return (kind === "tool" && TOOL_INFO[cid]) || id === BOMB_ID || (kind === "prep" && PREPS[cid]) || (kind === "dye" && DYES[cid]) || (kind === "craft" && CRAFTS[cid]) || FRUITS[id] || oreOf(id) || (kind === "melt" && RAW[cid]) || (kind === "potion" && POTIONS[cid] && id === potionItem(cid, starsOf(id))) || (kind === "essence" && ESSENCES[cid]) || (kind === "wood" && WOODS[cid]) || (kind === "fish" && FISH[cid]) || (kind === "bicho" && BICHOS[cid]) || ((kind === "crop" || kind === "big") && CROPS[cid]) || (kind === "seed" && CROP_IDS.includes(cid));
 };
 export function addItem(g, id, n = 1) {
   const inv = g.inv.slice();
@@ -646,6 +662,8 @@ export function loadGarden() {
   out.brewed = Object.fromEntries(Object.entries((typeof v.brewed === "object" && v.brewed) || {}).filter(([id, n]) => RECIPES[id] && n >= 1).map(([id, n]) => [id, Math.min(3, Math.floor(n))]));
   out.fx = activeFx(v.fx); // poções que ainda fazem efeito
   out.hunt = cleanHunt(v.hunt); // caçada na mata: essências, melhorias e vitórias
+  // quando o próximo sapo aparece em cada lago (depois de pegar um)
+  out.frogAt = Object.fromEntries(Object.entries((typeof v.frogAt === "object" && v.frogAt) || {}).filter(([, at]) => +at > Date.now()).map(([k, at]) => [k, Math.min(+at, Date.now() + FROG_MS)]));
   out.fishLog = v.fishLog && typeof v.fishLog === "object" ? v.fishLog : {};
   out.inv2 = true;
   // nenhuma ferramenta some: se não está na bolsa nem no baú, volta para a bolsa
@@ -675,6 +693,15 @@ export function addFish(g, fishId) {
   const log = { ...(g.fishLog || {}) };
   log[fishId] = (log[fishId] || 0) + 1;
   return { g: { ...r.g, fishLog: log }, ok: true };
+}
+
+/** Pega o sapo (ou a rã) do lago: outro aparece depois de FROG_MS. */
+export const FROG_MS = 5 * MIN;
+export const frogOut = (g, lake, now = Date.now()) => !((g.frogAt || {})[lake] > now);
+export function catchFrog(g, lake, id, now = Date.now()) {
+  if (!BICHOS[id] || !frogOut(g, lake, now)) return { g, ok: false, msg: "Ele já pulou para longe" };
+  const r = addItem(g, `bicho:${id}`, 1);
+  return r.ok ? { g: { ...r.g, frogAt: { ...g.frogAt, [lake]: now + FROG_MS } }, ok: true } : r;
 }
 
 /* ---------------- crescimento ---------------- */
@@ -954,7 +981,7 @@ export const ITEM_CATS = [
   { id: "frutas", name: "Frutas", icon: "food:manga" },
   { id: "matos", name: "Matos", icon: "crop:samambaia" },
   { id: "sementes", name: "Sementes", icon: "seed:trigo" },
-  { id: "peixes", name: "Peixes", icon: "fish:carpa" },
+  { id: "peixes", name: "Peixes e bichos", icon: "fish:carpa" },
   { id: "minerios", name: "Minérios", icon: "ore:ferro" },
   { id: "madeira", name: "Madeira", icon: "wood:madeira-mangueira" },
   { id: "pocoes", name: "Poções", icon: "essence:tomate" },
@@ -968,7 +995,7 @@ export function catOf(id) {
   if (kind === "crop" || kind === "big") return CROPS[cid]?.weed ? "matos" : "plantas";
   if (kind === "food" || kind === "flower") return "frutas";
   if (kind === "seed" || id === "tool:seed" || isSapling(id)) return "sementes";
-  if (kind === "fish") return "peixes";
+  if (kind === "fish" || kind === "bicho") return "peixes";
   if (kind === "ore" || kind === "raw" || kind === "melt") return "minerios";
   if (kind === "wood") return "madeira";
   if (kind === "potion" || kind === "essence" || kind === "bomb") return "pocoes";
@@ -980,11 +1007,11 @@ export const ALL_ITEMS = (() => {
   const all = [
     ...[...CROP_IDS, ...WEED_IDS].map((id) => `crop:${id}`), ...[...CROP_IDS, ...WEED_IDS].map((id) => `big:${id}`), ...FRUIT_IDS,
     ...CROP_IDS.map((id) => `seed:${id}`), ...Object.values(SAPLING_OF).map((id) => `wood:${id}`),
-    ...FISH_IDS.map((id) => `fish:${id}`), ...ORE_ITEMS, ...RAW_IDS.map((id) => `melt:${id}`),
+    ...FISH_IDS.map((id) => `fish:${id}`), ...BICHO_IDS.map((id) => `bicho:${id}`), ...ORE_ITEMS, ...RAW_IDS.map((id) => `melt:${id}`),
     ...Object.values(WOOD_OF).map((id) => `wood:${id}`),
     ...ESSENCE_IDS.map((id) => `essence:${id}`), ...POTION_IDS.flatMap((id) => [1, 2, 3].map((n) => potionItem(id, n))), BOMB_ID,
     ...PREP_IDS.map((id) => `prep:${id}`), ...DYE_IDS.map((id) => `dye:${id}`), ...CRAFT_IDS.map((id) => `craft:${id}`),
-    ...TOOL_IDS.map((id) => `tool:${id}`), ...POT_IDS.map((id) => `decor:${id}`), HUMUS_ID, DUNG_ID, BASKET_ID
+    ...TOOL_IDS.map((id) => `tool:${id}`), ...POT_IDS.map((id) => `decor:${id}`), HUMUS_ID, DUNG_ID, BASKET_ID, WHISTLE_ID
   ];
   return ITEM_CATS.flatMap((c) => all.filter((id) => catOf(id) === c.id));
 })();
@@ -1515,6 +1542,7 @@ export function reapAt(g, list, rand = Math.random) {
   return { g: out, ok: items.length > 0, got: items, grown: Object.entries(grown), msg: msg || "Nada pronto para colher aqui" };
 }
 /** Espalha um pote de húmus no canteiro do quadradinho `i`: as minhocas ficam 12 horas nele (só nele). */
+const starred = (b) => (b && b.set && !b.rich ? { ...b, rich: true } : b);
 export function humusAt(g, i, now = Date.now(), season) {
   if (i < 0 || i >= TILES) return { g, ok: false, msg: "Coloque o húmus na terra de um canteiro" };
   const until = humusUntil(g, i);
@@ -1522,7 +1550,9 @@ export function humusAt(g, i, now = Date.now(), season) {
   // conta primeiro o que cresceu sem húmus
   const r = removeItem(tickGarden(g, now, season), HUMUS_ID, 1);
   if (!r.ok) return { g, ok: false, msg: "Sem húmus: compre na lojinha da vila" };
-  return { g: { ...r.g, humus: { ...r.g.humus, [bedOf(i)]: now + HUMUS_MS } }, ok: true };
+  // os matos assentados já estão crescidos: ganham a estrela na hora
+  const tiles = r.g.tiles.map((b, k) => (bedOf(k) === bedOf(i) ? starred(b) : b));
+  return { g: { ...r.g, tiles, humus: { ...r.g.humus, [bedOf(i)]: now + HUMUS_MS } }, ok: true };
 }
 export const refillCan = (g) => ({ ...g, can: canMax(g) });
 /** Próxima semente que a pessoa tem (ou a próxima da lista, se não tiver nenhuma). */
@@ -1549,6 +1579,7 @@ export const priceOf = (itemId) => {
   if (kind === "potion") return POTIONS[cid] ? potionSell(cid, starsOf(itemId)) : 0;
   if (kind === "wood") return WOODS[cid] ? WOODS[cid].sell : 0;
   if (kind === "big") return CROPS[cid] ? bigSell(cid) : 0;
+  if (kind === "bicho") return BICHOS[cid] ? BICHOS[cid].sell : 0;
   return kind === "fish" ? (FISH[cid] ? FISH[cid].sell : 0) : CROPS[cid] ? CROPS[cid].sell : 0;
 };
 /* cada vendedor é especialista: paga o preço cheio no que é da área dele. O Seu Bartolomeu compra de tudo, mas o que não é dele sai por 20% a menos */
@@ -1608,7 +1639,8 @@ export function setWeed(g, item, at, now = Date.now()) {
   }
   const r = removeItem(g, item, 1);
   if (!r.ok) return { g, ok: false, msg: "Esse mato acabou" };
-  const plant = grownWeed(item, now);
+  // terra com minhocas: o mato assentado ali já fica com estrela
+  const plant = (q ? q.humus : at.tile >= 0 ? humusUntil(g, at.tile) : 0) > now ? starred(grownWeed(item, now)) : grownWeed(item, now);
   if (q) return { g: setPlant(r.g, q.id, plant), ok: true };
   if (!loose) return { g: setTile(r.g, at.tile, plant), ok: true };
   const pot = { id: freeId(pots, now), kind: WILD, where: at.where, ...(at.scene ? { scene: at.scene } : {}), x: Math.round(at.x), y: Math.round(at.y), plant };
@@ -1660,15 +1692,24 @@ export function waterPot(g, id, now = Date.now()) {
   if (g.can <= 0) return { g, ok: false, msg: "Regador vazio: encha no poço (Num3 com o regador)" };
   return { g: { ...setPlant(g, id, { ...b, wetUntil: now + (b.type ? TREE_WET_MS : WET_MS), last: now }), can: poured(g) }, ok: true };
 }
+const WILD_HUMUS = 48; // até onde as minhocas chegam no chão
+/** Húmus num mato plantado direto na terra: ele e os vizinhos ganham estrela na hora. */
+function humusWild(g, q) {
+  const near = new Set(g.pots.filter((x) => x.kind === WILD && x.where === q.where && x.scene === q.scene && !x.plant.rich && Math.hypot(x.x - q.x, x.y - q.y) <= WILD_HUMUS).map((x) => x.id));
+  if (!near.size) return { g, ok: false, msg: "Os matos daqui já têm estrela" };
+  const r = removeItem(g, HUMUS_ID, 1);
+  if (!r.ok) return { g, ok: false, msg: "Sem húmus: compre na lojinha da vila" };
+  return { g: { ...r.g, pots: r.g.pots.map((x) => (near.has(x.id) ? { ...x, plant: starred(x.plant) } : x)) }, ok: true, wild: near.size };
+}
 /** Solta um pote de húmus no vaso: 12 horas crescendo 2x mais rápido, e a colheita sai com estrela. */
 export function humusPot(g, id, now = Date.now()) {
   const q = potOf(g, id);
   if (!q) return { g, ok: false };
-  if (q.kind === WILD) return { g, ok: false, msg: "Use o húmus num canteiro da horta, num pote ou numa jardineira" };
+  if (q.kind === WILD) return humusWild(g, q);
   if (q.humus > now) return { g, ok: false, msg: "Este vaso já tem minhocas", left: q.humus - now };
   const r = removeItem(g, HUMUS_ID, 1);
   if (!r.ok) return { g, ok: false, msg: "Sem húmus: compre na lojinha da vila" };
-  return { g: { ...r.g, pots: r.g.pots.map((x) => (x.id === id ? { ...x, humus: now + HUMUS_MS, plant: x.plant && { ...x.plant, last: now } } : x)) }, ok: true };
+  return { g: { ...r.g, pots: r.g.pots.map((x) => (x.id === id ? { ...x, humus: now + HUMUS_MS, plant: x.plant && { ...starred(x.plant), last: now } } : x)) }, ok: true };
 }
 /** Quanto falta para a árvore do vaso crescer ou carregar de novo (0 = nada a esperar). */
 export function potTreeIn(q, now = Date.now(), raining = false) {
@@ -1743,6 +1784,13 @@ export function buyDung(g, n = 1) {
   if (g.coins < price) return { g, ok: false, msg: "Moedas insuficientes" };
   const r = addItem(g, DUNG_ID, n);
   return r.ok ? { g: { ...r.g, coins: g.coins - price }, ok: true } : r;
+}
+export const hasWhistle = (g) => countItem(g, WHISTLE_ID) > 0 || ((g.chest || {})[WHISTLE_ID] || 0) > 0;
+/** O Jabu dá o apito: com a bolsa cheia, ele vai para o baú. */
+export function giveWhistle(g) {
+  if (hasWhistle(g)) return { g, ok: false };
+  const r = addItem(g, WHISTLE_ID, 1);
+  return r.ok ? r : { g: { ...g, chest: { ...(g.chest || {}), [WHISTLE_ID]: 1 } }, ok: true };
 }
 export const hasBasket = (g) => countItem(g, BASKET_ID) > 0 || ((g.chest || {})[BASKET_ID] || 0) > 0;
 export function buyBasket(g) {

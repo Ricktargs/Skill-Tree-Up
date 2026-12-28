@@ -5,6 +5,8 @@
    (dourado) vale por duas. Puxar fora da rede arrebenta um fio.
    Ângulos em radianos, tempo em segundos.
 ========================================================= */
+import { pickBicho } from "./bichos.js";
+
 export const INTRO = 0.8; // "Fisgou!": aqui o aperto que fisgou ainda não conta
 export const REST = 0.3; // respiro entre um puxão e outro
 export const ENDING = 1.5;
@@ -17,10 +19,20 @@ const TAU = Math.PI * 2;
  */
 export const FISH_RULES = {
   lambari: { pulls: 3, speed: 1.6, net: 0.44, time: 28 },
+  neon: { pulls: 3, speed: 1.8, net: 0.42, time: 28 },
   tilapia: { pulls: 3, speed: 2, net: 0.4, time: 28, turn: true },
+  bagre: { pulls: 3, speed: 2.1, net: 0.39, time: 28, turn: true },
+  traira: { pulls: 4, speed: 2.1, net: 0.38, time: 30, turn: true },
   carpa: { pulls: 4, speed: 2.3, net: 0.36, time: 30, turn: true, move: true },
+  piranha: { pulls: 4, speed: 2.4, net: 0.355, time: 30, turn: true, move: true },
+  acara: { pulls: 4, speed: 2.45, net: 0.345, time: 30, turn: true, move: true },
+  tucunare: { pulls: 5, speed: 2.5, net: 0.34, time: 34, turn: true, move: true },
   truta: { pulls: 5, speed: 2.6, net: 0.33, time: 34, turn: true, move: true, dash: true },
-  lua: { pulls: 6, speed: 2.8, net: 0.31, time: 40, turn: true, move: true, dash: true, dive: true, slip: true }
+  dourado: { pulls: 5, speed: 2.65, net: 0.325, time: 34, turn: true, move: true, dash: true },
+  pintado: { pulls: 6, speed: 2.65, net: 0.32, time: 38, turn: true, move: true, dash: true },
+  poraque: { pulls: 6, speed: 2.7, net: 0.315, time: 40, turn: true, move: true, dash: true, dive: true },
+  lua: { pulls: 6, speed: 2.8, net: 0.31, time: 40, turn: true, move: true, dash: true, dive: true, slip: true },
+  pirarucu: { pulls: 7, speed: 2.8, net: 0.31, time: 46, turn: true, move: true, dash: true, dive: true, slip: true }
 };
 export const LINES = 3;
 export const GOLD = 0.3; // parte do meio da rede que vale dois puxões
@@ -31,11 +43,44 @@ export const angleGap = (a, b) => {
   return d > Math.PI ? d - TAU : d;
 };
 
+/* ---------- quem anda no fundo: caranguejo, siri e mariscos ---------- */
+export const CLING = 0.4; // dentro da rede na hora do puxão, este é o tanto de vezes que ele fica preso
+const WALK = { caranguejo: 0.55, siri: 0.7 }; // rad/s
+const CREEP = 0.07; // os mariscos quase não saem do lugar
+function newWalkers(rand) {
+  const groups = ["casca", ...(rand() < 0.35 ? ["casca"] : []), "marisco", ...(rand() < 0.5 ? ["marisco"] : [])];
+  const from = rand() * TAU;
+  return groups.map((group, i) => {
+    const id = pickBicho(group, rand);
+    return { id, a: from + (i / groups.length) * TAU + rand() * 0.6, r: 27 + rand() * 20, v: WALK[id] || CREEP, dir: rand() < 0.5 ? 1 : -1, turn: 1 + rand() * 3, state: "", at: 0 };
+  });
+}
+function stepWalkers(G, d) {
+  G.walkers.forEach((c) => {
+    if (c.state) return;
+    c.a += c.dir * c.v * d;
+    if (G.t > c.turn) {
+      c.turn = G.t + 1.2 + G.rand() * 2.6;
+      if (G.rand() < 0.5) c.dir *= -1;
+    }
+  });
+}
+/** A rede subiu: quem estava nela fica preso ou escapa (uma chance só para cada bicho). */
+function sweep(G, at) {
+  G.walkers.forEach((c) => {
+    if (c.state || Math.abs(angleGap(c.a, at)) > G.rules.net) return;
+    c.state = G.rand() < CLING ? "got" : "away";
+    c.at = G.t;
+  });
+}
+/** Os bichos presos na rede (vão para a mochila junto com o peixe). */
+export const haulOf = (G) => G.walkers.filter((c) => c.state === "got").map((c) => c.id);
+
 export function newFishGame(fish, rand = Math.random) {
   const rules = FISH_RULES[fish.id] || FISH_RULES.lambari;
   const net = rand() * TAU;
   const dir = rand() < 0.5 ? 1 : -1;
-  return {
+  const G = {
     fish, rules, rand, dir, net,
     netFrom: net,
     netAt: -9, // quando a rede começou a mudar de lugar
@@ -52,8 +97,11 @@ export function newFishGame(fish, rand = Math.random) {
     nextTrick: INTRO + 2 + rand() * 1.5,
     diveUntil: 0,
     nextDive: INTRO + 3 + rand() * 2,
-    event: null // último acontecimento, para o som e o desenho
+    event: null, // último acontecimento, para o som e o desenho
+    walkers: []
   };
+  G.walkers = newWalkers(rand);
+  return G;
 }
 const speedOf = (G) => G.rules.speed * (1 + G.pulls * 0.05) * (G.t < G.dashUntil ? 1.65 : 1);
 const happen = (G, type) => (G.event = { type, t: G.t, a: G.a });
@@ -70,6 +118,7 @@ export function stepFishGame(G, dt) {
     const d = Math.min(left, 1 / 120);
     left -= d;
     G.t += d;
+    if (G.phase === "intro" || G.phase === "play") stepWalkers(G, d);
     if (G.phase === "intro") {
       G.a += G.dir * G.rules.speed * 0.5 * d;
       if (G.t >= INTRO) go(G, "play");
@@ -122,6 +171,7 @@ export function pullLine(G, late = 0) {
   G.pulls = Math.min(G.rules.pulls, G.pulls + (perfect ? 2 : 1));
   G.warnAt = 0;
   G.dashUntil = 0;
+  sweep(G, G.net);
   happen(G, perfect ? "perfect" : "pull");
   if (G.pulls >= G.rules.pulls) {
     go(G, "win");

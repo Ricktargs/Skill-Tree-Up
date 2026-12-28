@@ -17,7 +17,7 @@ const mk = (w, h) => {
 const LX = -0.5,
   LY = -0.72,
   LZ = 0.48;
-function paint(w, h, fn, { l = 0, t = 0, r = 0, b = 0 } = {}) {
+export function paint(w, h, fn, { l = 0, t = 0, r = 0, b = 0 } = {}) {
   const W = w + l + r,
     H = h + t + b;
   const B = new Array(W * H).fill(null),

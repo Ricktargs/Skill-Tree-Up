@@ -132,8 +132,13 @@ plantas/                (PNG 32 x 32 = um quadradinho da horta)
 animais/
   minhoca  minhoca-encolhida   as do húmus, na horta (13 x 7,
                 olhando para a DIREITA; viram sozinhas)
-  peixe-1 ... peixe-6   (olhando para a DIREITA; vira sozinho)
-  sapo  sapo-pulando  sapo-coaxando
+  peixe-1 ... peixe-16  (olhando para a DIREITA; vira sozinho)
+     7 neon, 8 bagre, 9 traíra, 10 piranha, 11 acará, 12 tucunaré,
+     13 dourado, 14 pintado, 15 poraquê, 16 pirarucu
+  sapo-cururu  sapo-intanha  sapo-garimpeiro  sapo-pingo  sapo-barriga
+  ra-manteiga  ra-pimenta
+     cada um tem 3 imagens: NOME, NOME-pulando e NOME-coaxando
+     (olhando para a DIREITA; viram sozinhos)
   vitoria-regia  vitoria-regia-flor
   minerio-pedra  minerio-carvao  minerio-cobre  minerio-ferro
   minerio-ouro   minerio-ametista   (32 x 32, as pedras da mina)
@@ -148,6 +153,12 @@ animais/
                   mob-galhada (5 de 230 x 180, olhando para a
                     ESQUERDA): parada, passo, passo, chifres baixos,
                     dormindo
+  jabu-deitado  jabu-levantando  jabu-abanando  jabu-andando
+  jabu-decolando  jabu-voando
+                o Jabu, o Lobo-da-nuvem, amigo gigante da mata: muitos
+                quadros do mesmo tamanho, 8 por linha, olhando para a
+                DIREITA (48, 14, 36, 30, 12 e 36 quadros). Não mude o
+                tamanho da imagem. O personagem aparece no vão da sela
 
 ceu/
   sol  lua  nuvem  nuvem-noite
@@ -167,6 +178,7 @@ itens/                  (inventário, lojinha e barra da horta)
   pote  jardineira   os vasos, na bolsa e na lojinha
   esterco         o adubo de esterco
   cesto  cesto-cheio   o cesto de adubo, vazio e com esterco
+  apito-de-nuvem  o apito que chama o Jabu na mata
   humus           o pote de húmus de minhoca
   estrela         a estrelinha da colheita que cresceu com húmus
                   (aparece pequena, no canto do item)
@@ -201,6 +213,12 @@ itens/                  (inventário, lojinha e barra da horta)
   madeira-<árvore>  muda-<árvore>   a tora e a muda de cada uma:
     ex.: madeira-mangueira.png  muda-ipe-roxo.png
   peixe-lambari  peixe-tilapia  peixe-carpa  peixe-truta  peixe-lua
+  peixe-neon  peixe-bagre  peixe-traira  peixe-piranha  peixe-acara
+  peixe-tucunare  peixe-dourado  peixe-pintado  peixe-poraque
+  peixe-pirarucu
+  caranguejo  siri  marisco-COR   (creme listrada coral manchada lilas
+                  tigrada azulada turquesa)
+  sapo-NOME  ra-NOME   os mesmos nomes da pasta animais/
   orbe-casa (Casateleportador)  orbe-vento  orbe-brasa (ainda bloqueados)
   maca  manga  jabuticaba  coco  pinho-bravo (as frutas das árvores;
                   a manga vale também para as da copa da casa)

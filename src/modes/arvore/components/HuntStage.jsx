@@ -6,27 +6,49 @@
    na frente · números.
    W A S D anda · 1 golpe · 2 arma · 3 raízes · 4 esquiva ·
    5 escudo · 6 orbe · 7 poção de regeneração · Esc pausa
-   Com FIGHT desligado (lib/hunt.js) é só passeio: anda e Esc.
+   Com FIGHT desligado (lib/hunt.js) é só passeio: anda, Esc e o
+   Jabu (lib/jabu.js): 1 sobe e desce · Espaço voa e pousa (a pé,
+   pula) · 3 apito ou jabuticaba · 8 inventário
 ========================================================= */
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { HeroModel } from "../../../atualizacao2_0/Hero.jsx";
 import { tx, useLanguage } from "../../../i18n/index.jsx";
 import { isPadOn, nameOf, useControls } from "../../../shared/controls.js";
-import { countItem, removeItem } from "../lib/garden.js";
+import { WHISTLE_ID, countItem, giveWhistle, hasWhistle, isStar, removeItem, starId } from "../lib/garden.js";
 import { healOf, potionItem } from "../lib/potions.js";
 import { sfx } from "../lib/sound";
 import {
   COOLDOWN, FIGHT, HUNT_ESSENCES, HUNT_ESSENCE_IDS, LAIR_QUIET, MAP_H, MAP_W, MOBS, OVER, PLACES, POWERS, RARITY, UPGRADES, UPGRADE_IDS, UP_MAX,
   bankHunt, buyUpgrade, cleanHunt, haul, newHunt, placeOf, setTier, stepHunt, takeCard, topTier, undoUpgrade, upCost, upLevel, castSkill as cast, xpNeed
 } from "../lib/hunt.js";
+import { newHop, pressHop, stepHop } from "../lib/hop.js";
+import { call, canRide, feed, fly, inAir, leave, newJabu, ride, stepJabu } from "../lib/jabu.js";
 import { playAction } from "./heroActions.js";
 import { MINI, drawTree, miniMap, paintForest, treesIn } from "./huntMap.js";
 import { MOB_POSES, mobArt } from "./huntMobs.js";
+import { drawJabu, freeJabu, loadJabu, seatOf } from "./jabuSprite.js";
 import "./HuntStage.css";
 
 const Hero = memo(HeroModel);
 const VIEW_H = 430; // quantos pixels de arte cabem na altura da tela
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const IN_SEAT = 0.7; // tamanho do personagem dentro da sela do Jabu
+const CLOUD = ["#ffffff", "#eef5fc", "#b4cdea"];
+const BERRY = "food:jabuticaba"; // o que o Jabu come
+const berryOf = (g) => [BERRY, starId(BERRY)].find((id) => countItem(g, id) > 0);
+/** Coração de pixels, com contorno. */
+const HEART = [".oo.oo.", "oaboaao", "obaaaao", "oaaaaco", ".oaaco.", "..oco..", "...o..."];
+const HEART_COLS = { o: "#5a1030", a: "#f0476f", b: "#ffd3dc", c: "#c42a55" };
+const GOLD_COLS = { o: "#6b3a06", a: "#ffc93a", b: "#fffbd6", c: "#e0941a" };
+function heart(g, x, y, k, C) {
+  const X = Math.round(x);
+  const Y = Math.round(y);
+  HEART.forEach((r, j) => [...r].forEach((q, i) => {
+    if (q === ".") return;
+    g.fillStyle = C[q];
+    g.fillRect(X + (i - 3) * k, Y + (j - 3) * k, k, k);
+  }));
+}
 const POTION = "regeneracao";
 const STARS = [3, 2, 1];
 const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
@@ -325,7 +347,7 @@ const MOVE = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp
 const numberOf = (e) => +(/^(?:Digit|Numpad)(\d)$/.exec(e.code || "") || [])[1] || 0;
 
 /* ---------- a caçada ---------- */
-function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }) {
+function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd, onBag, busy, giveRef, fairy }) {
   const root = useRef(null);
   const back = useRef(null);
   const front = useRef(null);
@@ -341,6 +363,12 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
   const [cards, setCards] = useState(null);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(null);
+  const jabu = useRef(null);
+  const jabuFx = useRef([]); // nuvenzinhas e apito, para a tela desenhar
+  const [note, setNote] = useState(null);
+  const hop = useRef(newHop());
+  const live = useRef({});
+  live.current = { perks, fairy };
   const pausedRef = useRef(false);
   pausedRef.current = paused;
   const gardenRef = useRef(garden);
@@ -373,7 +401,58 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
     sfx.play("magic");
     setCards(null);
   };
+  useEffect(() => {
+    if (!note) return undefined;
+    const t = setTimeout(() => setNote(null), 5200);
+    return () => clearTimeout(t);
+  }, [note]);
+  /** Dá uma jabuticaba para o Jabu (se der, devolve true). */
+  const giveBerry = (id = berryOf(gardenRef.current)) => {
+    const S = game.current;
+    const J = jabu.current;
+    if (!S || !J || !id || countItem(gardenRef.current, id) < 1 || !feed(J, S.hero)) return false;
+    update((g) => removeItem(g, id, 1));
+    jabuFx.current.push(isStar(id) ? "fruta-estrela" : "fruta");
+    return true;
+  };
+  // pelo inventário
+  useEffect(() => {
+    if (!giveRef) return undefined;
+    giveRef.current = (id) => {
+      if (giveBerry(id)) return;
+      sfx.play("fail");
+      setNote({ id: BERRY, text: "Chegue perto do Jabu, com ele em pé, para dar a jabuticaba" });
+    };
+    return () => (giveRef.current = null);
+  });
+  useEffect(() => {
+    if (busy) {
+      keys.current.clear();
+      hop.current.held = false;
+    }
+  }, [busy]);
+  /** 1 = subir ou descer · 3 = jabuticaba (perto dele) ou apito · 4 = voar ou pousar; a pé, pular */
+  const beast = (n) => {
+    const S = game.current;
+    const J = jabu.current;
+    if (!S || pausedRef.current) return;
+    if (n === 4 && !(J && J.rider)) return void pressHop(hop.current);
+    if (!J) return;
+    const p = S.hero;
+    if (n === 1) {
+      if (J.rider ? leave(J, p, S.map) : ride(J, p)) sfx.play(J.rider ? "rustle" : "drop");
+    } else if (n === 4) {
+      if (fly(J, S.map) && J.st === "decolando") sfx.play("swing");
+    } else if (n === 3) {
+      // de boca cheia, ele nem ouve
+      if (J.rider || (canRide(J, p) && berryOf(gardenRef.current) && (giveBerry() || true)) || !hasWhistle(gardenRef.current)) return;
+      sfx.play("whistle");
+      jabuFx.current.push("apito");
+      call(J, p, S.map);
+    }
+  };
   const act = (n) => {
+    if (!FIGHT) return void beast(n);
     const S = game.current;
     if (!S || !S.fight || S.over || S.cards || pausedRef.current) return;
     if (n === 7) {
@@ -386,7 +465,7 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
   };
   useKeys((e) => {
     const n = numberOf(e);
-    if (over) return false;
+    if (over || busy) return false;
     if (e.key === "Escape") {
       if (!cards) setPaused((v) => !v);
       return true;
@@ -396,6 +475,10 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
       return true;
     }
     if (paused) return Boolean(n);
+    if (n === 8 && !FIGHT) {
+      if (load >= 1) onBag();
+      return true;
+    }
     if (MOVE[e.code]) {
       keys.current.add(e.code);
       return true;
@@ -409,7 +492,7 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
       act(n);
       return true;
     }
-    if (e.code === "Space") {
+    if (e.code === "Space" || (e.code === "Backspace" && !FIGHT)) {
       act(4);
       return true;
     }
@@ -418,11 +501,13 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
   useEffect(() => {
     const up = (e) => {
       keys.current.delete(e.code);
+      if (e.code === "Space" || e.code === "Backspace") hop.current.held = false;
       const n = numberOf(e);
       if (n) keys.current.delete(n);
     };
     const lost = () => {
       keys.current.clear();
+      hop.current.held = false;
       if (FIGHT && game.current && !game.current.over) setPaused(true);
     };
     window.addEventListener("keyup", up, true);
@@ -433,7 +518,10 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
     };
   }, []);
   useEffect(() => {
-    if (paused || cards) keys.current.clear();
+    if (paused || cards) {
+      keys.current.clear();
+      hop.current.held = false;
+    }
   }, [paused, cards]);
 
   // o que não muda no meio da caçada
@@ -481,8 +569,12 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
         mobArt(...MOB_POSES[i]);
         if ((await rest(((i + 1) / MOB_POSES.length) * art)) === false) return;
       }
+      const beastArt = FIGHT ? null : loadJabu();
       const land = await paintForest(S.map, o.season, (k) => rest(art + k * (1 - art)));
-      if (!land || !alive) return;
+      const jabuArt = await beastArt;
+      if (!land || !alive) return void freeJabu(jabuArt);
+      S.jabuArt = jabuArt;
+      jabu.current = jabuArt ? newJabu(S.map) : null;
       game.current = S;
       setLoad(1);
       run(S, land);
@@ -490,6 +582,7 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
 
     function run(S, land) {
       const fx = []; // faíscas e folhas
+      const hearts = []; // corações do Jabu
       const marks = []; // desenhos rápidos: corte, raízes, quem caiu
       const nums = [];
       const heard = {};
@@ -624,9 +717,12 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
         const f = front.current.getContext("2d");
         g.imageSmoothingEnabled = f.imageSmoothingEnabled = false;
         const p = S.hero;
-        const ease = 1 - Math.exp(-dt * 7);
-        cam.x += (p.x + p.dir.x * 26 - cam.x) * ease;
-        cam.y += (p.y - 46 + p.dir.y * 18 - cam.y) * ease;
+        const J = jabu.current;
+        const riding = Boolean(J && J.rider);
+        const up = riding ? J.alt : 0;
+        const ease = 1 - Math.exp(-dt * (riding ? 4 : 7));
+        cam.x += (p.x + p.dir.x * (up ? 60 : 26) - cam.x) * ease;
+        cam.y += (p.y - (riding ? 86 + up * 0.9 : 46) + p.dir.y * (up ? 34 : 18) - cam.y) * ease;
         const jolt = quake > 0 ? Math.min(4, quake * 9) : 0;
         const cx = Math.round(clamp(cam.x - w / 2, 0, MAP_W - w) + (jolt ? (Math.random() - 0.5) * jolt : 0));
         const cy = Math.round(clamp(cam.y - h / 2, 0, MAP_H - h) + (jolt ? (Math.random() - 0.5) * jolt : 0));
@@ -655,7 +751,9 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
         }
         // sombras e o anel de quem está na mira
         for (const m of S.mobs) if (seen(m.x, m.y, 90)) oval(g, m.x - cx, m.y - cy, m.r * 1.9, m.r * 0.55, "rgba(14, 16, 36, 0.36)");
-        oval(g, p.x - cx, p.y - cy, 13, 4, "rgba(14, 16, 36, 0.36)");
+        if (!riding) oval(g, p.x - cx, p.y - cy, 13 - hop.current.z * 0.06, 4, "rgba(14, 16, 36, 0.36)");
+        const jabuSeen = J && seen(J.x, J.y - J.alt, 190);
+        if (jabuSeen) oval(g, J.x - cx, J.y - cy - 2, 88 - J.alt * 0.3, 10 - J.alt * 0.03, "rgba(14, 16, 36, 0.32)");
         if (S.target) {
           const T = S.target;
           const R = T.r * 1.9 + 6;
@@ -686,7 +784,15 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
           }
           boxes.push(b);
         };
-        shape(p.x, p.y, 28, 58);
+        // no ar ele passa por cima de tudo: não tem árvore na frente
+        const flying = Boolean(J && J.alt > 0);
+        if (!riding) shape(p.x, p.y, 28, 58 + hop.current.z);
+        if (jabuSeen && !flying) {
+          shape(J.x, J.y, 170, 240);
+          const hides = !riding && J.y > p.y && J.y - p.y < 170 && Math.abs(J.x - p.x) < 105;
+          list.push([J.y, (q) => drawJabu(q, S.jabuArt, J, J.x - cx, J.y - cy, { alpha: hides ? 0.55 : 1 }), J.x]);
+          if (riding) list.push([J.y + 0.01, (q) => drawJabu(q, S.jabuArt, J, J.x - cx, J.y - cy, { front: true }), J.x]);
+        }
         for (const m of S.mobs) {
           if (!seen(m.x, m.y, 190)) continue;
           const wide = m.kind === "boi" ? 160 : m.kind === "galhada" ? 122 : 88;
@@ -743,6 +849,11 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
           });
         }
 
+        if (jabuSeen && flying) {
+          drawJabu(riding ? g : f, S.jabuArt, J, J.x - cx, J.y - J.alt - cy);
+          if (riding) drawJabu(f, S.jabuArt, J, J.x - cx, J.y - J.alt - cy, { front: true });
+        }
+
         // essências, tiros, brilhos: por cima
         for (const q of S.gems) if (seen(q.x, q.y, 10)) {
           if (q.t > 62 && Math.floor(q.t * 6) % 2) continue;
@@ -784,7 +895,14 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
         });
         for (const q of marks) {
           const k = q.t / q.life;
-          if (q.kind === "moon") moon(f, p.x - cx, p.y - cy - 20, q.a + (k - 0.5) * 1.5, 46, 1.5 * (1 - k * 0.5));
+          if (q.kind === "berry") {
+            // a jabuticaba vai da mão até a boca dele
+            const X = q.x + (q.bx - q.x) * k - cx;
+            const Y = q.y + (q.by - q.y) * k - Math.sin(k * Math.PI) * 26 - cy;
+            dot(f, X, Y, 4, "#17101f");
+            dot(f, X, Y, 3, "#4a2560");
+            box(f, X - 2, Y - 2, 2, 1, "#c9a4e6");
+          } else if (q.kind === "moon") moon(f, p.x - cx, p.y - cy - 20, q.a + (k - 0.5) * 1.5, 46, 1.5 * (1 - k * 0.5));
           else if (q.kind === "ring") for (let i = 0; i < 90; i++) {
             const a = (i / 90) * Math.PI * 2;
             const R = q.r * (1 - (1 - k) ** 2);
@@ -805,6 +923,13 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
           f.globalAlpha = 1;
         }
         for (const q of fx) box(f, q.x - cx, q.y - cy, q.r, q.r, q.c);
+        for (const q of hearts) {
+          if (q.t < 0) continue;
+          const k = q.t / q.life;
+          f.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+          heart(f, q.x + Math.sin(q.t * 3.2 + q.w) * 6 - cx, q.y - q.t * q.v - cy, k < 0.08 ? 1 : q.k, q.C);
+        }
+        f.globalAlpha = 1;
 
         // escuridão: de noite e quando a lamparina vai acabando
         const low = S.won ? 0 : clamp(1 - S.lamp / 35, 0, 1);
@@ -821,7 +946,8 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
           d.fillRect(0, 0, w, h);
           d.globalCompositeOperation = "destination-out";
           const hole = (x, y, r) => { for (let i = 0; i < 3; i++) glow(d, x, y, r * (1 - i * 0.12), "#ffffff"); };
-          hole(p.x - cx, p.y - cy - 20, (190 - low * 70) * (1 + Math.sin(t * 9) * 0.012));
+          hole(p.x - cx, p.y - cy - (riding ? 95 + up : 20), (190 - low * 70 + (riding ? 70 : 0)) * (1 + Math.sin(t * 9) * 0.012));
+          if (jabuSeen && !riding) hole(J.x - cx + J.face * 20, J.y - J.alt - cy - 95, 150);
           for (const m of S.mobs) if (m.st !== "sleep" && seen(m.x, m.y, 100)) hole(m.x - cx, m.y - cy - 80, 90);
           for (const q of S.foes) hole(q.x - cx, q.y - cy - 18, 26);
           for (const q of S.shots) hole(q.x - cx, q.y - cy - 20, 24);
@@ -849,10 +975,13 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
         // personagem
         const el = heroEl.current;
         if (el) {
-          el.style.transform = `translate(${((p.x - cx) * view.s).toFixed(1)}px, ${((p.y - cy) * view.s).toFixed(1)}px)`;
+          const seat = riding ? seatOf(J) : null;
+          el.style.transform = seat
+            ? `translate(${((p.x + seat.x - cx) * view.s).toFixed(1)}px, ${((p.y - up + seat.y - cy) * view.s).toFixed(1)}px) scale(${IN_SEAT})`
+            : `translate(${((p.x - cx) * view.s).toFixed(1)}px, ${((p.y - hop.current.z - cy) * view.s).toFixed(1)}px)`;
           el.style.opacity = p.dash > 0 ? "0.55" : p.safe > 0 && p.hurt < 0.45 && Math.floor(t * 16) % 2 ? "0.45" : p.hp <= 0 ? "0.35" : "1";
         }
-        const now = p.moving || p.dash > 0 ? "walk" : null;
+        const now = !riding && hop.current.z > 0 ? "jump" : p.moving || p.dash > 0 ? "walk" : null;
         if (now !== lastPose) setPose((lastPose = now));
         if (p.face !== lastFace) setFlip((lastFace = p.face) < 0);
 
@@ -896,6 +1025,15 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
           box(m, S.map.lair.x / MINI - 1, S.map.lair.y / MINI - 1, 3, 3, "#17101f");
           box(m, S.map.lair.x / MINI - 1, S.map.lair.y / MINI - 1, 2, 2, "#d070f0");
         }
+        const J = jabu.current;
+        if (J && !J.rider) {
+          // uma nuvenzinha no lugar do Jabu
+          const X = Math.round(J.x / MINI);
+          const Y = Math.round(J.y / MINI);
+          box(m, X - 3, Y - 2, 6, 4, "#17101f");
+          box(m, X - 1, Y - 2, 2, 1, "#ffffff");
+          box(m, X - 2, Y - 1, 4, 2, "#ffffff");
+        }
         box(m, p.x / MINI - 1, p.y / MINI - 1, 3, 3, "#17101f");
         box(m, p.x / MINI - 0.5, p.y / MINI - 0.5, 2, 2, "#ffffff");
       };
@@ -922,7 +1060,37 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
             } else hold.push(k);
           });
           const steps = Math.ceil(dt / 0.02);
-          for (let i = 0; i < steps; i++) stepHunt(S, { x: clamp(x, -1, 1), y: clamp(y, -1, 1), hold }, dt / steps);
+          const J = jabu.current;
+          const inp = { x: clamp(x, -1, 1), y: clamp(y, -1, 1), hold };
+          for (let i = 0; i < steps; i++) {
+            if (!J || !J.rider) stepHunt(S, inp, dt / steps);
+            if (J) stepJabu(J, S.hero, inp, dt / steps, S.map);
+          }
+          if (J && J.rider) hop.current = newHop();
+          else {
+            const s = stepHop(hop.current, dt, live.current.perks, live.current.fairy);
+            if (s) sound(s);
+          }
+          for (const e of J ? J.ev.splice(0) : []) {
+            if (e === "pousou") {
+              spark(J.x, J.y - 4, 26, CLOUD, 90, 0.6, 12);
+              sound("rustle");
+            } else if (!hasWhistle(gardenRef.current)) {
+              // primeiro encontro: ele dá o apito
+              update((g) => giveWhistle(g));
+              sound("success");
+              setNote({ id: WHISTLE_ID, text: "O Jabu gostou de você! Você ganhou o Apito de nuvem: sopre na mata e ele vem até você" });
+            }
+          }
+          for (const e of jabuFx.current.splice(0)) if (e !== "apito") {
+            marks.push({ kind: "berry", star: e === "fruta-estrela", x: S.hero.x + S.hero.face * 12, y: S.hero.y - 26, bx: J.x + J.face * 76, by: J.y - 92, t: 0, life: 0.5 });
+            playAction(heroEl.current, "grab");
+            sound("pop");
+          } else {
+            marks.push({ kind: "ring", x: S.hero.x, y: S.hero.y - 30, r: 90, t: 0, life: 0.6, c: "#b4cdea" });
+            spark(S.hero.x + S.hero.face * 10, S.hero.y - 34, 12, CLOUD, 50, 0.7, 14);
+            playAction(heroEl.current, "cast");
+          }
         }
         for (const e of S.ev) if (on[e.type]) on[e.type](e);
         S.ev.length = 0;
@@ -938,8 +1106,20 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
         for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t > fx[i].life) fx.splice(i, 1);
         for (const L of [marks, nums]) {
           for (const q of L) q.t += move;
-          for (let i = L.length - 1; i >= 0; i--) if (L[i].t > (L[i].life || 0.8)) L.splice(i, 1);
+          for (let i = L.length - 1; i >= 0; i--) if (L[i].t > (L[i].life || 0.8)) {
+            const [q] = L.splice(i, 1);
+            if (q.kind !== "berry") continue;
+            // comeu: corações subindo em volta da cabeça
+            sound("eat");
+            sound("grow");
+            spark(q.bx, q.by, 12, ["#4a2560", "#8d49b4", "#f3e4ff"], 55, 0.45, 10);
+            for (let n = 0; n < (q.star ? 20 : 12); n++) {
+              hearts.push({ x: q.bx + (Math.random() - 0.5) * 120, y: q.by - 40 - Math.random() * 26, w: Math.random() * 6, v: 24 + Math.random() * 20, k: Math.random() < 0.55 ? 2 : 3, t: -n * 0.11, life: 1.5 + Math.random() * 0.8, C: q.star && n % 2 ? GOLD_COLS : HEART_COLS });
+            }
+          }
         }
+        for (const q of hearts) q.t += move;
+        for (let i = hearts.length - 1; i >= 0; i--) if (hearts[i].t > hearts[i].life) hearts.splice(i, 1);
         draw(now / 1000, real);
         if (S.cards && S.shown !== S.cards) {
           S.shown = S.cards;
@@ -951,10 +1131,12 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
           drawMini();
           const p = S.hero;
           const place = placeOf(S.map, p);
+          const J = jabu.current;
           if (place !== shownPlace) shownPlace = place;
           setHud({
             hp: p.hp, max: p.max, shield: p.shield, lamp: S.lamp, lampMax: S.lampMax, level: S.level, xp: S.xp / xpNeed(S.level), got: { ...S.got }, place, kills: S.kills,
-            cd: { ...S.cd }, boss: S.boss && S.boss.st !== "sleep" && S.boss.hp > 0 ? S.boss.hp / S.boss.max : null, won: S.won, pw: { ...S.pw }
+            cd: { ...S.cd }, boss: S.boss && S.boss.st !== "sleep" && S.boss.hp > 0 ? S.boss.hp / S.boss.max : null, won: S.won, pw: { ...S.pw },
+            jabu: J && { up: canRide(J, p), on: J.rider, air: inAir(J), still: J.st !== "decolando" && J.st !== "pousando" }
           });
         }
         if (S.over && !S.told) {
@@ -969,6 +1151,7 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      freeJabu(game.current && game.current.jabuArt);
       ro.disconnect();
     };
   }, [bank]);
@@ -997,6 +1180,19 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
           {hud.boss === null && <div key={hud.place} className="hunt-place">{tx(FIGHT || hud.place < 3 ? PLACES[hud.place] : LAIR_QUIET)}</div>}
         </>
       )}
+      {hud && !FIGHT && (
+        <div className="hunt-acts">
+          {hud.jabu && <>
+          {hud.jabu.up && <Act k="interact" onClick={() => beast(1)}>{tx("Subir no Jabu")}</Act>}
+          {hud.jabu.on && hud.jabu.still && <Act k="jump" onClick={() => beast(4)}>{tx(hud.jabu.air ? "Pousar" : "Voar")}</Act>}
+          {hud.jabu.on && !hud.jabu.air && hud.jabu.still && <Act k="interact" onClick={() => beast(1)}>{tx("Descer")}</Act>}
+          {!hud.jabu.on && !hud.jabu.up && hasWhistle(garden) && <Act k="use" onClick={() => beast(3)}>{icon(WHISTLE_ID)} {tx("Chamar o Jabu")}</Act>}
+          {hud.jabu.up && berryOf(garden) && <Act k="use" onClick={() => beast(3)}>{icon(berryOf(garden))} {tx("Dar jabuticaba")}</Act>}
+          </>}
+          <Act k="inventory" onClick={onBag}>{tx("Inventário")}</Act>
+        </div>
+      )}
+      {note && <div className="hunt-box hunt-note" role="status">{icon(note.id)} <span>{tx(note.text)}</span></div>}
       {hud && FIGHT && (
         <>
           <div className="hunt-box hunt-stats">
@@ -1070,6 +1266,15 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
             <h2>{tx(FIGHT ? "Caçada pausada" : "Passeio na mata")}</h2>
             <ul className="hunt-keys">
               <li><WalkKeys /> {tx("andar")}</li>
+              {!FIGHT && <li><kbd>{tx(nameOf("jump"))}</kbd> {tx(jabu.current ? "pular; no Jabu, voar e pousar" : "pular")}</li>}
+              {!FIGHT && <li><kbd>{tx(nameOf("inventory"))}</kbd> {tx("inventário")}</li>}
+              {!FIGHT && jabu.current && (
+                <>
+                  <li><kbd>{tx(nameOf("use"))}</kbd> {tx("dar jabuticaba ao Jabu, de perto")}</li>
+                  <li><kbd>{tx(nameOf("interact"))}</kbd> {tx("subir no Jabu e descer")}</li>
+                  {hasWhistle(garden) && <li><kbd>{tx(nameOf("use"))}</kbd> {tx("apito: chamar o Jabu")}</li>}
+                </>
+              )}
               {FIGHT && slots.map(([n, , name]) => <li key={n}><kbd>{n}</kbd> {tx(name)}</li>)}
             </ul>
             {FIGHT && <p>{tx("Saindo agora, você guarda todas as essências que juntou.")}</p>}
@@ -1084,6 +1289,9 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
     </div>
   );
 }
+const Act = ({ k, onClick, children }) => (
+  <button type="button" tabIndex={-1} className="hunt-btn" onClick={onClick}>{children} <kbd>{tx(nameOf(k))}</kbd></button>
+);
 const Bar = ({ id, k, tone, label, children }) => (
   <div className="hunt-line" title={label}>
     <Icon id={id} />

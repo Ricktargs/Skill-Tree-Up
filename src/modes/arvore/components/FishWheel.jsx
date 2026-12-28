@@ -5,8 +5,10 @@
 ========================================================= */
 import { withKeys } from "../../../shared/controls.js";
 import { GOLD, LINES, angleGap, isDeep } from "../lib/fishGame.js";
+import { BICHOS } from "../lib/bichos.js";
 import { tx } from "../../../i18n/index.jsx";
 import { fishSprite } from "./lake.js";
+import { walkerSprite } from "./waterSprites.js";
 import { FISH_KIND } from "./fishKinds.js";
 import { PixelIcon } from "./pixelIcons.jsx";
 import { rock } from "./rocks.js";
@@ -127,6 +129,24 @@ export function drawFishWheel(canvas, G) {
   g.drawImage(netArt(at, G.rules.net, hit), 0, 0);
   g.globalAlpha = 1;
 
+  // caranguejo, siri e mariscos no fundo. Preso: vem para a boia. Escapou: some para fora
+  G.walkers.forEach((c) => {
+    const u = c.state ? (t - c.at) / 0.6 : 0;
+    if (u >= 1) return;
+    const r = c.state === "got" ? c.r * (1 - u) : c.r + u * 26;
+    const slow = c.v < 0.2;
+    const img = walkerSprite(c.id, G.phase === "win" || G.phase === "lose" ? 0 : Math.floor(t * (slow ? 2 : c.state === "away" ? 16 : 8)) % 4);
+    const [x, y] = [Math.round(C + Math.cos(c.a) * r), Math.round(C + Math.sin(c.a) * r)];
+    g.save();
+    g.globalAlpha = c.state ? 1 - u * 0.8 : G.phase === "lose" ? 0.5 : 1;
+    g.translate(x, y);
+    if (slow && -Math.sin(c.a) * c.dir < 0) g.scale(-1, 1); // o pezinho puxa a concha
+    g.fillStyle = "rgba(6, 28, 46, 0.35)";
+    g.fillRect(-Math.round(img.width * 0.35), Math.round(img.height / 2) - 1, Math.round(img.width * 0.7), 2);
+    g.drawImage(img, -Math.round(img.width / 2), -Math.round(img.height / 2));
+    g.restore();
+  });
+
   // peixe: a volta vai encolhendo a cada puxão
   G.r = G.r === undefined ? FAR : G.r + ((G.phase === "win" ? 0 : G.phase === "lose" ? EDGE + 16 : laneOf(G, G.pulls)) - G.r) * (G.phase === "lose" ? 0.05 : 0.16);
   const fx = C + Math.cos(G.a) * G.r;
@@ -199,7 +219,7 @@ const NOTE = {
 const HABITS = { dive: "mergulha", dash: "dispara", move: "a rede muda de lugar", turn: "vira de lado" };
 /** `view` = { fish, rules, phase, note, lines, pulls, result } · `api` = { canvas, clock, hit, quit } */
 export default function FishWheel({ view, api, touch }) {
-  const { fish, rules, phase, note, lines, pulls, result } = view;
+  const { fish, rules, phase, note, lines, pulls, result, haul = [] } = view;
   const over = phase === "win" || phase === "lose";
   const habits = Object.keys(HABITS).filter((k) => rules[k]).map((k) => tx(HABITS[k]));
   const [text, color] = over
@@ -236,6 +256,11 @@ export default function FishWheel({ view, api, touch }) {
         <div className="pw-fg-pond">
           <canvas ref={api.canvas} width={N} height={N} />
           {phase === "win" && <PixelIcon id={`fish:${fish.id}`} className="pw-fg-prize" />}
+          {haul.length > 0 && phase !== "lose" && (
+            <span className="pw-fg-haul" aria-label={haul.map((id) => tx(BICHOS[id].name)).join(", ")}>
+              {haul.map((id, i) => <PixelIcon key={i} id={`bicho:${id}`} />)}
+            </span>
+          )}
         </div>
         <div className="pw-fg-clock"><i ref={api.clock} /></div>
         <p style={{ color }} aria-live="polite">{text}</p>

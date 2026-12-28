@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FISH, FISH_IDS } from './garden.js';
-import { FISH_RULES, INTRO, LINES, angleGap, newFishGame, pullLine, stepFishGame } from './fishGame.js';
+import { BICHOS } from './bichos.js';
+import { FISH_RULES, INTRO, LINES, haulOf, angleGap, newFishGame, pullLine, stepFishGame } from './fishGame.js';
 
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 // jogador que mira no meio da rede e erra o tempo por até `slip` segundos (em média)
@@ -35,8 +36,32 @@ describe('roda da rede (pesca)', () => {
     const mid = FISH_IDS.map((id) => rate(id, 0.12));
     for (let i = 1; i < mid.length; i++) expect(mid[i]).toBeLessThanOrEqual(mid[i - 1] + 0.02);
     expect(mid[0]).toBeGreaterThan(0.9);
-    expect(mid[4]).toBeLessThan(0.6);
+    expect(mid.at(-1)).toBeLessThan(0.6);
     expect(rate('lua', 0.06)).toBeGreaterThan(0.4);
+  });
+  it('caranguejo e siri andam rápido, o marisco bem devagar, e cada um vem com o peixe em menos da metade das vezes', () => {
+    const met = {};
+    const got = {};
+    let fish = 0;
+    let withHaul = 0;
+    for (let s = 1; s <= 600; s++) {
+      const id = ['lambari', 'carpa', 'truta', 'pirarucu'][s % 4];
+      const G = newFishGame(FISH[id], seeded(s * 7919));
+      const [crab, shell] = ['casca', 'marisco'].map((k) => G.walkers.find((c) => BICHOS[c.id].group === k));
+      expect(crab.v).toBeGreaterThan(shell.v * 5);
+      G.walkers.forEach((c) => (met[c.id] = (met[c.id] || 0) + 1));
+      while (G.phase === 'intro' || G.phase === 'play') {
+        stepFishGame(G, 1 / 60);
+        if (Math.abs(angleGap(G.a, G.net)) < 0.1) pullLine(G);
+      }
+      if (G.phase !== 'win') continue;
+      fish += 1;
+      withHaul += haulOf(G).length > 0;
+      haulOf(G).forEach((b) => (got[b] = (got[b] || 0) + 1));
+    }
+    expect(withHaul / fish).toBeGreaterThan(0.08);
+    expect(withHaul / fish).toBeLessThan(0.5);
+    ['caranguejo', 'siri', 'marisco-creme'].forEach((b) => expect(got[b] / met[b], b).toBeLessThan(0.5));
   });
   it('o aperto que fisgou não conta e apertar sem parar não pesca', () => {
     const G = newFishGame(FISH.lambari, seeded(5));

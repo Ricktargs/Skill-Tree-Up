@@ -185,7 +185,10 @@ import { beam, drawGardenEntrance, drawMillEntrance, lamp, post } from './entran
 import { cobbles, drawGround } from './ground.js';
 import { purpleTree, woodTree } from './woodTree.js';
 import { snowMountains, treeRow } from './backForest.js';
-import { drawLakeBack, drawLakeWater, fishSprite, frogSprite, lilyPad } from './lake.js';
+import { drawLakeBack, drawLakeWater, fishSprite, lilyPad } from './lake.js';
+import { FISH_KINDS } from './fishKinds.js';
+import { NEW_FISH, frogSprite } from './waterSprites.js';
+import { paintFish } from './waterLife.js';
 import { drawHouseTree } from './houseTree.js';
 import { drawLakeSign, drawVillageSign } from './signs.js';
 import { boardwalk, drawBeach, drawSand, soilPatch } from './beach.js';
@@ -572,7 +575,7 @@ export function drawLakeFront(g, ox, L, t, frog, night) {
   // vitórias-régias (folha redonda com borda levantada)
   LILIES.forEach(([, r, flower], i) => drawLily(g, lilyX(L, i) + ox, LAKE_SURF, r, flower, night));
   // sapo
-  if (frog) drawFrog(g, Math.round(frog.x + ox), Math.round(frog.y), frog.air, frog.croak, night);
+  if (frog) drawFrog(g, Math.round(frog.x + ox), Math.round(frog.y), frog.air, frog.croak, night, frog.id, frog.face < 0);
 }
 
 // desenha uma imagem de skin com o pé (base) em (x, y), centralizada
@@ -593,10 +596,10 @@ export function drawLily(g, x, y, r, flower, night = false) {
   g.drawImage(stamp(`lily${r}${flower}${night}`, r * 2 + 13, 14, (q) => lilyPad(q, r + 6, 9, r, flower, night)), Math.round(x) - r - 6, y - 9);
 }
 
-export function drawFrog(g, x, y, air, croak, night = false) {
-  const img = skinImg(air ? ANIMAL_SKINS.frogJump : croak && skinImg(ANIMAL_SKINS.frogCroak) ? ANIMAL_SKINS.frogCroak : ANIMAL_SKINS.frog);
-  if (img) return skinAt(g, img, x, y + 1);
-  frogSprite(g, x, y, air, croak, night);
+export function drawFrog(g, x, y, air, croak, night, id, flip = false) {
+  const pose = air ? 'jump' : croak ? 'croak' : 'sit';
+  const img = skinImg(ANIMAL_SKINS.frog(id, pose)) || (croak && skinImg(ANIMAL_SKINS.frog(id, 'sit')));
+  skinAt(g, img || frogSprite(id, pose, night), x, y + 1, flip);
 }
 
 /* ---------------- a Árvore-casa gigante ---------------- */
@@ -1107,18 +1110,29 @@ export const FISH_COLORS = [
   ['#ef4444', '#fecaca'],
   ['#a3e635', '#d9f99d']
 ];
-export function makeFish(L, n = 9) {
+// espécies do lago numa ordem sorteada: cada visita mostra peixes diferentes (no mar nadam só as 6 primeiras)
+export const lakeKinds = () => Array.from({ length: FISH_KINDS }, (_, i) => [Math.random(), i + 1]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
+const bodies = new Map();
+const bodyOf = (kind) => {
+  if (kind <= FISH_COLORS.length) return { w: 24, up: 9, down: 7 };
+  if (!bodies.has(kind)) {
+    const a = paintFish(NEW_FISH[kind - FISH_COLORS.length - 1]);
+    bodies.set(kind, { w: Math.max(24, a.w), up: Math.max(9, Math.ceil(a.h / 2) + 2), down: Math.max(7, Math.ceil(a.h / 2)) });
+  }
+  return bodies.get(kind);
+};
+export function makeFish(L, n = 9, kinds = FISH_COLORS.map((_, i) => i + 1)) {
   const r = rng(321);
   return Array.from({ length: n }, (_, i) => {
     const x = L.x0 + 44 + r() * (L.x1 - L.x0 - 88);
     const maxY = Math.min(lakeBottom(L, x - 24), lakeBottom(L, x + 24)) - 6;
     return {
-      kind: (i % FISH_COLORS.length) + 1,
+      kind: kinds[i % kinds.length],
+      body: bodyOf(kinds[i % kinds.length]),
       x,
       y: LAKE_SURF + 10 + r() * Math.max(4, maxY - LAKE_SURF - 14),
       dir: r() < 0.5 ? -1 : 1,
       speed: 8 + r() * 14,
-      col: FISH_COLORS[i % FISH_COLORS.length],
       big: r() < 0.3,
       ph: r() * 6,
       jump: null,
@@ -1128,7 +1142,7 @@ export function makeFish(L, n = 9) {
 }
 // vira no lugar: o focinho passa para o outro lado do corpo
 function turnFish(f) {
-  f.x -= f.dir * 20;
+  f.x -= f.dir * (f.body.w - 4);
   f.dir *= -1;
 }
 // nadam de um lado para o outro e às vezes pulam para fora da água
@@ -1148,10 +1162,10 @@ export function updateFish(list, L, dt, t) {
     f.x += f.dir * f.speed * dt;
     f.y += Math.sin(t * 1.3 + f.ph) * 3 * dt;
     // o corpo inteiro longe do barranco (x é o focinho)
-    const bottom = Math.min(lakeBottom(L, f.x), lakeBottom(L, f.x - f.dir * 24)) - 7;
+    const bottom = Math.min(lakeBottom(L, f.x), lakeBottom(L, f.x - f.dir * f.body.w)) - f.body.down;
     if (f.y > bottom) f.y = bottom;
-    if (f.y < LAKE_SURF + 9) f.y = LAKE_SURF + 9;
-    if ((f.x < L.x0 + 34 && f.dir < 0) || (f.x > L.x1 - 34 && f.dir > 0) || lakeBottom(L, f.x + f.dir * 8) - LAKE_SURF < 18) turnFish(f);
+    if (f.y < LAKE_SURF + f.body.up) f.y = LAKE_SURF + f.body.up;
+    if ((f.x < L.x0 + 34 && f.dir < 0) || (f.x > L.x1 - 34 && f.dir > 0) || lakeBottom(L, f.x + f.dir * 8) - LAKE_SURF < f.body.up + f.body.down + 2) turnFish(f);
     if (f.x > L.x0 + 70 && f.x < L.x1 - 70 && Math.random() < dt * 0.05) turnFish(f);
     if (t > f.nextJump && f.y < LAKE_SURF + 40) f.jump = { t0: t };
   });

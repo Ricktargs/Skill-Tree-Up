@@ -10,10 +10,14 @@ import { getMode } from '../modes/modeState.js';
 // `as` = segundo botão de outra ação
 // `key` = tecla de fábrica · `pad` = botão de fábrica (número do padrão "standard")
 export const ACTIONS = [
-  { id: 'left', name: 'Andar para a esquerda', key: 'KeyA', pad: 14 },
-  { id: 'right', name: 'Andar para a direita', key: 'KeyD', pad: 15 },
-  { id: 'up', name: 'Para cima (porta, escada)', key: 'KeyW', pad: 12 },
-  { id: 'down', name: 'Para baixo (escada, descer)', key: 'KeyS', pad: 13 },
+  { id: 'left', name: 'Andar para a esquerda', key: 'KeyA', pad: -1 },
+  { id: 'right', name: 'Andar para a direita', key: 'KeyD', pad: -1 },
+  { id: 'up', name: 'Para cima (porta, escada)', key: 'KeyW', pad: -1 },
+  { id: 'down', name: 'Para baixo (escada, descer)', key: 'KeyS', pad: -1 }, // andar é no analógico esquerdo
+  { id: 'aimLeft', name: 'Mirar para a esquerda', pad: 14 },
+  { id: 'aimRight', name: 'Mirar para a direita', pad: 15 },
+  { id: 'aimUp', name: 'Mirar para cima', pad: 12 },
+  { id: 'aimDown', name: 'Mirar para baixo', pad: 13 },
   { id: 'jump', name: 'Pular e nadar', key: 'Space', pad: 0 },
   { id: 'interact', name: 'Interagir e colher', key: 'Numpad1', pad: 3 },
   { id: 'interact2', name: 'Interagir e colher (outro botão)', as: 'interact', pad: 6 },

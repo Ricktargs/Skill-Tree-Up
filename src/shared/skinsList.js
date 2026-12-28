@@ -2,8 +2,11 @@
 // O exportador confere esta lista e o teste garante que "_originais" tem todas.
 import { ALCHEMIST, MINER, NPCS, RUBI, LEATHER, VENDOR } from '../modes/arvore/components/villageWorld.js';
 import { PICKED, ALL_TREES, treeFile } from '../modes/arvore/components/zonesWorld.js';
-import { FISH_COLORS, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
+import { SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
+import { FISH_KINDS } from '../modes/arvore/components/fishKinds.js';
+import { BICHO_IDS, groupOf } from '../modes/arvore/lib/bichos.js';
 import { MOB_KINDS, TOTEM_SKIN, mobSkin } from '../modes/arvore/components/huntMobs.js';
+import { JABU, jabuSkin } from '../modes/arvore/components/jabuFrames.js';
 import { WINDOW_PIECES, windowSkin } from '../modes/arvore/components/windowArt.js';
 import { WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, ORB_IDS, ORE_IDS, ORE_ITEMS, ESSENCE_IDS, RAW_IDS, PACKS, PREP_IDS, DYE_IDS, CRAFT_IDS } from '../modes/arvore/lib/garden.js';
 import { BOMB_ID, POTION_IDS, POTION_ITEMS, potionPlain } from '../modes/arvore/lib/potions.js';
@@ -30,14 +33,17 @@ export function sanctuarySkins() {
     ...ALL_TREES.flatMap((t) => [-1, 0, 1, 2, 3, ...(FRUIT_OF[t] ? [PICKED] : [])].map((s) => treeFile(t, s))),
     ...Object.keys(FRUIT_OF).map((t) => `plantas/frutas-${t}.png`),
     'plantas/frutas-ipe-roxo-grande.png',
-    ...FISH_COLORS.map((_, i) => ANIMAL_SKINS.fish(i + 1)),
+    ...Array.from({ length: FISH_KINDS }, (_, i) => ANIMAL_SKINS.fish(i + 1)),
+    ...groupOf('sapo').flatMap((id) => ['sit', 'jump', 'croak'].map((pose) => ANIMAL_SKINS.frog(id, pose))),
     ...Object.values(ANIMAL_SKINS).filter((v) => typeof v === 'string'),
     ...MOB_KINDS.map(mobSkin),
     TOTEM_SKIN,
+    ...Object.keys(JABU).map(jabuSkin),
     ...ORE_IDS.flatMap((id) => [0, 1, 2, 3].map((v) => oreSkinPath(id, v))),
     ...PLANT_IDS.flatMap((id) => [itemSkinPath(`crop:${id}`), itemSkinPath(`big:${id}`)]),
     ...CROP_IDS.map((id) => itemSkinPath(`seed:${id}`)),
     ...FISH_IDS.map((id) => itemSkinPath(`fish:${id}`)),
+    ...BICHO_IDS.map((id) => itemSkinPath(`bicho:${id}`)),
     ...ORE_ITEMS.map((id) => itemSkinPath(id)),
     ...ESSENCE_IDS.map((id) => itemSkinPath(`essence:${id}`)),
     ...RAW_IDS.map((id) => itemSkinPath(`melt:${id}`)),
@@ -45,7 +51,7 @@ export function sanctuarySkins() {
     ...['cauldron', 'forge', 'hammer', 'bookPotions', BOMB_ID, ...PREP_IDS.map((id) => `prep:${id}`), ...DYE_IDS.map((id) => `dye:${id}`), ...CRAFT_IDS.map((id) => `craft:${id}`), ...PACKS.map((_, i) => `pack:${i}`)].map((id) => itemSkinPath(id)),
     ...ORB_IDS.map((id) => itemSkinPath(`orb:${id}`)),
     ...Object.keys(CLASS_ITEM_FILE).map((c) => itemSkinPath('weapon', c)),
-    ...['soil:humus', 'soil:esterco', 'soil:cesto', 'soil:cesto-cheio', 'star', 'decor:pote', 'decor:jardineira', 'can', 'can:1', 'can:2', 'can:3', 'rod', 'ring', 'pick', ...Object.keys(PICK_FILE), 'axe', 'scythe', ...Object.keys(WOODS).map((id) => `wood:${id}`), ...FRUIT_IDS].map((id) => itemSkinPath(id)),
+    ...['soil:humus', 'soil:esterco', 'soil:cesto', 'soil:cesto-cheio', 'jabu:apito-de-nuvem', 'star', 'decor:pote', 'decor:jardineira', 'can', 'can:1', 'can:2', 'can:3', 'rod', 'ring', 'pick', ...Object.keys(PICK_FILE), 'axe', 'scythe', ...Object.keys(WOODS).map((id) => `wood:${id}`), ...FRUIT_IDS].map((id) => itemSkinPath(id)),
     'itens/vara-de-macas.png',
     ...Object.values(HAND_SKIN),
     ...Object.values(MONEY_SKIN),

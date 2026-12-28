@@ -230,9 +230,7 @@ export const cropSkinPath = (crop, stage) => `plantas/${crop}-${STAGE_FILE[stage
 // animais e lago
 export const ANIMAL_SKINS = {
   fish: (i) => `animais/peixe-${i}.png`,
-  frog: 'animais/sapo.png',
-  frogJump: 'animais/sapo-pulando.png',
-  frogCroak: 'animais/sapo-coaxando.png',
+  frog: (id, pose) => `animais/${id}${{ jump: '-pulando', croak: '-coaxando' }[pose] || ''}.png`,
   lily: 'animais/vitoria-regia.png',
   lilyFlower: 'animais/vitoria-regia-flor.png'
 };
@@ -270,6 +268,7 @@ export function itemSkinPath(id, cls) {
   if (kind === 'melt') return `itens/balde-${crop}.png`;
   if (kind === 'raw') return `itens/${crop}-bruto.png`;
   if (kind === 'fish') return `itens/peixe-${crop}.png`;
+  if (kind === 'bicho') return `itens/${crop}.png`;
   // colheita com estrela: a mesma imagem (a estrela é desenhada por cima)
   return kind === 'seed' ? `itens/semente-${crop}.png` : `itens/${crop}.png`;
 }

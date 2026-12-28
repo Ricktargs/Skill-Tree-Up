@@ -12,6 +12,7 @@ import { MAP_H, MAP_W, openAt, trailAt } from "../lib/hunt.js";
 
 const PIECE = 200;
 const BIG = ["mangueira", "ipe-roxo", "ipe", "jabuticabeira", "pinheiro-bravo"];
+const AREA = (MAP_W * MAP_H) / 3.6e6; // mata maior: mais flores, capim e cogumelos
 const soft = (w, h) => {
   const c = document.createElement("canvas");
   c.width = w;
@@ -60,13 +61,13 @@ export async function paintForest(M, season, rest) {
   const r = rng(M.seed + 5);
   const spot = () => [r() * MAP_W, r() * MAP_H];
   const free = (x, y) => trailAt(M, x, y) < -6 && openAt(M, x, y) > 4;
-  scatter(g, r, P, 3000, spot, free, ["#f472b6", "#fde047", "#ffffff", "#a78bfa", "#fb923c"]);
-  for (let i = 0; i < 15000; i++) {
+  scatter(g, r, P, Math.round(3000 * AREA), spot, free, ["#f472b6", "#fde047", "#ffffff", "#a78bfa", "#fb923c"]);
+  for (let i = 0; i < 15000 * AREA; i++) {
     const [x, y] = spot();
     const d = trailAt(M, x, y);
     if (d < -2 && d > -9 && r() < 0.6) tuft(g, Math.round(x), Math.round(y), P);
   }
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 260 * AREA; i++) {
     const [x, y] = spot();
     if (free(x, y) && openAt(M, x, y) < 40) mushroom(g, Math.round(x), Math.round(y));
   }
@@ -87,7 +88,7 @@ export async function paintForest(M, season, rest) {
     }
   }
   // árvores grandes no lado de cima das clareiras e tocos espalhados
-  [...M.main.slice(0, 4), ...M.nooks].forEach((k, i) => {
+  [...M.main.slice(0, -1), ...M.nooks].forEach((k, i) => {
     for (let n = 0; n < 3; n++) {
       const a = -Math.PI / 2 + (n - 1) * 0.75 + (r() - 0.5) * 0.3;
       let d = k.r;
@@ -141,7 +142,7 @@ export function treesIn(trees, x0, y0, x1, y1, from) {
 }
 
 /** Miniatura do mapa, 1 pixel para cada `K`. */
-export const MINI = 34;
+export const MINI = 48;
 export function miniMap(M) {
   const w = Math.ceil(MAP_W / MINI);
   const h = Math.ceil(MAP_H / MINI);

@@ -637,6 +637,27 @@ const ART = {
     [[18, 12, '#4d8b2c'], [18, 11, '#4d8b2c'], [17, 10, '#8fd05a'], [16, 9, '#8fd05a'], [19, 10, '#b9f28a'], [20, 9, '#8fd05a']].forEach(([x, y, c]) => g.set(x, y, c));
     [[4, 7], [20, 3]].forEach(([x, y]) => { g.set(x, y, '#fffbe0'); [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([a, b]) => g.set(x + a, y + b, '#ffe066')); });
   },
+  // apito em forma de nuvem, com o bocal de madeira e o cordão roxo da sela do Jabu
+  'jabu:apito-de-nuvem': (g) => {
+    const W = ['#8d97b8', '#b6c0d8', '#d9e1ee', '#f2f5fb', '#ffffff'];
+    // cordão e argola
+    for (let a = 0; a <= 30; a++) {
+      const t = Math.PI * (0.95 + (a / 30) * 1.1);
+      g.set(Math.round(8 + Math.cos(t) * 5.5), Math.round(8 + Math.sin(t) * 6), a % 4 < 2 ? '#8468bd' : '#523787');
+    }
+    // bocal
+    g.rod(17, 14, 22, 12, 4, 3, TIMBER);
+    // nuvem: três bolinhas e a base reta
+    g.ball(5.5, 15, 4.2, 4, W);
+    g.ball(10.5, 12, 5.2, 5, W);
+    g.ball(15, 14.5, 4, 4, W);
+    g.box(4, 17, 13, 3, W[2]);
+    g.box(4, 19, 13, 1, W[1]);
+    // furo do som e o caracol de vento do cordel
+    g.box(9, 9, 4, 2, '#1d1512');
+    [[6, 15], [7, 14], [8, 14], [9, 15], [9, 16], [8, 17], [7, 16], [11, 17], [12, 17], [13, 16], [14, 16]].forEach(([x, y]) => g.set(x, y, '#1d1512'));
+    g.ball(3, 12, 1.2, 1.2, GOLD);
+  },
   'soil:cesto': (g) => basket(g, false),
   'soil:cesto-cheio': (g) => basket(g, true),
   // pote de vidro cheio de terra escura, com as minhocas aparecendo

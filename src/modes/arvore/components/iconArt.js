@@ -8,6 +8,8 @@ import { doubled } from './bigPixels.js';
 import { paintItem } from './itemArt.js';
 import { fishSprite } from './lake.js';
 import { FISH_KIND } from './fishKinds.js';
+import { bichoArt } from './waterSprites.js';
+import { BICHOS } from '../lib/bichos.js';
 
 const EDGE = '#24160d';
 // o mesmo peixe que nada no lago, centralizado no quadrado
@@ -29,6 +31,16 @@ function fishCells(kind) {
   return { size, cells: cells.map(([x, y, col]) => [x + ox, y + oy, col]) };
 }
 
+// caranguejo, siri, mariscos, sapos e rãs: o desenho deles, centralizado
+function bichoCells(id) {
+  const a = bichoArt(id);
+  const size = Math.max(24, a.w, a.h);
+  const [ox, oy] = [Math.floor((size - a.w) / 2), Math.floor((size - a.h) / 2)];
+  const cells = [];
+  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) if (a.get(x, y)) cells.push([x + ox, y + oy, a.get(x, y)]);
+  return { size, cells };
+}
+
 // desenho pronto para usar: { size, cells: [x, y, cor] }. A gigante é a colheita dobrada, com contorno
 const grids = new Map();
 export function iconGrid(id) {
@@ -36,6 +48,7 @@ export function iconGrid(id) {
   const [kind, name] = String(id).split(':');
   let out = null;
   if (kind === 'fish' && FISH_KIND[name]) out = fishCells(FISH_KIND[name]);
+  else if (kind === 'bicho' && BICHOS[name]) out = bichoCells(name);
   else {
     const it = paintItem(kind === 'big' ? `crop:${name}` : id);
     if (it) {

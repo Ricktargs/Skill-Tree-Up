@@ -24,7 +24,10 @@ import { tx as txRaw, useLanguage } from "../../../i18n/index.jsx";
 import { isPadOn, nameOf, useControls, withKeys } from "../../../shared/controls.js";
 import { usePad } from "./padControl.js";
 import { sfx } from "../lib/sound";
-import { ENDING, newFishGame, pullLine, stepFishGame } from "../lib/fishGame.js";
+import { aimAt, aimGap, aiming, sideShot } from "./heroAim.js";
+import { atShore, canFishAt, castDir, REACH } from "./fishSpot.js";
+import { BICHOS, BICHO_IDS, pickBicho } from "../lib/bichos.js";
+import { ENDING, haulOf, newFishGame, pullLine, stepFishGame } from "../lib/fishGame.js";
 import FishWheel, { drawFishWheel } from "./FishWheel.jsx";
 import { levelScene, EXTRA_SCENES, landScene, SPRITES, drawSprite, seasonImg, skinImg, seasonSkin, fitSceneImage, itemSkinPath, loadSkinImage, npcSkinPath, sceneSkinPath, skinUrl, hasSkin } from "../../../shared/skins.js";
 import { SEASONS, seasonOf, setSanctuary } from "./Sanctuary.jsx";
@@ -59,7 +62,7 @@ import { metalOf } from "./itemArt.js";
 import { ANVIL_SIZE, FIRE_SIZE, BREW_SIZE, drawAnvilArt, drawFire, drawPotArt } from "./workshopArt.js";
 import { COOK_SIZE, drawCook, drawKitchen } from "./kitchen.js";
 import { ANVIL_AT, HIT_MS, buildCellar, buildCellarDark, drawCellarPot, drawForge, drawShelves } from "./cellar.js";
-import { ITEM_CATS, catOf, sortItems, WILD, WILD_PLACES, setWeed, weedOf, setGardener, TOWN_MS, SAPLING_OF, APPLE_MAX, homeTime, treeTime, POT_PLACES, starId, humusPot, potTreeIn, CAULDRON, FORGE, lacks, HAMMER_PRICE, bucketsOf, hitAnvil, putAnvil, cancelMelt, addCoal, coalIn, takeCoal, MELT_MS, buyForge, buyHammer, hasCellar, meltOf, meltRoom, startMelt, takeMelt, brewNeeds, brewPotion, buyCauldron, canBrew, fromShelf, shelfOf, stockOf, toShelf, BASKET, BASKET_ID, DUNG, DUNG_ID, buyBasket, buyDung, dungAt, growing, hasBasket, loadBasket, spillAt, sowAll, sowBlock, TREE_STAGES, POTS, buyPot, clearPot, harvestPot, placePot, plantPot, takePot, waterPot, HUMUS, HUMUS_ID, HUMUS_MS, buyHumus, humusAt, humusUntil, isStar, plainId, starBonus, BIG_VALUE, isBig, CROPS, CROP_IDS, WEED_IDS, TREE_NAMES, FISH_IDS, ORBS, ORB_IDS, addFish, buySeed, equipRing, giveOrb, pickFish, priceOf, reapAt, ripeIn, STAGE_AT, STAGES, isWet, sellItem, stageOf, countItem, harvestAt, itemInfo, loadGarden, moveSlot, nextSeed, plantAt, refillCan, saveGarden, sell, thirstyBlock, tickGarden, waterAt, waterBlock } from "../lib/garden.js";
+import { WHISTLE_ID, catchFrog, frogOut, ITEM_CATS, catOf, sortItems, WILD, WILD_PLACES, setWeed, weedOf, setGardener, TOWN_MS, SAPLING_OF, APPLE_MAX, homeTime, treeTime, POT_PLACES, starId, humusPot, potTreeIn, CAULDRON, FORGE, lacks, HAMMER_PRICE, bucketsOf, hitAnvil, putAnvil, cancelMelt, addCoal, coalIn, takeCoal, MELT_MS, buyForge, buyHammer, hasCellar, meltOf, meltRoom, startMelt, takeMelt, brewNeeds, brewPotion, buyCauldron, canBrew, fromShelf, shelfOf, stockOf, toShelf, BASKET, BASKET_ID, DUNG, DUNG_ID, buyBasket, buyDung, dungAt, growing, hasBasket, loadBasket, spillAt, sowAll, sowBlock, TREE_STAGES, POTS, buyPot, clearPot, harvestPot, placePot, plantPot, takePot, waterPot, HUMUS, HUMUS_ID, HUMUS_MS, buyHumus, humusAt, humusUntil, isStar, plainId, starBonus, BIG_VALUE, isBig, CROPS, CROP_IDS, WEED_IDS, TREE_NAMES, FISH_IDS, ORBS, ORB_IDS, addFish, buySeed, equipRing, giveOrb, pickFish, priceOf, reapAt, ripeIn, STAGE_AT, STAGES, isWet, sellItem, stageOf, countItem, harvestAt, itemInfo, loadGarden, moveSlot, nextSeed, plantAt, refillCan, saveGarden, sell, thirstyBlock, tickGarden, waterAt, waterBlock } from "../lib/garden.js";
 import { RAIN_MODES, WEATHER_TEXT, weatherAt } from "../lib/weather.js";
 import { BOMB, BOMB_ID, RECIPES, RECIPE_IDS, recipeItem, potionItem, potionPlain, POTIONS, POTION_IDS, POTION_ITEMS, STAR_MS, activeFx, brewOdds, healOf, withPotions } from "../lib/potions.js";
 import { POT_SIZE, drawPot, drawPots, overPot } from "./pots.js";
@@ -148,6 +151,7 @@ import {
   drawSky,
   lakeOf,
   lilyX,
+  lakeKinds,
   px,
   rect
 } from "./pixelWorld.js";
@@ -315,15 +319,14 @@ const wildAt = (G, where, c, r) => (G.pots || []).find((q) => q.kind === WILD &&
 function potNear(p, G, scene) {
   if (isTop(p.where) || p.busy || p.climb || p.air || p.swim) return null;
   return potsAt(G, p.where, scene).reduce((best, q) => {
-    const d = Math.abs(q.x - p.x);
-    return Math.abs(q.y - p.y) < 6 && d < POT_NEAR[q.kind][0] && (!best || d < Math.abs(best.x - p.x)) ? q : best;
+    return Math.abs(q.y - p.y) < 6 && Math.abs(q.x - p.x) < POT_NEAR[q.kind][0] && (!best || aimGap(p, q.x) < aimGap(p, best.x)) ? q : best;
   }, null);
 }
 // o vaso mais perto com algo que ainda cresce (para o esterco e o cesto)
 function potGrowing(p, G, scene) {
   if (isTop(p.where) || p.busy || p.climb || p.air || p.swim) return null;
   const reach = (q) => Math.abs(q.x - p.x);
-  return potsAt(G, p.where, scene).filter((q) => Math.abs(q.y - p.y) < 10 && reach(q) < POT_NEAR[q.kind][1] && growing(G, { pot: q.id })).sort((a, b) => reach(a) - reach(b))[0] || null;
+  return potsAt(G, p.where, scene).filter((q) => Math.abs(q.y - p.y) < 10 && reach(q) < POT_NEAR[q.kind][1] && growing(G, { pot: q.id })).sort((a, b) => aimGap(p, a.x) - aimGap(p, b.x))[0] || null;
 }
 /** O lugar de um vaso ou mato, para achar de novo depois (o nome dele muda). */
 const placeOfPot = (q) => ({ where: q.where, scene: q.scene, x: q.x, y: q.y, ...(q.kind === WILD ? {} : { vase: true }) });
@@ -364,7 +367,7 @@ function potToPlant(h, p, G, scene) {
   const kind = saplingOf(h) ? "jardineira" : h.tool === "seed" ? "pote" : h.tool === "weed" ? "todos" : null;
   if (!kind || isTop(p.where) || p.busy || p.climb || p.air || p.swim) return null;
   const reach = (q) => Math.abs(q.x - p.x);
-  return potsAt(G, p.where, scene).filter((q) => (q.kind === kind || kind === "todos") && !q.plant && Math.abs(q.y - p.y) < 10 && reach(q) < POT_NEAR[q.kind][1]).sort((a, b) => reach(a) - reach(b))[0] || null;
+  return potsAt(G, p.where, scene).filter((q) => (q.kind === kind || kind === "todos") && !q.plant && Math.abs(q.y - p.y) < 10 && reach(q) < POT_NEAR[q.kind][1]).sort((a, b) => aimGap(p, a.x) - aimGap(p, b.x))[0] || null;
 }
 function potSpotNear(p, G, scene, h) {
   const free = potToPlant(h, p, G, scene);
@@ -639,7 +642,7 @@ export default function PixelSanctuary({ prefs }) {
   nightRef.current = night;
   const zoomRef = useRef(clamp(parseFloat(readLS(ZOOM_KEY, "1")) || 1, ZOOM_FAR, ZOOM_MAX));
   const fitRef = useRef(() => {});
-  const frog = useRef({ pad: 2, x: 0, y: LAKE_SURF - 1, air: false, next: 3, jump: null, croak: false, croakAt: 5 });
+  const frog = useRef({ id: null, lake: "", face: 1, pad: 2, x: 0, y: LAKE_SURF - 1, air: false, next: 3, jump: null, croak: false, croakAt: 5 });
   const splashes = useRef([]);
   const hoverTile = useRef(null);
   const mouseAt = useRef(null); // ponteiro na tela, para a dica das árvores
@@ -733,6 +736,7 @@ export default function PixelSanctuary({ prefs }) {
   const sellerMove = useRef({}); // passinhos dos vendedores atrás do balcão
   const minerRef = useRef(null); // Tião, o mineiro que anda pela mina
   const [huntOpen, setHuntOpen] = useState(false); // acampamento da caçada (totem da madeireira)
+  const huntGive = useRef(null); // na mata: dá o item para o Jabu
   const hunting = useRef(false); // no meio da caçada: o Santuário fica parado embaixo
   const [toast, setToast] = useState(null);
   const [cine, setCine] = useState(() => ({ ...CINE.santuario, id: Date.now() }));
@@ -1244,6 +1248,7 @@ export default function PixelSanctuary({ prefs }) {
     for (let k = 0; k < n; k++) glints.current.push({ x: x + (Math.random() - 0.5) * wide, y: y - Math.random() * 16, vx: (Math.random() - 0.5) * 26, vy: -18 - Math.random() * 34, t0: t0 + Math.random() * 0.15, star: k % 3 !== 0, col: k % 3 === 0 ? "#5a3719" : k % 2 ? "#ffe66b" : "#b9f28a" });
   };
   const dungFx = useRef(() => {});
+  const humusWeedsRef = useRef(() => {});
   dungFx.current = ([pose, x, y, wide]) => {
     playAct(pose);
     sfx.play("catch");
@@ -1291,6 +1296,8 @@ export default function PixelSanctuary({ prefs }) {
         return sayItem([DUNG_ID, tx("Cresceu na hora! Já dá para colher")]);
       }
       if (toolId === "humus") {
+        const wild = idx < 0 && wildAt(gardenRef.current, "farm", c, r);
+        if (wild) return humusWeedsRef.current(wild);
         const res = updateGarden((g) => humusAt(g, idx, Date.now(), seasonRef.current));
         if (!res.ok) return say(`${tx(res.msg)}${res.left ? ` (${tx("por mais")} ${timeLeft(res.left)})` : ""}`);
         playAct("grab");
@@ -1813,6 +1820,19 @@ export default function PixelSanctuary({ prefs }) {
           sayItem([r.id || r.fruit, `+${r.n} ${tx(r.id ? itemInfo(r.id).name : FRUITS[plainId(r.fruit)].many)}${r.double ? ` · ${tx("o húmus dobrou!")}` : ""}`], ...(r.sapling ? [[r.sapling, `+1 ${tx(itemInfo(r.sapling).name).toLowerCase()}`]] : []), ...extraOf(r.id || r.fruit), ...essenceOf([r.id || r.fruit, r.n]));
           break;
         }
+        case "frog": {
+          const f = frog.current;
+          if (!f.id || f.jump) return;
+          const id = f.id;
+          const r = updateGarden((g) => catchFrog(g, f.lake, id));
+          if (!r.ok) return say(tx(r.msg || "Inventário cheio"));
+          f.id = null;
+          p.face = f.x < p.x ? -1 : 1;
+          playAct("grab");
+          sfx.play("catch");
+          sayItem([`bicho:${id}`, `+1 ${tx(BICHOS[id].name)}`]);
+          break;
+        }
         case "blooms": {
           const r = updateGarden((g) => pickBlooms(g, s.list, 6));
           if (!r.ok) return say(tx(r.msg));
@@ -2167,21 +2187,27 @@ export default function PixelSanctuary({ prefs }) {
   const actRef = useRef(act);
   actRef.current = act;
 
+  // húmus nos matos plantados direto na terra
+  const humusWeeds = (q) => {
+    const r = updateGarden((g) => humusPot(g, q.id));
+    if (!r.ok) return say(tx(r.msg));
+    playAct("grab");
+    sfx.play("dig");
+    return sayItem([HUMUS_ID, `${tx("Minhocas na terra: matos com estrela")}: ${r.wild}`]);
+  };
+  humusWeedsRef.current = humusWeeds;
+
   /* ---------- pesca ---------- */
   // a água perto do personagem: o lago ou, na praia, o mar (do trapiche ou da areia)
-  const waterNear = () => (artRef.current.kind === "praia" && st.current.x < SEA_WATER.x1 + 70 ? SEA_WATER : artRef.current.lake);
-  const canFish = () => {
-    const p = st.current;
-    const L = waterNear();
-    return p.where === "out" && L && !p.swim && !p.air && !p.climb && Math.abs(p.y - GROUND) < 6 && p.x > L.x0 - 70 && p.x < L.x1 + 70;
-  };
+  const waterNear = () => (artRef.current.kind === "praia" && st.current.x < SEA_WATER.x1 + REACH ? SEA_WATER : artRef.current.lake);
+  const canFish = () => canFishAt(st.current, waterNear());
   const startFishGame = () => {
     const F = fishing.current;
     const G = newFishGame(F.fish);
     fishing.current = { ...F, phase: "game", G, at: performance.now(), seen: null, side: F.bx > st.current.x ? 1 : -1 };
     keys.current.clear();
     sfx.play("splash");
-    setFishGame({ fish: G.fish, rules: G.rules, phase: G.phase, side: fishing.current.side, note: "", lines: G.lines, pulls: 0, result: "" });
+    setFishGame({ fish: G.fish, rules: G.rules, phase: G.phase, side: fishing.current.side, note: "", lines: G.lines, pulls: 0, result: "", haul: [] });
   };
   const quitFishGame = () => {
     fishing.current = { phase: "idle" };
@@ -2200,7 +2226,7 @@ export default function PixelSanctuary({ prefs }) {
     const F = fishing.current;
     const now = performance.now() / 1000;
     if (F.phase === "idle") {
-      if (!canFish()) return say(tx("Vá até a beira da água para pescar"));
+      if (!canFish()) return say(tx("Chegue mais perto da água para pescar"));
       keys.current.clear();
       fishing.current = { phase: "charge", t0: now };
       return;
@@ -2218,8 +2244,8 @@ export default function PixelSanctuary({ prefs }) {
     const power = 0.5 - 0.5 * Math.cos((now - F.t0) * 3.4);
     const p = st.current;
     const L = waterNear();
-    // no trapiche tem água dos dois lados: joga para onde está olhando
-    const dir = L.sea ? (p.x > L.x1 - 90 ? -1 : p.face || 1) : p.x < (L.x0 + L.x1) / 2 ? 1 : -1;
+    // na ponte e no trapiche tem água dos dois lados: joga para onde está olhando
+    const dir = castDir(p, L);
     p.face = dir;
     const bx = p.x + dir * (24 + power * 200);
     if (bx < L.x0 + 6 || bx > L.x1 - 6) {
@@ -2275,11 +2301,11 @@ export default function PixelSanctuary({ prefs }) {
     setTimeout(() => {
       const p = st.current;
       const farm = isTop(p.where);
-      const [dx, dy] = farm ? FACE[p.fdir] || FACE.down : [p.face || 1, 0];
+      const [dx, dy] = farm ? FACE[p.fdir] || FACE.down : sideShot(p);
       const x = farm ? p.fx : p.x;
       const y = farm ? p.fy : p.y;
       // de cima: voa 2 quadradinhos e meio; de lado: faz um arco até o chão
-      shots.current.push({ kind: "bomb", x0: x + dx * 10, y0: farm ? y : y - 22, vx: dx * (farm ? 130 : 150), vy: farm ? dy * 130 : -120, floor: p.air ? GROUND : p.y, farm, t0: performance.now() / 1000, where: p.where });
+      shots.current.push({ kind: "bomb", x0: x + dx * 10, y0: farm ? y : y - 22, vx: dx * (farm ? 130 : 150), vy: farm ? dy * 130 : -120 + Math.min(0, dy) * 60, floor: p.air ? GROUND : p.y, farm, t0: performance.now() / 1000, where: p.where });
     }, 170);
   };
   // onde a bomba caiu: na mina, quebra os minérios em volta (3 x 3)
@@ -2336,11 +2362,11 @@ export default function PixelSanctuary({ prefs }) {
     // o tiro sai no momento em que o braço solta
     setTimeout(() => {
       const farm = isTop(p.where);
-      const [dx, dy] = farm ? FACE[p.fdir] || FACE.down : [p.face || 1, 0];
+      const [dx, dy] = farm ? FACE[p.fdir] || FACE.down : sideShot(p);
       const x = farm ? p.fx : p.x;
       const y = farm ? p.fy - 12 - p.z : p.y - 14;
       const speed = (kind === "arrow" ? 280 : kind === "spell" ? 170 : kind === "star" ? 190 : 150) * perksRef.current.shot;
-      shots.current.push({ kind, x: x + dx * 14, y, vx: dx * speed, vy: dy * speed + (kind === "arrow" && !farm ? -45 : 0), t0: performance.now() / 1000, where: p.where, grav: kind === "arrow" && !farm });
+      shots.current.push({ kind, x: x + dx * 14, y: farm ? y : y + dy * 14, vx: dx * speed, vy: dy * speed + (kind === "arrow" && !farm && !dy ? -45 : 0), t0: performance.now() / 1000, where: p.where, grav: kind === "arrow" && !farm });
       sfx.play(kind === "arrow" ? "bow" : kind === "spell" || kind === "star" ? "spell" : "leaves");
     }, 170);
   };
@@ -2631,6 +2657,12 @@ export default function PixelSanctuary({ prefs }) {
     if (phase === "up") soak.current = null;
     if (fishing.current.phase === "game") return phase === "down" && fishTap();
     const h = toolOfHeld();
+    if (h.id === "item" && h.item.id === WHISTLE_ID) {
+      if (phase !== "down") return;
+      playAct("grab");
+      sfx.play("whistle");
+      return sayItem([WHISTLE_ID, tx("O Jabu só escuta o apito lá na mata")]);
+    }
     const p = st.current;
     const farm = isTop(p.where);
     if (farm && phase === "down") {
@@ -2650,20 +2682,26 @@ export default function PixelSanctuary({ prefs }) {
     if (h.tool === "humus" && !farm) {
       if (phase !== "down") return;
       const q = potNear(p, gardenRef.current, artRef.current.kind);
-      if (!q || q.kind === WILD) return say(tx("Use o húmus num canteiro da horta, num pote ou numa jardineira"));
+      if (!q) return say(tx("Use o húmus num canteiro da horta, num vaso ou num mato plantado"));
+      if (q.kind === WILD) return humusWeeds(q);
       const r = updateGarden((g) => humusPot(g, q.id));
       if (!r.ok) return say(`${tx(r.msg)}${r.left ? ` (${tx("por mais")} ${timeLeft(r.left)})` : ""}`);
       playAct("grab");
       sfx.play("dig");
       return sayItem([HUMUS_ID, tx("Minhocas no vaso: cresce 2x mais rápido por 12 horas e a colheita ganha estrela")]);
     }
-    if (h.tool === "humus" && p.where !== "farm") return phase === "down" && say(tx("Use o húmus num canteiro da horta"));
+    if (h.tool === "humus" && p.where !== "farm") {
+      if (phase !== "down") return;
+      const tgt = farmTarget();
+      const q = wildAt(gardenRef.current, p.where, tgt.c, tgt.r);
+      return q ? humusWeeds(q) : say(tx("Use o húmus num canteiro da horta, num vaso ou num mato plantado"));
+    }
     if (farm && p.where !== "farm" && phase === "down" && h.tool !== "weapon" && !(h.id === "item" && (EDIBLE[h.item.id] || h.info.potion || h.item.id === BOMB_ID))) {
       const tgt = farmTarget();
       return zoneUse(h, tgt.c, tgt.r);
     }
     if (h.tool === "rod") {
-      if (farm) return phase === "down" && say(tx("Pesque na beira do lago"));
+      if (farm) return phase === "down" && say(tx("Pesque perto da água"));
       return phase === "down" ? fishPress() : fishRelease();
     }
     if (phase !== "down") return;
@@ -2698,7 +2736,7 @@ export default function PixelSanctuary({ prefs }) {
       }
       if (h.tool === "can" || h.tool === "scythe" || h.tool === "humus" || h.tool === "dung" || h.tool === "hand" || h.tool === "weed") return farmUse(h.tool === "weed" ? "hand" : h.tool, tgt.c, tgt.r);
     } else if (h.tool === "can") {
-      if (canFish()) {
+      if (atShore(st.current, waterNear())) {
         updateGarden((g) => ({ g: refillCan(g), ok: true }));
         playAct("dip");
         sfx.play("splash");
@@ -3154,6 +3192,8 @@ export default function PixelSanctuary({ prefs }) {
       if (run || padRan.current) p.run = run;
       padRan.current = run;
     },
+    // setas: só viram a mira
+    aim: (x, y) => aimAt(st.current, x, y, isTop(st.current.where)),
     // olhar em volta: solta e a vista volta sozinha. Devolve se ainda está longe do personagem
     look: (x, y, dt) => {
       const v = view.current;
@@ -3364,7 +3404,9 @@ export default function PixelSanctuary({ prefs }) {
       const k = (FARM_SPEED * perksRef.current.speed * (p.run ? RUN : 1) * dt * Math.min(1, len)) / len;
       const mx = dx * k;
       const my = dy * k;
-      if (Math.abs(dx) >= Math.abs(dy)) {
+      if (aiming(p, true)) {
+        // mirando com as setas do controle: anda sem virar
+      } else if (Math.abs(dx) >= Math.abs(dy)) {
         p.fdir = dx > 0 ? "right" : "left";
         p.face = dx > 0 ? 1 : -1;
       } else p.fdir = dy > 0 ? "down" : "up";
@@ -3488,7 +3530,10 @@ export default function PixelSanctuary({ prefs }) {
       }
       const ctl = p.air && !p.swim ? AIR_CONTROL : 1;
       p.vx = dir ? approach(p.vx, dir * speed, ACCEL * ctl * dt) : approach(p.vx, 0, DECEL * ctl * dt);
-      if (dir) p.face = dir;
+      if (dir && !aiming(p, false)) {
+        p.face = dir;
+        p.aimed = 0;
+      }
 
       // anda para os lados (sobe degraus de 1 bloco)
       const dx = p.vx * dt;
@@ -3858,7 +3903,8 @@ export default function PixelSanctuary({ prefs }) {
         F.at = performance.now();
         const note = G.event && G.t - G.event.t < 0.8 ? G.event.type : "";
         // novidade: som e textos (o desenho é a cada quadro, sem passar pelo React)
-        const seen = `${G.phase}|${note}|${G.lines}|${G.pulls}`;
+        const haul = haulOf(G);
+        const seen = `${G.phase}|${note}|${G.lines}|${G.pulls}|${haul.length}`;
         if (seen !== F.seen) {
           F.seen = seen;
           if (G.event && G.event !== F.heard) {
@@ -3869,13 +3915,14 @@ export default function PixelSanctuary({ prefs }) {
           if (G.phase === "win" && !F.result) {
             const r = updateGarden((g) => addFish(g, G.fish.id));
             const more = r.ok && Math.random() < perksRef.current.extra && updateGarden((g) => addFish(g, G.fish.id)).ok; // Coleta: vem mais um
-            F.result = r.ok ? `${tx("Pescou")}: ${tx(G.fish.name)}${more ? " × 2" : ""}!` : tx(r.msg);
+            const friends = haul.filter((id) => updateGarden((g) => addItem(g, `bicho:${id}`, 1)).ok).map((id) => ` + ${tx(BICHOS[id].name)}`); // presos na rede
+            F.result = r.ok ? `${tx("Pescou")}: ${tx(G.fish.name)}${more ? " × 2" : ""}${friends.join("")}!` : tx(r.msg);
             sfx.play(r.ok ? "catch" : "fail");
           } else if (G.phase === "lose" && !F.result) {
             F.result = tx(G.lines > 0 ? "Demorou demais: o peixe fugiu!" : "A linha arrebentou!");
             sfx.play("fail");
           }
-          setFishGame({ fish: G.fish, rules: G.rules, phase: G.phase, side: F.side, note, lines: G.lines, pulls: G.pulls, result: F.result || "" });
+          setFishGame({ fish: G.fish, rules: G.rules, phase: G.phase, side: F.side, note, lines: G.lines, pulls: G.pulls, result: F.result || "", haul });
         }
         if (fishCanvas.current) drawFishWheel(fishCanvas.current, G);
         if (fishClock.current) fishClock.current.style.transform = `scaleX(${(G.left / G.rules.time).toFixed(3)})`;
@@ -3963,7 +4010,10 @@ export default function PixelSanctuary({ prefs }) {
     // sapinho: fica numa vitória-régia, coaxa e pula para outra de vez em quando
     const updateFrog = (t, L) => {
       const f = frog.current;
-      if (!L) return null;
+      const lake = artRef.current.kind;
+      // sapos e rãs são do lago do campo e da ilha; na praia não tem. Depois de pegar um, o próximo demora
+      if (!L || lake === "praia" || !frogOut(gardenRef.current, lake)) return (f.id = null);
+      if (!f.id || f.lake !== lake) Object.assign(f, { id: pickBicho("sapo"), lake, pad: Math.floor(Math.random() * LILIES.length), jump: null, air: false, next: t + 4 + Math.random() * 4 });
       if (f.jump) {
         const k = Math.min(1, (t - f.jump.t0) / f.jump.dur);
         f.x = f.jump.x0 + (f.jump.x1 - f.jump.x0) * k;
@@ -3973,7 +4023,7 @@ export default function PixelSanctuary({ prefs }) {
           f.jump = null;
           f.air = false;
           f.pad = f.jump_to;
-          f.next = t + 3 + Math.random() * 5;
+          f.next = t + 6 + Math.random() * 6;
         }
       } else {
         f.x = lilyX(L, f.pad);
@@ -3982,8 +4032,9 @@ export default function PixelSanctuary({ prefs }) {
         f.croak = Math.sin(t * 9) > 0 && (t % 6) < 0.8;
         if (t > f.next) {
           let to = f.pad;
-          while (to === f.pad) to = Math.floor(Math.random() * LILIES.length);
+          while (to === f.pad) to = clamp(f.pad + Math.floor(Math.random() * 5) - 2, 0, LILIES.length - 1); // para uma folha vizinha
           f.jump_to = to;
+          f.face = lilyX(L, to) < f.x ? -1 : 1;
           f.jump = { t0: t, dur: 0.75, x0: f.x, x1: lilyX(L, to) };
         }
       }
@@ -4096,7 +4147,7 @@ export default function PixelSanctuary({ prefs }) {
           const lk = artRef.current.lake;
           if (lk) {
             drawBridge(g, ox, lk, "back", artRef.current.season === "inverno");
-            if (fishRef.current.key !== artRef.current.kind) fishRef.current = { key: artRef.current.kind, list: makeFish(lk, Math.round((lk.x1 - lk.x0) / 70)) };
+            if (fishRef.current.key !== artRef.current.kind) fishRef.current = { key: artRef.current.kind, list: makeFish(lk, Math.round((lk.x1 - lk.x0) / 70), lakeKinds()) };
             updateFish(fishRef.current.list, lk, 1 / 60, t);
             drawFish(g, ox, fishRef.current.list);
           }
@@ -4218,8 +4269,9 @@ export default function PixelSanctuary({ prefs }) {
                 by = tipY + (surf - tipY) * k - Math.sin(Math.PI * k) * 42;
               } else if (F.phase === "bite" || F.phase === "game") by += Math.sin(t * 25) > 0 ? 2 : 0;
               else by += Math.sin(t * 2) > 0.6 ? 1 : 0;
-              for (let k = 0; k <= 48; k++) {
-                const f = k / 48;
+              const dots = Math.max(48, Math.ceil(Math.hypot(bx - tipX, by - tipY) * 1.2)); // da ponte a linha é mais comprida
+              for (let k = 0; k <= dots; k++) {
+                const f = k / dots;
                 px(gf, tipX + (bx - tipX) * f, tipY + (by - tipY) * f + Math.sin(Math.PI * f) * (F.phase === "game" ? 2 : 9), "rgba(240, 240, 240, 0.75)");
               }
               if (!drawSprite(gf, SPRITES.bobber, bx, by - 1)) {
@@ -4657,6 +4709,7 @@ export default function PixelSanctuary({ prefs }) {
         isTop(where0) ? topSpotNear(p) : p.busy || p.climb || p.air || gz.k > 0.02
           ? null
           : artRef.current.spots.find((q) => q.where === p.where && (!q.need || (q.need === "cellar" ? hasCellar(gardenRef.current) : gardenRef.current[q.need])) && (q.act !== "fruit" || groveFull(gardenRef.current, q.tree.id, q.tree.type)) && (q.act !== "blooms" || q.list.some((i) => bloomOpen(gardenRef.current, i))) && Math.abs(p.x - q.x) < q.w / 2 + 6 && Math.abs(p.y - q.y) < 6) || npcSpotNear(p);
+      if (!s) s = frogSpotNear(p);
       // entre um vaso e outra coisa, vale o que está mais perto
       const vaso = potSpotNear(p, gardenRef.current, artRef.current.kind, heldApi.current.held());
       const mato = vaso && vaso.act === "pot" && (gardenRef.current.pots || []).find((q) => q.id === vaso.pot)?.kind === WILD; // portas e placas valem mais que um mato
@@ -4688,6 +4741,17 @@ export default function PixelSanctuary({ prefs }) {
         }
       }
       return fruitSpotNear(p, lv, gardenRef.current, true) || huntSpotNear(p) || crateSpotNear(p, lv, crateRef.current.on) || signSpotNear(p, lv, gardenRef.current) || fruitSpotNear(p, lv, gardenRef.current, false);
+    };
+    // sapo ou rã na vitória-régia: dá para pegar da margem, da ponte ou nadando
+    const frogSpot = { id: "", where: "out", x: 0, y: 0, up: 44, label: "", act: "frog" };
+    const frogSpotNear = (p) => {
+      const f = frog.current;
+      if (p.where !== "out" || p.busy || p.climb || !f.id || f.jump || f.lake !== artRef.current.kind || !artRef.current.lake) return null;
+      if (Math.abs(p.x - f.x) > 52 || Math.abs(p.y - f.y) > 80) return null;
+      if (frogSpot.id !== f.id) Object.assign(frogSpot, { id: f.id, label: tx("Pegar {name}", { name: tx(BICHOS[f.id].name) }) });
+      frogSpot.x = f.x;
+      frogSpot.y = f.y;
+      return frogSpot;
     };
     // morador perto (para conversar com o 1)
     const npcSpots = Object.fromEntries(NPCS.map((n) => [n.id, { id: `npc:${n.id}`, where: "village", x: 0, y: n.y ?? GROUND, w: 30, label: tx('Conversar com {name}', { name: tx(n.name) }), act: "talk", npc: n }]));
@@ -5266,6 +5330,10 @@ export default function PixelSanctuary({ prefs }) {
           hero={hero}
           update={updateGarden}
           onClose={() => setInvOpen(false)}
+          onGive={huntOpen ? (id) => {
+            setInvOpen(false);
+            if (huntGive.current) huntGive.current(id);
+          } : null}
           hot={hot}
           where={where}
           hotIcon={hotIcon}
@@ -5289,6 +5357,10 @@ export default function PixelSanctuary({ prefs }) {
             weapon={ATTACK[weaponOf(hero.cls)] || "sword"}
             season={season}
             night={night}
+            fairy={raceOf(hero.cls) === "fairy"}
+            busy={invOpen || skillsOpen}
+            giveRef={huntGive}
+            onBag={() => { sfx.play("open"); setInvOpen(true); }}
             onRun={(on) => (hunting.current = on)}
             onClose={() => { hunting.current = false; sfx.play("close"); setHuntOpen(false); }}
           />
@@ -5984,7 +6056,7 @@ function ItemText({ slot, garden, heroClass, update }) {
           {isTool && toolId === "rod" && (
             <>
               <b>{tx("Vara de pesca")}</b>
-              <small>{tx("Escolha a vara na barra e vá até a beira do lago: segure Num3 para medir a força e solte para lançar. Quando aparecer o \"!\", aperte Num3 para fisgar. O peixe dá voltas na água: puxe (Num3, Espaço, clique ou toque) na hora em que ele cruzar a rede. No meio dourado vale por dois puxões; fora da rede arrebenta um fio, e são só três. Quanto mais raro o peixe, mais manhas ele tem.")}</small>
+              <small>{tx("Escolha a vara na barra e fique perto da água (na margem, na ponte ou no trapiche): segure Num3 para medir a força e solte para lançar. Quando aparecer o \"!\", aperte Num3 para fisgar. O peixe dá voltas na água: puxe (Num3, Espaço, clique ou toque) na hora em que ele cruzar a rede. No meio dourado vale por dois puxões; fora da rede arrebenta um fio, e são só três. Quanto mais raro o peixe, mais manhas ele tem.")}</small>
             </>
           )}
           {isTool && toolId === "pick" && (
@@ -6054,6 +6126,7 @@ function ItemText({ slot, garden, heroClass, update }) {
                     {tx("Vem às vezes ao colher a planta dela: quanto mais Coleta, mais chance, e magos têm um pouco mais")}. {tx("Ingrediente de")}: {usedIn((R) => R.items[slot.id]) || tx("nenhuma receita ainda")} · {tx("vale")} <Coin /> {priceOf(slot.id)} {tx(SELL_AT[buyerOf(slot.id)])}
                   </small>
                 )}
+                {info.kind === "whistle" && <small>{tx("Presente do Jabu, o Lobo-da-nuvem. Na mata, sopre com Num3 e ele vem até você, voando se estiver longe")}.</small>}
                 {info.kind === "bomb" && <small>{tx("Com ela na mão, aperte Num2 ou Num3 para jogar. Na mina, a explosão quebra os minérios em volta de onde caiu (3 × 3)")}</small>}
                 {info.kind === "dye" && <small>{usedIn((R) => R.dyes.includes(info.dye)) ? `${tx("Ingrediente de")}: ${usedIn((R) => R.dyes.includes(info.dye))}` : tx("Tinta da couraria do José")}</small>}
                 {info.prep && <small>{usedIn((R) => R.items[slot.id]) ? `${tx("Ingrediente de")}: ${usedIn((R) => R.items[slot.id])}. ` : ""}{tx("No pilão da cozinha")}, {GRIND} {tx("viram")} 1 {tx(DYES[info.prep.dye].name).toLowerCase()} · {tx("vale")} <Coin /> {priceOf(slot.id)}</small>}
@@ -6135,7 +6208,7 @@ function PadTip({ garden, heroClass }) {
     document.body
   );
 }
-function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, where, hotIcon, hotLabel, onPickHot }) {
+function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, where, hotIcon, hotLabel, onPickHot, onGive }) {
   useLanguage();
   const [sel, setSel] = useState(0);
   useHotNumbers((to, from) => {
@@ -6237,6 +6310,7 @@ function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, w
             </>
           )}
           {!isRing && <ItemText slot={slot} garden={garden} heroClass={heroClass} update={update} />}
+          {onGive && slot && plainId(slot.id) === "food:jabuticaba" && <button type="button" className="pw-bt go" onClick={() => onGive(slot.id)}>{tx("Dar para o Jabu")}</button>}
           </div>
         </div>
     </Win>
@@ -7158,7 +7232,7 @@ function ShopPanel({ garden, update, onClose }) {
         <Tabs tab={tab} setTab={setTab} list={[["vender", "crop:trigo", "Vender"], ["sementes", "seed:trigo", "Sementes"], ["itens", "decor:pote", "Itens"]]} />
         <ShopList key={tab}>
           {tab === "vender" && (
-            <SellRows who="bartolomeu" garden={garden} run={run} thanks="Oinc! Que beleza!" ids={[...[...CROP_IDS, ...WEED_IDS].map((id) => `crop-s:${id}`), ...WEED_IDS.map((id) => `crop:${id}`), ...[...CROP_IDS, ...WEED_IDS].flatMap((id) => [`big-s:${id}`, `big:${id}`]), ...FRUIT_IDS.map(starId), ...FRUIT_IDS, ...FISH_IDS.map((id) => `fish:${id}`), ...PREP_IDS.map((id) => `prep:${id}`), ...POTION_ITEMS, ...ESSENCE_IDS.map((id) => `essence:${id}`), ...ORE_ITEMS, ...WOOD_IDS]} />
+            <SellRows who="bartolomeu" garden={garden} run={run} thanks="Oinc! Que beleza!" ids={[...[...CROP_IDS, ...WEED_IDS].map((id) => `crop-s:${id}`), ...WEED_IDS.map((id) => `crop:${id}`), ...[...CROP_IDS, ...WEED_IDS].flatMap((id) => [`big-s:${id}`, `big:${id}`]), ...FRUIT_IDS.map(starId), ...FRUIT_IDS, ...FISH_IDS.map((id) => `fish:${id}`), ...BICHO_IDS.map((id) => `bicho:${id}`), ...PREP_IDS.map((id) => `prep:${id}`), ...POTION_ITEMS, ...ESSENCE_IDS.map((id) => `essence:${id}`), ...ORE_ITEMS, ...WOOD_IDS]} />
           )}
           {tab === "itens" &&
             <GoodsRows list={GOODS} garden={garden} run={run} />}

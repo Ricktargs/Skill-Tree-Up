@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CROPS, TILES, WET_MS, WILD_MAX, countItem, growing, harvestAt, harvestPot, humusPot, loadGarden, placePot, plantAt, reapAt, saveGarden, setWeed, tickGarden, waterPot, weedOf } from './garden.js';
+import { CROPS, TILES, WET_MS, WILD_MAX, countItem, growing, harvestAt, harvestPot, humusAt, humusPot, loadGarden, placePot, plantAt, reapAt, saveGarden, setWeed, tickGarden, waterPot, weedOf } from './garden.js';
 
 const now = Date.UTC(2026, 0, 10, 12);
 const start = (n = 5) => ({
@@ -49,7 +49,22 @@ describe('matos assentados', () => {
     expect([g.pots.length, new Set(g.pots.map((q) => q.id)).size]).toEqual([WILD_MAX + 3, WILD_MAX + 3]);
     expect(setWeed(g, 'crop:capim', soil(-90), now).ok).toBe(false);
     expect(placePot({ ...g, inv: [{ id: 'decor:pote', n: 1 }] }, 'pote', soil(-60), now).ok).toBe(true);
-    expect(humusPot({ ...g, inv: [{ id: 'soil:humus', n: 1 }] }, g.pots.at(-1).id, now).ok).toBe(false);
+  });
+  it('o húmus dá estrela aos matos: no chão (e nos vizinhos), no vaso e no canteiro', () => {
+    let g = { ...start(), inv: [{ id: 'crop:capim', n: 9 }, { id: 'soil:humus', n: 3 }, ...Array(20).fill(null)] };
+    [0, 30, 45, 200].forEach((x) => (g = setWeed(g, 'crop:capim', soil(x), now).g));
+    g = setWeed(g, 'crop:capim', { pot: 'p' }, now).g;
+    g = setWeed(g, 'crop:capim', { tile: 4 }, now).g;
+    const at = (o, x) => o.pots.find((q) => q.kind === 'terra' && q.x === x);
+    const r = humusPot(g, at(g, 0).id, now);
+    expect([r.ok, r.wild, [0, 30, 45, 200].map((x) => Boolean(at(r.g, x).plant.rich)), countItem(r.g, 'soil:humus')]).toEqual([true, 3, [true, true, true, false], 2]);
+    const again = humusPot(r.g, at(r.g, 0).id, now);
+    expect([again.ok, countItem(again.g, 'soil:humus')]).toEqual([false, 2]); // não gasta à toa
+    expect(harvestPot(r.g, at(r.g, 0).id, now).g.inv.some((s) => s && s.id === 'crop-s:capim')).toBe(true);
+    expect(humusPot(r.g, 'p', now).g.pots.find((q) => q.id === 'p').plant.rich).toBe(true);
+    const bed = humusAt(r.g, 0, now).g;
+    expect(bed.tiles[4].rich).toBe(true);
+    expect(setWeed(bed, 'crop:capim', { tile: 5 }, now).g.tiles[5].rich).toBe(true); // terra que já tem minhocas
   });
   it('salva e abre de novo, também na jardineira e nos vasos da vila', () => {
     const mem = {};

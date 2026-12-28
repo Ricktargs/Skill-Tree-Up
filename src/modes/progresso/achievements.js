@@ -41,7 +41,7 @@ export const ACHIEVEMENTS = [
   F('flash', 'estudo', '🎴', 'Memória afiada', 'Faça {n} sessões de flashcards', (c) => c.t.flash, [[1, 5], [10, 25], [50, 80]]),
   F('moedas', 'santuario', '💰', 'Bolsa cheia', 'Junte {n} moedas no Santuário', (c) => c.coins, [[100, 10], [500, 30], [2000, 100]]),
   F('pesca', 'santuario', '🎣', 'Pescador', 'Pesque {n} peixes', (c) => c.fish, [[1, 5], [10, 25], [50, 80]]),
-  F('lago', 'santuario', '🐡', 'Colecionador do lago', 'Pesque {n} tipos de peixe', (c) => c.fishKinds, [[2, 10], [3, 25], [5, 60]]),
+  F('lago', 'santuario', '🐡', 'Colecionador do lago', 'Pesque {n} tipos de peixe', (c) => c.fishKinds, [[2, 10], [3, 25], [5, 60], [10, 120], [15, 250]]),
   // 🧠 jogos de palavras e estudo (fixas)
   F('pv_acertos', 'palavras', '🟩', 'Desvendador', 'Acerte {n} palavras do dia no Palavreando', (c) => c.w.pvWins, [[1, 5], [10, 20], [50, 60], [150, 150]]),
   F('pv_seq', 'palavras', '📅', 'Vocabulário em dia', 'Acerte a palavra do dia {n} dias seguidos', (c) => c.w.pvBestStreak, [[3, 10], [7, 30], [30, 100]]),

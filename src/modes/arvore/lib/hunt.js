@@ -6,8 +6,8 @@
 ========================================================= */
 /** Combate desligado por enquanto: a mata é só para passear. `true` traz de volta mobs, golpes e acampamento. */
 export const FIGHT = false;
-export const MAP_W = 2400;
-export const MAP_H = 1500;
+export const MAP_W = 3600;
+export const MAP_H = 2250;
 const CELL = 10; // o mapa é guardado de 10 em 10 pixels
 const GW = MAP_W / CELL + 1;
 const GH = MAP_H / CELL + 1;
@@ -27,11 +27,12 @@ export function dice(seed) {
 }
 
 /* ---------------- mapa: clareiras ligadas por trilhas ---------------- */
+const far = (x, y) => Math.sqrt(x * x + y * y); // bem mais rápido que Math.hypot
 const segDist = (x, y, a, b) => {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const t = clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-  return Math.hypot(x - a.x - dx * t, (y - a.y - dy * t) * 1.2);
+  return far(x - a.x - dx * t, (y - a.y - dy * t) * 1.2);
 };
 export function makeForest(seed) {
   const rnd = dice(seed);
@@ -43,14 +44,23 @@ export function makeForest(seed) {
   const off = (t, k, r) => ({ x: clamp(start.x + ux * t - (uy / L) * k, 260, MAP_W - 260), y: clamp(start.y + uy * t + (ux / L) * k, 300, MAP_H - 270), r });
   let side = rnd() < 0.5 ? 1 : -1;
   const main = [start];
-  for (const t of [0.25, 0.5, 0.74]) {
+  for (const t of [0.15, 0.3, 0.46, 0.62, 0.79]) {
     main.push(off(t, side * (90 + rnd() * 130), 170 + rnd() * 50));
     side = -side;
   }
   main.push(lair);
   // cantos fora do caminho: um para cada clareira do meio
-  const nooks = main.slice(1, 4).map((_, i) => off([0.2, 0.52, 0.8][i], (i % 2 ? 1 : -1) * side * (390 + rnd() * 110), 140 + rnd() * 40));
-  const roads = [...main.slice(1).map((b, i) => [main[i], b]), ...nooks.map((b, i) => [main[i + 1], b])];
+  const near = [0.16, 0.32, 0.48, 0.63, 0.8].map((t, i) => off(t, (i % 2 ? -1 : 1) * side * (400 + rnd() * 120), 140 + rnd() * 40));
+  // e outros mais longe ainda, para dentro dos dois lados da mata
+  const deep = [0.36, 0.5, 0.64].map((t, i) => off(t, (i % 2 ? -1 : 1) * side * (820 + rnd() * 160), 160 + rnd() * 60));
+  const nooks = [...near, ...deep];
+  const roads = [
+    ...main.slice(1).map((b, i) => [main[i], b]),
+    ...near.map((b, i) => [main[i + 1], b]),
+    // o canto longe liga dois cantos perto: dá para dar a volta
+    [near[0], deep[0]], [near[2], deep[0]], [near[1], deep[1]], [near[3], deep[1]], [near[2], deep[2]], [near[4], deep[2]]
+  ];
+  const glades = [...main, ...nooks];
   const open = new Float32Array(GW * GH);
   const trail = new Float32Array(GW * GH);
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
@@ -60,8 +70,10 @@ export function makeForest(seed) {
     // a trilha serpenteia em vez de ir reta
     const wx = x + Math.sin(y * 0.013 + 1) * 26 + Math.sin(y * 0.031) * 8;
     const wy = y + Math.sin(x * 0.012 + 2) * 24 + Math.sin(x * 0.029) * 8;
-    const road = Math.min(...roads.map(([a, b]) => segDist(wx, wy, a, b)));
-    const glade = Math.max(...[...main, ...nooks].map((c) => c.r - Math.hypot(x - c.x, (y - c.y) * FLAT)));
+    let road = Infinity;
+    for (const q of roads) road = Math.min(road, segDist(wx, wy, q[0], q[1]));
+    let glade = -Infinity;
+    for (const c of glades) glade = Math.max(glade, c.r - far(x - c.x, (y - c.y) * FLAT));
     open[j * GW + i] = Math.max(glade, 66 - road) + wob;
     trail[j * GW + i] = Math.max(17 - road, 46 - Math.hypot(x - lair.x, (y - lair.y) * 1.7)) + wob * 0.28;
   }
@@ -864,7 +876,7 @@ export function stepHunt(S, inp, dt) {
     const d = dist(q, p);
     if (q.t > 0.35 && (d < pull || S.won)) {
       const u = unit(p.x - q.x, p.y - q.y);
-      const v = Math.min(d, (S.won ? 420 : 250) * dt);
+      const v = Math.min(d, (S.won ? Math.max(420, d * 2) : 250) * dt);
       q.x += u.x * v;
       q.y += u.y * v;
     } else if (q.t < 0.35) walk(M, q, q.vx * dt, q.vy * dt);

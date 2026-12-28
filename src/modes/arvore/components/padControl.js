@@ -1,9 +1,11 @@
 /* =========================================================
    CONTROLE DE XBOX NO SANTUÁRIO
    Lê o controle a cada quadro e faz três coisas:
-   · jogando: analógico esquerdo anda, direito olha em volta, botões
+   · jogando: analógico esquerdo anda, direito olha em volta, setas
+     só viram a mira da arma ou da ferramenta, botões
      apertam as teclas de fábrica (shared/controls.js);
-   · na mata: o analógico esquerdo anda e B abre o "voltar";
+   · na mata: o analógico esquerdo anda, B abre o "voltar" e os de
+     interagir, pular e usar servem para o Jabu;
    · com uma janela na frente: vira um cursor (A clica e arrasta,
      B fecha, X faz a atividade, Y é o botão direito, LB e RB
      passam pelas opções (abas, categorias do baú), setas pulam
@@ -274,7 +276,7 @@ export function flick(F, x, y, now) {
 }
 /**
  * Liga o controle ao Santuário. `api` = o que o jogo sabe fazer:
- * { here, wrap, top, move(x, y, correr), look(x, y, dt), poleHeld, canLeave, wantsUp, step(±1), say(texto) }
+ * { here, wrap, top, move(x, y, correr), aim(x, y), look(x, y, dt), poleHeld, canLeave, wantsUp, step(±1), say(texto) }
  */
 export function usePad(api) {
   const ref = useRef(api);
@@ -309,6 +311,7 @@ export function usePad(api) {
     const letGo = () => {
       [...held.keys()].forEach((k) => hold(k, null));
       ref.current.move(0, 0, false);
+      ref.current.aim(0, 0);
       if (cursor) cursor.remove();
       cursor = null;
       mode = "";
@@ -365,7 +368,12 @@ export function usePad(api) {
       const dir = (id) => on[padOf(id)];
       hold("x", L.x > 0.38 || dir("right") ? "KeyD" : L.x < -0.38 || dir("left") ? "KeyA" : null);
       hold("y", L.y > 0.38 || dir("down") ? "KeyS" : L.y < -0.38 || dir("up") ? "KeyW" : null);
-      if (edge(padOf("leave")) || edge(padOf("inventory"))) tap("Escape");
+      if (edge(padOf("leave"))) tap("Escape");
+      else if (edge(padOf("inventory"))) tap("Numpad8");
+      // o Jabu: subir e descer, voar e pousar (a pé, pular), apitar ou dar jabuticaba
+      if (edge(padOf("interact")) || edge(padOf("interact2"))) tap("Numpad1");
+      hold("jump", on[padOf("jump")] ? "Space" : null);
+      if (edge(padOf("use"))) tap("Numpad3");
     };
 
     const inGame = (on, edge, up, L, R, dt, now) => {
@@ -373,10 +381,14 @@ export function usePad(api) {
       const top = A.top();
       const run = Boolean(on[padOf("run")]) || flick(tap2, L.x, top ? L.y : 0, now);
       A.move(L.x, top ? L.y : 0, run);
+      // setas: só a mira (com a vara de mangas na mão, inclinam)
+      const pole = A.poleHeld();
+      const [ax, ay] = [["aimLeft", "aimRight"], ["aimUp", "aimDown"]].map(([a, b]) => (on[padOf(b)] ? 1 : 0) - (on[padOf(a)] ? 1 : 0));
+      A.aim(pole ? 0 : ax, pole ? 0 : ay);
       // de lado: o analógico para cima entra na porta ou sobe a escada, mas não pula
       const steep = Math.abs(L.y) > 0.75 && Math.abs(L.x) < 0.45;
       hold("stick", top || !steep ? null : L.y > 0 ? "ArrowDown" : A.wantsUp() ? "ArrowUp" : held.get("stick") === "ArrowUp" ? "ArrowUp" : null);
-      if (A.poleHeld()) hold("look", R.x > 0.35 ? "ArrowRight" : R.x < -0.35 ? "ArrowLeft" : null);
+      if (pole) hold("look", R.x > 0.35 || ax > 0 ? "ArrowRight" : R.x < -0.35 || ax < 0 ? "ArrowLeft" : null);
       else {
         hold("look", null);
         if (R.x || R.y || looked) looked = A.look(R.x, R.y, dt);
@@ -396,9 +408,7 @@ export function usePad(api) {
         } else if (a.id === "leave") {
           if (edge(b) && A.canLeave()) tap("Escape");
         } else if (a.key || a.as) {
-          // setas do controle: com a vara de mangas na mão, inclinam
-          const code = (a.id === "left" || a.id === "right") && A.poleHeld() ? (a.id === "left" ? "ArrowLeft" : "ArrowRight") : ACTION[a.as || a.id].key;
-          if (edge(b)) hold(a.id, code);
+          if (edge(b)) hold(a.id, ACTION[a.as || a.id].key);
           else if (up(b)) hold(a.id, null);
         }
       }
@@ -425,7 +435,7 @@ export function usePad(api) {
       const L = stick(pad.axes[0], pad.axes[1]);
       const R = stick(pad.axes[2], pad.axes[3]);
       if (L.x || L.y || R.x || R.y || on.some((v, b) => v && !before[b])) setPadOn(true);
-      const hunt = document.querySelector(".pw-hunt") && !document.querySelector(".hunt-veil, .modal-backdrop, .ui-dialog-backdrop");
+      const hunt = document.querySelector(".pw-hunt") && !document.querySelector(".hunt-veil, .pw-win-back, .modal-backdrop, .ui-dialog-backdrop");
       const next = hunt ? "hunt" : isCovered(now) || wantCursor ? "window" : "game";
       if (next !== mode) {
         // trocou de tela: solta tudo; o botão que ainda está apertado não vale na tela nova

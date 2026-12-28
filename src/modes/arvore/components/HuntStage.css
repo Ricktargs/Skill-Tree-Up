@@ -115,3 +115,11 @@ body:has(.pw-hunt) :is(.mode-switcher, .top-nav-buttons, .top-left-nav-buttons) 
 @media (max-width: 720px) { .hunt-ups { grid-template-columns: 1fr; } }
 @media (max-height: 640px) { .pw-wrap .pw-hunt .hunt-card { min-height: 0; } .hunt-card-art { height: 60px; font-size: 38px; } }
 @media (prefers-reduced-motion: reduce) { .pw-wrap .pw-hunt .hunt-card, .hunt-place { animation: none; } }
+
+/* Jabu: o que dá para fazer agora, e o recado do apito */
+.hunt-acts { position: absolute; z-index: 5; left: 50%; bottom: 26px; translate: -50% 0; display: flex; gap: 10px; }
+.pw-wrap .pw-hunt .hunt-acts .hunt-btn { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.pw-hunt .hunt-acts kbd { min-width: 22px; padding: 2px 6px; border: 2px solid #17101f; border-radius: 0; background: #3a2c3c; box-shadow: none; font: 800 13px/1.1 var(--hf); text-align: center; }
+.hunt-acts img, .hunt-acts canvas, .hunt-note img, .hunt-note canvas { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+.pw-hunt .hunt-note { position: absolute; z-index: 6; left: 50%; bottom: 92px; translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(520px, 80vw); padding: 13px 18px; font: 800 17px/1.35 var(--hf); pointer-events: none; }
+.hunt-note img, .hunt-note canvas { width: 42px; height: 42px; flex-shrink: 0; }

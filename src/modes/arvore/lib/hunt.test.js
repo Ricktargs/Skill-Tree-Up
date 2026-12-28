@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COOLDOWN, LAMP, MOBS, POWERS, POWER_IDS, UPGRADE_IDS, UP_MAX, addMob, bankHunt, buyUpgrade, canStand, clearLine, cleanHunt, depthOf, flowTo, hurtHero, hurtMob, makeForest, newHunt, placeOf, rollCards, setTier, stepHunt, takeCard, topTier, undoUpgrade, upCost, castSkill } from "./hunt.js";
+import { COOLDOWN, LAMP, MAP_W, MOBS, POWERS, POWER_IDS, UPGRADE_IDS, UP_MAX, addMob, bankHunt, buyUpgrade, canStand, clearLine, cleanHunt, depthOf, flowTo, hurtHero, hurtMob, makeForest, newHunt, placeOf, rollCards, setTier, stepHunt, takeCard, topTier, undoUpgrade, upCost, castSkill } from "./hunt.js";
 
 const perks = { life: 120, attack: 18, speed: 1, swing: 1, shot: 1 };
 const begin = (more = {}) => newHunt({ perks, seed: 7, ...more });
@@ -13,7 +13,7 @@ describe("mapa da mata", () => {
       const D = flowTo(M, M.start);
       for (const c of [...M.main, ...M.nooks]) {
         expect(canStand(M, c.x, c.y)).toBe(true);
-        expect(D[Math.floor(c.y / 30) * 80 + Math.floor(c.x / 30)]).toBeGreaterThanOrEqual(0);
+        expect(D[Math.floor(c.y / 30) * (MAP_W / 30) + Math.floor(c.x / 30)]).toBeGreaterThanOrEqual(0);
       }
     }
   });

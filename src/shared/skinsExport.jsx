@@ -8,8 +8,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { GRID, pixelsFromHero } from '../atualizacao2_0/Hero2D.js';
 import { DEFAULT_HERO, getLook, isOther, normalizeHero } from '../atualizacao2_0/HeroModels.js';
 import { fishSprite } from '../modes/arvore/components/lake.js';
+import { FISH_KINDS } from '../modes/arvore/components/fishKinds.js';
+import { frogSprite } from '../modes/arvore/components/waterSprites.js';
+import { BICHO_IDS, groupOf } from '../modes/arvore/lib/bichos.js';
 import { BRIDGE_SIZE, drawBridgeArt } from '../modes/arvore/components/lakeBridge.js';
-import { LAKES, FISH_COLORS, drawStarShot, groveSprite, FLOOR1, drawCloud, drawMoon, drawPendulum, drawRoomWindow, drawTallWindow, drawSun, buildFar, buildMid, buildWorld, drawFrog, drawLily, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
+import { LAKES, drawStarShot, groveSprite, FLOOR1, drawCloud, drawMoon, drawPendulum, drawRoomWindow, drawTallWindow, drawSun, buildFar, buildMid, buildWorld, drawLily, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
 import { buildPreview, previewFile } from '../modes/arvore/components/scenePreview.js';
 import { buildVillage } from '../modes/arvore/components/giantVillage.js';
 import { buildAlchemy, buildAlchemyFront } from '../modes/arvore/components/alchemyHouse.js';
@@ -32,9 +35,11 @@ import { drawItem, iconGrid } from '../modes/arvore/components/pixelIcons.jsx';
 import { WINDOW_PIECES, drawWindowPiece, windowSkin } from '../modes/arvore/components/windowArt.js';
 import { sanctuarySkins } from './skinsList.js';
 import { MOB_KINDS, TOTEM_SKIN, mobSheet, mobSkin, totemArt } from '../modes/arvore/components/huntMobs.js';
+import { jabuSheet } from '../modes/arvore/components/jabuArt.js';
+import { JABU, jabuSkin } from '../modes/arvore/components/jabuFrames.js';
 import { APP_ICON_NAMES, appIconBody } from './AppIcon.jsx';
 import { sceneTile } from '../modes/arvore/components/clearingScenes.js';
-import { landScene, CLASS_ITEM_FILE, CLASS_SKIN, OTHER_SKIN, EXTRA_SCENES, HAND_SKIN, ICON_SKIN, LAYER_SKIN, MONEY_SKIN, PICK_FILE, SEASON_IDS, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, seasonPath, itemSkinPath, oreSkinPath, levelScene, npcSkinPath, setSkinBypass } from './skins.js';
+import { landScene, ANIMAL_SKINS, CLASS_ITEM_FILE, CLASS_SKIN, OTHER_SKIN, EXTRA_SCENES, HAND_SKIN, ICON_SKIN, LAYER_SKIN, MONEY_SKIN, PICK_FILE, SEASON_IDS, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, seasonPath, itemSkinPath, oreSkinPath, levelScene, npcSkinPath, setSkinBypass } from './skins.js';
 
 // o Windows às vezes segura o arquivo por um instante: tenta de novo
 const write = async (path, payload, tries = 4) => {
@@ -126,6 +131,19 @@ export async function exportOriginalSkins() {
     // ----- caçada na mata -----
     for (const kind of MOB_KINDS) await put(mobSkin(kind), { data: png(mobSheet(kind)) });
     await put(TOTEM_SKIN, { data: png(totemArt().c) });
+    // o Jabu: a jabuticabeira e a jardineira da sela são as do jogo
+    {
+      const { c: planter, g } = canvas(...POT_SIZE.jardineira);
+      drawPotArt(g, 'jardineira');
+      const art = { planter, tree: treeSpriteFor('jabuticabeira', 3, 'verao') };
+      for (const id of Object.keys(JABU)) {
+        const { c, info } = await jabuSheet(id, art);
+        const { seat, ...size } = JABU[id];
+        // mudou o desenho? o jabuFrames.js precisa das medidas novas
+        if (Object.entries(size).some(([k, v]) => info[k] !== v) || String(seat) !== String(info.seat)) throw new Error(`jabuFrames.js: ${id} mudou para ${JSON.stringify(info)}`);
+        await put(jabuSkin(id), { data: png(c) });
+      }
+    }
 
     // ----- miniaturas da janela Cenário (vão direto para o jogo) -----
     for (const kind of SCENE_IDS) for (const s of SEASON_IDS) await write(previewFile(kind, s), { data: png(buildPreview(kind, s)) });
@@ -218,20 +236,13 @@ export async function exportOriginalSkins() {
       }
     }
 
-    // ----- lago: peixes, sapo e vitórias-régias -----
-    for (let i = 0; i < FISH_COLORS.length; i++) {
+    // ----- lago: peixes, sapos, rãs e vitórias-régias -----
+    for (let i = 0; i < FISH_KINDS; i++) {
       const c = fishSprite(i + 1, false, 0);
       await put(`animais/peixe-${i + 1}.png`, { data: png(c) });
     }
     {
-      const frog = async (path, air, croak) => {
-        const k = canvas(11, 8);
-        drawFrog(k.g, 5, 8, air, croak);
-        await put(path, { data: png(k.c) });
-      };
-      await frog('animais/sapo.png', false, false);
-      await frog('animais/sapo-pulando.png', true, false);
-      await frog('animais/sapo-coaxando.png', false, true);
+      for (const id of groupOf('sapo')) for (const pose of ['sit', 'jump', 'croak']) await put(ANIMAL_SKINS.frog(id, pose), { data: png(frogSprite(id, pose)) });
       const l = canvas(25, 7);
       drawLily(l.g, 12, 4, 12, false);
       await put('animais/vitoria-regia.png', { data: png(l.c) });
@@ -252,7 +263,8 @@ export async function exportOriginalSkins() {
     }
     for (const cls of Object.keys(CLASS_ITEM_FILE)) await put(itemSkinPath('weapon', cls), { data: itemPng(`weapon:${cls}`) });
     for (const id of FISH_IDS) await put(itemSkinPath(`fish:${id}`), { data: itemPng(`fish:${id}`) });
-    for (const id of ['soil:humus', 'soil:esterco', 'soil:cesto', 'soil:cesto-cheio', 'star', 'decor:pote', 'decor:jardineira']) await put(itemSkinPath(id), { data: itemPng(id) });
+    for (const id of BICHO_IDS) await put(itemSkinPath(`bicho:${id}`), { data: itemPng(`bicho:${id}`) });
+    for (const id of ['soil:humus', 'soil:esterco', 'soil:cesto', 'soil:cesto-cheio', 'jabu:apito-de-nuvem', 'star', 'decor:pote', 'decor:jardineira']) await put(itemSkinPath(id), { data: itemPng(id) });
     await put(itemSkinPath('rod'), { data: itemPng('rod') });
     await put(itemSkinPath('ring'), { data: itemPng('ring') });
     for (const id of ['pick', ...Object.keys(PICK_FILE)]) await put(itemSkinPath(id), { data: itemPng(id) });

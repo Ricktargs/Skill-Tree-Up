@@ -9,6 +9,7 @@ import { ACTIONS, PAD_NAMES, grabKey, keyAllowed, keyName, keyOf, padName, padOf
 import { KeyMap, PadMap } from './InputMap.jsx';
 import './ControlsPanel.css';
 
+const STICK = new Set(['left', 'right', 'up', 'down']); // sem botão, são do analógico esquerdo
 const padsOn = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected);
 const down = () => padsOn().flatMap((p) => p.buttons.map((b, i) => (b.pressed || b.value > 0.45 ? i : -1))).filter((i) => i >= 0 && i < PAD_NAMES.length);
 
@@ -126,7 +127,7 @@ export default function ControlsPanel() {
   const cell = (kind, a) => {
     const on = pick && pick.kind === kind && pick.id === a.id;
     const n = padOf(a.id, state);
-    const name = kind === 'key' ? tx(keyName(keyOf(a.id, state))) : a.id === 'run' && n < 0 ? tx('analógico 2x') : padName(n);
+    const name = kind === 'key' ? tx(keyName(keyOf(a.id, state))) : a.id === 'run' && n < 0 ? tx('analógico 2x') : n < 0 && STICK.has(a.id) ? tx('analógico') : padName(n);
     const own = state[kind][a.id] !== undefined;
     const lights = kind === 'key' ? litKey.has(keyOf(a.id, state)) : n >= 0 && litPad.has(n);
     return (
@@ -160,13 +161,14 @@ export default function ControlsPanel() {
         {ACTIONS.map((a) => (
           <div key={a.id} className="ct-row" role="row">
             <span>{tx(a.name)}</span>
-            {a.key ? cell('key', a) : <i>{a.as ? '—' : a.id === 'leave' ? 'Esc' : a.id === 'run' ? tx('2 toques') : a.id === 'cursor' ? tx('mouse') : tx('roda do mouse')}</i>}
+            {a.key ? cell('key', a) : <i>{a.as || a.id.startsWith('aim') ? '—' : a.id === 'leave' ? 'Esc' : a.id === 'run' ? tx('2 toques') : a.id === 'cursor' ? tx('mouse') : tx('roda do mouse')}</i>}
             {cell('pad', a)}
           </div>
         ))}
       </div>
       <ul className="ct-fixed">
         <li>{tx('Analógico esquerdo: anda. Na água, também sobe e mergulha.')}</li>
+        <li>{tx('Setas: só viram a mira da arma ou da ferramenta (para onde o regador molha, por exemplo). Segure para andar sem tirar a mira. Com a vara de mangas, inclinam.')}</li>
         <li>{tx('Analógico direito: olha em volta. Com a vara de mangas, inclina.')}</li>
         <li>{tx('Nas janelas o controle vira um cursor: A ou LT clica e arrasta (um toque do LT num item pega, outro solta no lugar novo), B fecha, X faz a atividade, Y é o botão direito, LB e RB passam pelas opções (abas das lojas, categorias do baú), as setas pulam entre os botões e o analógico direito rola.')}</li>
       </ul>

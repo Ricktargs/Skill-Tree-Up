@@ -5,6 +5,7 @@
    desenhados com sombra, escamas e nadadeiras que batem.
 ========================================================= */
 import { stamp } from "./artCache.js";
+import { NEW_FISH, newFishSprite } from "./waterSprites.js";
 import { STONE, WOOD } from "./mineEntrance.js";
 import { GROUND, LAKE_SURF, disc, lakeBottom, px, rect } from "./pixelWorld.js";
 import { hash } from "./villageTree.js";
@@ -250,6 +251,7 @@ const SPECIES = [
 const sprites = new Map();
 /** Peixe olhando para a direita. `frame` 0–3 = batida do rabo. */
 export function fishSprite(kind, big, frame) {
+  if (kind > SPECIES.length) return newFishSprite(NEW_FISH[kind - SPECIES.length - 1], frame);
   const key = `${kind}|${big}|${frame}`;
   if (sprites.has(key)) return sprites.get(key);
   const F = SPECIES[(kind - 1) % SPECIES.length];
@@ -326,7 +328,7 @@ export function fishSprite(kind, big, frame) {
   return c;
 }
 
-/* ---------- vitórias-régias e o sapo ---------- */
+/* ---------- vitórias-régias ---------- */
 export function lilyPad(g, x, y, r, flower, night) {
   const C = night ? ["#0f3a24", "#1b5a33", "#2a7a45", "#4b9d63"] : ["#14532d", "#218041", "#37a852", "#8fdc7c"];
   for (let dx = -r; dx <= r; dx++) {
@@ -347,15 +349,4 @@ export function lilyPad(g, x, y, r, flower, night) {
     [...row].forEach((q, i) => q !== "." && px(g, fx - 4 + i, y - 8 + j, F[+q]))
   );
   rect(g, fx - 1, y - 5, 3, 1, "#fde047");
-}
-const FROG = {
-  sit: ["..ww...ww..", ".wkkgggkkw.", ".gkkgggkkg.", "gLLgggggggd", "gLgmmmmmggd", ".ggbbbbbgg.", "dgGbbbbbGgd", "ddG.GGG.Gdd"],
-  croak: ["..ww...ww..", ".wkkgggkkw.", ".gkkgggkkg.", "gLLgggggggd", "gggmmmmmggd", ".gyyyyyyyg.", "dgyyyyyyygd", "ddGyyyyyGdd"],
-  jump: ["...ww..ww..", "..wkkggkkw.", "..gkkggkkg.", ".gLLggggggg", "gggggmmmmg.", "GggbbbbbgG.", "G.gGGGGg..G", "GG.......G."]
-};
-export function frogSprite(g, x, y, air, croak, night) {
-  const C = night
-    ? { g: "#2f7a45", G: "#1d4d2c", d: "#173f24", L: "#4b9d63", b: "#9fb98a", y: "#c3bd7e", m: "#12301d", w: "#c6d4e4", k: "#0b1220" }
-    : { g: "#4cbb4a", G: "#25803a", d: "#1b6430", L: "#a5ea7c", b: "#eaf7c0", y: "#fdf3a0", m: "#1c5a2c", w: "#ffffff", k: "#111827" };
-  FROG[air ? "jump" : croak ? "croak" : "sit"].forEach((row, j) => [...row].forEach((q, i) => q !== "." && px(g, x - 5 + i, y - 8 + j, C[q])));
 }
