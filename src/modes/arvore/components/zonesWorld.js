@@ -5,10 +5,10 @@
    horta), 24 × 22 e 30 × 28. A posição de tudo é sempre a do mapa
    maior; os níveis menores mostram só o pedaço perto da saída.
    - Mina: clara onde se anda, escura nas paredes em volta;
-     minérios quebram com a picareta e voltam 1 vez por dia.
+     minérios quebram com a picareta e voltam 12 horas depois.
    - Madeireira: clareira cheia de árvores de 6 tipos; o machado
      derruba as adultas (madeira + muda); a muda plantada no toco
-     vira árvore em 3 dias, em 4 fases.
+     vira árvore em 12 horas, em 4 fases.
 ========================================================= */
 import { softCanvas } from "./artCache.js";
 import { treeStage } from "../lib/garden.js";

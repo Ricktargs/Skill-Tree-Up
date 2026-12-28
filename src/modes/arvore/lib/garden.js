@@ -13,7 +13,7 @@
 import { TOWN_POTS } from "./townPlots.js";
 import { loadJSON, saveJSON } from "./storage";
 import { rainIntervals } from "./weather.js";
-import { BOMB, BOMB_ID, POTIONS, RECIPES, POTION_MAX, STAR_MS, activeFx, potionItem, potionSell, rollBrew, starsOf } from "./potions.js";
+import { BOMB, BOMB_ID, POTIONS, RECIPES, POTION_IDS, POTION_MAX, STAR_MS, activeFx, potionItem, potionSell, rollBrew, starsOf } from "./potions.js";
 import { cleanHunt } from "./hunt.js";
 import { gameNow } from '../../../shared/gameDay.js';
 
@@ -108,7 +108,7 @@ export const DRY_RATE = 0.5; // na terra seca cresce na metade da velocidade
 export const CROPS = {
   cenoura: { id: "cenoura", name: "Cenoura", icon: "🥕", grow: 10 * MIN, seed: 8, sell: 10 },
   batata: { id: "batata", name: "Batata-doce", icon: "🍠", grow: 20 * MIN, seed: 12, sell: 16 },
-  trigo: { id: "trigo", name: "Trigo", icon: "🌾", grow: 15 * MIN, seed: 10, sell: 7, drop: [2, 4] },
+  trigo: { id: "trigo", name: "Trigo", icon: "🌾", grow: 15 * MIN, seed: 10, sell: 5, drop: [2, 4] },
   batatinha: { id: "batatinha", name: "Batata", icon: "🥔", grow: 25 * MIN, seed: 15, sell: 20 },
   tomate: { id: "tomate", name: "Tomate", icon: "🍅", grow: 30 * MIN, seed: 18, sell: 24 },
   melao: { id: "melao", name: "Melão", icon: "🍈", grow: 26 * MIN, seed: 17, sell: 23 },
@@ -116,12 +116,12 @@ export const CROPS = {
   melancia: { id: "melancia", name: "Melancia", icon: "🍉", grow: 30 * MIN, seed: 22, sell: 30 },
   cana: { id: "cana", name: "Cana-de-açúcar", icon: "🎋", grow: 22 * MIN, seed: 16, sell: 21 },
   // matos: nascem sozinhos ao regar terra vazia e crescem mais rápido que as plantas (não têm semente)
-  capim: { id: "capim", name: "Capim-bravo", icon: "🌿", grow: 4 * MIN, sell: 1, weed: true },
-  "dente-de-leao": { id: "dente-de-leao", name: "Dente-de-leão", icon: "🌼", grow: 5 * MIN, sell: 1, weed: true },
-  samambaia: { id: "samambaia", name: "Samambaia", icon: "🌿", grow: 6 * MIN, sell: 1, weed: true },
-  amora: { id: "amora", name: "Amora-do-mato", icon: "🫐", grow: 7 * MIN, sell: 2, weed: true },
-  pitanga: { id: "pitanga", name: "Pitanga", icon: "🔴", grow: 8 * MIN, sell: 2, weed: true },
-  laranjinha: { id: "laranjinha", name: "Laranjinha-do-mato", icon: "🟠", grow: 9 * MIN, sell: 2, weed: true }
+  capim: { id: "capim", name: "Capim-bravo", icon: "🌿", grow: 4 * MIN, sell: 2, weed: true },
+  "dente-de-leao": { id: "dente-de-leao", name: "Dente-de-leão", icon: "🌼", grow: 5 * MIN, sell: 2, weed: true },
+  samambaia: { id: "samambaia", name: "Samambaia", icon: "🌿", grow: 6 * MIN, sell: 2, weed: true },
+  amora: { id: "amora", name: "Amora-do-mato", icon: "🫐", grow: 7 * MIN, sell: 3, weed: true },
+  pitanga: { id: "pitanga", name: "Pitanga", icon: "🔴", grow: 8 * MIN, sell: 3, weed: true },
+  laranjinha: { id: "laranjinha", name: "Laranjinha-do-mato", icon: "🟠", grow: 9 * MIN, sell: 3, weed: true }
 };
 export const CROP_IDS = Object.keys(CROPS).filter((id) => !CROPS[id].weed);
 export const WEED_IDS = Object.keys(CROPS).filter((id) => CROPS[id].weed);
@@ -204,11 +204,11 @@ export const weedOf = (id) => {
 // peixes do lago: quanto mais raro, mais difícil (difficulty 0..1) e mais vale
 // weight = chance relativa de morder a isca
 export const FISH = {
-  lambari: { id: "lambari", name: "Lambari", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 4, weight: 44, difficulty: 0.3 },
-  tilapia: { id: "tilapia", name: "Tilápia", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 7, weight: 30, difficulty: 0.42 },
-  carpa: { id: "carpa", name: "Carpa-dourada", icon: "🐠", rarity: "Incomum", color: "#22c55e", sell: 14, weight: 16, difficulty: 0.58 },
-  truta: { id: "truta", name: "Truta-arco-íris", icon: "🐠", rarity: "Rara", color: "#3b82f6", sell: 28, weight: 8, difficulty: 0.74 },
-  lua: { id: "lua", name: "Peixe-lua", icon: "🐡", rarity: "Lendário", color: "#f59e0b", sell: 75, weight: 2, difficulty: 0.9 }
+  lambari: { id: "lambari", name: "Lambari", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 5, weight: 44, difficulty: 0.3 },
+  tilapia: { id: "tilapia", name: "Tilápia", icon: "🐟", rarity: "Comum", color: "#9ca3af", sell: 9, weight: 30, difficulty: 0.42 },
+  carpa: { id: "carpa", name: "Carpa-dourada", icon: "🐠", rarity: "Incomum", color: "#22c55e", sell: 18, weight: 16, difficulty: 0.58 },
+  truta: { id: "truta", name: "Truta-arco-íris", icon: "🐠", rarity: "Rara", color: "#3b82f6", sell: 35, weight: 8, difficulty: 0.74 },
+  lua: { id: "lua", name: "Peixe-lua", icon: "🐡", rarity: "Lendário", color: "#f59e0b", sell: 100, weight: 2, difficulty: 0.9 }
 };
 export const FISH_IDS = Object.keys(FISH);
 export function pickFish(rand = Math.random) {
@@ -281,7 +281,7 @@ const seedApples = (rand = Math.random) => {
   return a;
 };
 
-// mina: minérios (quebram com a picareta; voltam 1 vez por dia, como as missões)
+// mina: minérios (quebram com a picareta; cada um volta 12 horas depois de quebrado)
 // w = chance relativa de aparecer · os golpes para quebrar dependem da picareta (PICK_LEVELS)
 // pedra é a mais comum (mais que todos os minérios juntos); carvão > ferro > cobre > ouro;
 // a ametista é muito rara
@@ -291,12 +291,12 @@ const seedApples = (rand = Math.random) => {
 export const sellCut = (id) => (id === "ametista" ? 0.2 : 0.1);
 const sellOf = (id, price) => Math.max(1, Math.floor(price * (1 - sellCut(id)) + 1e-6));
 export const ORES = {
-  pedra: { id: "pedra", name: "Pedra", icon: "🪨", price: 2, w: 56, color: "#9ca3af" },
-  carvao: { id: "carvao", name: "Carvão", icon: "⚫", price: 5, w: 20, color: "#111827" },
-  ferro: { id: "ferro", name: "Minério de ferro", icon: "⚪", price: 20, raw: 16, refine: 2, w: 12, color: "#e2e8f0" },
-  cobre: { id: "cobre", name: "Minério de cobre", icon: "🟠", price: 10, raw: 7, refine: 2, w: 8, color: "#ea580c" },
-  ouro: { id: "ouro", name: "Minério de ouro", icon: "🟡", price: 50, raw: 40, refine: 5, w: 3.2, color: "#facc15" },
-  ametista: { id: "ametista", name: "Minério de ametista", icon: "💜", price: 500, raw: 400, refine: 10, w: 0.8, color: "#a855f7" }
+  pedra: { id: "pedra", name: "Pedra", icon: "🪨", price: 3, w: 56, color: "#9ca3af" },
+  carvao: { id: "carvao", name: "Carvão", icon: "⚫", price: 8, w: 20, color: "#111827" },
+  ferro: { id: "ferro", name: "Minério de ferro", icon: "⚪", price: 30, raw: 24, refine: 4, w: 12, color: "#e2e8f0" },
+  cobre: { id: "cobre", name: "Minério de cobre", icon: "🟠", price: 18, raw: 13, refine: 4, w: 8, color: "#ea580c" },
+  ouro: { id: "ouro", name: "Minério de ouro", icon: "🟡", price: 80, raw: 64, refine: 9, w: 3.2, color: "#facc15" },
+  ametista: { id: "ametista", name: "Minério de ametista", icon: "💜", price: 600, raw: 480, refine: 15, w: 0.8, color: "#a855f7" }
 };
 Object.values(ORES).forEach((o) => (o.sell = sellOf(o.id, o.price)));
 export const ORE_IDS = Object.keys(ORES);
@@ -322,23 +322,20 @@ export function refineOre(g, type, n = 1) {
   if (!r.ok) return { g, ok: false, msg: "Inventário cheio" };
   return { g: { ...r.g, coins: g.coins - cost }, ok: true };
 }
-// madeireira: madeira e muda (a muda vira árvore em 3 dias, em 4 fases)
-export const WOODS = {
-  madeira: { id: "madeira", name: "Madeira", icon: "🪵", sell: 2 },
-  muda: { id: "muda", name: "Muda de árvore", icon: "🌱", sell: 5 }
-};
+// madeireira: a madeira e a muda de cada árvore (a muda vira árvore em 12 horas, em 4 fases). Preenchido por nameWoods
+export const WOODS = {};
 /** Nomes das árvores (dá para trocar em public/skins/nomes.json). */
 export const TREE_NAMES = { mangueira: "Mangueira", "pinheiro-bravo": "Pinheiro-bravo", "pau-ferro": "Pau-ferro", jabuticabeira: "Jabuticabeira", macieira: "Macieira", ipe: "Ipê-amarelo", "ipe-roxo": "Ipê-roxo", coqueiro: "Coqueiro" };
-// cada árvore tem a madeira e a muda dela ("madeira" e "muda" sozinhas são as de antes, de quem já tinha guardado)
+// cada árvore tem a madeira e a muda dela
 export const WOOD_OF = Object.fromEntries(Object.keys(TREE_NAMES).map((t) => [t, `madeira-${t}`]));
 export const SAPLING_OF = Object.fromEntries(Object.keys(TREE_NAMES).map((t) => [t, `muda-${t}`]));
 export const nameWoods = (t) => {
-  WOODS[WOOD_OF[t]] = { id: WOOD_OF[t], name: `Madeira de ${TREE_NAMES[t].toLowerCase()}`, icon: "🪵", sell: 2 };
+  WOODS[WOOD_OF[t]] = { id: WOOD_OF[t], name: `Madeira de ${TREE_NAMES[t].toLowerCase()}`, icon: "🪵", sell: 4 };
   WOODS[SAPLING_OF[t]] = { id: SAPLING_OF[t], name: `Muda de ${TREE_NAMES[t].toLowerCase()}`, icon: "🌱", sell: 5 };
 };
 Object.keys(TREE_NAMES).forEach(nameWoods);
 /** É uma muda? Qual árvore nasce dela (null = a do lugar)? */
-export const isSapling = (id) => /^wood:muda(-|$)/.test(String(id));
+export const isSapling = (id) => /^wood:muda-/.test(String(id));
 const saplingType = (id) => (TREE_NAMES[String(id).slice(10)] ? String(id).slice(10) : null);
 export const TREE_HITS = 5;
 // ferramentas melhoradas pela Rubi: cada nível tira 1 golpe
@@ -363,6 +360,7 @@ export const toolLevel = (g, tool) => Math.max(0, Math.min(levelsOf(tool).length
 /** Desenho da picareta em cada nível ("pick" é a básica). */
 export const pickArt = (level) => (level > 0 ? `pick:${level}` : "pick");
 /** `master`: o Mineiro, que já minera com a picareta no nível máximo. */
+export const MINER_CRIT = 0.5; // chance de o golpe do Mineiro quebrar o minério na hora
 export const oreHits = (g, master = false) => PICK_LEVELS[master ? PICK_LEVELS.length - 1 : toolLevel(g, "pick")].hits;
 /** Compra uma picareta pronta da Rubi (não precisa ter as anteriores). */
 export function buyPick(g, level) {
@@ -397,7 +395,8 @@ export function buyOre(g, oreId, n = 1) {
   if (!r.ok) return { g, ok: false, msg: "Inventário cheio" };
   return { g: { ...r.g, coins: g.coins - cost }, ok: true };
 }
-export const DAY_MS = 24 * 60 * MIN;
+export const REGROW_MS = 12 * 60 * MIN; // árvore derrubada e minério quebrado voltam 12 horas depois
+const STAGE_MS = REGROW_MS / 3; // cada fase da árvore
 export const TREE_STAGES = ["Muda", "Broto", "Árvore jovem", "Árvore adulta"];
 
 export const STAGES = ["Semente", "Broto", "Crescendo", "Pronta para colher"];
@@ -436,8 +435,8 @@ export function itemInfo(id) {
 }
 export const countItem = (g, id) => g.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0);
 
-// nomes de antes das árvores brasileiras (madeira guardada na bolsa ou no baú)
-const OLD_ITEMS = { "wood:madeira-pinheiro": "wood:madeira-pinheiro-bravo", "wood:madeira-eucalipto": "wood:madeira-pau-ferro" };
+// nomes de antes (madeira e muda guardadas na bolsa ou no baú). As que não eram de árvore nenhuma viraram de mangueira
+const OLD_ITEMS = { "wood:madeira": "wood:madeira-mangueira", "wood:muda": "wood:muda-mangueira", "wood:madeira-pinheiro": "wood:madeira-pinheiro-bravo", "wood:madeira-eucalipto": "wood:madeira-pau-ferro" };
 const nowId = (id) => OLD_ITEMS[id] || id;
 const validItem = (raw) => {
   const id = plainId(raw);
@@ -517,7 +516,7 @@ const TOWN_FRUIT = ["mangueira", "macieira", "jabuticabeira", "ipe", "ipe-roxo"]
 const pick = (list, rand) => list[Math.floor(rand() * list.length)];
 // `age` = 0 (plantada agora) a 1 (pronta)
 const townPlant = (kind, at, age = 0, rand = Math.random) => {
-  if (POTS[kind].tree) return { at: at - Math.round(age * 3 * DAY_MS), type: pick(TOWN_FRUIT, rand), last: at };
+  if (POTS[kind].tree) return { at: at - Math.round(age * REGROW_MS), type: pick(TOWN_FRUIT, rand), last: at };
   const crop = pick(CROP_IDS, rand);
   return { crop, grown: Math.round(CROPS[crop].grow * age), wetUntil: 0, last: at };
 };
@@ -572,7 +571,17 @@ export function loadGarden() {
   out.pack = Array.isArray(v.inv) && v.inv2 ? packLevel(v) : 0;
   if (Array.isArray(v.inv)) {
     const clean = (s) => (s && s.id && validItem(nowId(s.id)) && s.n > 0 ? { id: nowId(s.id), n: String(s.id).startsWith("tool:") ? 1 : Math.floor(s.n) } : null);
-    if (v.inv2) out.inv = Array.from({ length: INV_SIZE + out.pack * PACK_ROW }, (_, i) => clean(v.inv[i]));
+    if (v.inv2) {
+      out.inv = Array.from({ length: INV_SIZE + out.pack * PACK_ROW }, (_, i) => clean(v.inv[i]));
+      // item que trocou de nome e já tinha outro monte igual: junta os dois
+      out.inv.forEach((s, i) => {
+        if (!s || !OLD_ITEMS[v.inv[i].id]) return;
+        const same = out.inv.find((q, k) => k !== i && q && q.id === s.id);
+        if (!same) return;
+        same.n += s.n;
+        out.inv[i] = null;
+      });
+    }
     else {
       // versão antiga (20 espaços, ferramentas fixas na barra): 1-6 = ferramentas,
       // 7-0 = os 4 primeiros espaços de antes, o resto vai para a mochila
@@ -595,10 +604,14 @@ export function loadGarden() {
     out.apples = out.apples.map((x, i) => x || start[i]);
   }
   out.applesSeeded = true;
-  out.mine = v.mine && typeof v.mine === "object" ? { day: String(v.mine.day || ""), mined: Array.isArray(v.mine.mined) ? v.mine.mined.filter(Number.isInteger) : [] } : { day: "", mined: [] };
+  // quando cada minério foi quebrado. Antes era uma lista por dia: os de hoje contam desde as 4 da manhã
+  const old = v.mine && Array.isArray(v.mine.mined) && v.mine.day === todayKey() ? v.mine.mined : [];
+  const dawn = gameNow().setHours(4, 0, 0, 0);
+  out.mine = { at: Object.fromEntries([...old.map((i) => [i, dawn]), ...Object.entries((v.mine && v.mine.at) || {})].filter(([i, at]) => Number.isInteger(+i) && +at > 0).map(([i, at]) => [i, +at])) };
   out.tools = { pick: Math.max(0, Math.min(PICK_LEVELS.length - 1, Math.floor(+(v.tools && v.tools.pick) || 0))), axe: Math.max(0, Math.min(3, Math.floor(+(v.tools && v.tools.axe) || 0))) };
   out.woods = { trees: v.woods && Array.isArray(v.woods.trees) ? v.woods.trees.map((t) => {
-    if (t && TREE_NAMES[t.stump]) return { stump: t.stump };
+    // toco de antes (sem a hora do corte) começa a brotar agora
+    if (t && TREE_NAMES[t.stump]) return { stump: t.stump, at: Number.isFinite(+t.at) ? +t.at : Date.now(), ...(+t.picked > 0 ? { picked: +t.picked } : {}) };
     return t && Number.isFinite(+t.at) ? { at: +t.at, ...(+t.picked > 0 ? { picked: +t.picked } : {}), ...(TREE_NAMES[t.type] ? { type: t.type } : {}) } : null;
   }) : null };
   // árvores do caminho já colhidas: { id: quando }
@@ -806,7 +819,7 @@ export function buyFromJose(g, id, n = 1) {
   return it ? buyItem(g, id, it.price, n) : { g, ok: false, msg: "Não está à venda" };
 }
 /* ---------------- poções e matos do Traceiro ---------------- */
-export const weedPrice = (id) => CROPS[id].sell * 6;
+export const weedPrice = (id) => CROPS[id].sell * 4;
 export function buyWeed(g, id, n = 1) {
   if (!CROPS[id] || !CROPS[id].weed) return { g, ok: false, msg: "Não está à venda" };
   return buyItem(g, `crop:${id}`, weedPrice(id), n);
@@ -933,6 +946,53 @@ export function grindPrep(g, item, n = GRIND) {
 export const shelfOf = (id) => {
   const [kind, cid] = plainId(id).split(":");
   return kind === "potion" || kind === "bomb" ? "pocoes" : kind === "dye" || kind === "craft" ? "materiais" : kind === "essence" ? "essencias" : kind === "prep" || (kind === "crop" && WEED_IDS.includes(cid)) ? "matos" : null;
+};
+/* ---------------- categorias dos itens (filtro do baú) ---------------- */
+// `icon` = o item que aparece no botão
+export const ITEM_CATS = [
+  { id: "plantas", name: "Plantas", icon: "crop:cenoura" },
+  { id: "frutas", name: "Frutas", icon: "food:manga" },
+  { id: "matos", name: "Matos", icon: "crop:samambaia" },
+  { id: "sementes", name: "Sementes", icon: "seed:trigo" },
+  { id: "peixes", name: "Peixes", icon: "fish:carpa" },
+  { id: "minerios", name: "Minérios", icon: "ore:ferro" },
+  { id: "madeira", name: "Madeira", icon: "wood:madeira-mangueira" },
+  { id: "pocoes", name: "Poções", icon: "essence:tomate" },
+  { id: "materiais", name: "Materiais", icon: "dye:vermelho" },
+  { id: "ferramentas", name: "Ferramentas", icon: "tool:axe" },
+  { id: "itens", name: "Itens", icon: "decor:pote" }
+];
+/** Categoria de um item: frutas inclui as florzinhas; sementes, o saco e as mudas; poções, as essências; itens, os vasos e adubos. */
+export function catOf(id) {
+  const [kind, cid] = plainId(id).split(":");
+  if (kind === "crop" || kind === "big") return CROPS[cid]?.weed ? "matos" : "plantas";
+  if (kind === "food" || kind === "flower") return "frutas";
+  if (kind === "seed" || id === "tool:seed" || isSapling(id)) return "sementes";
+  if (kind === "fish") return "peixes";
+  if (kind === "ore" || kind === "raw" || kind === "melt") return "minerios";
+  if (kind === "wood") return "madeira";
+  if (kind === "potion" || kind === "essence" || kind === "bomb") return "pocoes";
+  if (kind === "prep" || kind === "dye" || kind === "craft") return "materiais";
+  return kind === "tool" ? "ferramentas" : "itens";
+}
+/** Todos os itens que cabem na bolsa, na ordem das categorias (sem as versões com estrela). */
+export const ALL_ITEMS = (() => {
+  const all = [
+    ...[...CROP_IDS, ...WEED_IDS].map((id) => `crop:${id}`), ...[...CROP_IDS, ...WEED_IDS].map((id) => `big:${id}`), ...FRUIT_IDS,
+    ...CROP_IDS.map((id) => `seed:${id}`), ...Object.values(SAPLING_OF).map((id) => `wood:${id}`),
+    ...FISH_IDS.map((id) => `fish:${id}`), ...ORE_ITEMS, ...RAW_IDS.map((id) => `melt:${id}`),
+    ...Object.values(WOOD_OF).map((id) => `wood:${id}`),
+    ...ESSENCE_IDS.map((id) => `essence:${id}`), ...POTION_IDS.flatMap((id) => [1, 2, 3].map((n) => potionItem(id, n))), BOMB_ID,
+    ...PREP_IDS.map((id) => `prep:${id}`), ...DYE_IDS.map((id) => `dye:${id}`), ...CRAFT_IDS.map((id) => `craft:${id}`),
+    ...TOOL_IDS.map((id) => `tool:${id}`), ...POT_IDS.map((id) => `decor:${id}`), HUMUS_ID, DUNG_ID, BASKET_ID
+  ];
+  return ITEM_CATS.flatMap((c) => all.filter((id) => catOf(id) === c.id));
+})();
+const ITEM_AT = new Map(ALL_ITEMS.map((id, i) => [id, i]));
+/** Arruma uma lista de itens: por categoria e, dentro dela, na ordem do jogo (o com estrela logo depois do normal). */
+export const sortItems = (ids) => {
+  const at = (id) => (ITEM_AT.get(plainId(id)) ?? 1e4) + (isStar(id) ? 0.5 : 0);
+  return [...ids].sort((a, b) => at(a) - at(b));
 };
 const shelfCount = (g, id) => (g.shelves || {})[id] || 0;
 const withShelf = (g, id, n) => {
@@ -1067,34 +1127,43 @@ const hash = (str) => {
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 };
-/** Qual minério nasce no lugar i hoje. */
-export function oreTypeAt(day, i) {
+/** Qual minério nasce no lugar `i`. `born` = de quando ele é (cada vez que volta, sorteia outro). */
+export function oreTypeAt(born, i) {
   const total = ORE_IDS.reduce((a, id) => a + ORES[id].w, 0);
-  let r = hash(`${day}#${i}`) * total;
+  let r = hash(`${born}#${i}`) * total;
   for (const id of ORE_IDS) {
     r -= ORES[id].w;
     if (r <= 0) return id;
   }
   return "pedra";
 }
-/** Minérios de hoje: lista de tipos (null = já quebrado hoje). */
-export function minedToday(g, now = Date.now()) {
-  const day = todayKey(now);
-  return g.mine && g.mine.day === day ? g.mine.mined : [];
-}
+const brokenAt = (g, i) => (g.mine && g.mine.at && g.mine.at[i]) || 0;
+/** O minério que está (ou vai nascer) no lugar `i`. */
+export const oreIn = (g, i) => oreTypeAt(brokenAt(g, i) || "inicio", i);
+/** Quanto falta para o minério `i` voltar (0 = está lá). */
+export const oreBack = (g, i, now = Date.now()) => {
+  const at = brokenAt(g, i);
+  return at && at <= now ? Math.max(0, at + REGROW_MS - now) : 0;
+};
+/** Lugares vazios agora: os quebrados há menos de 12 horas. */
+export const minedNow = (g, now = Date.now()) => Object.keys((g.mine && g.mine.at) || {}).map(Number).filter((i) => oreBack(g, i, now) > 0);
 export function mineOre(g, i, now = Date.now()) {
-  const day = todayKey(now);
-  const mined = minedToday(g, now);
-  if (mined.includes(i)) return { g, ok: false };
-  const type = oreTypeAt(day, i);
+  if (oreBack(g, i, now) > 0) return { g, ok: false };
+  const type = oreIn(g, i);
   const r = addItem(g, minedItem(type), 1);
   if (!r.ok) return r;
-  return { g: { ...r.g, mine: { day, mined: [...mined, i] } }, ok: true, type };
+  return { g: { ...r.g, mine: { at: { ...(g.mine && g.mine.at), [i]: now } } }, ok: true, type };
 }
 
 /* ---------------- madeireira ---------------- */
 /** Fase da árvore (0 muda · 1 broto · 2 jovem · 3 adulta) ou -1 sem árvore. */
-export const treeStage = (t, now = Date.now()) => (!t || t.stump ? -1 : t.at === 0 ? 3 : Math.max(0, Math.min(3, Math.floor((now - t.at) / DAY_MS))));
+export const treeStage = (t, now = Date.now()) => {
+  if (!t) return -1;
+  if (t.at === 0) return 3;
+  const n = Math.min(3, Math.floor((now - t.at) / STAGE_MS));
+  // o toco brota sozinho: fica toco na primeira fase e depois cresce como qualquer outra
+  return t.stump ? (n >= 1 ? n : -1) : Math.max(0, n);
+};
 /** Tipo da árvore (ou do toco) de um lugar: a que foi plantada ou, se ninguém mexeu, a do mapa. */
 export const treeType = (t, fallback) => (t && (t.type || t.stump)) || fallback;
 export const woodsTrees = (g, n) => (g.woods && Array.isArray(g.woods.trees) && g.woods.trees.length === n ? g.woods.trees : Array.from({ length: n }, () => ({ at: 0 })));
@@ -1135,10 +1204,10 @@ export function chopTree(g, i, n, rand = Math.random, type = "", now = Date.now(
   if (treeStage(trees[i], now) < 3) return { g, ok: false, msg: "Ainda está crescendo" };
   const wood = 3 + Math.floor(rand() * 3);
   const muda = rand() < 0.35 ? 2 : 1;
-  const item = `wood:${WOOD_OF[type] || "madeira"}`;
+  const item = `wood:${WOOD_OF[type] || WOOD_OF.mangueira}`;
   let r = addItem(g, item, wood);
   if (!r.ok) return r;
-  const sapling = `wood:${SAPLING_OF[type] || "muda"}`;
+  const sapling = `wood:${SAPLING_OF[type] || SAPLING_OF.mangueira}`;
   const r2 = addItem(r.g, sapling, muda);
   if (r2.ok) r = r2;
   const fruit = FRUIT_OF[type];
@@ -1148,18 +1217,21 @@ export function chopTree(g, i, n, rand = Math.random, type = "", now = Date.now(
     if (r3.ok) r = r3;
     else fruits = 0;
   }
-  trees[i] = TREE_NAMES[type] ? { stump: type } : null;
+  trees[i] = TREE_NAMES[type] ? { stump: type, at: now } : null;
   return { g: { ...r.g, woods: { trees } }, ok: true, wood, item, sapling, muda: r2.ok ? muda : 0, fruit, fruits };
 }
-/** Planta no toco `i`: a muda `id` (a que está na mão) ou, sem dizer qual, a primeira da bolsa. Nasce a árvore da muda. */
+/** Troca a árvore do toco `i` (ou a que está brotando dele) pela da muda. As 12 horas continuam contando desde o corte. */
 export function plantTree(g, i, n, now = Date.now(), id = null) {
   const trees = woodsTrees(g, n).slice();
-  if (treeStage(trees[i], now) >= 0) return { g, ok: false, msg: "Já tem árvore aqui" };
+  const old = trees[i];
+  if (treeStage(old, now) >= (old && old.stump ? 3 : 0)) return { g, ok: false, msg: "Já tem árvore aqui" };
   const use = id || g.inv.find((s) => s && isSapling(s.id))?.id;
+  if (use && old && old.stump === saplingType(use)) return { g, ok: false, msg: "Essa árvore já vai crescer de novo sozinha aqui" };
   const r = use ? removeItem(g, use, 1) : { ok: false };
   if (!r.ok) return { g, ok: false, msg: "Sem mudas: corte uma árvore adulta com o machado" };
   const type = saplingType(use) || (trees[i] && trees[i].stump);
-  trees[i] = type ? { at: now, type } : { at: now };
+  const at = old && old.stump ? old.at : now;
+  trees[i] = type ? { at, type } : { at };
   return { g: { ...r.g, woods: { trees } }, ok: true, sapling: use };
 }
 
@@ -1413,7 +1485,7 @@ export function harvestAt(g, i, rand = Math.random) {
   }
   return { g: next, ok: true, crop: b.crop, id, n, bonus, double };
 }
-const REAP_HUMUS = 0.1; // chance de a foice achar húmus numa planta que cresceu com ele
+const REAP_HUMUS = 0.01; // chance por planta: um canteiro cheio (24) devolve um pote em 1 de cada 5 colheitas
 /** Foice: colhe tudo o que está pronto nos quadradinhos de `list`; onde havia húmus, às vezes ele volta.
     got = [[item, quantidade], ...] · grown = o mesmo, sem os matos assentados (que só voltam para a mochila) */
 export function reapAt(g, list, rand = Math.random) {
@@ -1479,10 +1551,13 @@ export const priceOf = (itemId) => {
   if (kind === "big") return CROPS[cid] ? bigSell(cid) : 0;
   return kind === "fish" ? (FISH[cid] ? FISH[cid].sell : 0) : CROPS[cid] ? CROPS[cid].sell : 0;
 };
-export function sellItem(g, itemId, n = 1) {
+/* cada vendedor é especialista: paga o preço cheio no que é da área dele. O Seu Bartolomeu compra de tudo, mas o que não é dele sai por 20% a menos */
+export const buyerOf = (id) => ({ matos: "traceiro", pocoes: "traceiro", materiais: "traceiro", minerios: "rubi", madeira: "jose" }[catOf(id)] || (isSapling(id) ? "jose" : "bartolomeu"));
+export const offerOf = (id, who = buyerOf(id)) => (who === buyerOf(id) ? priceOf(id) : Math.max(1, Math.floor(priceOf(id) * 0.8)));
+export function sellItem(g, itemId, n = 1, who = undefined) {
   const r = removeItem(g, itemId, n);
   if (!r.ok) return { g, ok: false, msg: "Você não tem isso para vender" };
-  return { g: { ...r.g, coins: g.coins + priceOf(itemId) * n }, ok: true };
+  return { g: { ...r.g, coins: g.coins + offerOf(itemId, who) * n }, ok: true };
 }
 export function buySeed(g, cropId, n = 1) {
   const price = CROPS[cropId].seed * n;
@@ -1573,7 +1648,6 @@ export function plantPot(g, id, sapling = null, now = Date.now()) {
   const use = sapling || g.inv.find((s) => s && isSapling(s.id))?.id;
   const r = use ? removeItem(g, use, 1) : { ok: false };
   if (!r.ok) return { g, ok: false, msg: "A jardineira é para árvores: plante uma muda" };
-  // a muda antiga, sem nome, vira uma mangueira
   return { g: setPlant(r.g, id, { at: now, type: saplingType(use) || "mangueira", last: now }), ok: true, item: use };
 }
 export function waterPot(g, id, now = Date.now()) {
@@ -1601,7 +1675,7 @@ export function potTreeIn(q, now = Date.now(), raining = false) {
   const b = q.plant;
   const adult = treeStage(b, now) === 3;
   if (adult && (!FRUIT_OF[b.type] || hasFruit(b, b.type, now))) return 0;
-  let need = adult ? regrowMs(b.type) - (now - b.picked) : 3 * DAY_MS - (now - b.at);
+  let need = adult ? regrowMs(b.type) - (now - b.picked) : REGROW_MS - (now - b.at);
   const [wet, until] = [raining || q.town ? Infinity : b.wetUntil || 0, q.humus || 0];
   let t = now;
   // a velocidade só muda quando a terra seca ou as minhocas vão embora
@@ -1624,7 +1698,7 @@ function starFruits(g, fruit, n, rand) {
 export function treeTime(b, type, now = Date.now(), q = null, raining = false) {
   const stage = treeStage(b, now);
   const ms = potTreeIn({ humus: q ? q.humus : 0, plant: { ...b, type } }, now, raining);
-  const k = !ms ? 1 : stage < 3 ? (now - b.at) / (3 * DAY_MS) : (now - b.picked) / regrowMs(type);
+  const k = !ms ? 1 : stage < 3 ? (now - b.at) / REGROW_MS : (now - b.picked) / regrowMs(type);
   return { stage, ms, k: Math.max(0, Math.min(1, k)) };
 }
 /** A árvore da casa: quantas mangas e flores tem e quanto falta para a próxima de cada (0 = cheia). */
@@ -1690,7 +1764,7 @@ export function growing(g, at, now = Date.now()) {
   if (!b) return false;
   if (b.crop) return stageOf(b) < 3;
   const stage = treeStage(b, now);
-  return stage >= 0 && stage < 3;
+  return stage < 3 && (stage >= 0 || Boolean(b.stump)); // o toco também: já está brotando
 }
 // cresce na hora: tudo ou, com `step`, só uma fase. n = quadradinhos adubados (a gigante tem 4)
 function growNow(g, at, now, step = false) {
@@ -1698,7 +1772,7 @@ function growNow(g, at, now, step = false) {
     const b = at.pot ? potOf(g, at.pot)?.plant : at.of ? true : g.tiles[at.tile];
     return { g, ok: false, msg: b ? "Já cresceu tudo" : "Plante alguma coisa antes de adubar" };
   }
-  const adult = (t) => ({ ...t, at: now - (step ? treeStage(t, now) + 1 : 3) * DAY_MS });
+  const adult = (t) => ({ ...t, at: now - (step ? Math.max(0, treeStage(t, now)) + 1 : 3) * STAGE_MS });
   // um tiquinho além do limite da fase, para a conta com vírgula não ficar na fase de antes
   const upTo = (b) => (step && stageOf(b) < 2 ? Math.ceil(CROPS[b.crop].grow * [0.2, 0.6][stageOf(b)]) : CROPS[b.crop].grow);
   const full = (b) => ({ ...b, grown: upTo(b), last: now });

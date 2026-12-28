@@ -5,7 +5,8 @@
      apertam as teclas de fábrica (shared/controls.js);
    · na mata: o analógico esquerdo anda e B abre o "voltar";
    · com uma janela na frente: vira um cursor (A clica e arrasta,
-     B fecha, X faz a atividade, Y é o botão direito, setas pulam
+     B fecha, X faz a atividade, Y é o botão direito, LB e RB
+     passam pelas opções (abas, categorias do baú), setas pulam
      de botão em botão e o analógico direito rola).
 ========================================================= */
 import { useEffect, useRef } from "react";
@@ -14,6 +15,7 @@ import { ACTIONS, ACTION, HOLD_MS, isPadBusy, padOf, sendKey, setPadOn } from ".
 const DEAD = 0.2;
 const WINDOWS = ".modal-backdrop, .ui-dialog-backdrop, .pwd-editor, .px-window, .pw-win-back, .hunt-veil, .pw-panel";
 const CLICKABLE = 'button, a[href], input, select, textarea, summary, label, [role="button"], [role="tab"], [data-drop], [data-chest]';
+const OPTIONS = '.pw-chest-cats, .pw-tabs, .pw-brew-list, [role="tablist"]'; // LB e RB passam por elas
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** Analógico sem a folga do meio: { x, y } de 0 a 1. */
@@ -39,13 +41,6 @@ export function nextSpot(at, list, dx, dy) {
     }
   }
   return best;
-}
-/** Perto da beirada de uma lista que rola: de -1 (sobe) a 1 (desce), mais forte quanto mais na ponta. */
-export function edgePull(y, top, bottom, zone = 46) {
-  const z = Math.min(zone, (bottom - top) / 4);
-  if (y > bottom - z) return clamp((y - bottom + z) / z, 0, 1);
-  if (y < top + z) return -clamp((top + z - y) / z, 0, 1);
-  return 0;
 }
 const rolls = (q) => q.scrollHeight > q.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(q).overflowY);
 const rollerOf = (el) => {
@@ -170,22 +165,6 @@ function makeCursor() {
     hover();
     fire("contextmenu", C.on, { button: 2, buttons: 2 });
   };
-  // seta (ou item preso nela) na beirada da lista: a barrinha anda sozinha
-  let rest = 0; // há quanto tempo a seta está na beirada
-  C.edge = (dt) => {
-    const box = rollerOf(C.on);
-    if (!box) return void (rest = 0);
-    const b = box.getBoundingClientRect();
-    const k = edgePull(C.y, Math.max(0, b.top), Math.min(innerHeight, b.bottom), C.down ? 46 : 20);
-    rest = k ? rest + dt : 0;
-    // sem item na mão, espera um instante: quem só está passando não mexe na lista
-    if (!k || (!C.down && rest < 0.35)) return;
-    const was = box.scrollTop;
-    unsnap(box);
-    // passa de 1 px por quadro: a posição de rolagem não guarda frações
-    box.scrollTop += Math.sign(k) * Math.max(1, Math.round(Math.abs(k) * 620 * dt));
-    if (box.scrollTop !== was) C.move(0, 0);
-  };
   C.jump = (dx, dy) => {
     const tops = [...document.querySelectorAll(WINDOWS)];
     const root = tops.length ? tops[tops.length - 1] : document.body;
@@ -219,6 +198,22 @@ function makeCursor() {
     if (to) C.move(to.x - C.x, to.y - C.y);
     else C.scroll(dx * 90, dy * 90);
   };
+  // LB e RB: a opção anterior ou a próxima (abas das lojas, categorias do baú, receitas). Devolve se havia opções
+  C.option = (d) => {
+    if (C.down) return true;
+    const tops = [...document.querySelectorAll(WINDOWS)];
+    const root = tops[tops.length - 1];
+    const group = root && [...root.querySelectorAll(OPTIONS)].find((q) => q.getClientRects().length);
+    if (!group) return false;
+    const list = [...group.querySelectorAll("button")].filter((q) => !q.disabled && q.getClientRects().length);
+    const now = list.findIndex((q) => q.matches('.on, .active, [aria-selected="true"], [aria-pressed="true"]'));
+    const to = list[now < 0 ? (d > 0 ? 0 : list.length - 1) : (now + d + list.length) % list.length];
+    if (to) {
+      to.click();
+      to.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    return true;
+  };
   C.scroll = (dx, dy) => {
     hover();
     if (!C.on) return;
@@ -243,7 +238,19 @@ function makeCursor() {
     place();
     hover();
   };
+  // balão com o que é o item (ou o botão) debaixo da seta: PadTip, em PixelSanctuary.jsx
+  let told = "";
+  C.tell = () => {
+    const q = !C.down && C.on && C.on.isConnected ? C.on.closest("[data-item], [title]") : null;
+    const [id, title] = q ? [q.dataset.item || "", q.title] : ["", ""];
+    const box = (id || title) && q.getBoundingClientRect();
+    const key = box ? [id, title, q.dataset.n, Math.round(box.left), Math.round(box.top)].join("|") : "";
+    if (key === told) return;
+    told = key;
+    window.dispatchEvent(new CustomEvent("orbe-pad-tip", { detail: box ? { id, n: +q.dataset.n || 0, title, box } : null }));
+  };
   C.remove = () => {
+    window.dispatchEvent(new CustomEvent("orbe-pad-tip", { detail: null }));
     if (C.down) C.release();
     document.querySelectorAll(".pad-hover").forEach((q) => q.classList.remove("pad-hover"));
     if (C.on && C.on.isConnected) ["pointerout", "mouseout"].forEach((t) => fire(t, C.on));
@@ -330,7 +337,6 @@ export function usePad(api) {
       }
       const v = Math.hypot(L.x, L.y);
       if (v) cursor.move(L.x * v * 980 * dt, L.y * v * 980 * dt);
-      cursor.edge(dt);
       if (R.x || R.y) cursor.scroll(R.x * 900 * dt, R.y * 900 * dt);
       // A e LT clicam e arrastam; com um item preso no cursor, qualquer um dos dois solta
       if (edge(0) || edge(6)) cursor.carry ? cursor.release() : cursor.press();
@@ -343,7 +349,11 @@ export function usePad(api) {
         repeat = now + (edge(dir[0]) ? 380 : 120);
         cursor.jump(dir[1], dir[2]);
       }
-      const back = edge(1) || [padOf("inventory"), padOf("skills")].some((b) => b > 3 && b < 12 && edge(b));
+      // no inventário, que não tem opções, LB e RB trocam o item da barra
+      const turn = edge(5) ? 1 : edge(4) ? -1 : 0;
+      if (turn && !cursor.option(turn) && document.querySelector(".pw-inv-info")) ref.current.step(turn);
+      cursor.tell();
+      const back = edge(1) || [padOf("inventory"), padOf("skills")].some((b) => b > 5 && b < 12 && edge(b));
       if (back && cursor.carry) cursor.cancel();
       else if (back) {
         if (wantCursor && !covered) wantCursor = false;

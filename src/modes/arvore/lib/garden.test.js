@@ -121,11 +121,11 @@ describe('plantas gigantes', () => {
       expect(b.every((k) => k >= 0 && k < BED_COLS * BED_ROWS)).toBe(true);
     }
   });
-  it('regar terra vazia faz nascer mato, que cresce mais rápido que as plantas e vale 1 ou 2', () => {
+  it('regar terra vazia faz nascer mato, que cresce mais rápido que as plantas e vale 2 ou 3', () => {
     const fast = Math.min(...CROP_IDS.map((id) => CROPS[id].grow));
     expect(WEED_IDS.length).toBe(6);
     WEED_IDS.forEach((id) => expect(CROPS[id].grow).toBeLessThan(fast));
-    expect(WEED_IDS.map((id) => priceOf(`crop:${id}`))).toEqual([1, 1, 1, 2, 2, 2]);
+    expect(WEED_IDS.map((id) => priceOf(`crop:${id}`))).toEqual([2, 2, 2, 3, 3, 3]);
     const g = { ...garden({}), can: 5, seed: 'trigo', inv: [{ id: 'seed:trigo', n: 1 }, ...Array(12).fill(null)] };
     g.tiles = g.tiles.map(() => null);
     const r = waterAt(g, 7, 'inverno', () => 0.99);
@@ -152,24 +152,29 @@ describe('plantas gigantes', () => {
     expect(chopTree(g, 0, 1, () => 0.5, 'pau-ferro').fruits).toBe(0);
     expect(Object.keys(TREE_NAMES).filter((t) => !FRUIT_OF[t])).toEqual(['pau-ferro']);
     expect(['ipe', 'pinheiro-bravo', 'pau-ferro'].map((t) => chopTree(g, 0, 1, () => 0.5, t).item)).toEqual(['wood:madeira-ipe', 'wood:madeira-pinheiro-bravo', 'wood:madeira-pau-ferro']);
-    expect(priceOf('wood:madeira-pinheiro-bravo')).toBe(2);
+    expect(priceOf('wood:madeira-pinheiro-bravo')).toBe(4);
     FRUIT_IDS.forEach((id) => expect(priceOf(id)).toBe(id.startsWith('flower:') ? 2 : 5));
   });
   it('cada árvore dá a muda dela, e a muda plantada vira essa árvore', () => {
     const now = Date.now();
     const g = { ...garden({}), inv: Array(12).fill(null), woods: { trees: [{ at: 0 }, null] } };
     const cut = chopTree(g, 0, 2, () => 0.5, 'jabuticabeira');
-    expect(cut.g.woods.trees[0]).toEqual({ stump: 'jabuticabeira' });
+    expect(cut.g.woods.trees[0]).toMatchObject({ stump: 'jabuticabeira' });
     expect([treeStage(cut.g.woods.trees[0]), treeType(cut.g.woods.trees[0], 'ipe')]).toEqual([-1, 'jabuticabeira']);
     expect(countItem(cut.g, 'wood:muda-jabuticabeira')).toBe(1);
     // num toco de outra árvore, nasce a da muda
     const p = plantTree(cut.g, 1, 2, now, 'wood:muda-jabuticabeira');
     expect(p.g.woods.trees[1]).toEqual({ at: now, type: 'jabuticabeira' });
     expect(plantTree(p.g, 0, 2, now).ok).toBe(false);
-    // a muda antiga continua valendo: nasce a árvore do lugar
-    const old = plantTree({ ...p.g, inv: [{ id: 'wood:muda', n: 1 }] }, 0, 2, now);
-    expect(old.g.woods.trees[0]).toEqual({ at: now, type: 'jabuticabeira' });
-    Object.keys(TREE_NAMES).forEach((t) => expect([priceOf(`wood:madeira-${t}`), priceOf(`wood:muda-${t}`), isSapling(`wood:muda-${t}`)]).toEqual([2, 5, true]));
+    // sem plantar nada, a mesma árvore volta sozinha 12 horas depois do corte; a muda de outra não perde esse tempo
+    const H = 3600000;
+    const down = chopTree(g, 0, 2, () => 0.5, 'jabuticabeira', now).g;
+    expect([1, 5, 9, 12].map((h) => treeStage(down.woods.trees[0], now + h * H))).toEqual([-1, 1, 2, 3]);
+    const swap = plantTree(addItem(down, 'wood:muda-ipe', 1).g, 0, 2, now + 6 * H, 'wood:muda-ipe');
+    expect([swap.g.woods.trees[0], treeStage(swap.g.woods.trees[0], now + 12 * H)]).toEqual([{ at: now, type: 'ipe' }, 3]);
+    expect(treeStage(dungAt(addItem(down, 'soil:esterco', 1).g, { tree: 0, of: 2 }, now).g.woods.trees[0], now)).toBe(3); // o esterco vale no toco
+    expect(plantTree(down, 0, 2, now, 'wood:muda-jabuticabeira').ok).toBe(false); // a mesma: não gasta a muda
+    Object.keys(TREE_NAMES).forEach((t) => expect([priceOf(`wood:madeira-${t}`), priceOf(`wood:muda-${t}`), isSapling(`wood:muda-${t}`)]).toEqual([4, 5, true]));
   });
   it('colher com o Num1: dá de 2 a 4, some e a fruta volta em 30 minutos e a flor em 10', () => {
     const now = Date.now();
@@ -227,7 +232,7 @@ describe('plantas gigantes', () => {
       expect([two.id, two.n, two.double, countItem(two.g, 'crop-s:tomate')]).toEqual(['crop-s:tomate', 2, true, 2]);
       expect(harvestAt(ripe('tomate', true), 0, () => 0.3).n).toBe(1);
       expect(harvestAt(ripe('tomate'), 0, () => 0.1).id).toBe('crop:tomate');
-      expect(['crop-s:cenoura', 'crop-s:batata', 'crop-s:tomate', 'big-s:cenoura', 'crop-s:capim'].map(priceOf)).toEqual([13, 21, 26, 65, 2]);
+      expect(['crop-s:cenoura', 'crop-s:batata', 'crop-s:tomate', 'big-s:cenoura', 'crop-s:capim'].map(priceOf)).toEqual([13, 21, 26, 65, 3]);
       expect([isStar('crop-s:trigo'), isStar('crop:trigo'), itemInfo('big-s:trigo').name]).toEqual([true, false, 'Trigo gigante com estrela']);
     });
   });
@@ -261,10 +266,10 @@ describe('plantas gigantes', () => {
       let g = placePot(give(give(start(), 'decor:jardineira'), 'wood:muda-mangueira'), 'jardineira', { where: 'out', scene: 'campo', x: 100, y: 196 }, now).g;
       const id = g.pots[0].id;
       g = plantPot(g, id, 'wood:muda-mangueira', now).g;
-      expect(harvestPot(g, id, now + 2 * DAY).ok).toBe(false);
-      const r = harvestPot(g, id, now + 3 * DAY, () => 0.5);
-      expect([countItem(r.g, 'food:manga'), harvestPot(r.g, id, now + 3 * DAY + 60000).ok, harvestPot(r.g, id, now + 3 * DAY + 30 * 60000).ok]).toEqual([3, false, true]);
-      const c = clearPot(g, id, now + 3 * DAY, () => 0.5);
+      expect(harvestPot(g, id, now + 11 * 3600000).ok).toBe(false);
+      const r = harvestPot(g, id, now + DAY, () => 0.5);
+      expect([countItem(r.g, 'food:manga'), harvestPot(r.g, id, now + DAY + 60000).ok, harvestPot(r.g, id, now + DAY + 30 * 60000).ok]).toEqual([3, false, true]);
+      const c = clearPot(g, id, now + DAY, () => 0.5);
       expect([countItem(c.g, 'wood:madeira-mangueira'), c.g.pots[0].plant, c.g.woods]).toEqual([4, null, undefined]);
     });
     it('semente segurada: planta 2 × 2 certinho ou completa 4 com os vazios mais perto', () => {
@@ -328,18 +333,18 @@ describe('plantas gigantes', () => {
       expect(spillAt(g, { tile: 0 }, now).ok).toBe(false); // pronta: não gasta
       for (let i = 1; i < 60; i++) g = spillAt(g, { tile: i }, now).g;
       expect([g.dung, g.tiles.filter((b) => b && stageOf(b) === 1).length]).toEqual([0, 47]);
-      // muda: uma fase (um dia) por vez
+      // muda: uma fase por vez
       g = { ...g, dung: 10, pots: [{ id: 'j', kind: 'jardineira', where: 'in', x: 1, y: 1, plant: { at: now, type: 'mangueira' } }] };
       expect([1, 2, 3].map(() => treeStage((g = spillAt(g, { pot: 'j' }, now).g).pots[0].plant, now))).toEqual([1, 2, 3]);
     });
-    it('foice: 10% de chance de achar húmus, só na planta que cresceu com ele', () => {
+    it('foice: 1% de chance de achar húmus, só na planta que cresceu com ele', () => {
       const ripe = (more) => ({ crop: 'cenoura', grown: CROPS.cenoura.grow, wetUntil: 0, last: now, ...more });
       const g = { ...start(), tiles: start().tiles.map((_, i) => (i === 0 ? ripe({ rich: true }) : i === 1 ? ripe() : i === 2 ? { ...ripe({ rich: true }), crop: WEED_IDS[0], grown: 1e12 } : null)) };
       const had = countItem(g, HUMUS_ID);
-      expect(countItem(reapAt(g, [0], () => 0.05).g, HUMUS_ID) - had).toBe(1);
-      expect(countItem(reapAt(g, [0], () => 0.1).g, HUMUS_ID) - had).toBe(0);
-      expect(countItem(reapAt(g, [1, 2], () => 0.05).g, HUMUS_ID) - had).toBe(0); // sem húmus e mato
-      expect(countItem(harvestAt(g, 0, () => 0.05).g, HUMUS_ID) - had).toBe(0); // com a mão, não
+      expect(countItem(reapAt(g, [0], () => 0.005).g, HUMUS_ID) - had).toBe(1);
+      expect(countItem(reapAt(g, [0], () => 0.01).g, HUMUS_ID) - had).toBe(0);
+      expect(countItem(reapAt(g, [1, 2], () => 0.005).g, HUMUS_ID) - had).toBe(0); // sem húmus e mato
+      expect(countItem(harvestAt(g, 0, () => 0.005).g, HUMUS_ID) - had).toBe(0); // com a mão, não
     });
     it('vila: os moradores regam e plantam de novo só nos vasos vazios, a cada 12 horas', () => {
       const H = 60 * 60000;
@@ -361,8 +366,8 @@ describe('plantas gigantes', () => {
       const dry = tickGarden(pot({ at: now, type: 'mangueira' }), now + H);
       expect(dry.pots[0].plant.at).toBe(now);
       const wet = waterPot(pot({ at: now, type: 'mangueira' }), 'j', now).g;
-      expect(potTreeIn(wet.pots[0], now)).toBe(3 * DAY - 6 * H);
-      expect(now - tickGarden(tickGarden(wet, now + H), now + 20 * H).pots[0].plant.at).toBe(6 * H);
+      expect(potTreeIn(wet.pots[0], now)).toBe(8 * H);
+      expect(now - tickGarden(tickGarden(wet, now + H), now + 7 * H).pots[0].plant.at).toBe(3.5 * H);
       expect([waterPot(wet, 'j', now + 11 * H).left, waterPot(wet, 'j', now + 12 * H).ok]).toEqual([H, true]);
       // colhida e regada: as frutas voltam em 20 min, não em 30
       const bare = waterPot(pot({ at: now - 4 * DAY, type: 'mangueira', picked: now }), 'j', now).g;
@@ -374,15 +379,15 @@ describe('plantas gigantes', () => {
       expect(harvestPot(tickGarden(took, now + 6 * H + 60000), 'j', now + 6 * H + 60000).ok).toBe(false);
       // árvore de fora do vaso: tempo normal
       expect(treeTime({ at: 0, picked: now - 5 * 60000 }, 'ipe', now)).toEqual({ stage: 3, ms: 5 * 60000, k: 0.5 });
-      // húmus por 12 h: ganha 12 h
+      // húmus: na metade do tempo
       const rich = humusPot(pot({ at: now, type: 'mangueira' }), 'j', now).g;
       expect([humusPot(rich, 'j', now + H).ok, countItem(rich, 'soil:humus')]).toEqual([false, 1]);
-      expect(potTreeIn(rich.pots[0], now)).toBe(3 * DAY - 12 * H);
-      const grown = tickGarden(rich, now + 3 * DAY - 12 * H);
-      const r = harvestPot(grown, 'j', now + 3 * DAY - 12 * H, () => 0.9);
+      expect(potTreeIn(rich.pots[0], now)).toBe(6 * H);
+      const grown = tickGarden(rich, now + 6 * H);
+      const r = harvestPot(grown, 'j', now + 6 * H, () => 0.9);
       expect([r.fruit, r.n, countItem(r.g, 'food-s:manga'), countItem(r.g, 'food:manga')]).toEqual(['food-s:manga', 3, 3, 0].map((v, i) => (i === 1 || i === 2 ? r.n : v)));
       expect([priceOf('food-s:manga'), priceOf('food:manga'), r.g.pots[0].plant.rich]).toEqual([6, 5, undefined]);
-      expect(harvestPot(grown, 'j', now + 3 * DAY - 12 * H, () => 0).double).toBe(true);
+      expect(harvestPot(grown, 'j', now + 6 * H, () => 0).double).toBe(true);
       // já carregada quando o húmus chegou: esta colheita sai sem estrela; a próxima, com
       const old = tickGarden(humusPot(pot({ at: now - 4 * DAY, type: 'mangueira' }), 'j', now).g, now + 1000);
       const one = harvestPot(old, 'j', now + 1000, () => 0.9);

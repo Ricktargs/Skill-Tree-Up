@@ -5,7 +5,7 @@
 ========================================================= */
 import { barrel, beam, greens, lamp, post, vine, wall } from "./entrances.js";
 import { WOOD } from "./mineEntrance.js";
-import { LIB_WINDOWS, BOT, CLOCK_X, DOOR_X, SKYLIGHT_X, FLOOR1, FLOOR2, HOUSE_W, KITCHEN_R, LADDER_X, PAL, VH, disc, px, rect, rng, roomEdge } from "./pixelWorld.js";
+import { CHEST_X, LIB_WINDOWS, BOT, CLOCK_X, DOOR_X, SKYLIGHT_X, FLOOR1, FLOOR2, HOUSE_W, KITCHEN_R, LADDER_X, PAL, VH, disc, px, rect, rng, roomEdge } from "./pixelWorld.js";
 import { exitDoor, floor, glow, planks, shelf } from "./shops.js";
 import { softCanvas } from "./artCache.js";
 import { paintBark } from "./bark.js";
@@ -66,9 +66,6 @@ function bookRow(g, x0, x1, y, seed) {
   }
 }
 function library(g, lights) {
-  // coluna que separa a biblioteca do quarto
-  post(g, 418, F2, 6, F2 - 26);
-  for (let k = 0; k < 13; k++) [[415, -1], [424, 1]].forEach(([x, s]) => rect(g, x + s * k, 38 - k, 3, 3, k % 5 ? WOOD[2] : WOOD[1]));
   // chaminé do fogão, que sobe esquentando o quarto
   for (let y = 22; y < F2; y++) for (let i = -8; i <= 8; i++) {
     const n = Math.floor((y - 22) / 6);
@@ -275,7 +272,7 @@ export function buildInterior(season) {
   rect(g, 178, F - 1, 104, 1, "#e0606f");
   for (let x = 183; x < 280; x += 9) rect(g, x, F, 5, 1, "#fde68a");
   // baú de tábuas com ferragens de latão
-  const cx = 104;
+  const cx = CHEST_X - 20;
   for (let y = F - 32; y < F; y++) {
     const inset = y < F - 28 ? F - 28 - y : 0;
     for (let x = cx + inset; x < cx + 40 - inset; x++) {

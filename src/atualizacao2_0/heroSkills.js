@@ -26,7 +26,7 @@ export const MAIN_SKILLS = [
 export const RACE_SKILLS = {
   human: { id: 'nado', color: '#d58bff', name: 'Nado', desc: 'Nada e salta na água mais rápido.', label: 'Velocidade na água', gives: (n) => n * 0.06, show: signed },
   elf: { id: 'salto', color: '#d58bff', name: 'Salto élfico', desc: 'Pula mais alto.', label: 'Impulso do pulo', gives: (n) => n * 0.02, show: signed },
-  miner: { id: 'mineracao', color: '#d58bff', name: 'Mineração', desc: 'Quebra qualquer minério com 2 golpes, e às vezes ele vem em dobro.', label: 'Chance de minério em dobro', gives: (n) => n * 0.05, show: pct },
+  miner: { id: 'mineracao', color: '#d58bff', name: 'Mineração', desc: 'Quebra qualquer minério com 1 ou 2 golpes, e às vezes ele vem em dobro.', label: 'Chance de minério em dobro', gives: (n) => n * 0.05, show: pct },
   fairy: { id: 'voo', color: '#d58bff', name: 'Voo', desc: 'Mais batidas de asa antes de precisar pousar.', label: 'Batidas de asa', gives: (n) => 9 + n, show: String }
 };
 export const CLASS_SKILLS = {

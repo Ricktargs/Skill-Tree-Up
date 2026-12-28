@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HAND_L, INV_SIZE, PACKS, addItem, loadGarden, moveSlot, packLevel, packSize, packSlots, saveGarden, takePot, upgradePack } from './garden.js';
+import { ALL_ITEMS, HAND_L, INV_SIZE, PACKS, addItem, loadGarden, moveSlot, packLevel, packSize, packSlots, saveGarden, takePot, upgradePack } from './garden.js';
 
 const rich = () => ({ ...loadGarden(), coins: 1e6 });
 
@@ -44,4 +44,18 @@ it('o vaso da biblioteca vem uma vez só e pode ser guardado', () => {
   expect([r.ok, r.item]).toEqual([true, 'decor:pote']);
   saveGarden(r.g);
   expect(loadGarden().pots.some((q) => q.id === 'casa')).toBe(false);
+});
+
+it('madeira e muda sem árvore não existem mais: as guardadas viram de mangueira e se juntam às que já havia', () => {
+  const mem = {};
+  vi.stubGlobal('localStorage', { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } });
+  const inv = loadGarden().inv.map(() => null);
+  [inv[0], inv[1], inv[2]] = [{ id: 'wood:muda', n: 2 }, { id: 'wood:muda-mangueira', n: 3 }, { id: 'wood:madeira', n: 4 }];
+  saveGarden({ ...loadGarden(), inv, chest: { 'wood:madeira': 5, 'wood:madeira-mangueira': 1, 'wood:muda': 7 } });
+  const g = loadGarden();
+  const wood = g.inv.filter((s) => s && s.id.startsWith('wood:'));
+  expect(wood).toEqual([{ id: 'wood:muda-mangueira', n: 5 }, { id: 'wood:madeira-mangueira', n: 4 }]);
+  expect(Object.fromEntries(Object.entries(g.chest).filter(([id]) => id.startsWith('wood:')))).toEqual({ 'wood:madeira-mangueira': 6, 'wood:muda-mangueira': 7 });
+  expect(ALL_ITEMS.filter((id) => id === 'wood:madeira' || id === 'wood:muda')).toEqual([]);
+  vi.unstubAllGlobals();
 });

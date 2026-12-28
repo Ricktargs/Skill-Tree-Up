@@ -170,6 +170,8 @@
 .pw-win-back .pw-inv-slot.over::after { content: ""; position: absolute; inset: -2px; border: 3px solid #fff3cf; box-shadow: inset 0 0 0 2px #24160d; pointer-events: none; }
 .pw-win-back .pw-inv-slot.over::after { border-color: #7be05a; }
 .pw-inv-slot > img,
+.pw-inv-slot > .pw-starred,
+.pw-cell > .pw-starred,
 .pw-inv-slot > svg,
 .pw-cell > img { position: relative; width: 80% !important; height: 80% !important; object-fit: contain; image-rendering: pixelated; }
 .pw-inv-slot > .big, .pw-cell > .big { width: 96% !important; height: 96% !important; }
@@ -231,6 +233,14 @@
 /* baú: o que está guardado em cima, a bolsa embaixo */
 .pw-chest-grid { max-height: calc(var(--cell) * 4 + 24px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #c18c56 #3b2413; position: relative; }
 .pw-chest-grid.over { filter: brightness(1.18); }
+/* width 0: os botões quebram de linha em vez de alargar a janela */
+.pw-chest-cats { display: flex; flex-wrap: wrap; gap: 5px; width: 0; min-width: 100%; }
+@media (max-height: 900px) { .pw-chest-cats + div > .pw-chest-grid { max-height: calc(var(--cell) * 3 + 20px); } }
+.pw-wrap .pw-win-back .pw-chest-cats .pw-bt { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 7px; }
+.pw-chest-cats .pw-item-img, .pw-chest-cats .pw-px-icon { width: 22px; height: 22px; }
+/* no controle: LB e RB passam pelas opções */
+html.pad-on :is(.pw-tabs, .pw-chest-cats)::before, html.pad-on :is(.pw-tabs, .pw-chest-cats)::after { content: "LB"; flex: none; align-self: center; padding: 3px 5px; border: 2px solid #24160d; border-radius: 5px; background: #ffe9b0; color: #24160d; font-size: 11px; font-weight: 800; line-height: 1; }
+html.pad-on :is(.pw-tabs, .pw-chest-cats)::after { content: "RB"; }
 .pw-chest-bar { display: flex; align-items: center; gap: 8px; }
 .pw-chest-bar .pw-cap { flex: 1; margin: 0 2px; }
 /* skills: a ficha da janela Personagens (CharSheet.jsx), menor e em papel */
@@ -323,7 +333,7 @@
 .pw-wrap .pw-win.work .pw-inv-slot { cursor: pointer; }
 .pw-work-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-height: var(--cell); }
 .pw-work-row small { font-size: 12.5px; font-weight: 700; }
-.pw-win.work .lack > img, .pw-win.work .lack > svg { filter: grayscale(0.8) brightness(0.6); }
+.pw-win.work .lack > img, .pw-win.work .lack > .pw-starred, .pw-win.work .lack > svg { filter: grayscale(0.8) brightness(0.6); }
 
 /* forja: boca do forno com os minérios em cima, o fogo e o carvão embaixo */
 .pw-furnace { position: relative; flex-shrink: 0; display: flex; flex-direction: column; padding: 14px 14px 10px; background: linear-gradient(#120a09, #2a120a 70%, #4a1c0a); box-shadow: 0 0 0 3px #0d0d11, 0 0 0 6px #5d6472, 0 0 0 9px #0d0d11; margin: 9px; }
@@ -452,7 +462,7 @@
 
 /* o item que segue o ponteiro enquanto arrasta */
 .pw-drag-ghost { position: fixed; z-index: 100000; width: 52px; height: 52px; margin: -30px 0 0 -26px; display: grid; place-items: center; pointer-events: none; transform: rotate(-6deg); filter: drop-shadow(0 5px 0 rgba(0, 0, 0, 0.3)); }
-.pw-drag-ghost > img, .pw-drag-ghost > svg { width: 48px !important; height: 48px !important; object-fit: contain; image-rendering: pixelated; }
+.pw-drag-ghost > img, .pw-drag-ghost > .pw-starred, .pw-drag-ghost > svg { width: 48px !important; height: 48px !important; object-fit: contain; image-rendering: pixelated; }
 .pw-drag-ghost .pw-slot-icon { font-size: 30px; }
 
 /* barra de itens na tela: mesma madeira e os mesmos quadradinhos */
@@ -520,3 +530,4 @@
 .pw-wrap.is-night .pw-win-sign { color: #f3eaf7 !important; text-shadow: 0 1px 0 #1c1118; }
 .pw-wrap.is-night .pw-shop-who p::before { background: linear-gradient(90deg, #342238 3px, #b9b3cf 3px); }
 .pw-wrap.is-night .pw-coins { color: #150d1a; }
+.pw-sell-none { margin: 0; padding: 8px 10px; }

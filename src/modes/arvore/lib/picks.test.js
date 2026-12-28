@@ -31,9 +31,9 @@ describe('picaretas', () => {
   it('comprar minério da Rubi e revender nunca dá lucro', () => {
     Object.keys(ORES).forEach((id) => expect(rubiPrice(id)).toBeGreaterThan(priceOf(id.includes(':') ? id : `ore:${id}`)));
     // vende por 10% a menos do que vale (ametista, 20%), e comprar para revender nunca dá lucro
-    expect(['ferro', 'cobre', 'ouro', 'ametista', 'raw:ametista'].map((id) => [rubiPrice(id), priceOf(id.includes(':') ? id : `ore:${id}`)])).toEqual([[20, 18], [10, 9], [50, 45], [500, 400], [400, 320]]);
+    expect(['ferro', 'cobre', 'ouro', 'ametista', 'raw:ametista'].map((id) => [rubiPrice(id), priceOf(id.includes(':') ? id : `ore:${id}`)])).toEqual([[30, 27], [18, 16], [80, 72], [600, 480], [480, 384]]);
     ['ferro', 'cobre', 'ouro', 'ametista'].forEach((id) => expect(rubiPrice(`raw:${id}`) + Math.min(ORES[id].refine, rubiPrice('carvao'))).toBeGreaterThanOrEqual(priceOf(id.includes(':') ? id : `ore:${id}`)));
-    expect(countItem(buyOre(base(100), 'raw:ouro', 2).g, 'raw:ouro')).toBe(2);
+    expect(countItem(buyOre(base(200), 'raw:ouro', 2).g, 'raw:ouro')).toBe(2);
     const g = buyOre(base(100), 'ferro', 2).g;
     expect([g.coins, countItem(g, 'ore:ferro')]).toEqual([100 - ORES.ferro.price * 2, 2]);
     expect(sellToRubi(g, 'ferro', 2).g.coins).toBe(g.coins + ORES.ferro.sell * 2);

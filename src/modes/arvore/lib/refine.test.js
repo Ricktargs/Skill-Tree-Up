@@ -1,20 +1,20 @@
 import { expect, it } from 'vitest';
-import { cancelMelt, hitAnvil, putAnvil, addCoal, takeCoal, ORES, ORE_ITEMS, RAW_IDS, addItem, countItem, itemInfo, loadGarden, buyForge, buyHammer, hasCellar, meltRoom, mineOre, minedItem, startMelt, takeMelt, MELT_MS, oreTypeAt, priceOf, refineOre, sellToRubi, todayKey } from './garden.js';
+import { cancelMelt, hitAnvil, putAnvil, addCoal, takeCoal, ORES, ORE_ITEMS, RAW_IDS, addItem, countItem, itemInfo, loadGarden, buyForge, buyHammer, hasCellar, meltRoom, mineOre, minedItem, startMelt, takeMelt, MELT_MS, oreIn, oreBack, priceOf, refineOre, sellToRubi } from './garden.js';
 
 const base = (coins) => ({ ...loadGarden(), inv: Array(20).fill(null), coins });
 
 it('sai da mina bruto, menos a pedra e o carvão', () => {
   expect(RAW_IDS.sort()).toEqual(['ametista', 'cobre', 'ferro', 'ouro']);
   expect([minedItem('pedra'), minedItem('carvao'), minedItem('ouro')]).toEqual(['ore:pedra', 'ore:carvao', 'raw:ouro']);
-  const type = oreTypeAt(todayKey(), 0);
+  const type = oreIn(base(0), 0);
   expect(countItem(mineOre(base(0), 0).g, minedItem(type))).toBe(1);
   expect([itemInfo('raw:ferro').name, itemInfo('ore:ferro').name]).toEqual(['Minério bruto de ferro', 'Minério de ferro']);
 });
 
 it('refina por poucas moedas e sempre compensa', () => {
-  const g = addItem(base(5), 'raw:ferro', 3).g;
+  const g = addItem(base(10), 'raw:ferro', 3).g;
   const r = refineOre(g, 'ferro', 2);
-  expect([r.ok, r.g.coins, countItem(r.g, 'raw:ferro'), countItem(r.g, 'ore:ferro')]).toEqual([true, 1, 1, 2]);
+  expect([r.ok, r.g.coins, countItem(r.g, 'raw:ferro'), countItem(r.g, 'ore:ferro')]).toEqual([true, 2, 1, 2]);
   expect(refineOre(r.g, 'ferro', 1).ok).toBe(false); // sem moedas
   expect(refineOre(g, 'ferro', 4).ok).toBe(false); // não tem 4
   expect(refineOre(g, 'pedra', 1).ok).toBe(false);
@@ -22,7 +22,7 @@ it('refina por poucas moedas e sempre compensa', () => {
     expect(ORES[id].sell - ORES[id].refine).toBeGreaterThan(priceOf(`raw:${id}`));
     expect(priceOf(`raw:${id}`)).toBeLessThan(priceOf(`ore:${id}`));
   });
-  expect(sellToRubi(g, 'raw:ferro', 3).g.coins).toBe(5 + 3 * priceOf('raw:ferro'));
+  expect(sellToRubi(g, 'raw:ferro', 3).g.coins).toBe(10 + 3 * priceOf('raw:ferro'));
   ORE_ITEMS.forEach((id) => expect(priceOf(id)).toBeGreaterThan(0));
 });
 
@@ -60,4 +60,12 @@ it('forja: ferro + moedas, marreta à parte, carvão para cada minério e tempo 
   expect([g.coal, countItem(g, 'ore:carvao')]).toEqual([0, 12]);
   const min = RAW_IDS.map((id) => MELT_MS[id] / 60000);
   expect([Math.min(...min), Math.max(...min)]).toEqual([3, 10]);
+});
+
+it('cada minério volta 12 horas depois de quebrado, e outro pode nascer no lugar', () => {
+  const now = Date.now();
+  const H = 3600000;
+  const g = mineOre(base(0), 3, now).g;
+  expect([mineOre(g, 3, now + 11 * H).ok, oreBack(g, 3, now + 11 * H), oreBack(g, 4, now)]).toEqual([false, H, 0]);
+  expect([oreBack(g, 3, now + 12 * H), mineOre(g, 3, now + 12 * H).ok]).toEqual([0, true]);
 });

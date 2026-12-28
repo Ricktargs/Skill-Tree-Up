@@ -1,34 +1,23 @@
 // =========================================================
-// COZINHA — o outro lado da árvore, depois da abertura na parede da casa (1º andar).
+// COZINHA — o outro lado da árvore, aberta para a sala (1º andar).
 // Fogão a lenha, bancada com a tábua e a faca, e o pilão. Pintada junto com a casa (houseInterior.js).
 // =========================================================
-import { barrel, beam, lamp, post, wall } from "./entrances.js";
+import { barrel, lamp, post, wall } from "./entrances.js";
 import { drawItem, iconGrid } from "./iconArt.js";
 import { itemSkinPath, skinImg } from "../../../shared/skins.js";
 import { WOOD } from "./mineEntrance.js";
-import { BOARD_X, FLOOR1, IN_W, KITCHEN_R, MORTAR_X, disc, px, rect, rng } from "./pixelWorld.js";
+import { BOARD_X, FLOOR1, KITCHEN_R, MORTAR_X, disc, px, rect, rng } from "./pixelWorld.js";
 import { glow, planks, shelf } from "./shops.js";
-import { paintBark } from "./bark.js";
 
 const F = FLOOR1;
-const [L, R] = [IN_W, KITCHEN_R];
+const R = KITCHEN_R;
 const TOP = 120; // teto: o piso da biblioteca
-const GAP = IN_W - 24; // a abertura, na casca que separa da casa
 const FIRE_X = 482;
 const STEEL = ["#4b5563", "#8b97a8", "#cfd8e3", "#ffffff"];
 
 export function paintKitchen(g, lights) {
   glow(g, FIRE_X, F - 26, 70, "255, 140, 50", 0.07);
   glow(g, 566, F - 60, 60, "255, 190, 90", 0.045);
-  // parede do tronco entre a sala e a cozinha, com a abertura pequena
-  paintBark(g, GAP + 2, L, TOP, F - 58);
-  [GAP + 1, L - 1].forEach((x) => rect(g, x, TOP, 1, F - 58 - TOP, "#120a06"));
-  planks(g, GAP, F - 58, L, F, ["#3a2112", "#55341b", "#6b4425", "#7d5430", "#94683f"], 11, 17);
-  g.fillStyle = "rgba(20, 8, 4, 0.35)";
-  g.fillRect(GAP, F - 58, L - GAP, 58);
-  for (let k = 0; k < 6; k++) { rect(g, GAP, F - 58 + k, 6 - k, 1, WOOD[1]); rect(g, L - 6 + k, F - 58 + k, 6 - k, 1, WOOD[1]); }
-  beam(g, GAP - 3, F - 64, L - GAP + 6, 7);
-  [GAP - 2, L - 2].forEach((x) => post(g, x, F, 4, 58));
 
   /* ---- fogão a lenha: pedra, chapa de ferro e a chaminé ---- */
   const X = FIRE_X;

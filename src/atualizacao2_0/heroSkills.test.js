@@ -48,8 +48,8 @@ describe('skills dos personagens', () => {
     expect(settled(chest, h1).chest[GEM]).toBe(1);
   });
 
-  it('1 ametista custa 500 moedas', () => {
-    const r = buyOre({ ...loadGarden(), coins: 1000 }, 'ametista', 2);
+  it('1 ametista custa 600 moedas', () => {
+    const r = buyOre({ ...loadGarden(), coins: 1200 }, 'ametista', 2);
     expect([r.g.coins, countItem(r.g, GEM), buyOre(r.g, 'ametista', 1).ok]).toEqual([0, 2, false]);
   });
 });

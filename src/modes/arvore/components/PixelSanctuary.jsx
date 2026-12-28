@@ -13,7 +13,7 @@
    A D / ← → andar · Espaço pular/nadar · 1 interagir · ↑ porta/escada
    Na horta: WASD andar · 1 colher/sair · 2 plantar · 3 regar · Q semente
 ========================================================= */
-import { Fragment, Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HeroModel } from "../../../atualizacao2_0/Hero.jsx";
 import { DEFAULT_HERO, normalizeHero } from "../../../atualizacao2_0/HeroModels.js";
@@ -36,7 +36,7 @@ import { grownLeft, artKey, blobToCanvas, loadDevData, solidKey, spotsKey } from
 import { addItem, BLOOM_MAX, bloomCount, bloomOpen, pickBlooms, EDIBLE, FRUITS, FRUIT_IDS, FRUIT_OF, groveFull, hasFruit, pickGrove, pickTree, appleCount, chestTotal, eatItem, fromChest, pickApple, toChest } from "../lib/garden.js";
 import { drawBlooms, POLE_MAX_ANG, POLE_X, appleSpots, drawApples, drawPole, drawPoleRest, poleMouth } from "./appleTree.js";
 import { itemName } from "../../../shared/names.js";
-import { PICK_LEVELS, buyOre, buyPick, levelsOf, pickArt, rubiPrice, sellToRubi, isSapling, treeType, ORES, ORE_ITEMS, RAW_IDS, headStart, ESSENCE_IDS, essenceFrom, rollEssence, minedItem, refineOre, buyPotion, buyWeed, drinkPotion, weedPrice, WOODS, chopTree, mineOre, minedToday, oreHits, plantTree, todayKey, toolLevel, treeHits, treeStage, upgradeTool, woodsTrees, oreTypeAt } from "../lib/garden.js";
+import { PICK_LEVELS, buyOre, buyPick, levelsOf, pickArt, rubiPrice, sellToRubi, isSapling, treeType, ORES, ORE_ITEMS, RAW_IDS, headStart, ESSENCE_IDS, essenceFrom, rollEssence, minedItem, refineOre, buyPotion, buyWeed, drinkPotion, weedPrice, WOODS, chopTree, mineOre, minedNow, oreBack, oreIn, buyerOf, offerOf, MINER_CRIT, oreHits, plantTree, toolLevel, treeHits, treeStage, upgradeTool, woodsTrees } from "../lib/garden.js";
 import { ALCHEMIST, mageSolid, MAGE_BOUNDS, MAGE_DOOR, MAGE_SPOT, MINER, RUBI, LEATHER, buildTannery, buildTanneryFront, buildMage, drawCauldron } from "./villageWorld.js";
 import { BREW, BREW_POT_X, HUT_DOOR, SELL_SPOT, buildAlchemy, buildAlchemyFront, drawAlert, drawHutSmoke, drawToss, newAlchemist, stepAlchemist, tossK } from "./alchemyHouse.js";
 import { WALL_HIT, stepMiner } from "./minerWalk.js";
@@ -59,7 +59,7 @@ import { metalOf } from "./itemArt.js";
 import { ANVIL_SIZE, FIRE_SIZE, BREW_SIZE, drawAnvilArt, drawFire, drawPotArt } from "./workshopArt.js";
 import { COOK_SIZE, drawCook, drawKitchen } from "./kitchen.js";
 import { ANVIL_AT, HIT_MS, buildCellar, buildCellarDark, drawCellarPot, drawForge, drawShelves } from "./cellar.js";
-import { WILD, WILD_PLACES, setWeed, weedOf, setGardener, TOWN_MS, SAPLING_OF, APPLE_MAX, homeTime, treeTime, POT_PLACES, starId, humusPot, potTreeIn, CAULDRON, FORGE, lacks, HAMMER_PRICE, bucketsOf, hitAnvil, putAnvil, cancelMelt, addCoal, coalIn, takeCoal, MELT_MS, buyForge, buyHammer, hasCellar, meltOf, meltRoom, startMelt, takeMelt, brewNeeds, brewPotion, buyCauldron, canBrew, fromShelf, shelfOf, stockOf, toShelf, BASKET, BASKET_ID, DUNG, DUNG_ID, buyBasket, buyDung, dungAt, growing, hasBasket, loadBasket, spillAt, sowAll, sowBlock, TREE_STAGES, POTS, buyPot, clearPot, harvestPot, placePot, plantPot, takePot, waterPot, HUMUS, HUMUS_ID, HUMUS_MS, buyHumus, humusAt, humusUntil, isStar, plainId, starBonus, BIG_VALUE, isBig, CROPS, CROP_IDS, WEED_IDS, TREE_NAMES, FISH, FISH_IDS, ORBS, ORB_IDS, addFish, buySeed, equipRing, giveOrb, pickFish, priceOf, reapAt, ripeIn, STAGE_AT, STAGES, isWet, sellItem, stageOf, countItem, harvestAt, itemInfo, loadGarden, moveSlot, nextSeed, plantAt, refillCan, saveGarden, sell, thirstyBlock, tickGarden, waterAt, waterBlock } from "../lib/garden.js";
+import { ITEM_CATS, catOf, sortItems, WILD, WILD_PLACES, setWeed, weedOf, setGardener, TOWN_MS, SAPLING_OF, APPLE_MAX, homeTime, treeTime, POT_PLACES, starId, humusPot, potTreeIn, CAULDRON, FORGE, lacks, HAMMER_PRICE, bucketsOf, hitAnvil, putAnvil, cancelMelt, addCoal, coalIn, takeCoal, MELT_MS, buyForge, buyHammer, hasCellar, meltOf, meltRoom, startMelt, takeMelt, brewNeeds, brewPotion, buyCauldron, canBrew, fromShelf, shelfOf, stockOf, toShelf, BASKET, BASKET_ID, DUNG, DUNG_ID, buyBasket, buyDung, dungAt, growing, hasBasket, loadBasket, spillAt, sowAll, sowBlock, TREE_STAGES, POTS, buyPot, clearPot, harvestPot, placePot, plantPot, takePot, waterPot, HUMUS, HUMUS_ID, HUMUS_MS, buyHumus, humusAt, humusUntil, isStar, plainId, starBonus, BIG_VALUE, isBig, CROPS, CROP_IDS, WEED_IDS, TREE_NAMES, FISH_IDS, ORBS, ORB_IDS, addFish, buySeed, equipRing, giveOrb, pickFish, priceOf, reapAt, ripeIn, STAGE_AT, STAGES, isWet, sellItem, stageOf, countItem, harvestAt, itemInfo, loadGarden, moveSlot, nextSeed, plantAt, refillCan, saveGarden, sell, thirstyBlock, tickGarden, waterAt, waterBlock } from "../lib/garden.js";
 import { RAIN_MODES, WEATHER_TEXT, weatherAt } from "../lib/weather.js";
 import { BOMB, BOMB_ID, RECIPES, RECIPE_IDS, recipeItem, potionItem, potionPlain, POTIONS, POTION_IDS, POTION_ITEMS, STAR_MS, activeFx, brewOdds, healOf, withPotions } from "../lib/potions.js";
 import { POT_SIZE, drawPot, drawPots, overPot } from "./pots.js";
@@ -601,7 +601,7 @@ const heldAt = (i, g, where) => heldOf(g.inv[i], where, g);
 
 // o saco de sementes na madeireira: mostra a primeira muda da bolsa
 const saplingHeld = (g) => {
-  const id = g.inv.find((s) => s && isSapling(s.id))?.id || "wood:muda";
+  const id = g.inv.find((s) => s && isSapling(s.id))?.id || `wood:${SAPLING_OF.mangueira}`;
   return { id: "item", item: { id, n: countItem(g, id) }, info: itemInfo(id) };
 };
 const WOOD_IDS = Object.keys(WOODS).map((id) => `wood:${id}`);
@@ -1358,15 +1358,19 @@ export default function PixelSanctuary({ prefs }) {
     if (h.tool === "pick" || h.tool === "axe") playAct("chop");
     if (zone === "mine") {
       const i = oreAt(c, r, lv);
-      if (i < 0 || minedToday(G, now).includes(i)) return say(tx(h.tool === "pick" ? "Bata a picareta num minério" : "Aqui só se usa a picareta (escolha na barra)"));
+      const back = i < 0 ? 0 : oreBack(G, i, now);
+      if (back > 0) return say(`${tx("Este minério volta em")} ${timeLeft(back)}`);
+      if (i < 0) return say(tx(h.tool === "pick" ? "Bata a picareta num minério" : "Aqui só se usa a picareta (escolha na barra)"));
       if (h.tool !== "pick") return say(tx("Escolha a picareta na barra para quebrar o minério"));
-      const type = oreTypeAt(todayKey(now), i);
+      const type = oreIn(G, i);
       const key = `mine:${i}`;
       const n = (zoneHits.current[key] || 0) + 1;
       shakeAt.current = { key, t: performance.now() / 1000 };
       chips(ORES[type].color === "#111827" ? "#4b5563" : ORES[type].color);
       const perks = perksRef.current;
-      if (n < (raceOf(heroClsRef.current) === "miner" ? oreHits(G, true) : hitsWith(oreHits(G), perks))) {
+      // o Mineiro bate mais forte que a picareta de ametista: metade dos minérios quebra já no primeiro golpe
+      const miner = raceOf(heroClsRef.current) === "miner";
+      if (n < (miner ? oreHits(G, true) : hitsWith(oreHits(G), perks)) && !(miner && Math.random() < MINER_CRIT)) {
         zoneHits.current[key] = n;
         return sfx.play("clink");
       }
@@ -1390,17 +1394,18 @@ export default function PixelSanctuary({ prefs }) {
       dungFx.current(["grab", (TREE_SPOTS[i].c + 0.5) * FT, (TREE_SPOTS[i].r + 0.6) * FT, 40]);
       return sayItem([DUNG_ID, tx("A muda virou árvore adulta na hora!")]);
     }
-    // no toco: planta uma muda do inventário (não precisa estar na mão)
-    if (stage < 0 || (h.id === "item" && isSapling(h.item.id))) {
-      if (stage >= 0) return say(tx("Já tem árvore aqui"));
-      // acabou de derrubar: não planta sem querer com o Num3 segurado
-      const holdingMuda = h.id === "item" && isSapling(h.item.id);
-      if (!holdingMuda && performance.now() - (zoneHits.current.felledAt || 0) < 1500) return;
-      const res = updateGarden((g) => plantTree(g, i, TREE_SPOTS.length, now, holdingMuda ? h.item.id : null));
+    // toco: cresce de novo sozinho em 12 horas. Com uma muda na mão, a árvore nova é a da muda
+    const holdingMuda = h.id === "item" && isSapling(h.item.id);
+    if (stage < 0 && !holdingMuda) {
+      if (performance.now() - (zoneHits.current.felledAt || 0) < 1500) return; // acabou de derrubar, com o Num3 segurado
+      return say(`${tx(TREE_NAMES[type])}: ${tx("cresce de novo em")} ${timeLeft(treeTime(trees[i], type, now).ms)} · ${tx("com outra muda na mão você troca a árvore")}`);
+    }
+    if (holdingMuda) {
+      const res = updateGarden((g) => plantTree(g, i, TREE_SPOTS.length, now, h.item.id));
       if (res.ok) {
         playAct("grab");
         sfx.play("dig");
-        sayItem([res.sapling, `${tx(itemInfo(res.sapling).name)}: ${tx("plantada! Em 3 dias vira árvore")}`]);
+        sayItem([res.sapling, `${tx(itemInfo(res.sapling).name)}: ${tx("plantada! Vira árvore em")} ${timeLeft(treeTime(woodsTrees(gardenRef.current, TREE_SPOTS.length)[i], type, now).ms)}`]);
       } else if (res.msg) say(tx(res.msg));
       return;
     }
@@ -2290,7 +2295,7 @@ export default function PixelSanctuary({ prefs }) {
     let full = null;
     const near = new Set([-1, 0, 1].flatMap((dr) => [-1, 0, 1].map((dc) => oreAt(c + dc, r + dr, lv))));
     near.forEach((i) => {
-      if (i < 0 || minedToday(gardenRef.current, now).includes(i)) return;
+      if (i < 0 || oreBack(gardenRef.current, i, now) > 0) return;
       const res = updateGarden((g) => mineOre(g, i, now));
       if (!res.ok) return void (full = res.msg);
       delete zoneHits.current[`mine:${i}`];
@@ -2451,7 +2456,7 @@ export default function PixelSanctuary({ prefs }) {
     if (h.tool === "seed" || sapling) {
       if (h.seed && h.seed !== gardenRef.current.seed) updateGarden((g) => ({ g: { ...g, seed: h.seed }, ok: true }));
       const r = updateGarden((g) => headStart(g, plantPot(g, q.id, sapling), perksRef.current.sprout));
-      if (done(r, "grab", "dig")) sayItem([r.item, `${tx(itemInfo(r.item).name)}: ${tx(q.kind === "pote" ? "plantada no pote" : "plantada! Em 3 dias vira árvore")}`]);
+      if (done(r, "grab", "dig")) sayItem([r.item, `${tx(itemInfo(r.item).name)}: ${tx(q.kind === "pote" ? "plantada no pote" : "plantada! Em 12 horas vira árvore")}`]);
       return true;
     }
     if (h.tool === "dung") {
@@ -3311,7 +3316,7 @@ export default function PixelSanctuary({ prefs }) {
       const G = gardenRef.current;
       const level = placeLevel(G, w0);
       if (w0 === "farm") return pts.some(([px0, py0]) => farmSolid(Math.floor(px0 / FT), Math.floor(py0 / FT), level));
-      const ctx = { level, mined: minedToday(G), trees: woodsTrees(G, TREE_SPOTS.length), now: Date.now() };
+      const ctx = { level, mined: minedNow(G), trees: woodsTrees(G, TREE_SPOTS.length), now: Date.now() };
       return pts.some(([px0, py0]) => zoneSolid(w0, Math.floor(px0 / FT), Math.floor(py0 / FT), ctx));
     };
     // pulo na vista de cima: sobe e desce no lugar (z = altura do chão), andando ou parado
@@ -3943,7 +3948,7 @@ export default function PixelSanctuary({ prefs }) {
       if (!minerRef.current || minerRef.current.level !== level) minerRef.current = { level };
       const s = minerRef.current;
       const b = bubbleRef.current;
-      const ctx = { level, mined: minedToday(G) };
+      const ctx = { level, mined: minedNow(G) };
       const hit = stepMiner(s, dt, { zone: zoneIn(level), solid: (c, r) => zoneSolid("mine", c, r, ctx), talking: b && b.npc === MINER.id && b.until > Date.now() ? (p.fx < s.x ? "left" : "right") : null, speed: MINER.speed });
       if (hit !== WALL_HIT) return;
       playAction(npcRefs.current[MINER.id], "chop");
@@ -4882,11 +4887,10 @@ export default function PixelSanctuary({ prefs }) {
       else drawForest(g, ox, top, cw, ch, A.season, A.kind);
       if (zone === "mine") {
         g.drawImage(sceneImg(levelScene(EXTRA_SCENES.mina, lv)) || A.mineArt.c, ox + box.x, top + box.y);
-        const mined = minedToday(G, now);
-        const day = todayKey(now);
+        const mined = minedNow(G, now);
         ORE_SPOTS.forEach((s0, i) => {
           if (mined.includes(i) || !oreInLevel(s0, lv)) return;
-          drawOre(s0.r > heroRow ? gf : g, s0.c * FT + ox, s0.r * FT + top, oreTypeAt(day, i), zoneHits.current[`mine:${i}`] || 0, shakeOf(`mine:${i}`), (i * 7 + (i >> 2)) % ORE_VARIANTS);
+          drawOre(s0.r > heroRow ? gf : g, s0.c * FT + ox, s0.r * FT + top, oreIn(G, i), zoneHits.current[`mine:${i}`] || 0, shakeOf(`mine:${i}`), (i * 7 + (i >> 2)) % ORE_VARIANTS);
         });
       } else {
         g.drawImage(sceneImg(levelScene(landScene("madeireira", A.kind), lv)) || A.woodsArt.c, ox + box.x, top + box.y - (ownLand(A.kind) ? RING_HEAD : 0));
@@ -4913,7 +4917,7 @@ export default function PixelSanctuary({ prefs }) {
       const x = tc * FT + ox;
       const y = tr * FT + top;
       const ore = oreAt(tc, tr, lv);
-      const ok = isSign(zone, tc, tr, lv) || (zone === "mine" ? ore >= 0 && !minedToday(G, now).includes(ore) : treeAt(tc, tr, lv) >= 0 || wildOk("woods", tc, tr));
+      const ok = isSign(zone, tc, tr, lv) || (zone === "mine" ? ore >= 0 && !oreBack(G, ore, now) : treeAt(tc, tr, lv) >= 0 || wildOk("woods", tc, tr));
       const col = ok ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.3)";
       [[x, y, 6, 2], [x, y, 2, 6], [x + FT - 6, y, 6, 2], [x + FT - 2, y, 2, 6], [x, y + FT - 2, 6, 2], [x, y + FT - 6, 2, 6], [x + FT - 6, y + FT - 2, 6, 2], [x + FT - 2, y + FT - 6, 2, 6]].forEach(([a, b, w, h]) => rect(gf, a, b, w, h, col));
       // lascas de pedra / madeira
@@ -5144,7 +5148,7 @@ export default function PixelSanctuary({ prefs }) {
                 <WalkKeys all /> {tx("andar")} ·{" "}
                 {where === "mine" ? (
                   <>
-                    {tx("picareta na mão")} + <Key id="attack" /> {tx("quebra o minério (voltam todo dia)")}
+                    {tx("picareta na mão")} + <Key id="attack" /> {tx("quebra o minério (volta em 12 horas)")}
                   </>
                 ) : (
                   <>
@@ -5190,6 +5194,8 @@ export default function PixelSanctuary({ prefs }) {
               <button
                 key={i}
                 type="button"
+                data-item={garden.inv[i]?.id}
+                data-n={garden.inv[i]?.n}
                 className={`pw-slot ${hot === i ? "on" : ""} ${HAND_NAME[i] ? "hand" : ""}`}
                 onClick={() => {
                   if (h.id === "seed" && hot === i) updateGarden((g) => ({ g: nextSeed(g), ok: true }));
@@ -5295,7 +5301,7 @@ export default function PixelSanctuary({ prefs }) {
       {bookOpen && <BooksPanel garden={garden} onClose={() => setBookOpen(false)} />}
       {anvilOpen && <AnvilPanel garden={garden} onPick={layAnvil} onClose={() => setAnvilOpen(false)} />}
       {cellarTab && <CellarPanel start={cellarTab} garden={garden} update={updateGarden} onClose={() => setCellarTab(null)} />}
-      {chestOpen && <ChestPanel hero={hero} where={where} hotIcon={hotIcon} hotLabel={hotLabel} garden={garden} update={updateGarden} onClose={() => setChestOpen(false)} />}
+      {chestOpen && <ChestPanel where={where} hotIcon={hotIcon} hotLabel={hotLabel} garden={garden} update={updateGarden} onClose={() => setChestOpen(false)} />}
       {rubiOpen && <RubiPanel garden={garden} update={updateGarden} onClose={() => setRubiOpen(false)} />}
       <PotionTimers fx={garden.fx} onChange={setFxOn} />
       {alchemyOpen && <AlchemyPanel garden={garden} update={updateGarden} onClose={() => setAlchemyOpen(false)} />}
@@ -5456,6 +5462,7 @@ export default function PixelSanctuary({ prefs }) {
           />,
           document.body
         )}
+      <PadTip garden={garden} heroClass={heroClass} />
     </div>
   );
 }
@@ -5876,6 +5883,8 @@ function bagSlot({ garden, where, hotIcon, hotLabel, drag, sel, hot, onSlotClick
         key={i}
         type="button"
         data-drop={key}
+        data-item={s0?.id}
+        data-n={s0?.n}
         className={`pw-inv-slot ${bar ? "bar" : ""} ${h.info?.kind === "big" ? "giant" : ""} ${sel === i ? "on" : ""} ${bar && hot === i ? "held" : ""} ${drag.over === key ? "over" : ""} ${s0 ? "" : "empty"}`}
         onPointerDown={(e) => s0 && drag.start(e, { from: "slot", i }, icon)}
         onClick={() => !drag.wasDrag() && onSlotClick(i, bar)}
@@ -5943,6 +5952,189 @@ function SkillsPanel({ hero, onClose }) {
     </Win>
   );
 }
+/** O que é o item: nome e para que serve. Sem `update` (no balão da seta do controle), sem os botões. */
+function ItemText({ slot, garden, heroClass, update }) {
+  const isTool = Boolean(slot && String(slot.id).startsWith("tool:"));
+  const toolId = isTool ? slot.id.slice(5) : null;
+  const info = slot && !isTool ? itemInfo(slot.id) : null;
+  return (
+    <>
+          {isTool && toolId === "seed" && (
+            <>
+              <b>{tx("Saco de sementes")}</b>
+              <small>
+                {tx("Planta a semente escolhida")}: {tx(CROPS[garden.seed].name)} ({countItem(garden, `seed:${garden.seed}`)}). {tx("Na horta, Q troca a semente. Na madeireira vira a muda de árvore.")}
+              </small>
+            </>
+          )}
+          {isTool && toolId === "weapon" && (
+            <>
+              <b>{tx(heroClass.itemName || "Arma")}</b>
+              <small>{tx("A arma do seu personagem. Muda com a habilidade e a raça.")}</small>
+            </>
+          )}
+          {isTool && toolId === "can" && (
+            <>
+              <b>{tx(CANS[canLevel(garden)].name)}</b>
+              <small>
+                {tx("Água")}: {garden.can}/{canMax(garden)}. {tx("Escolha o regador na barra e aperte Num3: na horta rega; no poço ou na beira do lago enche.")} {tx("Segurando")}: {canAreaText(canLevel(garden))}.
+              </small>
+            </>
+          )}
+          {isTool && toolId === "rod" && (
+            <>
+              <b>{tx("Vara de pesca")}</b>
+              <small>{tx("Escolha a vara na barra e vá até a beira do lago: segure Num3 para medir a força e solte para lançar. Quando aparecer o \"!\", aperte Num3 para fisgar. O peixe dá voltas na água: puxe (Num3, Espaço, clique ou toque) na hora em que ele cruzar a rede. No meio dourado vale por dois puxões; fora da rede arrebenta um fio, e são só três. Quanto mais raro o peixe, mais manhas ele tem.")}</small>
+            </>
+          )}
+          {isTool && toolId === "pick" && (
+            <>
+              <b>{tx("Picareta")}</b>
+              <small>{tx("Na mina: com ela na mão, aperte Num2 de frente para um minério até quebrar. Cada minério volta 12 horas depois de quebrado.")}</small>
+            </>
+          )}
+          {isTool && toolId === "axe" && (
+            <>
+              <b>{tx("Machado")}</b>
+              <small>{tx("Na madeireira: com ele na mão, aperte Num3 de frente para uma árvore adulta até derrubar. Dá madeira e muda.")}</small>
+            </>
+          )}
+          {isTool && toolId === "scythe" && (
+            <>
+              <b>{tx(itemName("foice", "Foice"))}</b>
+              <small>{tx("Na horta: com ela na mão, aperte Num3 e colha de uma vez tudo o que estiver pronto, plantas e matos, na área de 3 × 3 à sua frente. Cada planta que cresceu com húmus tem 1% de chance de devolver um pote de húmus.")}</small>
+            </>
+          )}
+          {!isTool &&
+            (info ? (
+              <>
+                <b>
+                  {tx(info.name)} {slot.n ? ` × ${slot.n}` : ""}
+                </b>
+                {info.star && <small>{tx("Cresceu com húmus de minhoca: vale")} {starBonus(info.crop?.id) * 100}% {tx("a mais")}.</small>}
+                {info.kind === "decor" && <small>{tx(info.pot === "pote" ? "Com o pote na mão, aponte o mouse e clique (ou aperte Num3) para pôr no chão: na casa, na vila, no topo da copa ou no caminho. Plante uma semente nele, regue e colha como na horta." : "Com a jardineira na mão, aponte o mouse e clique (ou aperte Num3) para pôr no chão: na casa, na vila, no topo da copa ou no caminho. Plante uma muda nela: vira árvore em 3 dias, igual à da madeireira.")}</small>}
+                {info.kind === "dung" && (
+                  <small>
+                    {tx("Com ele na mão, aperte Num3 numa planta ou muda (na horta, na madeireira, no pote ou na jardineira): ela cresce na hora e gasta 1. No cesto de adubo rende muito mais.")}
+                  </small>
+                )}
+                {info.kind === "basket" && (
+                  <small>
+                    {tx("Esterco no cesto")}: {garden.dung}. {tx("Só cabe adubo de esterco: arraste ele para cá ou use o botão, e cada um soma 100. Com o cesto na mão, passe perto das plantas e mudas que ainda crescem: ele derrama e cada uma cresce uma fase na hora. Ficando por ali (ou passando de novo) 1 segundo depois, cresce mais uma. Cada fase gasta 1.")}
+                  </small>
+                )}
+                {update && (info.kind === "dung" || info.kind === "basket") && countItem(garden, BASKET_ID) > 0 && (
+                  <button
+                    type="button"
+                    className="pw-bt go"
+                    disabled={countItem(garden, DUNG_ID) < 1}
+                    onClick={() => {
+                      update((g) => loadBasket(g));
+                      sfx.play("drop");
+                    }}
+                  >
+                    {tx("Pôr 1 esterco no cesto")} (+100)
+                  </button>
+                )}
+                {info.kind === "soil" && <small>{tx("Na horta, com o pote na mão, aperte Num3 num canteiro: solta 10 minhocas por 12 horas, só nele. As plantas crescem 2x mais rápido, têm 30% de chance de vir em dobro e ganham uma estrela: valem 10% a mais (cenoura e batatas, 30%). Também serve no pote e na jardineira: as frutas e flores da árvore saem com estrela.")}</small>}
+                {info.kind === "crop" && (
+                  <small>
+                    {info.crop.weed ? `${tx("Nasce sozinho ao regar terra vazia")}. ${tx("Com ele na mão, clique (ou aperte Num1) para plantar num pote, numa jardineira, num canteiro ou direto na terra")}. ` : ""}
+                    {EDIBLE[`crop:${info.crop.id}`] ? `${tx("Dá para comer: coloque na barra e aperte Num3")}. ` : ""}
+                    {tx("Vale")} <Coin /> {priceOf(slot.id)} {tx(SELL_AT[buyerOf(slot.id)])}
+                  </small>
+                )}
+                {info.kind === "big" && (
+                  <small>
+                    {tx("Colheita rara: 4 plantas iguais juntas (2 × 2) têm 30% de chance de virar uma gigante, e mais com a skill Botânico.")} {tx("Vale")} <Coin /> {priceOf(slot.id)} {tx(SELL_AT[buyerOf(slot.id)])}{info.star ? "" : ` (${BIG_VALUE}×)`}.
+                  </small>
+                )}
+                {info.essence && (
+                  <small>
+                    {tx("Vem às vezes ao colher a planta dela: quanto mais Coleta, mais chance, e magos têm um pouco mais")}. {tx("Ingrediente de")}: {usedIn((R) => R.items[slot.id]) || tx("nenhuma receita ainda")} · {tx("vale")} <Coin /> {priceOf(slot.id)} {tx(SELL_AT[buyerOf(slot.id)])}
+                  </small>
+                )}
+                {info.kind === "bomb" && <small>{tx("Com ela na mão, aperte Num2 ou Num3 para jogar. Na mina, a explosão quebra os minérios em volta de onde caiu (3 × 3)")}</small>}
+                {info.kind === "dye" && <small>{usedIn((R) => R.dyes.includes(info.dye)) ? `${tx("Ingrediente de")}: ${usedIn((R) => R.dyes.includes(info.dye))}` : tx("Tinta da couraria do José")}</small>}
+                {info.prep && <small>{usedIn((R) => R.items[slot.id]) ? `${tx("Ingrediente de")}: ${usedIn((R) => R.items[slot.id])}. ` : ""}{tx("No pilão da cozinha")}, {GRIND} {tx("viram")} 1 {tx(DYES[info.prep.dye].name).toLowerCase()} · {tx("vale")} <Coin /> {priceOf(slot.id)}</small>}
+                {info.kind === "craft" && <small>{tx(slot.id === "craft:papel" ? "Material para livros. Também entra no saquinho de bombas" : slot.id === "craft:polvora" ? "Vai no caldeirão, para fazer o saquinho de bombas" : "Material para livros")}</small>}
+                {info.potion && (
+                  <small>
+                    {tx("Efeito")}: {info.potion.heal ? `${tx("recupera")} ${Math.round(healOf(info.potion.id, info.stars) * 100)}% ${tx("da vida nas batalhas (em breve)")}` : `${tx(info.potion.note)}, ${tx("por")} ${STAR_MS[info.stars] / 60000} ${tx("minutos. Coloque na barra e aperte Num3 para beber; bebendo outra, soma o tempo (até 30)")}`} · {tx("vale")} <Coin /> {priceOf(slot.id)} {tx(SELL_AT[buyerOf(slot.id)])}
+                  </small>
+                )}
+                {info.metal && <p className="pw-weather">{tx("Leve para a bigorna do porão e bata com a marreta: vira minério pronto")}</p>}
+                {info.raw && <p className="pw-weather">{tx("Leve para a Rubi refinar, na mina, ou funda na forja do porão: refinado vale mais e serve para melhorar ferramentas e skills")}</p>}
+                {(info.kind === "ore" || info.kind === "wood" || info.kind === "sapling") && (
+                  <small>
+                    {info.kind === "sapling" ? `${tx("Use num toco da madeireira (muda na mão + Num3) para trocar a árvore, ou plante numa jardineira: cresce em 12 horas, em 4 fases")}. ` : ""}
+                    {tx("Vale")} <Coin /> {priceOf(slot.id)} {tx(SELL_AT[buyerOf(slot.id)])}
+                  </small>
+                )}
+                {(info.kind === "food" || info.kind === "flower") && (
+                  <small>
+                    {tx(slot.id === "food:manga" ? "Colhida na copa da sua casa com a vara, ou na mangueira com o Num1" : "Colhida na árvore com o Num1; também cai ao cortar na madeireira")}
+                    {info.kind === "food" ? `. ${tx("Coloque na barra e aperte Num3 para comer")}` : ""} · {tx("vale")} <Coin /> {priceOf(slot.id)} {tx(SELL_AT[buyerOf(slot.id)])}
+                  </small>
+                )}
+                {info.kind === "fish" && (
+                  <small>
+                    <span className="pw-rarity" style={{ color: info.fish.color }}>
+                      ● {tx(info.fish.rarity)}
+                    </span>{" "}
+                    · {tx("Vale")} <Coin /> {info.fish.sell} {tx(SELL_AT.bartolomeu)}
+                  </small>
+                )}
+                {info.kind === "seed" && (
+                  <>
+                    <small>
+                      {tx("Cresce em")} {Math.round(info.crop.grow / 60000)} {tx('min')} {tx("com a terra molhada")} {tx("(seca, no dobro do tempo)")}.
+                    </small>
+                    {update && <button
+                      type="button"
+                      className="pw-bt"
+                      onClick={() => {
+                        update((g) => ({ g: { ...g, seed: info.crop.id }, ok: true }));
+                        sfx.play("tick");
+                      }}
+                    >
+                      {garden.seed === info.crop.id ? tx("Semente escolhida para plantar") : tx("Escolher para plantar (Num3)")}
+                    </button>}
+                  </>
+                )}
+              </>
+            ) : (
+              <small>{tx("Espaço vazio. Arraste qualquer item (ferramentas também) para cá.")}</small>
+            ))}
+    </>
+  );
+}
+/** Balão ao lado do que a seta do controle aponta: a dica do sistema só aparece com o mouse de verdade. */
+function PadTip({ garden, heroClass }) {
+  const [at, setAt] = useState(null); // { id, n, title, box }
+  const ref = useRef(null);
+  useEffect(() => {
+    const show = (e) => setAt(e.detail);
+    window.addEventListener("orbe-pad-tip", show);
+    return () => window.removeEventListener("orbe-pad-tip", show);
+  }, []);
+  // embaixo do item; sem espaço, em cima dele
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !at) return;
+    const b = at.box;
+    const x = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, b.left + b.width / 2 - el.offsetWidth / 2));
+    const low = b.bottom + 34 + el.offsetHeight < innerHeight; // 34 = a seta, que fica por cima do item
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(low ? b.bottom + 26 : Math.max(8, b.top - el.offsetHeight - 10))}px)`;
+  }, [at]);
+  if (!at) return null;
+  return createPortal(
+    <div ref={ref} className={`pad-tip ${at.id ? "item" : ""}`} role="tooltip">
+      {at.id ? <ItemText slot={{ id: at.id, n: at.n }} garden={garden} heroClass={heroClass} /> : at.title}
+    </div>,
+    document.body
+  );
+}
 function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, where, hotIcon, hotLabel, onPickHot }) {
   useLanguage();
   const [sel, setSel] = useState(0);
@@ -5973,9 +6165,6 @@ function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, w
   const ringOrb = garden.ring ? ORBS[garden.ring] : null;
   const isRing = sel === "ring";
   const slot = isRing ? null : garden.inv[sel];
-  const isTool = isRing || Boolean(slot && String(slot.id).startsWith("tool:"));
-  const toolId = isRing ? "ring" : isTool ? slot.id.slice(5) : null;
-  const info = slot && !isTool ? itemInfo(slot.id) : null;
 
   return (
     <Win title={tx("Inventário")} coins={<><Coin /> {garden.coins}</>} lead={<span className="pw-cap">{tx(IS_TOUCH ? "Arraste para organizar · clique para ver" : "Arraste, ou aponte e aperte 1 a 9, para organizar")}</span>} onClose={onClose}>
@@ -6010,53 +6199,7 @@ function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, w
             {isRing ? <ItemIcon id={ringOrb ? `orb:${ringOrb.id}` : "ring"} fallback={null} /> : slot ? hotIcon(heldOf(slot, where, garden)) : null}
           </span>
           <div className="pw-inv-text">
-          {isTool && toolId === "seed" && (
-            <>
-              <b>{tx("Saco de sementes")}</b>
-              <small>
-                {tx("Planta a semente escolhida")}: {tx(CROPS[garden.seed].name)} ({countItem(garden, `seed:${garden.seed}`)}). {tx("Na horta, Q troca a semente. Na madeireira vira a muda de árvore.")}
-              </small>
-            </>
-          )}
-          {isTool && toolId === "weapon" && (
-            <>
-              <b>{tx(heroClass.itemName || "Arma")}</b>
-              <small>{tx("A arma do seu personagem. Muda com a habilidade e a raça.")}</small>
-            </>
-          )}
-          {isTool && toolId === "can" && (
-            <>
-              <b>{tx(CANS[canLevel(garden)].name)}</b>
-              <small>
-                {tx("Água")}: {garden.can}/{canMax(garden)}. {tx("Escolha o regador na barra e aperte Num3: na horta rega; no poço ou na beira do lago enche.")} {tx("Segurando")}: {canAreaText(canLevel(garden))}.
-              </small>
-            </>
-          )}
-          {isTool && toolId === "rod" && (
-            <>
-              <b>{tx("Vara de pesca")}</b>
-              <small>{tx("Escolha a vara na barra e vá até a beira do lago: segure Num3 para medir a força e solte para lançar. Quando aparecer o \"!\", aperte Num3 para fisgar. O peixe dá voltas na água: puxe (Num3, Espaço, clique ou toque) na hora em que ele cruzar a rede. No meio dourado vale por dois puxões; fora da rede arrebenta um fio, e são só três. Quanto mais raro o peixe, mais manhas ele tem.")}</small>
-            </>
-          )}
-          {isTool && toolId === "pick" && (
-            <>
-              <b>{tx("Picareta")}</b>
-              <small>{tx("Na mina: com ela na mão, aperte Num2 de frente para um minério até quebrar. Os minérios voltam todo dia.")}</small>
-            </>
-          )}
-          {isTool && toolId === "axe" && (
-            <>
-              <b>{tx("Machado")}</b>
-              <small>{tx("Na madeireira: com ele na mão, aperte Num3 de frente para uma árvore adulta até derrubar. Dá madeira e muda.")}</small>
-            </>
-          )}
-          {isTool && toolId === "scythe" && (
-            <>
-              <b>{tx(itemName("foice", "Foice"))}</b>
-              <small>{tx("Na horta: com ela na mão, aperte Num3 e colha de uma vez tudo o que estiver pronto, plantas e matos, na área de 3 × 3 à sua frente. Cada planta que cresceu com húmus tem 10% de chance de devolver um pote de húmus.")}</small>
-            </>
-          )}
-          {isTool && toolId === "ring" && (
+          {isRing && (
             <>
               <b>{tx("Anel")}</b>
               <small>{tx("Coloque um orbe de magia no anel. Orbes são ganhos com o Mestre Nilson, na vila.")}</small>
@@ -6093,107 +6236,7 @@ function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, w
               </div>
             </>
           )}
-          {!isTool && !isRing &&
-            (info ? (
-              <>
-                <b>
-                  {tx(info.name)} {slot ? ` × ${slot.n}` : ""}
-                </b>
-                {info.star && <small>{tx("Cresceu com húmus de minhoca: vale")} {starBonus(info.crop?.id) * 100}% {tx("a mais")}.</small>}
-                {info.kind === "decor" && <small>{tx(info.pot === "pote" ? "Com o pote na mão, aponte o mouse e clique (ou aperte Num3) para pôr no chão: na casa, na vila, no topo da copa ou no caminho. Plante uma semente nele, regue e colha como na horta." : "Com a jardineira na mão, aponte o mouse e clique (ou aperte Num3) para pôr no chão: na casa, na vila, no topo da copa ou no caminho. Plante uma muda nela: vira árvore em 3 dias, igual à da madeireira.")}</small>}
-                {info.kind === "dung" && (
-                  <small>
-                    {tx("Com ele na mão, aperte Num3 numa planta ou muda (na horta, na madeireira, no pote ou na jardineira): ela cresce na hora e gasta 1. No cesto de adubo rende muito mais.")}
-                  </small>
-                )}
-                {info.kind === "basket" && (
-                  <small>
-                    {tx("Esterco no cesto")}: {garden.dung}. {tx("Só cabe adubo de esterco: arraste ele para cá ou use o botão, e cada um soma 100. Com o cesto na mão, passe perto das plantas e mudas que ainda crescem: ele derrama e cada uma cresce uma fase na hora. Ficando por ali (ou passando de novo) 1 segundo depois, cresce mais uma. Cada fase gasta 1.")}
-                  </small>
-                )}
-                {(info.kind === "dung" || info.kind === "basket") && countItem(garden, BASKET_ID) > 0 && (
-                  <button
-                    type="button"
-                    className="pw-bt go"
-                    disabled={countItem(garden, DUNG_ID) < 1}
-                    onClick={() => {
-                      update((g) => loadBasket(g));
-                      sfx.play("drop");
-                    }}
-                  >
-                    {tx("Pôr 1 esterco no cesto")} (+100)
-                  </button>
-                )}
-                {info.kind === "soil" && <small>{tx("Na horta, com o pote na mão, aperte Num3 num canteiro: solta 10 minhocas por 12 horas, só nele. As plantas crescem 2x mais rápido, têm 30% de chance de vir em dobro e ganham uma estrela: valem 10% a mais (cenoura e batatas, 30%). Também serve no pote e na jardineira: as frutas e flores da árvore saem com estrela.")}</small>}
-                {info.kind === "crop" && (
-                  <small>
-                    {info.crop.weed ? `${tx("Nasce sozinho ao regar terra vazia")}. ${tx("Com ele na mão, clique (ou aperte Num1) para plantar num pote, numa jardineira, num canteiro ou direto na terra")}. ` : ""}
-                    {EDIBLE[`crop:${info.crop.id}`] ? `${tx("Dá para comer: coloque na barra e aperte Num3")}. ` : ""}
-                    {tx("Venda na lojinha da vila (Seu Bartolomeu)")}: <Coin /> {priceOf(slot.id)} {tx("cada")}
-                  </small>
-                )}
-                {info.kind === "big" && (
-                  <small>
-                    {tx("Colheita rara: 4 plantas iguais juntas (2 × 2) têm 30% de chance de virar uma gigante, e mais com a skill Botânico.")} {tx("Vale")} <Coin /> {priceOf(slot.id)} {tx("na lojinha da vila")}{info.star ? "" : ` (${BIG_VALUE}×)`}.
-                  </small>
-                )}
-                {info.essence && (
-                  <small>
-                    {tx("Vem às vezes ao colher a planta dela: quanto mais Coleta, mais chance, e magos têm um pouco mais")}. {tx("Ingrediente de")}: {usedIn((R) => R.items[slot.id]) || tx("nenhuma receita ainda")} · {tx("vale")} <Coin /> {priceOf(slot.id)} {tx("na lojinha")}
-                  </small>
-                )}
-                {info.kind === "bomb" && <small>{tx("Com ela na mão, aperte Num2 ou Num3 para jogar. Na mina, a explosão quebra os minérios em volta de onde caiu (3 × 3)")}</small>}
-                {info.kind === "dye" && <small>{usedIn((R) => R.dyes.includes(info.dye)) ? `${tx("Ingrediente de")}: ${usedIn((R) => R.dyes.includes(info.dye))}` : tx("Tinta da couraria do José")}</small>}
-                {info.prep && <small>{usedIn((R) => R.items[slot.id]) ? `${tx("Ingrediente de")}: ${usedIn((R) => R.items[slot.id])}. ` : ""}{tx("No pilão da cozinha")}, {GRIND} {tx("viram")} 1 {tx(DYES[info.prep.dye].name).toLowerCase()} · {tx("vale")} <Coin /> {priceOf(slot.id)}</small>}
-                {info.kind === "craft" && <small>{tx(slot.id === "craft:papel" ? "Material para livros. Também entra no saquinho de bombas" : slot.id === "craft:polvora" ? "Vai no caldeirão, para fazer o saquinho de bombas" : "Material para livros")}</small>}
-                {info.potion && (
-                  <small>
-                    {tx("Efeito")}: {info.potion.heal ? `${tx("recupera")} ${Math.round(healOf(info.potion.id, info.stars) * 100)}% ${tx("da vida nas batalhas (em breve)")}` : `${tx(info.potion.note)}, ${tx("por")} ${STAR_MS[info.stars] / 60000} ${tx("minutos. Coloque na barra e aperte Num3 para beber; bebendo outra, soma o tempo (até 30)")}`} · {tx("vale")} <Coin /> {priceOf(slot.id)} {tx("na lojinha")}
-                  </small>
-                )}
-                {info.metal && <p className="pw-weather">{tx("Leve para a bigorna do porão e bata com a marreta: vira minério pronto")}</p>}
-                {info.raw && <p className="pw-weather">{tx("Leve para a Rubi refinar, na mina, ou funda na forja do porão: refinado vale mais e serve para melhorar ferramentas e skills")}</p>}
-                {(info.kind === "ore" || info.kind === "wood" || info.kind === "sapling") && (
-                  <small>
-                    {info.kind === "sapling" ? `${tx("Plante num toco da madeireira (muda na mão + Num3): vira a árvore dela em 3 dias, em 4 fases")}. ` : ""}
-                    {tx("Vale")} <Coin /> {info.kind === "ore" ? info.ore.sell : tx(WOODS[String(slot.id).slice(5)].sell)} {tx("na lojinha da vila")}
-                  </small>
-                )}
-                {(info.kind === "food" || info.kind === "flower") && (
-                  <small>
-                    {tx(slot.id === "food:manga" ? "Colhida na copa da sua casa com a vara, ou na mangueira com o Num1" : "Colhida na árvore com o Num1; também cai ao cortar na madeireira")}
-                    {info.kind === "food" ? `. ${tx("Coloque na barra e aperte Num3 para comer")}` : ""} · {tx("vale")} <Coin /> {priceOf(slot.id)} {tx("na lojinha")}
-                  </small>
-                )}
-                {info.kind === "fish" && (
-                  <small>
-                    <span className="pw-rarity" style={{ color: info.fish.color }}>
-                      ● {tx(info.fish.rarity)}
-                    </span>{" "}
-                    · {tx("Vale")} <Coin /> {info.fish.sell} {tx("na lojinha da vila")}
-                  </small>
-                )}
-                {info.kind === "seed" && (
-                  <>
-                    <small>
-                      {tx("Cresce em")} {Math.round(info.crop.grow / 60000)} {tx('min')} {tx("com a terra molhada")} {tx("(seca, no dobro do tempo)")}.
-                    </small>
-                    <button
-                      type="button"
-                      className="pw-bt"
-                      onClick={() => {
-                        update((g) => ({ g: { ...g, seed: info.crop.id }, ok: true }));
-                        sfx.play("tick");
-                      }}
-                    >
-                      {garden.seed === info.crop.id ? tx("Semente escolhida para plantar") : tx("Escolher para plantar (Num3)")}
-                    </button>
-                  </>
-                )}
-              </>
-            ) : (
-              <small>{tx("Espaço vazio. Arraste qualquer item (ferramentas também) para cá.")}</small>
-            ))}
+          {!isRing && <ItemText slot={slot} garden={garden} heroClass={heroClass} update={update} />}
           </div>
         </div>
     </Win>
@@ -6201,7 +6244,7 @@ function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, w
 }
 
 /* ---------- baú da casa: cabe tudo ---------- */
-function ChestPanel({ garden, update, onClose, hero, where, hotIcon, hotLabel }) {
+function ChestPanel({ garden, update, onClose, where, hotIcon, hotLabel }) {
   useLanguage();
   useHotNumbers((to, from, id) => {
     if (id) sfx.play(update((g) => chestToSlot(g, id, to)).ok ? "pop" : "tick");
@@ -6212,7 +6255,10 @@ function ChestPanel({ garden, update, onClose, hero, where, hotIcon, hotLabel })
   });
   usePanelKeys([], onClose);
   const total = chestTotal(garden);
-  const ids = Object.keys(garden.chest || {}).sort((a, b) => itemInfo(a).name.localeCompare(itemInfo(b).name));
+  const [cat, setCat] = useState("");
+  const all = sortItems(Object.keys(garden.chest || {}));
+  const ids = cat ? all.filter((id) => catOf(id) === cat) : all;
+  const has = new Set(all.map(catOf));
   const store = (i) => {
     const r = update((g) => toChest(g, i));
     sfx.play(r.ok ? "drop" : "tick");
@@ -6235,10 +6281,19 @@ function ChestPanel({ garden, update, onClose, hero, where, hotIcon, hotLabel })
     }
   });
   return (
-    <Win title={tx("Baú")} coins={`${total} ${tx(total === 1 ? "item" : "itens")}`} lead={<span className="pw-cap">{ids.length ? tx("Guardado no baú · clique para pegar ou arraste") : tx("O baú está vazio. Arraste itens para cá.")}</span>} onClose={onClose}>
+    <Win title={tx("Baú")} coins={`${total} ${tx(total === 1 ? "item" : "itens")}`} lead={<span className="pw-cap">{all.length ? tx("Guardado no baú · clique para pegar ou arraste") : tx("O baú está vazio. Arraste itens para cá.")}</span>} onClose={onClose}>
       {drag.ghostEl}
+      {/* só as categorias que têm alguma coisa guardada (e a escolhida, mesmo que esvazie) */}
+      <div className="pw-chest-cats" role="group" aria-label={tx("Categorias do baú")}>
+        {[{ id: "", name: "Tudo" }, ...ITEM_CATS.filter((c) => has.has(c.id) || c.id === cat)].map((c) => (
+          <button key={c.id || "tudo"} type="button" className={`pw-bt ${cat === c.id ? "on" : ""}`} aria-pressed={cat === c.id} onClick={() => { setCat(c.id); sfx.play("tick"); }}>
+            {c.icon && <ItemIcon id={c.icon.replace("tool:", "")} fallback={null} />}
+            {tx(c.name)}
+          </button>
+        ))}
+      </div>
       <div>
-        <div className={`pw-well pw-cells pw-chest-grid ${drag.over === "chest" ? "over" : ""}`} data-drop="chest">
+        <div key={cat} className={`pw-well pw-cells pw-chest-grid ${drag.over === "chest" ? "over" : ""}`} data-drop="chest">
               {ids.map((id) => {
                 const n = garden.chest[id];
                 const h = heldOf({ id, n }, where, garden);
@@ -6248,6 +6303,8 @@ function ChestPanel({ garden, update, onClose, hero, where, hotIcon, hotLabel })
                     key={id}
                     type="button"
                     data-chest={id}
+                    data-item={id}
+                    data-n={n}
                     className="pw-inv-slot"
                     title={`${tx(itemInfo(id).name)} × ${n} · ${tx("clique: pegar tudo")}`}
                     onPointerDown={(e) => drag.start(e, { from: "chest", id }, icon)}
@@ -6282,16 +6339,6 @@ function ChestPanel({ garden, update, onClose, hero, where, hotIcon, hotLabel })
         >
           {tx("Guardar tudo")}
         </button>
-        <button
-          type="button"
-          className="pw-bt"
-          onClick={() => {
-            onClose();
-            window.dispatchEvent(new Event("orbe-open-hero-menu"));
-          }}
-        >
-          {tx("Personagem")}
-        </button>
       </div>
             <BagSlots
               garden={garden}
@@ -6310,7 +6357,7 @@ function ChestPanel({ garden, update, onClose, hero, where, hotIcon, hotLabel })
 }
 
 /* ---------- placa do nível: tamanho e preço de cada um ---------- */
-const PLACE_WHAT = { farm: "quadradinhos de terra", mine: "minérios por dia", woods: "árvores" };
+const PLACE_WHAT = { farm: "quadradinhos de terra", mine: "minérios a cada 12 horas", woods: "árvores" };
 function LevelPanel({ place, garden, update, onClose }) {
   useLanguage();
   usePanelKeys(["1"], onClose);
@@ -6393,7 +6440,7 @@ function RefineRows({ garden, run, thanks }) {
 // nomes das receitas do caldeirão que usam alguma coisa: "Poção de salto, Saquinho de bombas"
 const usedIn = (test) => RECIPE_IDS.filter((id) => test(RECIPES[id])).map((id) => tx(RECIPES[id].name).toLowerCase()).join(", ");
 const canAreaText = (lv) => (lv === CANS.length - 1 ? tx("rega o canteiro inteiro") : `${tx("rega")} ${CANS[lv].area.join(" × ")}`);
-const JOSE_TABS = [["mochila", "pack:1", "Mochila"], ["regador", "can:1", "Regador"], ["livros", "craft:capa", "Materiais"], ["corantes", "dye:azul", "Corantes"]];
+const JOSE_TABS = [["mochila", "pack:1", "Mochila"], ["regador", "can:1", "Regador"], ["livros", "craft:capa", "Materiais"], ["corantes", "dye:azul", "Corantes"], ["vender", "wood:madeira-mangueira", "Vender"]];
 const joseGood = (id, it, note, thanks) => ({ id, it, get note() { return typeof note === "function" ? note() : tx(note); }, buy: (g, n) => buyFromJose(g, id, n), get thanks() { return tx(thanks); } });
 const CRAFT_GOODS = CRAFT_IDS.map((id) => joseGood(`craft:${id}`, CRAFTS[id], { capa: "couro costurado à mão", papel: "vai no saquinho de bombas", tinteiro: "com a pena junto", polvora: "vai no saquinho de bombas" }[id], id === "polvora" ? "Longe do fogo, viu? Isso aí é bravo, sô!" : "Capricha na letra, uai!"));
 const DYE_GOODS = DYE_IDS.map((id) => {
@@ -6421,6 +6468,7 @@ function PackPanel({ garden, update, onClose }) {
     <Win kind="shop" title={tx("Couraria do José")} coins={<><Coin /> {garden.coins}</>} lead={<Seller who={LEATHER} text={msg || tx("Ô trem bão! Tem mochila maior, regador, material de livro, pólvora e corante de toda cor.")} size={0.55} />} onClose={onClose}>
       <Tabs tab={tab} setTab={setTab} list={JOSE_TABS} />
       <ShopList key={tab}>
+        {tab === "vender" && <SellRows who="jose" ids={WOOD_IDS} garden={garden} run={run} thanks="Madeira boa demais da conta, sô!" empty="Traz madeira e muda de árvore que eu compro, uai! Pago mais que o Bartolomeu." />}
         {["livros", "corantes"].includes(tab) && <GoodsRows list={tab === "livros" ? CRAFT_GOODS : DYE_GOODS} garden={garden} run={run} />}
         {tab === "regador" && CANS.map((q, lv) => lv > 0 && (
           <div key={lv} className={`pw-shop-row pw-paper ${lv === can ? "on" : ""} ${lv > can + 1 || (lv > can && garden.coins < q.coins) ? "dim" : ""}`}>
@@ -6667,6 +6715,35 @@ const GOODS = [
   { id: "decor:pote", it: POTS.pote, note: "para uma planta, em qualquer lugar", buy: (g, n) => buyPot(g, "pote", n), thanks: "Vai ficar uma graça, oinc!" },
   { id: "decor:jardineira", it: POTS.jardineira, note: "para uma árvore, em qualquer lugar", buy: (g, n) => buyPot(g, "jardineira", n), thanks: "Uma árvore dentro de casa? Oinc, que chique!" }
 ];
+/** Quem paga o preço cheio por cada item. */
+const SELL_AT = { bartolomeu: "com o Seu Bartolomeu", rubi: "com a Rubi", traceiro: "com o Traceiro", jose: "com o José" };
+/** Linhas de vender: só o que você tem na bolsa. `who` = o vendedor (o especialista paga mais). `empty` = o que ele diz quando não há nada. */
+function SellRows({ ids, who, garden, run, thanks, empty }) {
+  const list = ids.filter((id) => countItem(garden, id) > 0);
+  if (!list.length) return empty ? <p className="pw-paper pw-sell-none">{tx(empty)}</p> : null;
+  return list.map((id) => {
+    const it = itemInfo(id);
+    const have = countItem(garden, id);
+    const price = offerOf(id, who);
+    const sale = (n) => run((g) => sellItem(g, id, n, who), `+${price * n} ${tx("moedas")}! ${tx(thanks)}`);
+    return (
+      <div key={id} className="pw-shop-row pw-paper">
+        <span className="pw-cell"><ItemIcon id={id} fallback={it.icon} /></span>
+        <span className="pw-shop-name">
+          <b>{tx(it.name)} {it.fish && <span className="pw-rarity" style={{ color: it.fish.color }}>● {tx(it.fish.rarity)}</span>}</b>
+          <small>
+            {tx("Você tem")} {have} · <Coin /> {price} {tx("cada")}
+            {buyerOf(id) !== who && priceOf(id) > price && <> · {tx(SELL_AT[buyerOf(id)])}: <Coin /> {priceOf(id)}</>}
+          </small>
+        </span>
+        <span className="pw-shop-act">
+          <button type="button" className="pw-bt go" onClick={() => sale(1)}>{tx("Vender 1")}</button>
+          <button type="button" className="pw-bt" disabled={have < 2} onClick={() => sale(have)}>{tx("Tudo")}</button>
+        </span>
+      </div>
+    );
+  });
+}
 // linhas de "comprar 1 / comprar 5"
 function GoodsRows({ list, garden, run }) {
   return list.map(({ id, it, note, buy, thanks, one }) => (
@@ -6745,7 +6822,7 @@ function PixelStage({ size, draw, still, className }) {
 }
 /** Quadradinho com item e quantidade, para clicar. */
 const ItemSlot = ({ id, n, title, className = "", children, ...on }) => (
-  <button type="button" className={`pw-inv-slot ${className}`} title={title || (id ? tx(itemInfo(id).name) : "")} {...on}>
+  <button type="button" data-item={id || undefined} data-n={n} className={`pw-inv-slot ${className}`} title={title || (id ? tx(itemInfo(id).name) : "")} {...on}>
     {id && <ItemIcon id={id} fallback={itemInfo(id).icon} />}
     {n !== undefined && <span className="pw-inv-n">{n > 999 ? "999+" : n}</span>}
     {children}
@@ -7054,8 +7131,9 @@ function AlchemyPanel({ garden, update, onClose }) {
   };
   return (
     <Win kind="shop" title={tx("Traceiro, o Alquimista")} coins={<><Coin /> {garden.coins}</>} lead={<Seller who={ALCHEMIST} text={msg || tx("Que susto você me deu! Tenho poções prontas, matos fresquinhos e ametistas das boas.")} size={0.56} />} onClose={onClose}>
-      <Tabs tab={tab} setTab={setTab} list={[["pocoes", "potion:velocidade", "Poções"], ["matos", "crop:samambaia", "Matos"], ["ametista", "ore:ametista", "Ametista"]]} />
+      <Tabs tab={tab} setTab={setTab} list={[["pocoes", "potion:velocidade", "Poções"], ["matos", "crop:samambaia", "Matos"], ["ametista", "ore:ametista", "Ametista"], ["vender", "essence:tomate", "Vender"]]} />
       <ShopList key={tab}>
+        {tab === "vender" && <SellRows who="traceiro" ids={[...WEED_IDS.flatMap((id) => [`crop-s:${id}`, `crop:${id}`, `big-s:${id}`, `big:${id}`]), ...PREP_IDS.map((id) => `prep:${id}`), ...ESSENCE_IDS.map((id) => `essence:${id}`), ...POTION_ITEMS]} garden={garden} run={run} thanks="Isso vai direto para o caldeirão!" empty="Traga matos, picados, essências e poções: por isso eu pago mais que o Bartolomeu." />}
         {tab === "pocoes" && <GoodsRows list={POTION_GOODS} garden={garden} run={run} />}
         {tab === "matos" && <GoodsRows list={WEED_GOODS} garden={garden} run={run} />}
         {tab === "ametista" && <GoodsRows list={GEM_GOODS} garden={garden} run={run} />}
@@ -7079,63 +7157,9 @@ function ShopPanel({ garden, update, onClose }) {
     <Win kind="shop" title={tx("Lojinha do Seu Bartolomeu")} coins={<><Coin /> {garden.coins}</>} lead={<Seller who={VENDOR} text={msg || tx("Oinc! Trouxe verdura fresquinha? Também tenho sementes boas, preço justo!")} size={0.6} />} onClose={onClose}>
         <Tabs tab={tab} setTab={setTab} list={[["vender", "crop:trigo", "Vender"], ["sementes", "seed:trigo", "Sementes"], ["itens", "decor:pote", "Itens"]]} />
         <ShopList key={tab}>
-          {tab === "vender" &&
-            [...[...CROP_IDS, ...WEED_IDS].map((id) => `crop-s:${id}`), ...WEED_IDS.map((id) => `crop:${id}`), ...[...CROP_IDS, ...WEED_IDS].flatMap((id) => [`big-s:${id}`, `big:${id}`]), ...PREP_IDS.map((id) => `prep:${id}`), ...POTION_ITEMS, ...ESSENCE_IDS.map((id) => `essence:${id}`), ...ORE_ITEMS, ...WOOD_IDS, ...FRUIT_IDS.map(starId), ...FRUIT_IDS]
-              .filter((id) => countItem(garden, id) > 0)
-              .map((id) => {
-                const it = itemInfo(id);
-                const have = countItem(garden, id);
-                const price = priceOf(id);
-                return (
-                  <div key={id} className="pw-shop-row pw-paper">
-                    <span className="pw-cell">
-                      <ItemIcon id={id} fallback={it.icon} />
-                    </span>
-                    <span className="pw-shop-name">
-                      <b>{tx(it.name)}</b>
-                      <small>
-                        {tx("Você tem")} {have} · <Coin /> {price} {tx("cada")}
-                      </small>
-                    </span>
-                    <span className="pw-shop-act">
-                    <button type="button" className="pw-bt go" onClick={() => run((g) => sellItem(g, id, 1), `+🪙 ${price}! ${tx("Oinc!")}`)}>
-                      {tx("Vender 1")}
-                    </button>
-                    <button type="button" className="pw-bt" disabled={have < 2} onClick={() => run((g) => sellItem(g, id, have), `+🪙 ${price * have}! ${tx("Oinc oinc!")}`)}>
-                      {tx("Tudo")}
-                    </button>
-                    </span>
-                  </div>
-                );
-              })}
-          {tab === "vender" &&
-            FISH_IDS.filter((id) => countItem(garden, `fish:${id}`) > 0).map((id) => {
-              const f = FISH[id];
-              const have = countItem(garden, `fish:${id}`);
-              return (
-                <div key={id} className="pw-shop-row pw-paper">
-                  <span className="pw-cell">
-                    <ItemIcon id={`fish:${id}`} fallback={f.icon} />
-                  </span>
-                  <span className="pw-shop-name">
-                    <b>
-                      {tx(f.name)} <span className="pw-rarity" style={{ color: f.color }}>● {tx(f.rarity)}</span>
-                    </b>
-                    <small>
-                      {tx("Você tem")} {have} · <Coin /> {tx(f.sell)} {tx("cada")}
-                    </small>
-                  </span>
-                  <span className="pw-shop-act">
-                  <button type="button" className="pw-bt go" onClick={() => run((g) => sellItem(g, `fish:${id}`, 1), `+🪙 ${f.sell}! ${tx("Que peixão, oinc!")}`)}>
-                    {tx("Vender 1")}
-                  </button>
-                  <button type="button" className="pw-bt" disabled={have < 2} onClick={() => run((g) => sellItem(g, `fish:${id}`, have), `+🪙 ${f.sell * have}! ${tx("Oinc oinc!")}`)}>
-                    {tx("Tudo")}
-                  </button>
-                  </span>
-                </div>
-              );
-            })}
+          {tab === "vender" && (
+            <SellRows who="bartolomeu" garden={garden} run={run} thanks="Oinc! Que beleza!" ids={[...[...CROP_IDS, ...WEED_IDS].map((id) => `crop-s:${id}`), ...WEED_IDS.map((id) => `crop:${id}`), ...[...CROP_IDS, ...WEED_IDS].flatMap((id) => [`big-s:${id}`, `big:${id}`]), ...FRUIT_IDS.map(starId), ...FRUIT_IDS, ...FISH_IDS.map((id) => `fish:${id}`), ...PREP_IDS.map((id) => `prep:${id}`), ...POTION_ITEMS, ...ESSENCE_IDS.map((id) => `essence:${id}`), ...ORE_ITEMS, ...WOOD_IDS]} />
+          )}
           {tab === "itens" &&
             <GoodsRows list={GOODS} garden={garden} run={run} />}
           {tab !== "itens" && CROP_IDS.map((id) => {

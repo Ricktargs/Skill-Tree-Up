@@ -171,13 +171,13 @@ itens/                  (inventário, lojinha e barra da horta)
   estrela         a estrelinha da colheita que cresceu com húmus
                   (aparece pequena, no canto do item)
   arma-mago  arma-arqueiro  arma-guerreiro  arma-elfa
-  arma-mineiro (a picareta de ametista)  arma-fada (a varinha)
+  arma-mineiro (a picareta de safira)  arma-fada (a varinha)
   regador  vara-de-pesca  anel  picareta  machado  foice
   regador-cobre  regador-ferro  regador-ametista   (os do José)
   picareta-cobre  picareta-ferro  picareta-ouro
   picareta-ouro-ametista  picareta-ametista   (as melhores)
-  (as sementes e a muda já vêm com skin nesta pasta: edite à vontade)
-  pedra  carvao  madeira  muda
+  (as sementes já vêm com skin nesta pasta: edite à vontade)
+  pedra  carvao
   cobre  ferro  ouro  ametista   (o minério já refinado)
   cobre-bruto  ferro-bruto  ouro-bruto  ametista-bruto   (na pedra,
     como sai da mina)
@@ -200,7 +200,6 @@ itens/                  (inventário, lojinha e barra da horta)
     melancia cana maca manga jabuticaba coco pinho-bravo)
   madeira-<árvore>  muda-<árvore>   a tora e a muda de cada uma:
     ex.: madeira-mangueira.png  muda-ipe-roxo.png
-    (madeira e muda sozinhas são as antigas, de quem já tinha)
   peixe-lambari  peixe-tilapia  peixe-carpa  peixe-truta  peixe-lua
   orbe-casa (Casateleportador)  orbe-vento  orbe-brasa (ainda bloqueados)
   maca  manga  jabuticaba  coco  pinho-bravo (as frutas das árvores;

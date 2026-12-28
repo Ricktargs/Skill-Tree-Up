@@ -16,7 +16,7 @@ export const GENDERS = [
 export const RACES = [
   { id: 'human', g: 'm', names: { m: 'Humano', f: 'Humana' }, desc: 'Tamanho normal. Pula, nada e escala.' },
   { id: 'elf', g: 'f', names: { m: 'Elfo', f: 'Elfa' }, desc: 'Orelhas pontudas. Na magia, usa o cajado de folhas.' },
-  { id: 'miner', g: 'm', names: { m: 'Mineiro', f: 'Mineira' }, size: 0.86, desc: 'Muita força. Quebra qualquer minério com 2 golpes.' },
+  { id: 'miner', g: 'm', names: { m: 'Mineiro', f: 'Mineira' }, size: 0.86, desc: 'Muita força. Quebra qualquer minério com 1 ou 2 golpes.' },
   { id: 'fairy', g: 'f', names: { m: 'Fada', f: 'Fada' }, size: 0.7, desc: 'Tem asas. Voa e não entra na água.' }
 ];
 export const SKILLS = [
@@ -25,7 +25,7 @@ export const SKILLS = [
   { id: 'warrior', names: { m: 'Guerreiro', f: 'Guerreira' }, desc: 'Golpeia de perto.' }
 ];
 // nome de cada arma (o desenho é o `weapon:<id>` de itemArt.js)
-export const WEAPON_NAMES = { wizard: 'Cajado', archer: 'Arco', warrior: 'Espada e escudo', elf: 'Cajado de folhas', miner: 'Picareta de ametista', fairy: 'Varinha de estrela' };
+export const WEAPON_NAMES = { wizard: 'Cajado', archer: 'Arco', warrior: 'Espada e escudo', elf: 'Cajado de folhas', miner: 'Picareta de safira', fairy: 'Varinha de estrela' };
 
 // ---------- Moldes ----------
 const SKIN = '#fde28f';

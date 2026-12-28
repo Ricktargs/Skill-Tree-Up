@@ -18,9 +18,10 @@ export const BOARD_X = 566; // bancada com a tábua e a faca
 export const MORTAR_X = 618;
 export const FLOOR1 = 212;
 export const FLOOR2 = 120;
-export const LADDER_X = 394; // escada na divisória entre a sala e a cozinha
+export const LADDER_X = 394; // escada entre a sala e a cozinha
 export const DOOR_X = 337; // porta no meio da casa
 export const SKYLIGHT_X = 337; // claraboia do teto
+export const CHEST_X = 291; // baú: embaixo do quadro, à esquerda da porta
 export const CLOCK_X = 76;
 export const CELLAR = 340; // chão do porão (embaixo da casa)
 export const CELLAR_TOP = FLOOR1 + 32;
@@ -106,7 +107,7 @@ export const SPOTS = [
   { id: 'brew', where: 'in', x: 618, y: CELLAR, w: 44, label: 'Fazer poções', act: 'cellar', tab: 'fazer', need: 'cauldron' },
   { id: 'shelfPotions', where: 'in', x: 500, y: CELLAR, w: 64, up: 100, label: 'Estante de poções', act: 'cellar', tab: 'pocoes', need: 'cauldron' },
   { id: 'shelfMaterials', where: 'in', x: 235, y: CELLAR, w: 56, up: 100, label: 'Estante de materiais', act: 'cellar', tab: 'materiais', need: 'cauldron' },
-  { id: 'chest', where: 'in', x: 124, y: FLOOR1, w: 40, label: 'Baú (guardar itens)', act: 'chest' },
+  { id: 'chest', where: 'in', x: CHEST_X, y: FLOOR1, w: 40, label: 'Baú (guardar itens)', act: 'chest' },
   { id: 'board', where: 'in', x: BOARD_X, y: FLOOR1, w: 44, label: 'Picar plantas', act: 'cook', tab: 'faca' },
   { id: 'mortar', where: 'in', x: MORTAR_X, y: FLOOR1, w: 30, label: 'Usar o pilão', act: 'cook', tab: 'pilao' },
   { id: 'clock', where: 'in', x: CLOCK_X + 10, y: FLOOR1, w: 24, label: 'Relógio (Pomodoro)', act: 'pomodoro' },
@@ -127,7 +128,7 @@ export const GRID_IN = { cols: IN_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
 export const GRID_CELLAR = { cols: CELLAR_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
 export const CELLAR_BOUNDS = [34, CELLAR_R - 12];
 export const inCellar = (p) => p.where === 'in' && p.y > CELLAR_TOP;
-// o lado novo também (cozinha embaixo, biblioteca em cima): vale da abertura em diante
+// o lado novo também (cozinha embaixo, biblioteca em cima): vale da escada em diante
 export const GRID_KITCHEN = { cols: HOUSE_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
 export const inKitchen = (p) => p.where === 'in' && !inCellar(p) && (p.x > 406 || (p.x > 390 && p.y > FLOOR2 + 4));
 export const HOUSE_BOUNDS = [34, KITCHEN_R - 12];
@@ -135,8 +136,7 @@ export function kitchenSolid() {
   const { cols, rows } = GRID_KITCHEN;
   return Uint8Array.from({ length: cols * rows }, (_, i) => {
     const [x, y] = [(i % cols) * TILE, Math.floor(i / cols) * TILE];
-    if (y >= FLOOR1 || x >= KITCHEN_R || (y >= FLOOR2 && y < FLOOR2 + 8)) return 1;
-    return x >= 416 && x < IN_W && y > FLOOR2 && y < FLOOR1 - 56 ? 1 : 0; // parede em cima da abertura
+    return y >= FLOOR1 || x >= KITCHEN_R || (y >= FLOOR2 && y < FLOOR2 + 8) ? 1 : 0;
   });
 }
 export function cellarSolid() {

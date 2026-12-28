@@ -36,3 +36,37 @@
 .ct-key.b2 { border-bottom-color: #3f83e8; }
 .ct-key.b3 { border-bottom-color: #e8b93f; }
 .ct-fixed { margin: 0; padding-left: 16px; line-height: 1.5; }
+.ct-key.lights:not(.on) { border-color: #ffd54a; box-shadow: 0 0 0 1px #ffd54a, 0 0 10px #ffd54a; }
+
+/* desenho do teclado e do controle */
+.ct-map {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 172px; /* a mesma nos dois desenhos: a lista não pula */
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 10px;
+  background: #15171f;
+  color: #f1f3f8;
+}
+.im-svg { display: block; width: 100%; height: 100%; max-height: 152px; overflow: visible; }
+.im-body { fill: #2a2e3b; stroke: #6d7488; stroke-width: 1.5; }
+.im-b > * { transition: fill 0.12s; }
+.im-b rect, .im-b circle { fill: #3a4050; stroke: #7d8499; stroke-width: 1; }
+.im-b .im-ring { fill: #1c1f29; }
+.im-b text { fill: var(--c, #f1f3f8); font: 700 9px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.im-keys .im-b text { font-size: 10px; }
+.im-keys .im-b:not(.used) { opacity: 0.55; }
+.im-b.lit { opacity: 1 !important; animation: im-glow 0.9s ease-in-out infinite alternate; }
+.im-b.lit rect, .im-b.lit circle { fill: #ffd54a; stroke: #fff6cf; stroke-width: 2; }
+.im-b.lit text { fill: #241a00; }
+@keyframes im-glow {
+  from { filter: drop-shadow(0 0 2px #ffd54a); }
+  to { filter: drop-shadow(0 0 7px #ffd54a) drop-shadow(0 0 3px #fff3b0); }
+}
+@media (prefers-reduced-motion: reduce) { .im-b.lit { animation: none; filter: drop-shadow(0 0 5px #ffd54a); } }
+@media (max-width: 600px) { .ct-map { display: none; } }

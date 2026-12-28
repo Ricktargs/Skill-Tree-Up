@@ -24,7 +24,7 @@ import { buildMine, buildWoods } from '../modes/arvore/components/zonesWorld.js'
 import { CROPS, WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, ORB_IDS, ORE_IDS, ORE_ITEMS, ESSENCE_IDS, RAW_IDS, PACKS, PREP_IDS, DYE_IDS, CRAFT_IDS } from '../modes/arvore/lib/garden.js';
 import { BOMB_ID, POTION_IDS, POTION_ITEMS, potionPlain } from '../modes/arvore/lib/potions.js';
 import { PICKED, ALL_TREES, treeFile, drawFlame, ORE_VARIANTS, oreSprite, treeSpriteFor } from '../modes/arvore/components/zonesWorld.js';
-import { SEED_PX, drawSapling, drawSeedPacket } from '../modes/arvore/components/seedIcons.js';
+import { SEED_PX, drawSeedPacket } from '../modes/arvore/components/seedIcons.js';
 import { drawHandTool, handToolSize } from '../modes/arvore/components/heldItems.jsx';
 import { buildInterior } from '../modes/arvore/components/houseInterior.js';
 import { buildCellar, buildCellarDark } from '../modes/arvore/components/cellar.js';
@@ -44,7 +44,6 @@ const write = async (path, payload, tries = 4) => {
   await new Promise((ok) => setTimeout(ok, 300));
   await write(path, payload, tries - 1);
 };
-const png = (canvas) => canvas.toDataURL('image/png');
 const canvas = (w, h) => {
   const c = document.createElement('canvas');
   c.width = w;
@@ -52,6 +51,14 @@ const canvas = (w, h) => {
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;
   return { c, g };
+};
+
+// a folhagem da mata pode vir pronta do segundo plano, numa tela sem toDataURL: copia antes
+const png = (scene) => {
+  if (scene.toDataURL) return scene.toDataURL('image/png');
+  const { c, g } = canvas(scene.width, scene.height);
+  g.drawImage(scene, 0, 0);
+  return c.toDataURL('image/png');
 };
 
 const ICON_STYLE =
@@ -83,10 +90,6 @@ export async function writeSeedSkins() {
     await write(itemSkinPath(`seed:${id}`), { data: png(sp.c) });
     done.push(itemSkinPath(`seed:${id}`));
   }
-  const mu = canvas(SEED_PX, SEED_PX);
-  drawSapling(mu.g);
-  await write(itemSkinPath('wood:muda'), { data: png(mu.c) });
-  done.push(itemSkinPath('wood:muda'));
   return done;
 }
 
@@ -262,12 +265,7 @@ export async function exportOriginalSkins() {
     for (const id of ORE_IDS) {
       for (let v = 0; v < ORE_VARIANTS; v++) await put(oreSkinPath(id, v), { data: png(oreSprite(id, v)) });
     }
-    for (const id of [...Object.keys(WOODS).filter((w) => w !== 'muda').map((w) => `wood:${w}`), ...FRUIT_IDS]) await put(itemSkinPath(id), { data: itemPng(id) });
-    {
-      const mu = canvas(SEED_PX, SEED_PX);
-      drawSapling(mu.g);
-      await put(itemSkinPath('wood:muda'), { data: png(mu.c) });
-    }
+    for (const id of [...Object.keys(WOODS).map((w) => `wood:${w}`), ...FRUIT_IDS]) await put(itemSkinPath(id), { data: itemPng(id) });
     for (const type of ALL_TREES) {
       for (const st of [-1, 0, 1, 2, 3, ...(FRUIT_OF[type] ? [PICKED] : [])]) await putSeasons(treeFile(type, st), (s) => treeSpriteFor(type, st, s));
       if (FRUIT_OF[type]) await put(`plantas/frutas-${type}.png`, { data: png(groveSprite({ type })) });

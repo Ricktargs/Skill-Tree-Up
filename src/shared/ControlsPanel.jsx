@@ -3,9 +3,10 @@
 // Uma linha por ação: a tecla e o botão do controle. Clique em um,
 // aperte o novo e pronto; se já estava em uso, os dois trocam de lugar.
 // =========================================================
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tx } from '../i18n/index.jsx';
 import { ACTIONS, PAD_NAMES, grabKey, keyAllowed, keyName, keyOf, padName, padOf, resetControls, setBinding, setPadBusy, useControls } from './controls.js';
+import { KeyMap, PadMap } from './InputMap.jsx';
 import './ControlsPanel.css';
 
 const padsOn = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected);
@@ -25,11 +26,57 @@ function usePadConnected() {
   return on;
 }
 
+/** O que está apertado agora, no teclado e no controle: também brilha no desenho. */
+function useHeld(onPress) {
+  const [held, setHeld] = useState({ key: '', pad: '' });
+  const press1 = useRef(onPress);
+  press1.current = onPress;
+  useEffect(() => {
+    const keys = new Set();
+    const last = {};
+    const show = (kind, list) => {
+      const v = [...list].join(' ');
+      if (v && v !== last[kind]) press1.current(kind);
+      last[kind] = v;
+      setHeld((h) => (h[kind] === v ? h : { ...h, [kind]: v }));
+    };
+    const press = (e) => !e.orbeCtl && show('key', keys.add(e.code));
+    const free = (e) => keys.delete(e.code) && show('key', keys);
+    const clear = () => (keys.clear(), show('key', keys));
+    window.addEventListener('keydown', press, true);
+    window.addEventListener('keyup', free, true);
+    window.addEventListener('blur', clear);
+    let raf = 0;
+    const look = () => {
+      show('pad', down());
+      raf = requestAnimationFrame(look);
+    };
+    raf = requestAnimationFrame(look);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', press, true);
+      window.removeEventListener('keyup', free, true);
+      window.removeEventListener('blur', clear);
+    };
+  }, []);
+  return held;
+}
+
 export default function ControlsPanel() {
   const { state } = useControls();
   const [pick, setPick] = useState(null); // { kind: 'key' | 'pad', id }
   const [msg, setMsg] = useState('');
   const connected = usePadConnected();
+  const [view, setView] = useState(() => (padsOn().length ? 'pad' : 'key')); // qual desenho aparece: o do último usado
+  const held = useHeld((kind) => !pick && setView(kind));
+  const [seen, setSeen] = useState(null); // a última ação clicada: o botão dela fica brilhando no desenho
+  const lit = (kind) => {
+    const all = new Set((held[kind] ? held[kind].split(' ') : []).map((v) => (kind === 'pad' ? +v : v)));
+    if (seen && seen.kind === kind) all.add(kind === 'pad' ? padOf(seen.id, state) : keyOf(seen.id, state));
+    return all;
+  };
+  const [litKey, litPad] = [lit('key'), lit('pad')];
+  const usedKeys = new Set(ACTIONS.filter((a) => a.key).map((a) => keyOf(a.id, state)));
   const changed = Object.keys(state.key).length + Object.keys(state.pad).length > 0;
 
   // esperando a tecla ou o botão novo
@@ -72,6 +119,8 @@ export default function ControlsPanel() {
 
   const start = (kind, id) => {
     setMsg('');
+    setSeen({ kind, id });
+    setView(kind);
     setPick((p) => (p && p.kind === kind && p.id === id ? null : { kind, id }));
   };
   const cell = (kind, a) => {
@@ -79,8 +128,9 @@ export default function ControlsPanel() {
     const n = padOf(a.id, state);
     const name = kind === 'key' ? tx(keyName(keyOf(a.id, state))) : a.id === 'run' && n < 0 ? tx('analógico 2x') : padName(n);
     const own = state[kind][a.id] !== undefined;
+    const lights = kind === 'key' ? litKey.has(keyOf(a.id, state)) : n >= 0 && litPad.has(n);
     return (
-      <button type="button" className={`ct-key ${on ? 'on' : ''} ${own ? 'own' : ''} ${kind === 'pad' && n >= 0 && n < 4 ? `b${n}` : ''}`} aria-label={`${tx(a.name)}: ${name}`} onClick={() => start(kind, a.id)}>
+      <button type="button" className={`ct-key ${on ? 'on' : ''} ${own ? 'own' : ''} ${lights ? 'lights' : ''} ${kind === 'pad' && n >= 0 && n < 4 ? `b${n}` : ''}`} aria-label={`${tx(a.name)}: ${name}`} onClick={() => start(kind, a.id)}>
         {on ? tx(kind === 'key' ? 'Aperte a tecla' : 'Aperte o botão') : name}
         {!on && kind === 'pad' && a.hold && n >= 0 && <small>{tx('segurar')}</small>}
       </button>
@@ -98,7 +148,11 @@ export default function ControlsPanel() {
           {tx('Voltar ao padrão')}
         </button>
       </div>
-      <p className="ct-msg" role="status">{tx(msg || (pick ? 'Esc ou um clique fora cancela' : 'Clique em uma tecla ou botão para trocar. Se já estiver em uso, os dois trocam de lugar.'))}</p>
+      <p className="ct-msg" role="status">{tx(msg || (pick ? 'Esc ou um clique fora cancela' : 'Clique em uma tecla ou botão: ele brilha no desenho e dá para trocar. Se já estiver em uso, os dois trocam de lugar.'))}</p>
+      {/* fica preso no alto enquanto a lista rola */}
+      <div className="ct-map">
+        {view === 'key' ? <KeyMap lit={litKey} used={usedKeys} tx={tx} label={tx('Desenho do teclado')} /> : <PadMap lit={litPad} label={tx('Desenho do controle')} />}
+      </div>
       <div className="ct-grid" role="table" aria-label={tx('Teclas e controle do Santuário')}>
         <b>{tx('Ação')}</b>
         <b>{tx('Teclado')}</b>
@@ -114,7 +168,7 @@ export default function ControlsPanel() {
       <ul className="ct-fixed">
         <li>{tx('Analógico esquerdo: anda. Na água, também sobe e mergulha.')}</li>
         <li>{tx('Analógico direito: olha em volta. Com a vara de mangas, inclina.')}</li>
-        <li>{tx('Nas janelas o controle vira um cursor: A ou LT clica e arrasta (um toque do LT num item pega, outro solta no lugar novo), B fecha, X faz a atividade, Y é o botão direito, as setas pulam entre os botões e o analógico direito rola. Com a seta na beirada de uma lista, ela rola sozinha.')}</li>
+        <li>{tx('Nas janelas o controle vira um cursor: A ou LT clica e arrasta (um toque do LT num item pega, outro solta no lugar novo), B fecha, X faz a atividade, Y é o botão direito, LB e RB passam pelas opções (abas das lojas, categorias do baú), as setas pulam entre os botões e o analógico direito rola.')}</li>
       </ul>
     </section>
   );

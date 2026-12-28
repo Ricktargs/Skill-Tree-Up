@@ -494,8 +494,14 @@ const ART = {
   'pick:3': (g) => pickaxe(g, GOLD),
   'pick:4': (g) => pickaxe(g, GOLD, VIOLET),
   'pick:5': (g) => pickaxe(g, VIOLET),
-  // a mesma picareta com a lâmina de ametista (arma do Mineiro)
-  'weapon:miner': (g) => pickaxe(g, VIOLET),
+  // só do Mineiro: aço escuro com as duas pontas de safira, cabo enfaixado e uma safira no encaixe
+  'weapon:miner': (g) => {
+    const SAPPHIRE = ['#0a2a6b', '#1552c4', '#2f8bff', '#7cc4ff', '#e6f6ff'];
+    pickaxe(g, ['#0f141d', '#232c3a', '#3a475a', '#5b6b82', '#93a4bb'], SAPPHIRE);
+    [[8, 17], [10, 15], [12, 13]].forEach(([x, y]) => { g.box(x - 1, y, 3, 1, '#b3372c'); g.box(x - 1, y + 1, 3, 1, '#7a2f24'); });
+    gem(g, 16, 8, 3, SAPPHIRE);
+    [[2, 7], [21, 19]].forEach(([x, y]) => g.set(x, y, '#ffffff'));
+  },
   // varinha da Fada: cabo claro com fita e uma estrela na ponta
   'weapon:fairy': (g) => {
     g.rod(5, 21, 14, 10, 2, 2, ['#7e2a6b', '#c2418a', '#f07bb8', '#fbb6d9', '#fff0f8']);
@@ -819,28 +825,6 @@ const ART = {
     g.set(5, 16, '#2c140a');
     g.rod(12, 7, 21, 3, 1, 1, TIMBER);
     for (let i = 0; i < 4; i++) { const x = 13 + i * 2.3; const y = 6.4 - i; g.box(x, y - 3, 2, 2, '#86b548'); g.set(x, y - 3, '#c6dc7e'); g.box(x + 0.5, y + 1, 2, 2, '#5a8e34'); }
-  },
-  'wood:madeira': (g) => {
-    g.rod(6, 16, 20, 9, 9, 9, ['#3b2412', '#573619', '#744a25', '#946536', '#b58550']);
-    for (let i = 0; i < 9; i++) g.set(9 + i * 1.3, 13 + ((i * 5) % 7) - i * 0.6, '#3b2412');
-    g.ball(5.5, 16, 4.4, 4.8, ['#c99257', '#c99257', '#e2bb80', '#f3d6a4', '#f3d6a4']);
-    g.ball(5.5, 16, 2.6, 2.9, ['#a8743e', '#a8743e', '#a8743e', '#a8743e', '#a8743e']);
-    g.ball(5.5, 16, 1.6, 1.8, ['#e2bb80', '#e2bb80', '#e2bb80', '#e2bb80', '#e2bb80']);
-    g.set(5, 16, '#6b4423');
-    g.set(6, 16, '#6b4423');
-    for (let x = 12; x < 21; x++) { g.set(x, 9.4 - (x - 12) * 0.5, LEAF[x % 3 ? 3 : 4]); if (x % 2) g.set(x, 10.4 - (x - 12) * 0.5, LEAF[2]); }
-  },
-  // a mesma mudinha que fica plantada na madeireira, com a raiz embrulhada em estopa
-  'wood:muda': (g) => {
-    g.rod(12, 17, 12, 8, 1.6, 1.4, TIMBER);
-    [[12, 14, 8, -0.3], [12, 14, 8, -2.85], [12, 10, 8, -0.75], [12, 10, 8, -2.4], [12, 9, 8, -1.57]].forEach(([x, y, n, a]) => leaf(g, x, y, n, a));
-    [[12, 3], [7, 6], [6, 12]].forEach(([x, y]) => g.set(x, y, LEAF[4]));
-    const S = ['#6b4b2c', '#8f6a40', '#b48a58', '#d5ad79', '#eccd9f'];
-    g.ball(12, 19.5, 5.6, 3.6, S);
-    g.box(9, 15, 7, 2, S[3]);
-    [[8, 20], [11, 21], [14, 19], [15, 21], [10, 18]].forEach(([x, y]) => g.set(x, y, S[1]));
-    g.box(8, 17, 9, 1, '#6b4423');
-    g.box(8, 17, 3, 1, '#a8743e');
   },
   /* ---------- dinheiro ---------- */
   coin: (g) => {
