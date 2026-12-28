@@ -114,7 +114,7 @@ export default function ControlsPanel() {
       <ul className="ct-fixed">
         <li>{tx('Analógico esquerdo: anda. Na água, também sobe e mergulha.')}</li>
         <li>{tx('Analógico direito: olha em volta. Com a vara de mangas, inclina.')}</li>
-        <li>{tx('Nas janelas o controle vira um cursor: A ou LT clica e arrasta (um toque do LT num item pega, outro solta no lugar novo), B fecha, X faz a atividade, Y é o botão direito, as setas pulam entre os botões e o analógico direito rola.')}</li>
+        <li>{tx('Nas janelas o controle vira um cursor: A ou LT clica e arrasta (um toque do LT num item pega, outro solta no lugar novo), B fecha, X faz a atividade, Y é o botão direito, as setas pulam entre os botões e o analógico direito rola. Com a seta na beirada de uma lista, ela rola sozinha.')}</li>
       </ul>
     </section>
   );

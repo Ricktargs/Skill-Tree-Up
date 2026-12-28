@@ -40,6 +40,28 @@ export function nextSpot(at, list, dx, dy) {
   }
   return best;
 }
+/** Perto da beirada de uma lista que rola: de -1 (sobe) a 1 (desce), mais forte quanto mais na ponta. */
+export function edgePull(y, top, bottom, zone = 46) {
+  const z = Math.min(zone, (bottom - top) / 4);
+  if (y > bottom - z) return clamp((y - bottom + z) / z, 0, 1);
+  if (y < top + z) return -clamp((top + z - y) / z, 0, 1);
+  return 0;
+}
+const rolls = (q) => q.scrollHeight > q.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(q).overflowY);
+const rollerOf = (el) => {
+  for (let q = el; q && q !== document.documentElement; q = q.parentElement) if (rolls(q)) return q;
+  return null;
+};
+// lista que encaixa de linha em linha (mochila): solta o encaixe enquanto rola, senão os passinhos voltam
+const loose = new Map();
+const unsnap = (box) => {
+  clearTimeout(loose.get(box));
+  box.style.scrollSnapType = "none";
+  loose.set(box, setTimeout(() => {
+    loose.delete(box);
+    box.style.scrollSnapType = "";
+  }, 160));
+};
 const firstPad = () => {
   const all = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected && p.buttons.length >= 10);
   return all.find((p) => p.mapping === "standard") || all[0] || null;
@@ -148,9 +170,43 @@ function makeCursor() {
     hover();
     fire("contextmenu", C.on, { button: 2, buttons: 2 });
   };
+  // seta (ou item preso nela) na beirada da lista: a barrinha anda sozinha
+  let rest = 0; // há quanto tempo a seta está na beirada
+  C.edge = (dt) => {
+    const box = rollerOf(C.on);
+    if (!box) return void (rest = 0);
+    const b = box.getBoundingClientRect();
+    const k = edgePull(C.y, Math.max(0, b.top), Math.min(innerHeight, b.bottom), C.down ? 46 : 20);
+    rest = k ? rest + dt : 0;
+    // sem item na mão, espera um instante: quem só está passando não mexe na lista
+    if (!k || (!C.down && rest < 0.35)) return;
+    const was = box.scrollTop;
+    unsnap(box);
+    // passa de 1 px por quadro: a posição de rolagem não guarda frações
+    box.scrollTop += Math.sign(k) * Math.max(1, Math.round(Math.abs(k) * 620 * dt));
+    if (box.scrollTop !== was) C.move(0, 0);
+  };
   C.jump = (dx, dy) => {
     const tops = [...document.querySelectorAll(WINDOWS)];
     const root = tops.length ? tops[tops.length - 1] : document.body;
+    // o próximo botão pode estar escondido para baixo (ou para cima) na mesma lista: rola até ele
+    const box = dy && rollerOf(C.on);
+    if (box) {
+      const b = box.getBoundingClientRect();
+      const inside = [...box.querySelectorAll(CLICKABLE)].flatMap((q) => {
+        const r = q.getBoundingClientRect();
+        return q.disabled || r.width < 4 || r.height < 4 || r.height > b.height ? [] : [{ x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }];
+      });
+      const to = nextSpot(C, inside, 0, dy);
+      if (to) {
+        const hidden = dy > 0 ? to.y + to.h / 2 + 6 - Math.min(b.bottom, innerHeight) : to.y - to.h / 2 - 6 - Math.max(b.top, 0);
+        if (hidden * dy > 0) {
+          const was = box.scrollTop;
+          box.scrollTop += hidden;
+          return C.move(to.x - C.x, to.y - (box.scrollTop - was) - C.y);
+        }
+      }
+    }
     const list = [...root.querySelectorAll(CLICKABLE)].flatMap((q) => {
       if (q.disabled) return [];
       const r = q.getBoundingClientRect();
@@ -171,6 +227,7 @@ function makeCursor() {
     for (let q = C.on; q && q !== document.documentElement; q = q.parentElement) {
       const css = getComputedStyle(q);
       if ((dy && q.scrollHeight > q.clientHeight + 1 && /auto|scroll/.test(css.overflowY)) || (dx && q.scrollWidth > q.clientWidth + 1 && /auto|scroll/.test(css.overflowX))) {
+        unsnap(q);
         q.scrollLeft += dx;
         q.scrollTop += dy;
         break;
@@ -273,6 +330,7 @@ export function usePad(api) {
       }
       const v = Math.hypot(L.x, L.y);
       if (v) cursor.move(L.x * v * 980 * dt, L.y * v * 980 * dt);
+      cursor.edge(dt);
       if (R.x || R.y) cursor.scroll(R.x * 900 * dt, R.y * 900 * dt);
       // A e LT clicam e arrastam; com um item preso no cursor, qualquer um dos dois solta
       if (edge(0) || edge(6)) cursor.carry ? cursor.release() : cursor.press();

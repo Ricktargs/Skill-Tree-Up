@@ -7480,7 +7480,7 @@ export default {
   "roda do mouse": "mouse wheel",
   "Analógico esquerdo: anda. Na água, também sobe e mergulha.": "Left stick: walk. In the water, also rise and dive.",
   "Analógico direito: olha em volta. Com a vara de mangas, inclina.": "Right stick: look around. With the mango pole, tilt it.",
-  "Nas janelas o controle vira um cursor: A ou LT clica e arrasta (um toque do LT num item pega, outro solta no lugar novo), B fecha, X faz a atividade, Y é o botão direito, as setas pulam entre os botões e o analógico direito rola.": "In windows the controller becomes a cursor: A or LT clicks and drags (tap LT on an item to pick it up, tap again to drop it in its new place), B closes, X does the activity, Y is the right button, the D-pad jumps between buttons and the right stick scrolls.",
+  "Nas janelas o controle vira um cursor: A ou LT clica e arrasta (um toque do LT num item pega, outro solta no lugar novo), B fecha, X faz a atividade, Y é o botão direito, as setas pulam entre os botões e o analógico direito rola. Com a seta na beirada de uma lista, ela rola sozinha.": "In windows the controller becomes a cursor: A or LT clicks and drags (tap LT on an item to pick it up, tap again to drop it in its new place), B closes, X does the activity, Y is the right button, the D-pad jumps between buttons and the right stick scrolls. With the cursor at the edge of a list, it scrolls by itself.",
   "Teclas, controle e crescimento": "Keys, controller and growth",
   "Analógico": "Left stick",
   "Analógico direito": "Right stick",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flick, nextSpot, stick } from "./padControl.js";
+import { edgePull, flick, nextSpot, stick } from "./padControl.js";
 
 describe("controle de Xbox", () => {
   it("a folga do analógico não anda, e no fundo chega em 1", () => {
@@ -16,6 +16,13 @@ describe("controle de Xbox", () => {
     expect(run([1, 0, 0], [0, 0, 100], [1, 0, 200], [0.8, 0.2, 900], [0, 0, 950], [1, 0, 1900])).toEqual([false, false, true, true, false, false]);
     expect(run([1, 0, 0], [0, 0, 100], [-1, 0, 200])).toEqual([false, false, false]);
     expect(run([1, 0, 0], [0, 0, 100], [1, 0, 600])).toEqual([false, false, false]);
+  });
+  it("na beirada da lista ela rola, no meio fica parada", () => {
+    expect(edgePull(200, 100, 400)).toBe(0);
+    expect(edgePull(400, 100, 400)).toBe(1);
+    expect(edgePull(100, 100, 400)).toBe(-1);
+    expect(edgePull(377, 100, 400)).toBeCloseTo(0.5);
+    expect(edgePull(900, 100, 400)).toBe(1);
   });
   it("as setas pulam para o botão alinhado naquela direção", () => {
     const list = [{ id: "perto-torto", x: 40, y: 60 }, { id: "alinhado", x: 90, y: 2 }, { id: "atras", x: -50, y: 0 }];

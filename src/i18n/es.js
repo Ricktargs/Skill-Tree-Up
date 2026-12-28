@@ -7489,7 +7489,7 @@ export default {
   "roda do mouse": "rueda del ratón",
   "Analógico esquerdo: anda. Na água, também sobe e mergulha.": "Stick izquierdo: caminar. En el agua, también subir y bucear.",
   "Analógico direito: olha em volta. Com a vara de mangas, inclina.": "Stick derecho: mirar alrededor. Con la vara de mangos, inclinarla.",
-  "Nas janelas o controle vira um cursor: A ou LT clica e arrasta (um toque do LT num item pega, outro solta no lugar novo), B fecha, X faz a atividade, Y é o botão direito, as setas pulam entre os botões e o analógico direito rola.": "En las ventanas el mando se vuelve un cursor: A o LT hace clic y arrastra (un toque de LT en un objeto lo agarra, otro lo suelta en su nuevo lugar), B cierra, X hace la actividad, Y es el botón derecho, la cruceta salta entre los botones y el stick derecho desplaza.",
+  "Nas janelas o controle vira um cursor: A ou LT clica e arrasta (um toque do LT num item pega, outro solta no lugar novo), B fecha, X faz a atividade, Y é o botão direito, as setas pulam entre os botões e o analógico direito rola. Com a seta na beirada de uma lista, ela rola sozinha.": "En las ventanas el mando se vuelve un cursor: A o LT hace clic y arrastra (un toque de LT en un objeto lo agarra, otro lo suelta en su nuevo lugar), B cierra, X hace la actividad, Y es el botón derecho, la cruceta salta entre los botones y el stick derecho desplaza. Con el cursor en el borde de una lista, se desplaza sola.",
   "Teclas, controle e crescimento": "Teclas, mando y crecimiento",
   "Analógico": "Stick izquierdo",
   "Analógico direito": "Stick derecho",
