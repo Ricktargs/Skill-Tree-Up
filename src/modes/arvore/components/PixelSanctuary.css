@@ -1129,3 +1129,9 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
 .pw-fx { position: absolute; left: 14px; top: 36%; z-index: 6; display: grid; gap: 6px; }
 .pw-fx span { display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 5px; border: 3px solid #1f130a; border-radius: 8px; background: #fff8e7; color: #2a1a0e; font: 800 12px/1 ui-monospace, Consolas, monospace; }
 .pw-fx img { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; }
+
+/* ---------- controle de Xbox: o cursor das janelas ---------- */
+.pad-cursor { position: fixed; left: 0; top: 0; z-index: 2147483000; width: 24px; height: 32px; pointer-events: none; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.35)); }
+.pad-cursor svg { display: block; width: 100%; height: 100%; }
+html.pad-on, html.pad-on * { cursor: none !important; }
+html.pad-on .pad-hover { outline: 3px solid #ffd34d !important; outline-offset: 2px; }

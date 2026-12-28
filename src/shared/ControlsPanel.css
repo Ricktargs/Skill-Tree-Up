@@ -1,0 +1,38 @@
+/* Teclas e controle do Santuário (Configurações › Santuário) */
+.ct-panel { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent); }
+.ct-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ct-top div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ct-top strong { font-size: 0.86rem; }
+.ct-top span, .ct-msg, .ct-fixed { font-size: 0.74rem; opacity: 0.75; }
+.ct-msg { margin: 0; min-height: 2.4em; }
+.ct-grid { display: grid; grid-template-columns: minmax(0, 1fr) 116px 116px; gap: 4px 8px; align-items: center; }
+.ct-grid > b { font-size: 0.72rem; opacity: 0.75; }
+.ct-grid > b:not(:first-child) { text-align: center; }
+.ct-row { display: contents; }
+.ct-row > span { font-size: 0.8rem; }
+.ct-row > i { font-size: 0.72rem; font-style: normal; text-align: center; opacity: 0.75; }
+.ct-key {
+  min-height: 32px;
+  padding: 3px 6px;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-bottom-width: 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.1;
+  cursor: pointer;
+}
+.ct-key:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
+.ct-key small { display: block; font-size: 0.62rem; font-weight: 600; opacity: 0.75; }
+.ct-key.own { border-color: var(--st-accent, #38bdf8); }
+.ct-key.on { background: var(--st-accent, #38bdf8); border-color: var(--st-accent, #38bdf8); color: var(--theme-on-accent, #0b1220); font-size: 0.68rem; }
+.ct-key:focus-visible { outline: 2px solid var(--st-accent, #38bdf8); outline-offset: 2px; }
+/* as cores dos botões do controle, só na beirada de baixo */
+.ct-key.b0 { border-bottom-color: #4caf50; }
+.ct-key.b1 { border-bottom-color: #e5484a; }
+.ct-key.b2 { border-bottom-color: #3f83e8; }
+.ct-key.b3 { border-bottom-color: #e8b93f; }
+.ct-fixed { margin: 0; padding-left: 16px; line-height: 1.5; }

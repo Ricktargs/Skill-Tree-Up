@@ -76,6 +76,12 @@ export const isFarmSign = (c, r, level) => {
   return c === sign.c && r === sign.r;
 };
 
+/** A caixa de verduras: mostra ou esconde a lista do que você tem. */
+export const isCrate = (c, r, level) => {
+  const { crate } = farmLayout(level);
+  return c === crate.c && r === crate.r;
+};
+
 /** Dá para andar neste quadradinho? */
 export function farmSolid(c, r, level) {
   const { fence: FENCE, gate: GATE, crate: CRATE } = farmLayout(level);

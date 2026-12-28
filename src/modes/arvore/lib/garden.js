@@ -190,6 +190,16 @@ export const POT_IDS = Object.keys(POTS);
 export const POTS_MAX = 80;
 export const POT_PLACES = ["out", "in", "village", "canopy"];
 export const isBig = (b) => Boolean(b && Number.isInteger(b.big));
+// matos da mochila assentados já crescidos (num vaso, num canteiro ou direto na terra): plant.set.
+// Os da terra ficam em g.pots como um "vaso" que só existe enquanto tem o mato
+export const WILD = "terra";
+export const WILD_MAX = 200;
+export const WILD_PLACES = ["out", "village", "farm", "woods"];
+/** O mato deste item da mochila ("crop:capim" ou "crop-s:capim"), ou null. */
+export const weedOf = (id) => {
+  const [kind, cid] = plainId(id).split(":");
+  return kind === "crop" && CROPS[cid]?.weed ? cid : null;
+};
 
 // peixes do lago: quanto mais raro, mais difícil (difficulty 0..1) e mais vale
 // weight = chance relativa de morder a isca
@@ -489,7 +499,7 @@ export function moveSlot(g, from, to) {
 }
 
 /* ---------------- carregar / salvar ---------------- */
-const cleanTile = (b) => (b && CROPS[b.crop] ? { crop: b.crop, grown: +b.grown || 0, wetUntil: +b.wetUntil || 0, last: +b.last || Date.now(), ...(b.tried ? { tried: true } : {}), ...(b.rich ? { rich: true } : {}), ...(isBig(b) ? { big: b.big } : {}) } : null);
+const cleanTile = (b) => (b && CROPS[b.crop] ? { crop: b.crop, grown: +b.grown || 0, wetUntil: +b.wetUntil || 0, last: +b.last || Date.now(), ...(b.tried ? { tried: true } : {}), ...(b.rich ? { rich: true } : {}), ...(b.set && CROPS[b.crop].weed ? { set: true } : {}), ...(isBig(b) ? { big: b.big } : {}) } : null);
 const cleanTree = (t) => (t && TREE_NAMES[t.type] && Number.isFinite(+t.at) ? { at: +t.at, type: t.type, ...(+t.picked > 0 ? { picked: +t.picked } : {}), ...(+t.last > 0 ? { last: +t.last } : {}), ...(+t.wetUntil > 0 ? { wetUntil: Math.min(+t.wetUntil, Date.now() + TREE_WET_MS) } : {}), ...(t.rich ? { rich: true } : {}) } : null);
 const starterInv = () => {
   const inv = Array.from({ length: INV_SIZE }, () => null);
@@ -511,12 +521,14 @@ const townPlant = (kind, at, age = 0, rand = Math.random) => {
   const crop = pick(CROP_IDS, rand);
   return { crop, grown: Math.round(CROPS[crop].grow * age), wetUntil: 0, last: at };
 };
+// a jardineira leva árvore ou mato
+const cleanPlant = (kind, plant) => (POTS[kind]?.tree && !(plant && plant.set) ? cleanTree(plant) : cleanTile(plant));
 /** Os vasos da vila: os que já estavam guardados e, na primeira vez, plantas em várias fases. */
 function townPots(saved, now, rand = Math.random) {
   return TOWN_POTS.map((q) => {
     const old = saved.find((o) => o && o.id === q.id);
     if (!old) return { ...q, plant: townPlant(q.kind, now, POTS[q.kind].tree ? pick([0.4, 0.7, 1, 1, 1], rand) : rand(), rand) };
-    return { ...q, ...(+old.humus > 0 ? { humus: Math.min(+old.humus, now + HUMUS_MS) } : {}), plant: POTS[q.kind].tree ? cleanTree(old.plant) : cleanTile(old.plant) };
+    return { ...q, ...(+old.humus > 0 ? { humus: Math.min(+old.humus, now + HUMUS_MS) } : {}), plant: cleanPlant(q.kind, old.plant) };
   });
 }
 /** Passou a ronda de 12 horas: planta nos vasos da vila que ficaram vazios. */
@@ -528,12 +540,13 @@ export function townRound(g, now = Date.now(), rand = Math.random) {
 }
 // o arroz virou batata: o que estava plantado ou guardado continua valendo
 export const noRice = (v) => (v ? JSON.parse(JSON.stringify(v).replace(/"((?:[a-z-]+:)?)arroz"/g, '"$1batatinha"')) : v);
+const realPots = (pots) => pots.filter((q) => !q.town && q.kind !== WILD);
 // o vaso de samambaia que já vem na biblioteca da casa: aparece uma vez só e é do jogador (pode colher, guardar e mudar de lugar)
 const withHousePot = (g, now = Date.now()) => {
   if (g.housePot) return g;
   const at = { where: "in", x: 44, y: 120 };
   const taken = g.pots.some((q) => q.where === "in" && Math.abs(q.y - at.y) < 24 && Math.abs(q.x - at.x) < 40);
-  const full = g.pots.filter((q) => !q.town).length >= POTS_MAX;
+  const full = realPots(g.pots).length >= POTS_MAX;
   const pot = { id: "casa", kind: "pote", ...at, plant: { crop: "samambaia", grown: CROPS.samambaia.grow, wetUntil: 0, last: now } };
   return { ...g, housePot: true, pots: taken || full ? g.pots : [pot, ...g.pots] };
 };
@@ -591,7 +604,11 @@ export function loadGarden() {
   // árvores do caminho já colhidas: { id: quando }
   out.townAt = +v.townAt > 0 ? Math.min(+v.townAt, Date.now()) : Date.now();
   out.picked = v.picked && typeof v.picked === "object" ? Object.fromEntries(Object.entries(v.picked).filter(([, at]) => +at > 0).map(([id, at]) => [id, +at])) : {};
-  out.pots = (Array.isArray(v.pots) ? v.pots : []).filter((q) => q && !q.town && POTS[q.kind] && POT_PLACES.includes(q.where) && Number.isFinite(+q.x) && Number.isFinite(+q.y)).slice(0, POTS_MAX).map((q, i) => ({ id: String(q.id || `v${i}`), kind: q.kind, where: q.where, ...(q.scene ? { scene: String(q.scene) } : {}), ...(+q.humus > 0 ? { humus: Math.min(+q.humus, Date.now() + HUMUS_MS) } : {}), x: +q.x, y: +q.y, plant: POTS[q.kind].tree ? cleanTree(q.plant) : cleanTile(q.plant) }));
+  const placed = (Array.isArray(v.pots) ? v.pots : []).filter((q) => q && !q.town && Number.isFinite(+q.x) && Number.isFinite(+q.y));
+  out.pots = [
+    ...placed.filter((q) => POTS[q.kind] && POT_PLACES.includes(q.where)).slice(0, POTS_MAX),
+    ...placed.filter((q) => q.kind === WILD && WILD_PLACES.includes(q.where) && cleanTile(q.plant)?.set).slice(0, WILD_MAX)
+  ].map((q, i) => ({ id: String(q.id || `v${i}`), kind: q.kind, where: q.where, ...(q.scene ? { scene: String(q.scene) } : {}), ...(+q.humus > 0 ? { humus: Math.min(+q.humus, Date.now() + HUMUS_MS) } : {}), x: +q.x, y: +q.y, plant: cleanPlant(q.kind, q.plant) }));
   out.pots.push(...townPots(Array.isArray(v.pots) ? v.pots : [], Date.now()));
   out.housePot = Boolean(v.housePot);
   out.dung = Math.max(0, Math.floor(+v.dung) || 0);
@@ -677,10 +694,10 @@ export function tickGarden(g0, now = Date.now(), season = "verao") {
   const g = townRound(g0, now);
   let changed = false;
   const potted = (g.pots || []).map((q) => q.plant || null);
-  const oldest = [...g.tiles, ...potted].reduce((m, b) => (b ? Math.min(m, b.last || now) : m), now);
+  const oldest = [...g.tiles, ...potted].reduce((m, b) => (b && !b.set ? Math.min(m, b.last || now) : m), now);
   const rains = rainIntervals(oldest, now, season);
   const tiles = g.tiles.map((b, i) => {
-    if (!b) return b;
+    if (!b || b.set) return b;
     const until = humusUntil(g, i);
     const grown = Math.min(CROPS[b.crop].grow, b.grown + growth(b, now, rains, until));
     if (grown === b.grown && b.last === now) return b;
@@ -692,7 +709,7 @@ export function tickGarden(g0, now = Date.now(), season = "verao") {
   // plantas dos potes: crescem igual (dentro de casa a chuva não molha)
   let pots = g.pots;
   potted.forEach((b0, i) => {
-    if (!b0) return;
+    if (!b0 || b0.set) return;
     // na vila os moradores não deixam a terra secar
     const b = g.pots[i].town ? { ...b0, wetUntil: now + TREE_WET_MS } : b0;
     const until = g.pots[i].humus || 0;
@@ -1368,6 +1385,11 @@ export function harvestAt(g, i, rand = Math.random) {
   if (stageOf(b) < 3) return { g, ok: false, msg: `${CROPS[b.crop].name}: ainda crescendo` };
   const rich = tilesOf(g, i).some((k) => g.tiles[k].rich);
   const id = cropItem(b, rich);
+  if (b.set) {
+    // foi assentado: volta o mesmo item, sem sorteio nenhum
+    const back = addItem(g, id, 1);
+    return back.ok ? { g: setTile(back.g, i, null), ok: true, crop: b.crop, id, n: 1, set: true } : { g, ok: false, msg: back.msg };
+  }
   const double = rich && rand() < HUMUS_DOUBLE; // o húmus às vezes dobra a colheita
   const times = double ? 2 : 1;
   if (isBig(b)) {
@@ -1392,11 +1414,13 @@ export function harvestAt(g, i, rand = Math.random) {
   return { g: next, ok: true, crop: b.crop, id, n, bonus, double };
 }
 const REAP_HUMUS = 0.1; // chance de a foice achar húmus numa planta que cresceu com ele
-/** Foice: colhe tudo o que está pronto nos quadradinhos de `list`; onde havia húmus, às vezes ele volta. got = [[item, quantidade], ...] */
+/** Foice: colhe tudo o que está pronto nos quadradinhos de `list`; onde havia húmus, às vezes ele volta.
+    got = [[item, quantidade], ...] · grown = o mesmo, sem os matos assentados (que só voltam para a mochila) */
 export function reapAt(g, list, rand = Math.random) {
   let out = g;
   let msg = null;
   const got = {};
+  const grown = {};
   list.forEach((i) => {
     const b = out.tiles[i];
     if (!b || stageOf(b) < 3) return;
@@ -1408,6 +1432,7 @@ export function reapAt(g, list, rand = Math.random) {
     const rich = !isWeed(b) && tilesOf(out, i).some((k) => out.tiles[k].rich);
     out = r.g;
     got[r.id] = (got[r.id] || 0) + r.n;
+    if (!r.set) grown[r.id] = (grown[r.id] || 0) + r.n;
     if (!rich || rand() >= REAP_HUMUS) return;
     const h = addItem(out, HUMUS_ID, 1);
     if (!h.ok) return;
@@ -1415,7 +1440,7 @@ export function reapAt(g, list, rand = Math.random) {
     got[HUMUS_ID] = (got[HUMUS_ID] || 0) + 1;
   });
   const items = Object.entries(got);
-  return { g: out, ok: items.length > 0, got: items, msg: msg || "Nada pronto para colher aqui" };
+  return { g: out, ok: items.length > 0, got: items, grown: Object.entries(grown), msg: msg || "Nada pronto para colher aqui" };
 }
 /** Espalha um pote de húmus no canteiro do quadradinho `i`: as minhocas ficam 12 horas nele (só nele). */
 export function humusAt(g, i, now = Date.now(), season) {
@@ -1482,19 +1507,47 @@ export function buyPot(g, kind, n = 1) {
 /* ---------------- pote e jardineira (g.pots) ---------------- */
 // cada vaso: { id, kind, where, scene (cenário de fora), x, y, plant }. plant = quadradinho da horta ou árvore
 const potOf = (g, id) => (g.pots || []).find((q) => q.id === id);
-const setPlant = (g, id, plant) => ({ ...g, pots: g.pots.map((q) => (q.id === id ? { ...q, plant } : q)) });
-const POT_GAP = { pote: 13, jardineira: 26 }; // metade do espaço que cada um ocupa
+// tirou o mato da terra: não sobra vaso nenhum
+const setPlant = (g, id, plant) => ({ ...g, pots: g.pots.flatMap((q) => (q.id !== id ? [q] : q.kind === WILD && !plant ? [] : [{ ...q, plant }])) });
+const POT_GAP = { pote: 13, jardineira: 26, [WILD]: 4 }; // metade do espaço que cada um ocupa
+// vaso só atrapalha vaso, e mato só atrapalha mato
+const crowded = (pots, kind, at) => pots.find((q) => (q.kind === WILD) === (kind === WILD) && q.where === at.where && q.scene === at.scene && Math.abs(q.y - at.y) < 24 && Math.abs(q.x - at.x) < POT_GAP[q.kind] + POT_GAP[kind]);
+const freeId = (pots, now) => {
+  let id = `v${now.toString(36)}`;
+  while (pots.some((q) => q.id === id)) id += "a";
+  return id;
+};
+const grownWeed = (item, now) => ({ crop: weedOf(item), grown: CROPS[weedOf(item)].grow, wetUntil: 0, last: now, set: true, ...(isStar(item) ? { rich: true } : {}) });
+/** Assenta um mato da mochila, já crescido. at = { pot } · { tile } (canteiro) · { where, scene, x, y } (na terra) */
+export function setWeed(g, item, at, now = Date.now()) {
+  if (!weedOf(item)) return { g, ok: false };
+  const pots = g.pots || [];
+  const q = at.pot ? potOf(g, at.pot) : null;
+  if (at.pot && !q) return { g, ok: false };
+  if (q ? q.plant : at.tile >= 0 ? g.tiles[at.tile] : false) return { g, ok: false, msg: "Já tem planta aqui" };
+  const loose = !q && at.tile === undefined;
+  if (loose) {
+    if (!WILD_PLACES.includes(at.where)) return { g, ok: false, msg: "Aqui não tem terra: ponha o mato num pote ou numa jardineira" };
+    if (pots.filter((x) => x.kind === WILD).length >= WILD_MAX) return { g, ok: false, msg: "Você já plantou matos demais no chão" };
+    if (crowded(pots, WILD, at)) return { g, ok: false, msg: "Já tem planta aqui" };
+  }
+  const r = removeItem(g, item, 1);
+  if (!r.ok) return { g, ok: false, msg: "Esse mato acabou" };
+  const plant = grownWeed(item, now);
+  if (q) return { g: setPlant(r.g, q.id, plant), ok: true };
+  if (!loose) return { g: setTile(r.g, at.tile, plant), ok: true };
+  const pot = { id: freeId(pots, now), kind: WILD, where: at.where, ...(at.scene ? { scene: at.scene } : {}), x: Math.round(at.x), y: Math.round(at.y), plant };
+  return { g: { ...r.g, pots: [...pots, pot] }, ok: true, pot };
+}
 /** Põe no chão o vaso `kind` da bolsa. at = { where, scene, x, y } */
 export function placePot(g, kind, at, now = Date.now()) {
   const pots = g.pots || [];
   if (!POT_PLACES.includes(at.where)) return { g, ok: false, msg: "Aqui não dá para pôr vasos" };
-  if (pots.filter((q) => !q.town).length >= POTS_MAX) return { g, ok: false, msg: "Você já pôs vasos demais" };
-  if (pots.some((q) => q.where === at.where && q.scene === at.scene && Math.abs(q.y - at.y) < 24 && Math.abs(q.x - at.x) < POT_GAP[q.kind] + POT_GAP[kind])) return { g, ok: false, msg: "Muito perto de outro vaso" };
+  if (realPots(pots).length >= POTS_MAX) return { g, ok: false, msg: "Você já pôs vasos demais" };
+  if (crowded(pots, kind, at)) return { g, ok: false, msg: "Muito perto de outro vaso" };
   const r = removeItem(g, `decor:${kind}`, 1);
   if (!r.ok) return { g, ok: false, msg: "Acabou: compre na lojinha da vila" };
-  let id = `v${now.toString(36)}`;
-  while (pots.some((q) => q.id === id)) id += "a";
-  const pot = { id, kind, where: at.where, ...(at.scene ? { scene: at.scene } : {}), x: Math.round(at.x), y: Math.round(at.y), plant: null };
+  const pot = { id: freeId(pots, now), kind, where: at.where, ...(at.scene ? { scene: at.scene } : {}), x: Math.round(at.x), y: Math.round(at.y), plant: null };
   return { g: { ...r.g, pots: [...pots, pot] }, ok: true, pot };
 }
 /** Guarda o vaso vazio de volta na bolsa. */
@@ -1537,6 +1590,7 @@ export function waterPot(g, id, now = Date.now()) {
 export function humusPot(g, id, now = Date.now()) {
   const q = potOf(g, id);
   if (!q) return { g, ok: false };
+  if (q.kind === WILD) return { g, ok: false, msg: "Use o húmus num canteiro da horta, num pote ou numa jardineira" };
   if (q.humus > now) return { g, ok: false, msg: "Este vaso já tem minhocas", left: q.humus - now };
   const r = removeItem(g, HUMUS_ID, 1);
   if (!r.ok) return { g, ok: false, msg: "Sem húmus: compre na lojinha da vila" };

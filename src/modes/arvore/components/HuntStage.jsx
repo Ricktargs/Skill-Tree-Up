@@ -11,6 +11,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { HeroModel } from "../../../atualizacao2_0/Hero.jsx";
 import { tx, useLanguage } from "../../../i18n/index.jsx";
+import { isPadOn, nameOf, useControls } from "../../../shared/controls.js";
 import { countItem, removeItem } from "../lib/garden.js";
 import { healOf, potionItem } from "../lib/potions.js";
 import { sfx } from "../lib/sound";
@@ -319,6 +320,7 @@ function useKeys(fn) {
     return () => window.removeEventListener("keydown", on, true);
   }, []);
 }
+const WalkKeys = () => <kbd>{isPadOn() ? tx("Analógico") : ["up", "left", "down", "right"].map((id) => tx(nameOf(id))).join(" ")}</kbd>;
 const MOVE = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 const numberOf = (e) => +(/^(?:Digit|Numpad)(\d)$/.exec(e.code || "") || [])[1] || 0;
 
@@ -1037,7 +1039,7 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
         <div className="hunt-load">
           <strong>{tx("Entrando na mata")}…</strong>
           <div className="hunt-box"><i style={{ width: `${load * 100}%` }} /></div>
-          <small><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> {tx("andar")} · {FIGHT && <><kbd>1</kbd>–<kbd>7</kbd> {tx("atacar")} · </>}<kbd>Esc</kbd> {tx(FIGHT ? "pausar" : "voltar para casa")}</small>
+          <small><WalkKeys /> {tx("andar")} · {FIGHT && <><kbd>1</kbd>–<kbd>7</kbd> {tx("atacar")} · </>}<kbd>{isPadOn() ? nameOf("leave") : "Esc"}</kbd> {tx(FIGHT ? "pausar" : "voltar para casa")}</small>
         </div>
       )}
       {cards && (
@@ -1067,7 +1069,7 @@ function Run({ hero, garden, update, perks, weapon, season, night, icon, onEnd }
           <div className="hunt-box hunt-sheet">
             <h2>{tx(FIGHT ? "Caçada pausada" : "Passeio na mata")}</h2>
             <ul className="hunt-keys">
-              <li><kbd>W A S D</kbd> {tx("andar")}</li>
+              <li><WalkKeys /> {tx("andar")}</li>
               {FIGHT && slots.map(([n, , name]) => <li key={n}><kbd>{n}</kbd> {tx(name)}</li>)}
             </ul>
             {FIGHT && <p>{tx("Saindo agora, você guarda todas as essências que juntou.")}</p>}
@@ -1120,6 +1122,7 @@ function End({ over, onEnd }) {
 /** `icon(id)` = desenho de um item do Santuário · `Win` = a janela de madeira dele. */
 export default function HuntStage({ Win, icon, onClose, onRun, ...rest }) {
   useLanguage();
+  useControls();
   const [on, setOn] = useState(!FIGHT); // sem combate não há acampamento: entra direto na mata
   const running = useRef(onRun);
   running.current = onRun;

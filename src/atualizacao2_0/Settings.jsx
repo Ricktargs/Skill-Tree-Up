@@ -13,6 +13,7 @@ import { isDesktopApp, useDesktopSettings } from '../shared/desktop.js';
 import { setReleaseNotesOpen } from '../shared/ReleaseNotes.jsx';
 import { APP_VERSION, DOWNLOADS, IS_IOS_HOME, PLATFORM, PLATFORM_LABEL, RELEASES_PAGE, checkForUpdate, downloadFor, hasUpdate, installUpdate, openDownload, useUpdate, visitorSystem } from '../shared/updater.js';
 import { startTutorial } from '../shared/tutorial.js';
+import ControlsPanel from '../shared/ControlsPanel.jsx';
 import { CloudCard } from '../shared/cloud/CloudPanel.jsx';
 import { autoBackupError, autoSnapshot, daysSince, hasDesktopFolder, lastAutoAt, lastBackupAt, listSnapshots, openDesktopFolder, readSnapshot } from '../shared/autoBackup.js';
 import { useNeuronios } from '../modes/neuronios/store.js';
@@ -242,7 +243,7 @@ export function SettingsModal({
     idioma: (LANGUAGES.find((l) => l.code === lang) || {}).native || lang,
     som: `${sound.ambient ? `${tx((TRACKS.find((t) => t.id === sound.music) || TRACKS[0]).name)}` : tx('Sem música')} · ${Math.round((sound.volume || 0) * 100)}%`,
     habilidades: linkSkillsByCategory ? tx('Interligadas por categoria') : tx('Ordem manual'),
-    santuario: mode === 'arvore' ? tx('Crescimento e restauração') : tx('Abre o Santuário'),
+    santuario: tx('Teclas, controle e crescimento'),
     neuronios: [nrView.tagNodes ? tx('Tags no mapa') : null, nrView.hideOrphans ? tx('Só ligados') : null].filter(Boolean).join(' · ') || tx('Mapa completo'),
     notas: tx('Janelas e barra de formatação'),
     senhas: hasVault() ? tx('Cofre trancado') : tx('Crie o seu cofre'),
@@ -558,6 +559,7 @@ export function SettingsModal({
             >
               <span>🏕️ {tx('Ir para o Santuário')}</span>
             </button>
+            <ControlsPanel />
           </>
         );
       return (
@@ -614,6 +616,7 @@ export function SettingsModal({
               <span>🕰️ {tx('Pontos de restauração (diários)')}</span>
             </button>
           </div>
+          <ControlsPanel />
         </>
       );
     }
@@ -969,6 +972,7 @@ const ARVORE_GROUPS = [
       { keys: ['Num 5'], text: 'Destrói o pote ou a jardineira perto de você: o vaso e o que estava plantado voltam para a mochila (Ctrl+Z põe o vaso de volta). Árvore adulta leva os mesmos golpes do machado.' },
       { keys: ['Num 6'], text: 'Orbe do anel (Casateleportador: volta para casa).' },
       { keys: ['Espaço'], text: 'Fada: ela não pula, voa. Segure 0,5 segundo para encher a barra "voou" e decolar; no ar, são mais 10 cliques (mais com a skill Voo), cada um dá um impulso para cima. Toda queda dela é devagar, planando. A Fada não entra na água: passa flutuando por cima.' },
+      { keys: ['Controle'], text: 'Controle de Xbox: o analógico esquerdo anda e o direito olha em volta. A pula, X bate, Y ou LT interage, RT usa o item da mão, dois toques no analógico correm, LB e RB trocam o item da barra, Menu abre o inventário, View as skills e B sai. Nas janelas ele vira um cursor. Para trocar os botões ou as teclas, vá em Configurações › Santuário.' },
       { keys: ['Mata'], text: 'Ao lado da saída da madeireira tem um totem: Num 1 entra na mata. W, A, S e D (ou as setas) andam, o mapa no canto vai abrindo conforme você passa e Esc volta para casa. As trilhas mudam a cada visita.' },
       { keys: ['Skills'], text: 'Na janela Personagens, ao lado do personagem: Força, Coleta (itens extras na horta, nas frutas, na mina, na madeira e na pesca, essências, peixes raros e ametistas), Velocidade, Resistência, Botânico (na horta e nos potes: soma mais item extra e mais essência às chances da Coleta, plantas adiantadas, mais gigantes e rega que às vezes não gasta água) e Alquimia (erra menos no caldeirão e as poções saem com mais estrelas), mais 1 skill da raça e 1 da habilidade. Elfo e fada começam com vantagem em Botânico, e mago em Alquimia. Cada nível custa ametistas: compre por 500 moedas cada da Rubi, na mina, ou do Traceiro, na vila, ou ache minerando. Cada personagem guarda as skills dele e leva para o Santuário; a vida e o ataque são para as batalhas que vêm por aí. Ctrl+Z desfaz a melhoria e devolve as ametistas; excluir o personagem também devolve.' },
       { keys: ['Mineiro'], text: 'Quebra qualquer minério com 2 golpes, com qualquer picareta. O Mineiro guerreiro luta com a picareta de ametista, que também minera.' },
@@ -995,11 +999,13 @@ const ARVORE_GROUPS = [
     items: [
       { keys: ['W', 'A', 'S', 'D'], text: 'Anda pela horta (vista de cima).' },
       { keys: ['Num 1'], text: 'Colhe o que está pronto / sai pela porteira.' },
+      { keys: ['Num 1'], text: 'Na caixa de verduras da horta (ou clique nela): mostra ou esconde o balão com as moedas e o que você já colheu.' },
       { keys: ['Num 3'], text: 'Com a semente na mão: planta. Com o regador: rega (no poço: enche).' },
       { keys: ['Num 3'], text: 'Com o adubo de esterco na mão (700 moedas na lojinha): a planta ou muda da frente cresce na hora, também na madeireira, no pote e na jardineira. Gasta 1.' },
       { keys: ['Num 3'], text: 'Cesto de adubo (100 moedas): cada esterco colocado dentro soma 100. Com o cesto na mão, passe perto das plantas, matos e mudas: ele derrama e cada uma cresce uma fase na hora; 1 segundo depois, se você ainda estiver por ali ou passar de novo, cresce mais uma. Cada fase gasta 1.' },
       { keys: ['Num 3'], text: 'Com o húmus de minhoca na mão (100 moedas na lojinha): solta 10 minhocas no canteiro por 12 horas. Tudo nele cresce 2x mais rápido, tem 30% de chance de vir em dobro e ganha uma estrela, que vale 10% a mais (cenoura e batatas, 30%).' },
       { keys: ['Clique'], text: 'Num quadradinho perto: usa o item da mão ali.' },
+      { keys: ['Clique', 'Num 1'], text: 'Com um mato colhido na mão: clique (ou Num 1) para plantar num pote, numa jardineira, num canteiro ou direto na terra, do lado de fora, no chão da vila, na horta e na madeireira. Ele fica ali como enfeite; Num 1 pega de volta e Ctrl+Z desfaz. O dente-de-leão solta as sementinhas onde estiver.' },
       { keys: ['Num 3'], text: 'Com o pote (30 moedas) ou a jardineira redonda (50) na mão: a prévia mostra onde vai ficar (aponte com o mouse e clique, ou aperte Num 3). Põe no chão na casa, na vila, no topo da copa ou no caminho. O pote leva uma semente e a jardineira, uma muda: com ela na mão, aperte 3 na frente do vaso; depois é igual à horta e à madeireira. Regue com o regador: a planta do pote cresce 2x mais rápido por 30 minutos; a árvore da jardineira, uma vez a cada 12 horas, cresce e dá frutas e flores 1,5x mais rápido. O húmus também serve: as frutas da árvore saem com estrela.' },
       { keys: ['Espaço'], text: 'Ponte do lago: pule perto da margem para subir nela; sem pular, você entra na água. Em cima dela, duas vezes para baixo cai no lago.' },
       { keys: ['Num 1'], text: 'Vasos e árvores da vila: pode colher tudo. Os moradores regam, e a cada 12 horas plantam de novo nos vasos vazios.' },

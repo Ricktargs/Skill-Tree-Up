@@ -4,7 +4,7 @@
 // uma árvore. (x, y) = o chão, no meio do vaso.
 // Dentro de casa a árvore cresce menor, para caber no andar.
 // =========================================================
-import { CROPS, FRUIT_OF, hasFruit, treeStage } from "../lib/garden.js";
+import { CROPS, FRUIT_OF, WILD, hasFruit, treeStage } from "../lib/garden.js";
 import { softCanvas } from "./artCache.js";
 import { drawCrop } from "./farmWorld.js";
 import { px, rect } from "./pixelWorld.js";
@@ -15,7 +15,7 @@ import { hash } from "./villageTree.js";
 import { WOOD_H, WOOD_W, woodTree } from "./woodTree.js";
 import { SPRITES, seasonImg, skinImg } from "../../../shared/skins.js";
 
-export const POT_SIZE = { pote: [22, 17], jardineira: [48, 20] };
+export const POT_SIZE = { pote: [22, 17], jardineira: [48, 20], [WILD]: [18, 0] }; // WILD = mato direto na terra, sem vaso
 const OUT = "#24160d";
 const CLAY = ["#7a3318", "#9c4523", "#bd5c31", "#d97c48", "#f0a874"];
 const PLANK = ["#4b2e14", "#6f4522", "#94602f", "#b57d42", "#d9a868"];
@@ -110,11 +110,13 @@ export function drawPot(g, pot, x, season, t, now) {
   const [w, h] = POT_SIZE[pot.kind];
   const y = Math.round(pot.y);
   const top = y - h;
+  if (pot.kind === WILD) return drawCrop(g, Math.round(x) - 16, y - 27, pot.plant, t);
   g.fillStyle = "rgba(16, 12, 24, 0.3)";
   g.fillRect(Math.round(x - w / 2) - 2, y - 1, w + 4, 2);
   const b = pot.plant;
   // a planta sai de trás da borda do vaso
-  if (b && b.crop && CROPS[b.crop]) drawCrop(g, Math.round(x) - 16, top - 25, b, t);
+  // na jardineira o mato se espalha e enche a tina
+  if (b && b.crop && CROPS[b.crop]) (pot.kind === "jardineira" ? [-13, 13, 0] : [0]).forEach((d) => drawCrop(g, Math.round(x) - 16 + d, top - 25, b, t));
   else if (b && b.type) {
     const stage = treeStage(b, now);
     const bare = stage === 3 && Boolean(FRUIT_OF[b.type]) && !hasFruit(b, b.type, now);
@@ -147,7 +149,7 @@ export function overPot(q, x, y, now) {
   if (up < -2) return false;
   if (up <= h) return Math.abs(x - q.x) <= w / 2 + 1;
   if (!q.plant) return false;
-  if (q.plant.crop) return up < h + 27 && Math.abs(x - q.x) < 14;
+  if (q.plant.crop) return up < h + 27 && Math.abs(x - q.x) < (q.kind === "jardineira" ? 25 : 14);
   const stage = treeStage(q.plant, now);
   const k = small(q) ? INSIDE[stage] : [0, 0.5, 0.75, 1][stage];
   return stage === 0 ? up < h + 18 && Math.abs(x - q.x) < 12 : up < h + WOOD_H * k && Math.abs(x - q.x) < WOOD_W * k * 0.45;

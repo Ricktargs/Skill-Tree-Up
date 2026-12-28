@@ -20,7 +20,9 @@ import { DEFAULT_HERO, normalizeHero } from "../../../atualizacao2_0/HeroModels.
 import { readProfileValue } from "../../../atualizacao2_0/ProfileStorage.js";
 import { getActiveProfileId, getProfileNick } from "../../../shared/activeProfile.js";
 import { IS_TOUCH } from "../../../shared/touch.js";
-import { tx, useLanguage } from "../../../i18n/index.jsx";
+import { tx as txRaw, useLanguage } from "../../../i18n/index.jsx";
+import { isPadOn, nameOf, useControls, withKeys } from "../../../shared/controls.js";
+import { usePad } from "./padControl.js";
 import { sfx } from "../lib/sound";
 import { ENDING, newFishGame, pullLine, stepFishGame } from "../lib/fishGame.js";
 import FishWheel, { drawFishWheel } from "./FishWheel.jsx";
@@ -57,7 +59,7 @@ import { metalOf } from "./itemArt.js";
 import { ANVIL_SIZE, FIRE_SIZE, BREW_SIZE, drawAnvilArt, drawFire, drawPotArt } from "./workshopArt.js";
 import { COOK_SIZE, drawCook, drawKitchen } from "./kitchen.js";
 import { ANVIL_AT, HIT_MS, buildCellar, buildCellarDark, drawCellarPot, drawForge, drawShelves } from "./cellar.js";
-import { setGardener, TOWN_MS, SAPLING_OF, APPLE_MAX, homeTime, treeTime, POT_PLACES, starId, humusPot, potTreeIn, CAULDRON, FORGE, lacks, HAMMER_PRICE, bucketsOf, hitAnvil, putAnvil, cancelMelt, addCoal, coalIn, takeCoal, MELT_MS, buyForge, buyHammer, hasCellar, meltOf, meltRoom, startMelt, takeMelt, brewNeeds, brewPotion, buyCauldron, canBrew, fromShelf, shelfOf, stockOf, toShelf, BASKET, BASKET_ID, DUNG, DUNG_ID, buyBasket, buyDung, dungAt, growing, hasBasket, loadBasket, spillAt, sowAll, sowBlock, TREE_STAGES, POTS, buyPot, clearPot, harvestPot, placePot, plantPot, takePot, waterPot, HUMUS, HUMUS_ID, buyHumus, humusAt, humusUntil, isStar, plainId, starBonus, BIG_VALUE, isBig, CROPS, CROP_IDS, WEED_IDS, TREE_NAMES, FISH, FISH_IDS, ORBS, ORB_IDS, addFish, buySeed, equipRing, giveOrb, pickFish, priceOf, reapAt, ripeIn, STAGE_AT, STAGES, isWet, sellItem, stageOf, countItem, harvestAt, itemInfo, loadGarden, moveSlot, nextSeed, plantAt, refillCan, saveGarden, sell, thirstyBlock, tickGarden, waterAt, waterBlock } from "../lib/garden.js";
+import { WILD, WILD_PLACES, setWeed, weedOf, setGardener, TOWN_MS, SAPLING_OF, APPLE_MAX, homeTime, treeTime, POT_PLACES, starId, humusPot, potTreeIn, CAULDRON, FORGE, lacks, HAMMER_PRICE, bucketsOf, hitAnvil, putAnvil, cancelMelt, addCoal, coalIn, takeCoal, MELT_MS, buyForge, buyHammer, hasCellar, meltOf, meltRoom, startMelt, takeMelt, brewNeeds, brewPotion, buyCauldron, canBrew, fromShelf, shelfOf, stockOf, toShelf, BASKET, BASKET_ID, DUNG, DUNG_ID, buyBasket, buyDung, dungAt, growing, hasBasket, loadBasket, spillAt, sowAll, sowBlock, TREE_STAGES, POTS, buyPot, clearPot, harvestPot, placePot, plantPot, takePot, waterPot, HUMUS, HUMUS_ID, HUMUS_MS, buyHumus, humusAt, humusUntil, isStar, plainId, starBonus, BIG_VALUE, isBig, CROPS, CROP_IDS, WEED_IDS, TREE_NAMES, FISH, FISH_IDS, ORBS, ORB_IDS, addFish, buySeed, equipRing, giveOrb, pickFish, priceOf, reapAt, ripeIn, STAGE_AT, STAGES, isWet, sellItem, stageOf, countItem, harvestAt, itemInfo, loadGarden, moveSlot, nextSeed, plantAt, refillCan, saveGarden, sell, thirstyBlock, tickGarden, waterAt, waterBlock } from "../lib/garden.js";
 import { RAIN_MODES, WEATHER_TEXT, weatherAt } from "../lib/weather.js";
 import { BOMB, BOMB_ID, RECIPES, RECIPE_IDS, recipeItem, potionItem, potionPlain, POTIONS, POTION_IDS, POTION_ITEMS, STAR_MS, activeFx, brewOdds, healOf, withPotions } from "../lib/potions.js";
 import { POT_SIZE, drawPot, drawPots, overPot } from "./pots.js";
@@ -69,7 +71,7 @@ import { charName, currentChar, getHeroClass, heroSize, raceName, raceOf, skillN
 import { hitsWith, perksOf } from "../../../atualizacao2_0/heroSkills.js";
 import { RING_HEAD, ownLand } from "./clearingScenes.js";
 import { previewFile } from "./scenePreview.js";
-import { FT, bedIndex, buildFarm, drawBigCrop, drawCrop, drawLevelSign, drawOutsidePlants, drawPuff, puffsInside, puffsOutside, drawSoilState, farmLayout, farmSolid, isFarmSign, isGate, isWell, tileOfIndex } from "./farmWorld.js";
+import { FT, bedIndex, buildFarm, drawBigCrop, drawCrop, drawLevelSign, drawOutsidePlants, drawPuff, puffsInside, puffsOutside, drawSoilState, farmLayout, farmSolid, isCrate, isFarmSign, isGate, isWell, tileOfIndex } from "./farmWorld.js";
 import { art, clearArt } from "./artCache.js";
 import { warmOutside, warmPlaces } from "./sceneWarm.js";
 import { windowVars } from "./windowArt.js";
@@ -193,6 +195,11 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
 const isTyping = (el) => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 const modalOpen = () => document.querySelector(".modal-backdrop, .ui-dialog-backdrop, .pwd-editor, .pw-win-back, .pw-hunt");
+/** Texto no idioma, com "Num1" e afins trocados pela tecla ou pelo botão do controle de agora. */
+const tx = (...a) => withKeys(txRaw(...a));
+/** Tecla (ou botão do controle) de uma ação, como a pessoa escolheu. */
+const Key = ({ id }) => <kbd>{txRaw(nameOf(id))}</kbd>;
+const WalkKeys = ({ all = false }) => (isPadOn() ? <kbd>{txRaw("Analógico")}</kbd> : <>{(all ? ["up", "left", "down", "right"] : ["left", "right"]).map((id) => <Key key={id} id={id} />)}</>);
 const MOUSE_REST = 2000; // mouse parado some depois disso
 const FLOOR1 = 212; // chão dentro de casa
 const FLOOR1_SHOP = FLOOR1 - 18; // o vendedor fica num degrau atrás do balcão
@@ -243,7 +250,20 @@ function huntSpotNear(p) {
   if (dy > 0 && p.fy > HUNT_SPOT.y - 4) return null; // de frente para a saída
   return d < Math.abs(p.fx - (ZONE_SIGN.c + 0.5) * FT) - 2 ? HUNT_SPOT : null;
 }
-function signSpotNear(p, level, tiles) {
+// caixa de verduras da horta: a de frente ou a até um quadradinho e meio
+const CRATE_SPOTS = new Map();
+function crateSpotNear(p, level, on) {
+  if (p.where !== "farm" || p.busy) return null;
+  const { crate } = farmLayout(level);
+  const x = (crate.c + 0.5) * FT;
+  const y = (crate.r + 1) * FT;
+  const [dx, dy] = FACE[p.fdir] || FACE.down;
+  if (!isCrate(Math.floor(p.fx / FT) + dx, Math.floor((p.fy - 4) / FT) + dy, level)) return null;
+  const key = `${level}:${on}`;
+  if (!CRATE_SPOTS.has(key)) CRATE_SPOTS.set(key, { id: `caixa:${key}`, where: "farm", x, y, up: 46, label: on ? "Esconder a lista" : "Mostrar a lista", act: "crate" });
+  return CRATE_SPOTS.get(key);
+}
+function signSpotNear(p, level, G) {
   const s = p.where === "farm" ? farmLayout(level).sign : ZONE_SIGN;
   const x = (s.c + 0.5) * FT;
   const y = (s.r + 1) * FT;
@@ -253,7 +273,7 @@ function signSpotNear(p, level, tiles) {
   const r = Math.floor((p.fy - 4) / FT) + dy;
   const out = p.where === "farm" ? isGate(c, r, level) || r > farmLayout(level).fence.r1 : isZoneGate(c, r) || r > ZONE_SIGN.r;
   const bed = p.where === "farm" ? bedIndex(c, r, level) : -1;
-  if (bed >= 0 && tiles[bed]) return null;
+  if ((bed >= 0 && G.tiles[bed]) || wildAt(G, p.where, c, r)) return null;
   if (p.busy || Math.abs(p.fx - x) > FT * 1.7 || Math.abs(p.fy - y) > FT * 1.7) return null;
   const key = `${p.where}:${level}:${out ? "out" : "sign"}`;
   if (!SIGN_SPOTS.has(key)) SIGN_SPOTS.set(
@@ -288,19 +308,25 @@ function fruitSpotNear(p, level, G, faced) {
 // vaso ao alcance de quem está em pé; o texto do aviso segue o que tem nele
 const POT_SPOTS = new Map();
 const potsAt = (G, where, scene) => (G.pots || []).filter((q) => q.where === where && (!q.scene || q.scene === scene));
+// até que distância dá para mexer: [de pé perto, com algo para pôr nele]
+const POT_NEAR = { pote: [26, 40], jardineira: [38, 54], [WILD]: [13, 13] };
+// o mato plantado no chão neste quadradinho (horta e madeireira)
+const wildAt = (G, where, c, r) => (G.pots || []).find((q) => q.kind === WILD && q.where === where && Math.floor(q.x / FT) === c && Math.floor((q.y - 1) / FT) === r) || null;
 function potNear(p, G, scene) {
   if (isTop(p.where) || p.busy || p.climb || p.air || p.swim) return null;
   return potsAt(G, p.where, scene).reduce((best, q) => {
     const d = Math.abs(q.x - p.x);
-    return Math.abs(q.y - p.y) < 6 && d < (q.kind === "pote" ? 26 : 38) && (!best || d < Math.abs(best.x - p.x)) ? q : best;
+    return Math.abs(q.y - p.y) < 6 && d < POT_NEAR[q.kind][0] && (!best || d < Math.abs(best.x - p.x)) ? q : best;
   }, null);
 }
 // o vaso mais perto com algo que ainda cresce (para o esterco e o cesto)
 function potGrowing(p, G, scene) {
   if (isTop(p.where) || p.busy || p.climb || p.air || p.swim) return null;
   const reach = (q) => Math.abs(q.x - p.x);
-  return potsAt(G, p.where, scene).filter((q) => Math.abs(q.y - p.y) < 10 && reach(q) < (q.kind === "pote" ? 40 : 54) && growing(G, { pot: q.id })).sort((a, b) => reach(a) - reach(b))[0] || null;
+  return potsAt(G, p.where, scene).filter((q) => Math.abs(q.y - p.y) < 10 && reach(q) < POT_NEAR[q.kind][1] && growing(G, { pot: q.id })).sort((a, b) => reach(a) - reach(b))[0] || null;
 }
+/** O lugar de um vaso ou mato, para achar de novo depois (o nome dele muda). */
+const placeOfPot = (q) => ({ where: q.where, scene: q.scene, x: q.x, y: q.y, ...(q.kind === WILD ? {} : { vase: true }) });
 // o que está embaixo do mouse, em (x, y) do mapa: { key, pot } | { key, home } | { key, type, i } (madeireira) | { key, type, id } (caminho)
 function treeUnder(where, x, y, G, art) {
   const now = Date.now();
@@ -318,7 +344,7 @@ function treeUnder(where, x, y, G, art) {
     return best;
   }
   if (isTop(where)) return null;
-  const pot = potsAt(G, where, art.kind).findLast((q) => (q.plant || q.town) && overPot(q, x, y, now));
+  const pot = potsAt(G, where, art.kind).findLast((q) => (q.plant || q.town || q.humus > now) && overPot(q, x, y, now));
   if (pot) return { key: `v${pot.id}`, pot: pot.id };
   if (where === "canopy") return y > GROUND + 4 ? { key: "casa", home: true } : null;
   if (where !== "out" && where !== "village") return null;
@@ -335,10 +361,10 @@ function treeUnder(where, x, y, G, art) {
 const saplingOf = (h) => (h.id === "item" && isSapling(h.item.id) ? h.item.id : null);
 function potToPlant(h, p, G, scene) {
   if (h.tool === "dung") return potGrowing(p, G, scene);
-  const kind = saplingOf(h) ? "jardineira" : h.tool === "seed" ? "pote" : null;
+  const kind = saplingOf(h) ? "jardineira" : h.tool === "seed" ? "pote" : h.tool === "weed" ? "todos" : null;
   if (!kind || isTop(p.where) || p.busy || p.climb || p.air || p.swim) return null;
   const reach = (q) => Math.abs(q.x - p.x);
-  return potsAt(G, p.where, scene).filter((q) => q.kind === kind && !q.plant && Math.abs(q.y - p.y) < 10 && reach(q) < (kind === "pote" ? 40 : 54)).sort((a, b) => reach(a) - reach(b))[0] || null;
+  return potsAt(G, p.where, scene).filter((q) => (q.kind === kind || kind === "todos") && !q.plant && Math.abs(q.y - p.y) < 10 && reach(q) < POT_NEAR[q.kind][1]).sort((a, b) => reach(a) - reach(b))[0] || null;
 }
 function potSpotNear(p, G, scene, h) {
   const free = potToPlant(h, p, G, scene);
@@ -354,9 +380,9 @@ function potSpotNear(p, G, scene, h) {
   const now = Date.now();
   const label = !b
     ? q.town ? "Ver o vaso da vila" : q.kind === "pote" ? "Guardar o pote" : "Guardar a jardineira"
-    : b.crop ? (stageOf(b) === 3 ? "Colher" : "Ver a planta") : hasFruit(b, b.type, now) ? FRUITS[FRUIT_OF[b.type]].pick : "Ver a árvore";
+    : b.set ? "Pegar o mato" : b.crop ? (stageOf(b) === 3 ? "Colher" : "Ver a planta") : hasFruit(b, b.type, now) ? FRUITS[FRUIT_OF[b.type]].pick : "Ver a árvore";
   const key = `${q.id}|${label}`;
-  if (!POT_SPOTS.has(key)) POT_SPOTS.set(key, { id: `vaso:${q.id}`, where: q.where, x: q.x, y: q.y, up: 66, label, act: "pot", pot: q.id });
+  if (!POT_SPOTS.has(key)) POT_SPOTS.set(key, { id: `vaso:${q.id}`, where: q.where, x: q.x, y: q.y, up: q.kind === WILD ? 50 : 66, label, act: "pot", pot: q.id });
   return POT_SPOTS.get(key);
 }
 // o que este morador pode regar no passeio dele: { id, x, y = altura da terra, gap = distância para parar }
@@ -377,6 +403,7 @@ const canPic = () => {
   }
   return canImg;
 };
+const FARM_LIST = "pw-farm-list";
 const POT_REACH = 170; // até onde o mouse põe o vaso, a partir do personagem
 // o chão embaixo de (x, y): a largura toda do vaso apoiada e com espaço livre em cima (null = não tem)
 function floorUnder(grid, G, x, y, half) {
@@ -678,7 +705,20 @@ export default function PixelSanctuary({ prefs }) {
   const [brewOpen, setBrewOpen] = useState(false); // caldeirão
   const [bookOpen, setBookOpen] = useState(false); // livros do atril
   const [anvilOpen, setAnvilOpen] = useState(false); // escolher o balde da bigorna
+  // balão com o que você tem da horta: a caixa de verduras liga e desliga
+  const [farmList, setFarmList] = useState(() => localStorage.getItem(FARM_LIST) !== "0");
+  const crateRef = useRef({});
+  crateRef.current = {
+    on: farmList,
+    flip: (log = true) => {
+      sfx.play(farmList ? "close" : "open");
+      localStorage.setItem(FARM_LIST, farmList ? "0" : "1");
+      setFarmList(!farmList);
+      if (log) logPot({ list: true }); // Ctrl+Z desfaz junto com os vasos e matos
+    }
+  };
   const anvilHit = useRef(0); // hora da última marretada
+  const anvilHold = useRef(0); // segurando a tecla: continua batendo até o metal ficar pronto
   /** Põe os baldes desse metal na bigorna e o personagem do lado dela. */
   const layAnvil = (type) => {
     const res = updateGarden((g) => putAnvil(g, type));
@@ -1213,7 +1253,9 @@ export default function PixelSanctuary({ prefs }) {
     (toolId, c, r) => {
       const lv = placeLevel(gardenRef.current, "farm");
       if (isFarmSign(c, r, lv)) return openSignRef.current("farm");
+      if (isCrate(c, r, lv)) return crateRef.current.flip();
       const idx = bedIndex(c, r, lv);
+      if ((toolId === "hand" || toolId === "scythe") && heldApi.current.topWeed(c, r)) return;
       if (toolId === "hand") {
         if (isGate(c, r, lv) || r > farmLayout(lv).fence.r1) return leaveFarm();
         if (idx >= 0) {
@@ -1221,6 +1263,7 @@ export default function PixelSanctuary({ prefs }) {
           if (res.ok) {
             playAct("grab");
             sfx.play(res.big ? "catch" : "pop");
+            if (res.set) return heldApi.current.tookWeed(res.id, { tile: idx });
             sayItem([res.id, `+${res.n} ${tx(itemInfo(plainId(res.id)).name)}${res.double ? ` · ${tx("o húmus dobrou!")}` : ""}`], ...extraOf(res.id), ...essenceOf([res.id, res.n]));
           } else if (res.msg) say(tx(res.msg));
           else say(tx("Terra vazia: escolha a semente na barra e aperte Num3"));
@@ -1231,6 +1274,7 @@ export default function PixelSanctuary({ prefs }) {
       }
       if (toolId === "seed") {
         if (idx < 0) return say(tx("Plante na terra arada dos canteiros"));
+        if (wildAt(gardenRef.current, "farm", c, r)) return say(tx("Já tem planta aqui"));
         const res = updateGarden((g) => headStart(g, plantAt(g, idx), perksRef.current.sprout));
         if (res.ok) {
           playAct("grab");
@@ -1275,7 +1319,7 @@ export default function PixelSanctuary({ prefs }) {
           const q = tileOfIndex(i);
           for (let k = 0; k < 6; k++) splashes.current.push({ x: q.c * FT + 6 + Math.random() * 20, y: q.r * FT + 8 + Math.random() * 14, vy: -30 - Math.random() * 30, vx: -22 + Math.random() * 44, t0, col: k % 2 ? "#8fd05a" : "#2f7d32" });
         });
-        return sayItem(...res.got.map(([id, n]) => [id, `+${n} ${tx(itemInfo(id).name)}`]), ...res.got.flatMap(([id]) => extraOf(id)), ...essenceOf(...res.got));
+        return sayItem(...res.got.map(([id, n]) => [id, `+${n} ${tx(itemInfo(id).name)}`]), ...res.grown.flatMap(([id]) => extraOf(id)), ...essenceOf(...res.grown));
       }
       if (toolId === "can") {
         if (isWell(c, r, lv)) {
@@ -1310,6 +1354,7 @@ export default function PixelSanctuary({ prefs }) {
     const lv = placeLevel(G, zone);
     if (isSign(zone, c, r, lv)) return openSignRef.current(zone);
     if (isZoneGate(c, r)) return leaveFarm();
+    if (heldApi.current.topWeed(c, r)) return;
     if (h.tool === "pick" || h.tool === "axe") playAct("chop");
     if (zone === "mine") {
       const i = oreAt(c, r, lv);
@@ -1560,9 +1605,10 @@ export default function PixelSanctuary({ prefs }) {
           const pr = Math.floor((p.fy - 4) / FT);
           // a placa abre de qualquer distância
           if (isSign(p.where, c, row, placeLevel(gardenRef.current, p.where))) openSignRef.current(p.where);
+          else if (p.where === "farm" && isCrate(c, row, placeLevel(gardenRef.current, "farm"))) crateRef.current.flip();
           // clique na loja da Rubi, estando na frente dela
           else if (spotRef.current?.act === "rubi" && inRubi(c, row, artRef.current.levels.mine)) actRef.current(spotRef.current);
-          else if (farmInReach(c, row, p)) {
+          else if (farmInReach(c, row, p) || (heldApi.current.held().tool === "weed" && heldApi.current.topPlace(c, row).at)) {
             if (c !== pc || row !== pr) p.fdir = Math.abs(c - pc) >= Math.abs(row - pr) ? (c > pc ? "right" : "left") : row > pr ? "down" : "up";
             if (p.fdir === "left") p.face = -1;
             if (p.fdir === "right") p.face = 1;
@@ -1570,10 +1616,11 @@ export default function PixelSanctuary({ prefs }) {
           } else say(tx("Chegue mais perto"));
         }
         // vaso na mão, fora da horta: o clique põe no lugar da prévia
-        if (!drag.moved && e.type === "pointerup" && !isTop(st.current.where) && heldApi.current.held().tool === "decor") {
+        if (!drag.moved && e.type === "pointerup" && !isTop(st.current.where) && ["decor", "weed"].includes(heldApi.current.held().tool)) {
           const r = wrap.getBoundingClientRect();
           potMouse.current = { sx: e.clientX - r.left, sy: e.clientY - r.top, t: performance.now() };
-          heldApi.current.use("down");
+          if (heldApi.current.held().tool === "weed") heldApi.current.plantWeed();
+          else heldApi.current.use("down");
           if (e.pointerType === "touch") potMouse.current = null;
         }
         drag = null;
@@ -1657,6 +1704,9 @@ export default function PixelSanctuary({ prefs }) {
   hotPickRef.current = (i) => {
     setHot(i);
     sfx.play("tick");
+    // mato na mão: diz como plantar
+    const it = gardenRef.current.inv[i];
+    if (it && weedOf(it.id) && st.current.where !== "mine") say(tx(isTop(st.current.where) ? "Clique num quadradinho de terra para plantar (ou aperte Num1)" : "Clique no chão de terra, num pote ou numa jardineira para plantar (ou aperte Num1)"));
   };
 
   // joystick: limpa os botões de baixo — só enquanto o Santuário está na tela
@@ -1726,6 +1776,8 @@ export default function PixelSanctuary({ prefs }) {
             q.face = 1;
           });
           break;
+        case "crate":
+          return crateRef.current.flip();
         case "plantPot":
           return heldApi.current.use("down");
         case "pot": {
@@ -1748,6 +1800,7 @@ export default function PixelSanctuary({ prefs }) {
           if (!r.ok) return say(tx(r.msg || "Inventário cheio"));
           playAct("grab");
           sfx.play("pop");
+          if (r.set) return heldApi.current.tookWeed(r.id, placeOfPot(q));
           if (!b) {
             potLog.current = { past: [...potLog.current.past, { put: false, pot: q }], next: [] };
             return sayItem([r.item, tx("Guardado na mochila")]);
@@ -2181,6 +2234,7 @@ export default function PixelSanctuary({ prefs }) {
     if (h.id === "item" && h.item.id === HUMUS_ID) return { ...h, tool: "humus" };
     if (h.id === "item" && (h.info.kind === "dung" || h.info.kind === "basket")) return { ...h, tool: h.info.kind };
     if (h.id === "item" && h.info.kind === "decor") return { ...h, tool: "decor" };
+    if (h.id === "item" && weedOf(h.item.id)) return { ...h, tool: "weed" };
     if (h.id === "empty") return { ...h, tool: "hand" };
     // na mina, a arma do Mineiro é uma picareta de verdade
     if (h.id === "weapon" && st.current.where === "mine" && weaponOf(heroClsRef.current) === "miner") return { ...h, tool: "pick" };
@@ -2286,9 +2340,104 @@ export default function PixelSanctuary({ prefs }) {
     }, 170);
   };
   const potLog = useRef({ past: [], next: [] });
+  const logPot = (entry) => (potLog.current = { past: [...potLog.current.past, entry], next: [] });
+  /* ---------- matos da mochila: num vaso, num canteiro ou direto na terra ---------- */
+  const tookWeed = (item, at) => {
+    logPot({ put: false, weed: item, at });
+    sayItem([item, tx("Voltou para a mochila")]);
+  };
+  const putWeed = (item, at) => {
+    const q = at.pot && (gardenRef.current.pots || []).find((x) => x.id === at.pot);
+    const r = updateGarden((g) => setWeed(g, item, at));
+    if (!r.ok) return say(tx(r.msg || "Já tem planta aqui"));
+    playAct("grab");
+    sfx.play("dig");
+    logPot({ put: true, weed: item, at: q ? placeOfPot(q) : at });
+    sayItem([item, `${tx(itemInfo(plainId(item)).name)}: ${tx("no lugar!")}`]);
+  };
+  // onde um mato da mão iria neste quadradinho da horta ou da madeireira: { at } ou { msg }
+  const topPlace = (c, r) => {
+    const G = gardenRef.current;
+    const w0 = st.current.where;
+    const lv = placeLevel(G, w0);
+    if (w0 === "mine") return { msg: "Aqui é só pedra: plante os matos na terra" };
+    const at = { where: w0, x: (c + 0.5) * FT, y: (r + 1) * FT };
+    if (w0 === "farm") {
+      const tile = bedIndex(c, r, lv);
+      if (tile >= 0) return G.tiles[tile] ? { msg: "Já tem planta aqui" } : { at: { tile } };
+      return farmSolid(c, r, lv) || r >= farmLayout(lv).fence.r1 ? { msg: "Aqui não dá para plantar" } : { at };
+    }
+    return isZoneGate(c, r) || treeAt(c, r, lv) >= 0 || zoneSolid("woods", c, r, { level: lv, trees: woodsTrees(G, TREE_SPOTS.length), mined: [], now: Date.now() }) ? { msg: "Aqui não dá para plantar" } : { at };
+  };
+  // vista de cima: pega o mato do chão deste quadradinho ou planta o que está na mão. false = nada a fazer aqui
+  const topWeed = (c, r) => {
+    const w0 = st.current.where;
+    const q = wildAt(gardenRef.current, w0, c, r);
+    if (q) {
+      const res = updateGarden((g) => harvestPot(g, q.id));
+      if (!res.ok) return say(tx(res.msg || "Inventário cheio")), true;
+      playAct("grab");
+      sfx.play("pop");
+      tookWeed(res.id, placeOfPot(q));
+      return true;
+    }
+    const h = toolOfHeld();
+    if (h.tool !== "weed") return false;
+    const spot = topPlace(c, r);
+    // canteiro ocupado: segue para a colheita
+    if (spot.msg) return w0 === "farm" && bedIndex(c, r, placeLevel(gardenRef.current, "farm")) >= 0 ? false : (say(tx(spot.msg)), true);
+    putWeed(h.item.id, spot.at);
+    return true;
+  };
+  // de lado: no vaso vazio embaixo do mouse ou no chão, onde a prévia mostra
+  const weedAim = () => {
+    const p = st.current;
+    if (isTop(p.where) || p.busy || p.climb || p.swim || p.sitting) return null;
+    const M = potMouse.current;
+    if (M) {
+      const v = view.current;
+      const x = v.cam + M.sx / v.s;
+      const y = M.sy / v.s - v.top;
+      const q = potsAt(gardenRef.current, p.where, artRef.current.kind).findLast((k) => !k.plant && Math.abs(k.x - x) <= POT_SIZE[k.kind][0] / 2 + 3 && y < k.y + 4 && y > k.y - POT_SIZE[k.kind][1] - 22);
+      if (q) return { pot: q.id, x: q.x, y: q.y - POT_SIZE[q.kind][1] + 2, msg: null };
+    }
+    if (!WILD_PLACES.includes(p.where)) return null;
+    return potAim(WILD);
+  };
+  const plantWeed = () => {
+    const h = toolOfHeld();
+    const p = st.current;
+    if (h.tool !== "weed") return;
+    if (isTop(p.where)) {
+      const t = farmTarget();
+      return topWeed(t.c, t.r);
+    }
+    const at = weedAim();
+    if (!at) return p.busy || p.climb || p.swim || p.sitting || p.air ? undefined : say(tx(p.bridge ? "Na ponte não tem terra: plante na terra firme" : "Aqui não tem terra: ponha o mato num pote ou numa jardineira"));
+    if (at.msg) return say(tx(at.msg));
+    if (Math.abs(at.x - p.x) > 4) p.face = Math.sign(at.x - p.x);
+    const { msg: _msg, ...place } = at;
+    return putWeed(h.item.id, at.pot ? { pot: at.pot } : place);
+  };
+  // desfaz ou refaz um mato posto ou pego
+  const weedUndo = (last, put) => {
+    const { weed, at } = last;
+    const G = gardenRef.current;
+    const q = at.tile === undefined && (G.pots || []).find((x) => x.where === at.where && x.scene === at.scene && x.x === Math.round(at.x) && x.y === Math.round(at.y));
+    const b = at.tile !== undefined ? G.tiles[at.tile] : q && q.plant;
+    if (put) return updateGarden((g) => setWeed(g, weed, at.tile !== undefined ? at : at.vase ? { pot: q ? q.id : "nenhum" } : at));
+    if (!b || !b.set || b.crop !== weedOf(weed)) return { ok: false };
+    return updateGarden((g) => (q ? harvestPot(g, q.id) : harvestAt(g, at.tile)));
+  };
   // vaso perto: planta, rega, colhe ou tira o que está nele. Devolve false se o item não serve para vasos
   const tendPot = (h, q) => {
     const b = q.plant;
+    if (h.tool === "weed") {
+      if (b) return false;
+      putWeed(h.item.id, { pot: q.id });
+      return true;
+    }
+    if (q.kind === WILD && !["axe", "pick", "scythe"].includes(h.tool)) return false;
     const sapling = saplingOf(h);
     const done = (r, act, sound) => {
       if (!r.ok) say(`${tx(r.msg || "Inventário cheio")}${r.left ? ` (${tx("de novo em")} ${timeLeft(r.left)})` : ""}`);
@@ -2330,6 +2479,7 @@ export default function PixelSanctuary({ prefs }) {
       const r = updateGarden((g) => clearPot(g, q.id));
       if (!r.ok) return say(tx(r.msg || "Inventário cheio")), true;
       sfx.play("pop");
+      if (r.set) return tookWeed(r.id, placeOfPot(q)), true;
       if (r.wood) sayItem([r.item, `+${r.wood} ${tx(itemInfo(r.item).name).toLowerCase()}`], ...(r.muda ? [[r.sapling, `+${r.muda} ${tx(r.muda > 1 ? "mudas" : "muda")}`]] : []), ...(r.fruits ? [[r.fruit, `+${r.fruits} ${tx(FRUITS[plainId(r.fruit)].many)}`]] : []));
       else if (r.back) sayItem([r.back, tx("Voltou para a mochila")]);
       else if (r.id) sayItem([r.id, `+${r.n} ${tx(itemInfo(r.id).name)}`], ...extraOf(r.id), ...essenceOf([r.id, r.n]));
@@ -2343,6 +2493,21 @@ export default function PixelSanctuary({ prefs }) {
     const from = redo ? L.next : L.past;
     const last = from[from.length - 1];
     if (!last) return false;
+    if (last.list) {
+      potLog.current = redo ? { past: [...L.past, last], next: from.slice(0, -1) } : { past: from.slice(0, -1), next: [...L.next, last] };
+      crateRef.current.flip(false);
+      return true;
+    }
+    if (last.weed) {
+      const back = last.put === redo;
+      const r = weedUndo(last, back);
+      // não deu mais (alguém já mexeu ali): esquece este passo
+      potLog.current = redo ? { past: r.ok ? [...L.past, last] : L.past, next: from.slice(0, -1) } : { past: from.slice(0, -1), next: r.ok ? [...L.next, last] : L.next };
+      if (!r.ok) return say(tx(r.msg || "Não deu para desfazer")), true;
+      sfx.play("dig");
+      sayItem([last.weed, tx(back ? "De volta ao lugar" : "Voltou para a mochila")]);
+      return true;
+    }
     // o vaso ganha outro nome ao voltar: procura pelo lugar
     const { pot } = last;
     const same = (gardenRef.current.pots || []).find((x) => x.where === pot.where && x.scene === pot.scene && x.kind === pot.kind && x.x === pot.x && x.y === pot.y);
@@ -2365,24 +2530,30 @@ export default function PixelSanctuary({ prefs }) {
     const p = st.current;
     if (isTop(p.where) || p.busy || p.climb || p.swim || p.sitting || !POT_PLACES.includes(p.where)) return null;
     const M = potMouse.current;
+    const half = { pote: 8, jardineira: 20 }[kind] || 5;
     let at = { x: Math.round(p.x), y: Math.round(p.y) };
     let msg = null;
     if (M) {
       const v = view.current;
       const [grid, G] = p.where === "out" ? [artRef.current.grids.out, GRID_OUT] : inCellar(p) ? [artRef.current.villageGrids.cellar, GRID_CELLAR] : inKitchen(p) ? [artRef.current.villageGrids.kitchen, GRID_KITCHEN] : p.where === "in" ? [artRef.current.grids.in, GRID_IN] : [artRef.current.villageGrids[p.where], p.where === "village" ? GRID_VILLAGE : GRID_CANOPY];
-      const x = Math.round(clamp(v.cam + M.sx / v.s, p.x - POT_REACH, p.x + POT_REACH));
-      const my = clamp(M.sy / v.s - v.top, p.y - POT_REACH * 0.8, p.y + POT_REACH * 0.8);
-      const y = floorUnder(grid, G, x, my, kind === "pote" ? 8 : 20);
-      if (y === null) msg = "Aqui não tem chão para o vaso";
+      // os matos vão em qualquer ponto da tela; os vasos, só perto do personagem
+      const far = kind === WILD ? 1e4 : POT_REACH;
+      const x = Math.round(clamp(v.cam + M.sx / v.s, p.x - far, p.x + far));
+      const my = clamp(M.sy / v.s - v.top, p.y - far * 0.8, p.y + far * 0.8);
+      const y = floorUnder(grid, G, x, my, half);
+      if (y === null) msg = kind === WILD ? "Aqui não tem terra: ponha o mato num pote ou numa jardineira" : "Aqui não tem chão para o vaso";
       at = { x, y: y === null ? Math.round(my) : y };
     } else if (p.air || p.bridge) return null;
     const L = p.where === "out" ? artRef.current.lake : null;
-    if (!msg && L && at.x > L.x0 - 8 && at.x < L.x1 + 8 && at.y > GROUND - 30) msg = "Na água não: ponha os vasos na terra firme";
-    const spot = artRef.current.spots.some((q) => q.where === p.where && Math.abs(q.y - at.y) < 8 && Math.abs(q.x - at.x) < q.w / 2 + (kind === "pote" ? 8 : 20));
-    if (!msg && (spot || (p.where === "village" && BRIDGES.some((b) => at.x > b.x0 - 8 && at.x < b.x1 + 8 && Math.abs(bridgeY(b, at.x) - at.y) < 14)))) msg = "Aqui atrapalha a passagem: ponha um pouco para o lado";
+    // matos: só na terra, nada de tábuas e andares
+    if (!msg && kind === WILD && at.y !== GROUND) msg = "Aqui não tem terra: ponha o mato num pote ou numa jardineira";
+    if (!msg && L && at.x > L.x0 - 8 && at.x < L.x1 + 8 && at.y > GROUND - 30) msg = kind === WILD ? "Na água não: plante na terra firme" : "Na água não: ponha os vasos na terra firme";
+    // mato não atrapalha a passagem: pode ficar na frente de portas e placas
+    const spot = kind !== WILD && artRef.current.spots.some((q) => q.where === p.where && Math.abs(q.y - at.y) < 8 && Math.abs(q.x - at.x) < q.w / 2 + half);
+    if (!msg && (spot || (kind !== WILD && p.where === "village" && BRIDGES.some((b) => at.x > b.x0 - 8 && at.x < b.x1 + 8 && Math.abs(bridgeY(b, at.x) - at.y) < 14)))) msg = "Aqui atrapalha a passagem: ponha um pouco para o lado";
     const place = { where: p.where, scene: p.where === "out" ? artRef.current.kind : undefined, ...at };
     if (!msg) {
-      const r = placePot(gardenRef.current, kind, place);
+      const r = kind === WILD ? setWeed(gardenRef.current, toolOfHeld().item?.id, place) : placePot(gardenRef.current, kind, place);
       if (!r.ok) msg = r.msg;
     }
     return { ...place, msg };
@@ -2413,6 +2584,12 @@ export default function PixelSanctuary({ prefs }) {
     if (Math.abs(q.x - p.x) > 4) p.face = Math.sign(q.x - p.x);
     swing("bonk");
     const b = q.plant;
+    if (q.kind === WILD) {
+      const r = updateGarden((g) => harvestPot(g, q.id));
+      if (!r.ok) return say(tx(r.msg || "Inventário cheio"));
+      sfx.play("pop");
+      return tookWeed(r.id, placeOfPot(q));
+    }
     if (b && b.type && treeStage(b) === 3) {
       // árvore adulta: os mesmos golpes do machado
       const key = `vaso:${q.id}`;
@@ -2468,7 +2645,7 @@ export default function PixelSanctuary({ prefs }) {
     if (h.tool === "humus" && !farm) {
       if (phase !== "down") return;
       const q = potNear(p, gardenRef.current, artRef.current.kind);
-      if (!q) return say(tx("Use o húmus num canteiro da horta, num pote ou numa jardineira"));
+      if (!q || q.kind === WILD) return say(tx("Use o húmus num canteiro da horta, num pote ou numa jardineira"));
       const r = updateGarden((g) => humusPot(g, q.id));
       if (!r.ok) return say(`${tx(r.msg)}${r.left ? ` (${tx("por mais")} ${timeLeft(r.left)})` : ""}`);
       playAct("grab");
@@ -2500,6 +2677,7 @@ export default function PixelSanctuary({ prefs }) {
       }
       return;
     }
+    if (h.tool === "weed" && !farm) return plantWeed();
     if (h.seed && h.seed !== gardenRef.current.seed) updateGarden((g) => ({ g: { ...g, seed: h.seed }, ok: true }));
     if (farm) {
       const tgt = farmTarget();
@@ -2513,7 +2691,7 @@ export default function PixelSanctuary({ prefs }) {
         if (soak.current && gardenRef.current.tiles[idx] !== before) soak.current.first = idx;
         return;
       }
-      if (h.tool === "can" || h.tool === "scythe" || h.tool === "humus" || h.tool === "dung" || h.tool === "hand") return farmUse(h.tool, tgt.c, tgt.r);
+      if (h.tool === "can" || h.tool === "scythe" || h.tool === "humus" || h.tool === "dung" || h.tool === "hand" || h.tool === "weed") return farmUse(h.tool === "weed" ? "hand" : h.tool, tgt.c, tgt.r);
     } else if (h.tool === "can") {
       if (canFish()) {
         updateGarden((g) => ({ g: refillCan(g), ok: true }));
@@ -2589,7 +2767,7 @@ export default function PixelSanctuary({ prefs }) {
     const t0 = toolOfHeld().tool;
     return (w0 === "mine" && t0 === "pick") || (w0 === "woods" && t0 === "axe");
   };
-  heldApi.current = { attack, hits: () => hitsZone(toolOfHeld()), smash, use: useItem, aim: potAim, spill, canRepeat, held: toolOfHeld, planting: () => potToPlant(toolOfHeld(), st.current, gardenRef.current, artRef.current.kind) };
+  heldApi.current = { attack, hits: () => hitsZone(toolOfHeld()), smash, use: useItem, aim: potAim, weedAim, plantWeed, topWeed, topPlace, tookWeed, spill, canRepeat, held: toolOfHeld, planting: () => potToPlant(toolOfHeld(), st.current, gardenRef.current, artRef.current.kind) };
   const holdHit = useRef(0);
   const returnPole = () => {
     pole.current.held = false;
@@ -2662,7 +2840,8 @@ export default function PixelSanctuary({ prefs }) {
     const nearSign = s && s.act === "levelSign";
     if (w0 === "farm") {
       // perto da placa abre os níveis; de frente para uma planta ou a porteira, vale o que está na frente
-      if (nearSign) openSignRef.current("farm");
+      if (s && s.act === "crate") crateRef.current.flip();
+      else if (nearSign) openSignRef.current("farm");
       else if (s && s.act === "leaveTop") leaveFarm();
       else farmKeyRef.current("hand");
     }
@@ -2672,11 +2851,31 @@ export default function PixelSanctuary({ prefs }) {
       else if (isSign(w0, tgt.c, tgt.r, 1)) openSignRef.current(w0);
       else if (isZoneGate(tgt.c, tgt.r) || tgt.r > ZONE_SIGN.r) leaveFarm();
       else if (nearSign) openSignRef.current(w0);
+      else if (heldApi.current.topWeed(tgt.c, tgt.r)) return;
       else say(tx(w0 === "mine" ? "Picareta na mão + Num2 quebra o minério · saída embaixo" : "Machado na mão + Num2 corta a árvore · saída embaixo"));
     }
     else if (pole.current.held && (!s || s.act === "pole")) returnPole();
     else if (s) actRef.current(s);
+    else if (heldApi.current.held().tool === "weed") heldApi.current.plantWeed();
   };
+  // marretadas seguidas enquanto segura; pronto o metal, para (e não abre a janela da bigorna)
+  const hammerRef = useRef(() => {});
+  hammerRef.current = (on) => {
+    clearInterval(anvilHold.current);
+    anvilHold.current = 0;
+    if (!on) return;
+    const beat = () => (spotRef.current?.act === "anvilHit" && !modalOpen() ? actRef.current(spotRef.current) : hammerRef.current(false));
+    anvilHold.current = setInterval(beat, HIT_MS + 30);
+    beat();
+  };
+  useEffect(() => {
+    const up = () => hammerRef.current(false);
+    ["pointerup", "pointercancel"].forEach((k) => window.addEventListener(k, up));
+    return () => {
+      up();
+      ["pointerup", "pointercancel"].forEach((k) => window.removeEventListener(k, up));
+    };
+  }, []);
   const press1Ref = useRef(press1);
   press1Ref.current = press1;
 
@@ -2726,9 +2925,9 @@ export default function PixelSanctuary({ prefs }) {
         return;
       }
       // balde na bigorna: Espaço ou 3 também batem com a marreta
-      if (isActKey(e) && spotRef.current?.act === "anvilHit") {
+      if ((isActKey(e) || num === "1" || num === "2") && spotRef.current?.act === "anvilHit") {
         stop();
-        if (!e.repeat) actRef.current(spotRef.current);
+        if (!anvilHold.current) hammerRef.current(true);
         return;
       }
       if (raw === "+" || raw === "=" || raw === "-" || code === "NumpadAdd" || code === "NumpadSubtract" || num === "0") {
@@ -2896,6 +3095,7 @@ export default function PixelSanctuary({ prefs }) {
       }
     };
     const onUp = (e) => {
+      if (isActKey(e) || ["1", "2"].includes(numOf(e))) hammerRef.current(false);
       if (e.key === " " || e.code === "Space" || e.key === "Backspace") st.current.spaceHeld = false;
       const raw = (e.key || "").toLowerCase();
       const k = MOVE[raw];
@@ -2917,6 +3117,7 @@ export default function PixelSanctuary({ prefs }) {
     };
     const clear = () => {
       keys.current.clear();
+      hammerRef.current(false);
       soak.current = null;
       clearInterval(holdHit.current);
       st.current.run = false;
@@ -2932,6 +3133,39 @@ export default function PixelSanctuary({ prefs }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setZoom, leaveFarm, say, updateGarden, setHot]);
+
+  /* ---------- controle de Xbox ---------- */
+  useControls(); // trocou de aparelho ou de botão: os avisos na tela mudam junto
+  const padRan = useRef(false);
+  usePad({
+    here: () => appMode === "arvore",
+    wrap: () => wrapRef.current,
+    top: () => isTop(st.current.where),
+    move: (x, y, run) => {
+      const p = st.current;
+      const still = !isTop(p.where) && fishing.current.phase !== "idle"; // pescando, fica parado
+      p.analog = still ? 0 : x;
+      p.analogY = still ? 0 : y;
+      if (run || padRan.current) p.run = run;
+      padRan.current = run;
+    },
+    // olhar em volta: solta e a vista volta sozinha. Devolve se ainda está longe do personagem
+    look: (x, y, dt) => {
+      const v = view.current;
+      const k = 1 - Math.exp(-dt * 7);
+      v.panX += (x * v.cw * 0.9 - v.panX) * k;
+      v.panY += (y * v.ch * 0.9 - v.panY) * k;
+      if (x || y || Math.hypot(v.panX, v.panY) > 1) return true;
+      v.panX = 0;
+      v.panY = 0;
+      return false;
+    },
+    poleHeld: () => pole.current.held && st.current.where === "out",
+    canLeave: () => isTop(st.current.where) || gaze.current.target === 1 || fishing.current.phase === "game" || Boolean(cineRef.current),
+    wantsUp: () => st.current.swim || UPISH.includes(spotRef.current?.act),
+    step: (d) => fishing.current.phase !== "game" && hotStepRef.current(d),
+    hello: () => say(txRaw("Controle conectado"))
+  });
 
   // janela de cenário (L ou o botão de layout)
   useEffect(() => {
@@ -3404,6 +3638,11 @@ export default function PixelSanctuary({ prefs }) {
       }
     };
 
+    // dentes-de-leão crescidos em vasos ou direto na terra: [x, y de onde saem as sementinhas, chão]
+    const puffsPlaced = (where, scene, cam, cw) =>
+      potsAt(gardenRef.current, where, scene)
+        .filter((q) => q.plant && q.plant.crop === "dente-de-leao" && stageOf(q.plant) === 3 && q.x > cam - 90 && q.x < cam + cw + 90)
+        .map((q) => [q.x + 1, q.y - POT_SIZE[q.kind][1] - 22, q.y - 5]);
     // partículas: neve, folhas (com vento no outono), pétalas, chuva, vagalumes e poeira
     const particles = (dt, t, cam, cw) => {
       const list = parts.current;
@@ -3429,12 +3668,13 @@ export default function PixelSanctuary({ prefs }) {
           list.push({ type: se === "outono" ? "leaf" : "petal", x: (p.where === "village" ? cam + Math.random() * cw : TX - 420 + Math.random() * 840), y: (p.where === "village" ? -view.current.top : 30) + Math.random() * 50, vx: -6 + Math.random() * 4, vy: 10 + Math.random() * 8, ph: Math.random() * 6, c: Math.random() < 0.5 ? 2 : 3 });
         }
         // sementinhas saindo dos dentes-de-leão prontos e viajando pelo mapa
-        if ((p.where === "out" || p.where === "farm") && !W.rain && Math.random() < dt * 2.2 && list.filter((q) => q.type === "puff").length < 26) {
-          const from = (p.where === "farm" ? puffsInside : puffsOutside)(gardenRef.current.tiles, artRef.current.levels.farm);
+        if (!W.rain && Math.random() < dt * 2.2 && list.filter((q) => q.type === "puff").length < 26) {
+          const beds = p.where === "farm" ? puffsInside : p.where === "out" ? puffsOutside : null;
+          const from = [...(beds ? beds(gardenRef.current.tiles, artRef.current.levels.farm) : []), ...puffsPlaced(p.where, k, cam, cw)];
           const at = from[Math.floor(Math.random() * from.length)];
           const dir = Math.floor(Date.now() / 40000) % 2 ? 1 : -1; // a brisa muda de lado
           const way = Math.random() * 6.28; // vista de cima: espalha para todos os lados
-          if (at) list.push({ type: "puff", where: p.where, x: at[0], y: at[1], ...(p.where === "farm" && !W.wind ? { vx: Math.cos(way) * 20, vy: Math.sin(way) * 20 } : { vx: dir * (W.wind ? 46 : 14 + Math.random() * 16), vy: -4 - Math.random() * 6 }), ph: Math.random() * 6, turn: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.7, life: 16 + Math.random() * 12 });
+          if (at) list.push({ type: "puff", where: p.where, x: at[0], y: at[1], ...(farm && !W.wind ? { vx: Math.cos(way) * 20, vy: Math.sin(way) * 20 } : { vx: dir * (W.wind ? 46 : 14 + Math.random() * 16), vy: -4 - Math.random() * 6 }), ph: Math.random() * 6, turn: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.7, life: 16 + Math.random() * 12 });
         }
         // florzinhas dos ipês carregados ao vento: 3 vezes menos que as sementinhas
         if ((p.where === "out" || p.where === "woods") && !W.rain && Math.random() < dt * 0.73 && list.filter((q) => q.type === "bloom").length < 9) {
@@ -3458,6 +3698,12 @@ export default function PixelSanctuary({ prefs }) {
       const indoor = INDOORS.includes(p.where);
       if (indoor && list.length < 14 && Math.random() < dt * 1.2) {
         list.push({ type: "dust", x: 40 + Math.random() * ((p.where === "in" ? HOUSE_W : IN_W) - 80), y: 40 + Math.random() * 160, vx: 2 - Math.random() * 4, vy: -1 - Math.random() * 2, ph: Math.random() * 6, life: 5 + Math.random() * 4 });
+      }
+      // dente-de-leão num vaso dentro de casa ou na copa: sem vento, as sementinhas flutuam por perto
+      if (!outdoor && Math.random() < dt * 1.6 && list.filter((q) => q.type === "puff").length < 16) {
+        const from = puffsPlaced(p.where, k, cam, cw);
+        const at = from[Math.floor(Math.random() * from.length)];
+        if (at) list.push({ type: "puff", where: p.where, x: at[0], y: at[1], floor: at[2], vx: (Math.random() - 0.5) * 18, vy: -5 - Math.random() * 6, ph: Math.random() * 6, turn: Math.random() * 6.28, spin: (Math.random() - 0.5) * 0.7, life: 8 + Math.random() * 6 });
       }
       // bolhinhas saindo da boca de quem nada
       if (p.swim && p.y - 22 > LAKE_SURF + 6 && Math.random() < dt * (p.dash > 0 ? 16 : 5)) {
@@ -3483,8 +3729,9 @@ export default function PixelSanctuary({ prefs }) {
         } else if (q.type === "puff") {
           // sobe e desce devagar, balançando no paraquedas
           q.x += (q.vx + Math.sin(q.ph * 0.9) * 8) * dt;
-          q.y += (q.vy * (q.where === "farm" ? 1 : Math.cos(q.ph * 0.35)) + Math.sin(q.ph * 1.7) * 5) * dt;
-          if (q.where === "out") q.y = Math.min(q.y, GROUND - 5); // raspa no chão e segue
+          q.y += (q.vy * (isTop(q.where) ? 1 : Math.cos(q.ph * 0.35)) + Math.sin(q.ph * 1.7) * 5) * dt;
+          if (q.where === "out" || q.where === "village") q.y = Math.min(q.y, GROUND - 5);
+          else if (q.floor) q.y = Math.min(q.y, q.floor); // raspa no chão e segue
         } else if (q.type === "dust" || q.type === "rain") {
           q.x += q.vx * dt;
           q.y += q.vy * dt;
@@ -3498,7 +3745,7 @@ export default function PixelSanctuary({ prefs }) {
         if (q.life !== undefined) q.life -= dt;
         const floor = farm ? Infinity : k === "ilha" && p.where === "out" ? OUT_VB : GROUND + 3;
         const dead = q.life !== undefined ? q.life <= 0 : q.y > floor;
-        const wrong = indoor ? q.type !== "dust" : q.type === "dust" || ((q.type === "puff" || q.type === "bloom") && q.where !== p.where);
+        const wrong = indoor ? q.type !== "dust" && !(q.type === "puff" && q.where === p.where) : q.type === "dust" || ((q.type === "puff" || q.type === "bloom") && q.where !== p.where);
         if (dead || wrong) {
           // pinguinho de chuva respingando no chão
           if (q.type === "rain" && !farm && q.y > floor && list.length < max + 40) list.push({ type: "splash", x: q.x, y: GROUND - 1, vx: 0, vy: 0, ph: 0, life: 0.15 });
@@ -4357,6 +4604,18 @@ export default function PixelSanctuary({ prefs }) {
       // vaso na mão: prévia de onde ele vai ficar (verde = pode, vermelho = não pode)
       if (potMouse.current && Math.abs(p.vx) > 6 && performance.now() - potMouse.current.t > 700) potMouse.current = null; // andando sem mexer o mouse: volta para o personagem
       const decor = isTop(where0) ? null : heldApi.current.held();
+      const weedAt = decor && decor.tool === "weed" && !modalOpen() ? heldApi.current.weedAim() : null;
+      if (weedAt) {
+        const [ax, ay] = [weedAt.x + ox, weedAt.y + top];
+        gf.save();
+        gf.globalAlpha = 0.72;
+        drawPot(gf, { kind: WILD, y: ay, plant: { crop: decor.info.crop.id, grown: decor.info.crop.grow, set: true } }, ax, artRef.current.season, 0, 0);
+        gf.restore();
+        const [bx, by, bw, bh] = [Math.round(ax) - 13, ay - 28, 26, 29];
+        gf.fillStyle = weedAt.msg ? "rgba(240, 110, 90, 0.3)" : "rgba(150, 220, 110, 0.22)";
+        gf.fillRect(bx, by, bw, bh);
+        [[bx, by, bw, 1], [bx, by + bh - 1, bw, 1], [bx, by, 1, bh], [bx + bw - 1, by, 1, bh]].forEach(([a, b, w, h]) => rect(gf, a, b, w, h, weedAt.msg ? "#ffc2b5" : "#e6ffd0"));
+      }
       const aim = decor && decor.tool === "decor" && !modalOpen() ? heldApi.current.aim(decor.info.pot) : null;
       if (aim) {
         const [pw, ph] = POT_SIZE[decor.info.pot];
@@ -4395,7 +4654,8 @@ export default function PixelSanctuary({ prefs }) {
           : artRef.current.spots.find((q) => q.where === p.where && (!q.need || (q.need === "cellar" ? hasCellar(gardenRef.current) : gardenRef.current[q.need])) && (q.act !== "fruit" || groveFull(gardenRef.current, q.tree.id, q.tree.type)) && (q.act !== "blooms" || q.list.some((i) => bloomOpen(gardenRef.current, i))) && Math.abs(p.x - q.x) < q.w / 2 + 6 && Math.abs(p.y - q.y) < 6) || npcSpotNear(p);
       // entre um vaso e outra coisa, vale o que está mais perto
       const vaso = potSpotNear(p, gardenRef.current, artRef.current.kind, heldApi.current.held());
-      if (vaso && (!s || vaso.act === "plantPot" || Math.abs(vaso.x - p.x) < Math.abs(s.x - p.x))) s = vaso;
+      const mato = vaso && vaso.act === "pot" && (gardenRef.current.pots || []).find((q) => q.id === vaso.pot)?.kind === WILD; // portas e placas valem mais que um mato
+      if (vaso && (!s || vaso.act === "plantPot" || (!mato && Math.abs(vaso.x - p.x) < Math.abs(s.x - p.x)))) s = vaso;
       if (s !== spotRef.current) {
         spotRef.current = s;
         setSpot(s);
@@ -4422,7 +4682,7 @@ export default function PixelSanctuary({ prefs }) {
           return minerSpot;
         }
       }
-      return fruitSpotNear(p, lv, gardenRef.current, true) || huntSpotNear(p) || signSpotNear(p, lv, gardenRef.current.tiles) || fruitSpotNear(p, lv, gardenRef.current, false);
+      return fruitSpotNear(p, lv, gardenRef.current, true) || huntSpotNear(p) || crateSpotNear(p, lv, crateRef.current.on) || signSpotNear(p, lv, gardenRef.current) || fruitSpotNear(p, lv, gardenRef.current, false);
     };
     // morador perto (para conversar com o 1)
     const npcSpots = Object.fromEntries(NPCS.map((n) => [n.id, { id: `npc:${n.id}`, where: "village", x: 0, y: n.y ?? GROUND, w: 30, label: tx('Conversar com {name}', { name: tx(n.name) }), act: "talk", npc: n }]));
@@ -4478,6 +4738,7 @@ export default function PixelSanctuary({ prefs }) {
       eachTile(true);
       drawWorms(g, gardenRef.current.humus, bedsAt(lv), now, ox, top, t);
       eachTile(false);
+      drawWild(g, gf, "farm", ox, top, heroRow, t);
       // as gigantes, por cima da terra dos 4 quadradinhos
       tiles.forEach((tile, i) => {
         if (!isBig(tile) || tile.big !== i || i >= open) return;
@@ -4492,7 +4753,7 @@ export default function PixelSanctuary({ prefs }) {
       const tr = r + dy;
       const x = tc * FT + ox;
       const y = tr * FT + top;
-      const ok = bedIndex(tc, tr, lv) >= 0 || isWell(tc, tr, lv) || isGate(tc, tr, lv) || isFarmSign(tc, tr, lv);
+      const ok = bedIndex(tc, tr, lv) >= 0 || isWell(tc, tr, lv) || isGate(tc, tr, lv) || isFarmSign(tc, tr, lv) || isCrate(tc, tr, lv) || wildOk("farm", tc, tr);
       const col = ok ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.35)";
       [
         [x, y, 6, 2],
@@ -4529,7 +4790,7 @@ export default function PixelSanctuary({ prefs }) {
       if (ht && farmInReach(ht.c, ht.r, p) && (ht.c !== tc || ht.r !== tr)) {
         const hx = ht.c * FT + ox;
         const hy = ht.r * FT + top;
-        if (bedIndex(ht.c, ht.r, lv) >= 0 || isWell(ht.c, ht.r, lv) || isFarmSign(ht.c, ht.r, lv)) {
+        if (bedIndex(ht.c, ht.r, lv) >= 0 || isWell(ht.c, ht.r, lv) || isFarmSign(ht.c, ht.r, lv) || isCrate(ht.c, ht.r, lv) || wildOk("farm", ht.c, ht.r)) {
           gf.fillStyle = "rgba(253, 224, 71, 0.16)";
           gf.fillRect(hx + 1, hy + 1, FT - 2, FT - 2);
           [[hx, hy, FT, 1], [hx, hy + FT - 1, FT, 1], [hx, hy, 1, FT], [hx + FT - 1, hy, 1, FT]].forEach(([a, b, w, h]) => rect(gf, a, b, w, h, "rgba(253, 224, 71, 0.85)"));
@@ -4537,7 +4798,8 @@ export default function PixelSanctuary({ prefs }) {
       }
       // mouse numa planta (de qualquer distância): cartão com o tempo que falta
       let over = ht && !IS_TOUCH ? bedIndex(ht.c, ht.r, lv) : -1;
-      if (over >= 0 && !tiles[over]) over = -1;
+      // terra vazia só tem cartão se estiver com minhocas
+      if (over >= 0 && !tiles[over] && humusUntil(gardenRef.current, over) <= now) over = -1;
       if (over >= 0 && isBig(tiles[over])) over = tiles[over].big;
       if (over !== (tipAt.current ?? -1)) {
         tipAt.current = over < 0 ? null : over;
@@ -4592,6 +4854,15 @@ export default function PixelSanctuary({ prefs }) {
       }
     };
 
+    // matos plantados no chão da horta e da madeireira; os mais embaixo que o herói ficam na frente dele
+    const drawWild = (g, gf, zone, ox, top, heroRow, t) =>
+      potsAt(gardenRef.current, zone).forEach((q) => {
+        const r = Math.floor((q.y - 1) / FT);
+        const x = q.x - FT / 2 + ox;
+        if (x > -FT && x < view.current.cw) drawCrop(r > heroRow ? gf : g, x, r * FT + top, q.plant, t);
+      });
+    // com um mato na mão, o quadradinho alvo acende onde dá para plantar; de frente para um, para pegar
+    const wildOk = (zone, c, r) => Boolean(wildAt(gardenRef.current, zone, c, r)) || (heldApi.current.held().tool === "weed" && Boolean(heldApi.current.topPlace(c, r).at));
     // mina e madeireira (vista de cima)
     const renderZone = (g, gf, cam, top, t, isNight, zone) => {
       const { cw, ch } = view.current;
@@ -4620,6 +4891,7 @@ export default function PixelSanctuary({ prefs }) {
       } else {
         g.drawImage(sceneImg(levelScene(landScene("madeireira", A.kind), lv)) || A.woodsArt.c, ox + box.x, top + box.y - (ownLand(A.kind) ? RING_HEAD : 0));
         const trees = woodsTrees(G, TREE_SPOTS.length);
+        drawWild(g, gf, "woods", ox, top, heroRow, t);
         // cortando: o personagem fica na frente das árvores (senão a copa esconde o golpe)
         const chopping = String(sh.key).startsWith("woods:") && tNow - sh.t < 0.9;
         TREE_SPOTS.forEach((s0, i) => {
@@ -4641,7 +4913,7 @@ export default function PixelSanctuary({ prefs }) {
       const x = tc * FT + ox;
       const y = tr * FT + top;
       const ore = oreAt(tc, tr, lv);
-      const ok = isSign(zone, tc, tr, lv) || (zone === "mine" ? ore >= 0 && !minedToday(G, now).includes(ore) : treeAt(tc, tr, lv) >= 0);
+      const ok = isSign(zone, tc, tr, lv) || (zone === "mine" ? ore >= 0 && !minedToday(G, now).includes(ore) : treeAt(tc, tr, lv) >= 0 || wildOk("woods", tc, tr));
       const col = ok ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.3)";
       [[x, y, 6, 2], [x, y, 2, 6], [x + FT - 6, y, 6, 2], [x + FT - 2, y, 2, 6], [x, y + FT - 2, 6, 2], [x, y + FT - 6, 2, 6], [x + FT - 6, y + FT - 2, 6, 2], [x + FT - 2, y + FT - 6, 2, 6]].forEach(([a, b, w, h]) => rect(gf, a, b, w, h, col));
       // lascas de pedra / madeira
@@ -4730,7 +5002,11 @@ export default function PixelSanctuary({ prefs }) {
     canopy: "No topo da copa: sente no banco ou deite na toalha para olhar as estrelas"
   };
   const hint = spot || inTop ? null : tx(HINTS[where] || HINTS.out);
-  const keyFor = (s) => (s.act === "anvilHit" ? `${tx("Espaço")} / 3` : UPISH.includes(s.act) ? "Num1 / ↑" : s.act === "down" || s.act === "rideDown" ? "Num1 / ↓" : "Num1");
+  const keyFor = (s) => {
+    if (isPadOn()) return nameOf(s.act === "anvilHit" ? "jump" : "interact");
+    if (s.act === "anvilHit") return `${txRaw(nameOf("jump"))} / 3`;
+    return txRaw(nameOf("interact")) + (UPISH.includes(s.act) ? " / ↑" : s.act === "down" || s.act === "rideDown" ? " / ↓" : "");
+  };
   const seedCrop = CROPS[garden.seed] || CROPS.cenoura;
   const heroClass = getHeroClass(hero.cls);
   const huntIcon = (id) => <ItemIcon id={id} cls={weaponOf(hero.cls)} fallback={null} />;
@@ -4828,21 +5104,20 @@ export default function PixelSanctuary({ prefs }) {
       )}
 
       {spot && !(bubble && spot.npc && spot.npc.id === bubble.npc) && (
-        <button ref={promptRef} type="button" className="pw-prompt" onClick={() => (spot.act === "levelSign" ? openSignRef.current(spot.where) : spot.act === "leaveTop" ? leaveFarm() : act(spot))}>
+        <button ref={promptRef} type="button" className="pw-prompt" onPointerDown={(e) => e.button === 0 && spot.act === "anvilHit" && hammerRef.current(true)} onClick={() => (/^anvil/.test(spot.act) && Date.now() - anvilHit.current < 500 ? undefined : spot.act === "levelSign" ? openSignRef.current(spot.where) : spot.act === "leaveTop" ? leaveFarm() : act(spot))}>
           <kbd>{keyFor(spot)}</kbd>
           {spot.act === "sit" && sitting ? tx("Levantar") : spot.act === "pole" && poleHeld ? tx("Guardar a vara") : tx(spot.label)}
         </button>
       )}
 
       {tipTree && <TreeTip key={tipTree.key} boxRef={treeRef} garden={garden} at={tipTree} raining={weather.rain} tx={tx} />}
-      {inFarm && tipPlant !== null && garden.tiles[tipPlant] && <PlantTip boxRef={tipRef} garden={garden} i={tipPlant} raining={weather.rain} tx={tx} />}
+      {inFarm && tipPlant !== null && <PlantTip boxRef={tipRef} garden={garden} i={tipPlant} raining={weather.rain} tx={tx} />}
 
       {hint && hintOn && !cine && !IS_TOUCH && !gazing && (
         <div className="pw-hint">
           <span>{hint}</span>
           <span className="pw-keys">
-            <kbd>A</kbd>
-            <kbd>D</kbd> {tx("andar")} · <kbd>{tx("Espaço")}</kbd> {tx("pular/nadar")} · <kbd>Num1</kbd> {tx("interagir")} · <kbd>Num2</kbd> {tx("atacar")} · <kbd>Num3</kbd> {tx("usar item")} · <kbd>1</kbd>–<kbd>9</kbd> {tx("escolher item")} · <kbd>Num5</kbd> {tx("destruir vaso")} · <kbd>Num8</kbd> {tx("inventário")} · <kbd>Num7</kbd> {tx("skills")} · <kbd>Num6</kbd> {tx("orbe")} · <kbd>Ctrl</kbd>+{tx("roda")} {tx("zoom")} · <kbd>L</kbd> {tx("cenário")}
+            <WalkKeys /> {tx("andar")} · <Key id="jump" /> {tx("pular/nadar")} · <Key id="interact" /> {tx("interagir")} · <Key id="attack" /> {tx("atacar")} · <Key id="use" /> {tx("usar item")} · {isPadOn() ? <><Key id="prev" /> <Key id="next" /></> : <><kbd>1</kbd>–<kbd>9</kbd></>} {tx("escolher item")} · <Key id="smash" /> {tx("destruir vaso")} · <Key id="inventory" /> {tx("inventário")} · <Key id="skills" /> {tx("skills")} · <Key id="orb" /> {tx("orbe")}{!isPadOn() && <> · <kbd>Ctrl</kbd>+{tx("roda")} {tx("zoom")} · <kbd>L</kbd> {tx("cenário")}</>}
           </span>
         </div>
       )}
@@ -4866,20 +5141,17 @@ export default function PixelSanctuary({ prefs }) {
           {!IS_TOUCH && hintOn && (
             <div className="pw-hint pw-farm-hint">
               <span className="pw-keys">
-                <kbd>W</kbd>
-                <kbd>A</kbd>
-                <kbd>S</kbd>
-                <kbd>D</kbd> {tx("andar")} ·{" "}
+                <WalkKeys all /> {tx("andar")} ·{" "}
                 {where === "mine" ? (
                   <>
-                    {tx("picareta na mão")} + <kbd>Num2</kbd> {tx("quebra o minério (voltam todo dia)")}
+                    {tx("picareta na mão")} + <Key id="attack" /> {tx("quebra o minério (voltam todo dia)")}
                   </>
                 ) : (
                   <>
-                    {tx("machado na mão")} + <kbd>Num2</kbd> {tx("corta a árvore")} · <kbd>Num3</kbd> {tx("no toco planta uma muda")}
+                    {tx("machado na mão")} + <Key id="attack" /> {tx("corta a árvore")} · <Key id="use" /> {tx("no toco planta uma muda")}
                   </>
                 )}{" "}
-                · <kbd>Esc</kbd> {tx("sair")}
+                · <kbd>{isPadOn() ? nameOf("leave") : "Esc"}</kbd> {tx("sair")}
               </span>
             </div>
           )}
@@ -4887,7 +5159,7 @@ export default function PixelSanctuary({ prefs }) {
       )}
       {inFarm && (
         <>
-          <div className="pw-farm-top">
+          {farmList && <div className="pw-farm-top">
             <b>{tx("Horta")}</b>
             <button type="button" className="pw-lvl-btn" title={tx("Ver níveis")} onClick={() => openSignRef.current("farm")}>
               {tx("nível")} {farmLv}
@@ -4898,14 +5170,11 @@ export default function PixelSanctuary({ prefs }) {
                 <ItemIcon id={id} fallback={itemInfo(id).icon} /> {countItem(garden, id)}
               </span>
             ))}
-          </div>
+          </div>}
           {!IS_TOUCH && hintOn && (
             <div className="pw-hint pw-farm-hint">
               <span className="pw-keys">
-                <kbd>W</kbd>
-                <kbd>A</kbd>
-                <kbd>S</kbd>
-                <kbd>D</kbd> {tx("andar")} · <kbd>Num1</kbd> {tx("colher")} · <kbd>Num3</kbd> {tx("usar item (semente planta, regador rega / enche no poço, foice colhe 3 × 3)")} · <kbd>Q</kbd> {tx("trocar semente")} · <kbd>Num8</kbd> {tx("inventário")} · <kbd>Num7</kbd> {tx("skills")} · <kbd>Esc</kbd> {tx("sair")}
+                <WalkKeys all /> {tx("andar")} · <Key id="interact" /> {tx("colher")} · <Key id="use" /> {tx("usar item (semente planta, regador rega / enche no poço, foice colhe 3 × 3)")}{!isPadOn() && <> · <kbd>Q</kbd> {tx("trocar semente")}</>} · <Key id="inventory" /> {tx("inventário")} · <Key id="skills" /> {tx("skills")} · <kbd>{isPadOn() ? nameOf("leave") : "Esc"}</kbd> {tx("sair")}
               </span>
             </div>
           )}
@@ -4947,9 +5216,7 @@ export default function PixelSanctuary({ prefs }) {
       )}
       {poleHeld && !IS_TOUCH && (
         <div className="pw-pole-tip">
-          <kbd>←</kbd>
-          <kbd>→</kbd> {tx("inclinar a vara")} · <kbd>A</kbd>
-          <kbd>D</kbd> {tx("andar")} · <kbd>Num1</kbd> {tx("guardar")}
+          {isPadOn() ? <kbd>{txRaw("Analógico direito")}</kbd> : <><kbd>←</kbd> <kbd>→</kbd></>} {tx("inclinar a vara")} · <WalkKeys /> {tx("andar")} · <Key id="interact" /> {tx("guardar")}
         </div>
       )}
 
@@ -4976,7 +5243,7 @@ export default function PixelSanctuary({ prefs }) {
             setGazing(false);
           }}
         >
-          {tx("Olhando as estrelas")} · <kbd>1</kbd> / <kbd>Esc</kbd> {tx("para voltar")}
+          {tx("Olhando as estrelas")} · {isPadOn() ? <Key id="leave" /> : <><kbd>1</kbd> / <kbd>Esc</kbd></>} {tx("para voltar")}
         </button>
       )}
       {toast && <div className="pw-toast">{toast}</div>}
@@ -5218,6 +5485,22 @@ const timeLeft = (ms) => {
   const m = Math.ceil(s / 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
 };
+// cartão da terra sem nada crescendo: o mato assentado ali e quanto tempo de húmus ainda tem
+function WormTip({ boxRef, weed = null, left, tx }) {
+  const worms = left > 0;
+  return (
+    <div ref={boxRef} className="pw-plant-tip">
+      <div className="pw-tip-head">
+        <ItemIcon id={weed ? `crop${weed.rich ? "-s" : ""}:${weed.crop}` : HUMUS_ID} fallback={null} />
+        <b>{tx(weed ? CROPS[weed.crop].name : "Terra com húmus")}</b>
+        {!weed && <span>{timeLeft(left)}</span>}
+      </div>
+      {worms && !weed && <div className="pw-tip-bar"><i style={{ width: `${Math.min(100, (left / HUMUS_MS) * 100).toFixed(1)}%` }} /></div>}
+      {weed && <small>{tx("Plantado por você: o Num1 pega de volta")}</small>}
+      {worms && <small>{weed ? `${tx("Húmus: minhocas por mais")} ${timeLeft(left)}` : `${tx("Minhocas até às")} ${hourAt(Date.now() + left)} · ${tx("o que plantar aqui cresce 2x mais rápido")}`}</small>}
+    </div>
+  );
+}
 function PlantTip({ boxRef, garden, i, raining, tx }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -5226,6 +5509,7 @@ function PlantTip({ boxRef, garden, i, raining, tx }) {
   }, []);
   const b = garden.tiles[i];
   const worms = humusUntil(garden, i);
+  if (!b || b.set) return b || worms > now ? <WormTip boxRef={boxRef} weed={b} left={worms - now} tx={tx} /> : null;
   const { ms, k } = ripeIn(b, Math.max(now, b.last), raining, worms);
   const id = `${isBig(b) ? "big" : "crop"}${b.rich ? "-s" : ""}:${b.crop}`;
   const ready = k >= 1;
@@ -5283,6 +5567,7 @@ function TreeTip({ boxRef, garden, at, raining, tx }) {
       </div>
     );
   }
+  if (q && !q.plant && q.humus > now) return <WormTip boxRef={boxRef} left={q.humus - now} tx={tx} />;
   if (at.pot && !(q && q.plant)) return null;
   const rain = raining && Boolean(q) && q.where !== "in";
   // planta da horta no pote: o mesmo cartão dos canteiros
@@ -5444,20 +5729,45 @@ function usePanelKeys(keysToClose, onClose) {
 
 /** Espaço ou 3 (o de cima ou o Num3): a mesma tecla em todas as atividades. */
 const isActKey = (e) => !e.ctrlKey && !e.metaKey && !e.altKey && (e.code === "Space" || e.key === " " || e.code === "Digit3" || e.code === "Numpad3");
-/** Nas janelas de atividade, Espaço e 3 fazem o mesmo que o clique principal. */
-function useActKey(fn) {
+/** Nas janelas de atividade, Espaço e 3 fazem o mesmo que o clique principal.
+    Com `every`, segurar repete a cada `every` ms (a primeira vez espera `wait`) enquanto `fn` devolver true.
+    Devolve as propriedades para um botão que também funciona segurando. */
+function useActKey(fn, every = 0, wait = every) {
   const ref = useRef(fn);
   ref.current = fn;
+  const time = useRef(0);
+  const beat = useRef(null);
+  const stop = () => clearTimeout(time.current);
+  beat.current = (first) => {
+    stop();
+    if (ref.current() === true && every) time.current = setTimeout(() => beat.current(false), first ? wait : every);
+  };
+  useEffect(() => {
+    const off = () => clearTimeout(time.current);
+    const onUp = (e) => isActKey(e) && off();
+    window.addEventListener("keyup", onUp, true);
+    ["pointerup", "pointercancel", "blur"].forEach((k) => window.addEventListener(k, off));
+    return () => {
+      off();
+      window.removeEventListener("keyup", onUp, true);
+      ["pointerup", "pointercancel", "blur"].forEach((k) => window.removeEventListener(k, off));
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e) => {
       if (!isActKey(e) || document.querySelector(".modal-backdrop, .ui-dialog-backdrop")) return;
       e.preventDefault(); // sem isto, o Espaço também clicaria no último botão usado
       e.stopImmediatePropagation();
-      if (!e.repeat) ref.current();
+      if (!e.repeat) beat.current(true);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
+  return {
+    onPointerDown: (e) => e.button === 0 && beat.current(true),
+    onClick: (e) => e.detail === 0 && beat.current(true), // Enter no botão; o clique do mouse já valeu ao apertar
+    onContextMenu: (e) => e.preventDefault()
+  };
 }
 
 /** Mouse em cima de um item + número da barra (1 a 9, 0 e '): o item vai para aquele espaço. */
@@ -5817,7 +6127,7 @@ function InventoryPanel({ onSkills, garden, hero, night, update, onClose, hot, w
                 {info.kind === "soil" && <small>{tx("Na horta, com o pote na mão, aperte Num3 num canteiro: solta 10 minhocas por 12 horas, só nele. As plantas crescem 2x mais rápido, têm 30% de chance de vir em dobro e ganham uma estrela: valem 10% a mais (cenoura e batatas, 30%). Também serve no pote e na jardineira: as frutas e flores da árvore saem com estrela.")}</small>}
                 {info.kind === "crop" && (
                   <small>
-                    {info.crop.weed ? `${tx("Nasce sozinho ao regar terra vazia")}. ` : ""}
+                    {info.crop.weed ? `${tx("Nasce sozinho ao regar terra vazia")}. ${tx("Com ele na mão, clique (ou aperte Num1) para plantar num pote, numa jardineira, num canteiro ou direto na terra")}. ` : ""}
                     {EDIBLE[`crop:${info.crop.id}`] ? `${tx("Dá para comer: coloque na barra e aperte Num3")}. ` : ""}
                     {tx("Venda na lojinha da vila (Seu Bartolomeu)")}: <Coin /> {priceOf(slot.id)} {tx("cada")}
                   </small>
@@ -6495,11 +6805,12 @@ function SmeltPanel({ garden, update, onClose }) {
   const drag = usePwDrag((it, to) => to !== it.from && move(it, Infinity));
   // Espaço ou 3: pega o que está pronto; se não, põe o carvão; se não, o primeiro minério que couber
   useActKey(() => {
-    if (ready) return take(null);
-    if (!inside && coal) return move({ from: "bag", id: "ore:carvao" }, Infinity);
-    const raw = raws.find((id) => meltRoom(garden, id) > 0);
+    if (ready) return take(null), true;
+    if (!inside && coal) return move({ from: "bag", id: "ore:carvao" }, Infinity), true;
+    const raw = inside > 0 && raws.find((id) => meltRoom(garden, id) > 0);
     if (raw) move({ from: "bag", id: `raw:${raw}` }, Infinity);
-  });
+    return Boolean(raw);
+  }, 420);
   // arrastar ou clicar leva tudo; o botão direito leva 1
   const grab = (it) => ({
     onPointerDown: (e) => drag.start(e, it, <ItemIcon id={it.id} fallback={null} />),
@@ -6579,22 +6890,23 @@ function CookPanel({ garden, update, start, onClose }) {
     hitAt.current = performance.now();
     sfx.play(knife ? "chop" : "dig");
     if (!knife) [320, 640].forEach((ms) => setTimeout(() => performance.now() - hitAt.current >= ms - 40 && sfx.play("dig"), ms));
-    if (on.hits + 1 < COOK_HITS) return setOn({ ...on, hits: on.hits + 1 });
+    // devolve true enquanto falta bater: segurando, continua sozinho até acabar
+    if (on.hits + 1 < COOK_HITS) return setOn({ ...on, hits: on.hits + 1 }), true;
     const r = update((g) => (knife ? chopPlant : grindPrep)(g, on.id, on.n));
     const left = knife ? 0 : on.n % GRIND;
     setOn(r.ok && left ? { id: on.id, n: left, hits: 0 } : null);
     if (r.ok) sfx.play("pop");
     setMsg(r.ok ? `+${r.n} ${tx(itemInfo(r.item).name).toLowerCase()}` : tx(r.msg));
   };
-  useActKey(hit);
+  const holdHit = useActKey(hit, knife ? 300 : 760);
   const swap = (id) => { hitAt.current = -1e4; setTool(id); setOn(null); setMsg(""); };
   const out = on && outOf(on);
   return (
-    <Win kind="work kitchen" title={tx("Cozinha")} lead={<span className="pw-cap" aria-live="polite">{msg || tx(on ? (IS_TOUCH ? (knife ? "Clique na tábua para picar" : "Clique no pilão para bater") : knife ? "Clique na tábua, Espaço ou 3 para picar" : "Clique no pilão, Espaço ou 3 para bater") : knife ? "Ponha uma planta na tábua" : "Ponha 3 ou mais picados no pilão")}</span>} onClose={onClose}>
+    <Win kind="work kitchen" title={tx("Cozinha")} lead={<span className="pw-cap" aria-live="polite">{msg || tx(on ? (IS_TOUCH ? (knife ? "Clique na tábua para picar (segure para não parar)" : "Clique no pilão para bater (segure para não parar)") : knife ? "Clique na tábua, Espaço ou 3 para picar (segure para não parar)" : "Clique no pilão, Espaço ou 3 para bater (segure para não parar)") : knife ? "Ponha uma planta na tábua" : "Ponha 3 ou mais picados no pilão")}</span>} onClose={onClose}>
       <Tabs tab={tool} setTab={swap} list={COOK_TABS} />
       <div className={`pw-cook ${drag.over === "station" ? "over" : ""}`} data-drop="station">
         <span className="pw-cook-side">{on ? <ItemSlot id={on.id} n={on.n} {...grab({ from: "station", id: on.id })} /> : <span className="pw-cell" />}<small>{tx(knife ? "Planta" : "Picado")}</small></span>
-        <button type="button" className="pw-cook-art" onClick={hit} aria-label={tx(knife ? "Picar" : "Bater")}>
+        <button type="button" className="pw-cook-art" {...holdHit} aria-label={tx(knife ? "Picar" : "Bater")}>
           <PixelStage size={COOK_SIZE} draw={(g, t) => { const ms = performance.now() - hitAt.current; const k = ms / 260; drawCook(g, t, { ms, tool, id: on && on.id, out: out && out[0], hit: k < 0.35 ? k / 0.35 : k < 1 ? 1 - (k - 0.35) / 0.65 : 0, done: on ? on.hits / COOK_HITS : 0 }); }} />
           <span className="pw-cook-hits">{Array.from({ length: COOK_HITS }, (_, i) => <i key={i} className={on && i < on.hits ? "on" : ""} />)}</span>
         </button>
@@ -6622,11 +6934,12 @@ function BrewPanel({ garden, update, level, onClose }) {
   const bomb = pick === BOMB.id;
   const brew = () => {
     const r = update((g) => brewPotion(g, pick, level));
-    if (!r.ok) return setMsg({ text: tx(r.msg) });
+    if (!r.ok) return void setMsg({ text: tx(r.msg) });
     sfx.play(r.stars ? "spell" : "fail");
     setMsg(r.stars ? { good: true, text: bomb ? `${tx("Deu certo!")} +${r.stars} ${tx(BOMB.name).toLowerCase()}` : tx("Deu certo!"), stars: bomb ? 0 : r.stars } : { bad: true, text: tx("Deu errado: a mistura queimou e os ingredientes se perderam") });
+    return canBrew(r.g, pick);
   };
-  useActKey(() => canBrew(garden, pick) && brew());
+  const holdBrew = useActKey(() => canBrew(garden, pick) && brew(), 700);
   return (
     <Win kind="work brew" title={tx("Caldeirão")} coins={`${tx("Alquimia")} ${level}`} lead={<span className={`pw-cap pw-brew-msg ${msg?.bad ? "bad" : msg?.good ? "good" : ""}`} aria-live="polite">{msg ? <>{msg.text} {msg.stars > 0 && <Stars n={msg.stars} />}</> : tx("Escolha uma receita")}</span>} onClose={onClose}>
       <div className="pw-brew-main">
@@ -6651,7 +6964,7 @@ function BrewPanel({ garden, update, level, onClose }) {
             {[3, 2, 1].map((n) => <span key={n}>{bomb ? <span className="pw-stars">× {n}</span> : <Stars n={n} />} <b>{pc(odds[n])}</b> <small>{P.heal || bomb ? "" : tx('{v1} min', { v1: STAR_MS[n] / 60000 })}</small></span>)}
             <span>{tx("Errar")} <b>{pc(odds.fail)}</b></span>
           </span>
-          <button type="button" className="pw-bt go" disabled={!canBrew(garden, pick)} onClick={brew}>{tx("Preparar")}</button>
+          <button type="button" className="pw-bt go" disabled={!canBrew(garden, pick)} {...holdBrew}>{tx("Preparar")}</button>
         </div>
       </div>
     </Win>

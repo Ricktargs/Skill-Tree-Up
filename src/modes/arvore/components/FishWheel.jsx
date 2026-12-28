@@ -3,6 +3,7 @@
    meio, a rede numa fatia da água e o peixe dando voltas.
    As regras ficam em lib/fishGame.js.
 ========================================================= */
+import { withKeys } from "../../../shared/controls.js";
 import { GOLD, LINES, angleGap, isDeep } from "../lib/fishGame.js";
 import { tx } from "../../../i18n/index.jsx";
 import { fishSprite } from "./lake.js";
@@ -207,7 +208,7 @@ export default function FishWheel({ view, api, touch }) {
       ? [habits.length ? `${tx("Cuidado")}: ${habits.slice(0, 2).join(" · ")}` : tx("Fisgou! Prepare-se..."), "#ffeccb"]
       : NOTE[note]
         ? [tx(NOTE[note][0]), NOTE[note][1]]
-        : [tx(touch ? "Toque quando ele cruzar a rede" : "Clique ou Num3 quando ele cruzar a rede"), "#ffeccb"];
+        : [withKeys(tx(touch ? "Toque quando ele cruzar a rede" : "Clique ou Num3 quando ele cruzar a rede")), "#ffeccb"];
   return (
     <div
       className={`pw-fishgame ${phase} ${view.side > 0 ? "lake-right" : "lake-left"} ${note === "miss" ? "bad" : ""}`}

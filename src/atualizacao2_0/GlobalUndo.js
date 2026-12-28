@@ -25,6 +25,7 @@ const IGNORED = [
   /^debug/i,
   /^app_active_mode/,
   /^eu-sou-arvore/,
+  /^pw-farm-list$/, // balão da horta: o Santuário tem o próprio desfazer
   // preferências de aparência dos Neurônios (forças do mapa, cor do lápis/marca-texto)
   /^nr-/,
   // boas-vindas / tutorial já vistos
