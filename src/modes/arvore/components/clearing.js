@@ -86,6 +86,9 @@ export function paintLand(g, box, P, { dirtAt, stoneAt, wallAt, few = 0, seed = 
     return v;
   };
   const near = slabs(17, 14, seed + 20);
+  const laidAt = (q) => q[2] < 0.94 && stoneAt(q[0], q[1]) > 2;
+  // pedra solta na terra: longe do calçamento e da grama, para também caber inteira
+  const looseAt = (q) => q[2] < few * (0.4 + noise(q[0], q[1], 58, seed + 4)) && dirtAt(q[0], q[1]) > 18 && (!stoneAt || stoneAt(q[0], q[1]) < -14);
   const MOSS = P.snow || beach ? G[1] : mix(G[1], D[1], 0.35);
   for (let j = 0; j < box.h; j++)
     for (let i = 0; i < box.w; i++) {
@@ -98,10 +101,12 @@ export function paintLand(g, box, P, { dirtAt, stoneAt, wallAt, few = 0, seed = 
       const big = noise(x, y, 58, seed + 4);
       const grain = (s < 0.07 ? -1 : s > 0.94 ? 1 : 0) - dim;
       const inDirt = dirtAt(x, y) + ragged;
-      const inStone = stoneAt ? stoneAt(x, y) + ragged * 0.45 : -9;
+      const inStone = stoneAt ? stoneAt(x, y) : -99;
       let col;
-      const [gap, q] = inStone > 0 || (inDirt > 5 && few) ? near(x, y) : [0, null];
-      if (q && gap > 2 && (inStone > 0 ? q[2] < 0.94 : q[2] < few * (0.4 + big))) {
+      const [gap, q] = inStone > -16 || (inDirt > 0 && few) ? near(x, y) : [0, null];
+      // calçamento: a pedra entra inteira ou não entra (nada de laje cortada na beirada)
+      const laid = q && inStone > -16 && laidAt(q);
+      if (q && gap > 2 && (laid || looseAt(q))) {
         // laje: luz em cima e à esquerda, sombra embaixo
         const C = STONE[[2, 0, 2, 3, 1][Math.floor(q[2] * 53) % 5]];
         const [up] = near(x - 1, y - 2);
@@ -110,17 +115,17 @@ export function paintLand(g, box, P, { dirtAt, stoneAt, wallAt, few = 0, seed = 
         if (up <= 2) t = 4;
         if (dn <= 2) t = 1;
         t += (s < 0.09 ? -1 : 0) - (dim > 1 ? 1 : 0);
-        col = P.snow && up <= 2 ? G[4] : noise(x, y, 7, seed + 5) > 0.8 && !P.snow ? MOSS : C[clamp(Math.round(t), 0, 4)];
-      } else if (inStone > 0) {
-        col = beach || noise(x, y, 9, seed + 6) > 0.52 ? MOSS : D[clamp(Math.round(1 + grain), 0, 1)];
+        col = P.snow && up <= 2 ? G[4] : gap < 5 && noise(x, y, 7, seed + 5) > 0.8 && !P.snow ? MOSS : C[clamp(Math.round(t), 0, 4)];
       } else if (inDirt > 0) {
         let k = 2.2 + (big - 0.5) * 1.8 + (noise(x, y, 8, seed + 7) - 0.5) * 1.5 + grain;
+        if (laid) k = Math.min(k - 0.8, near(x - 1, y - 2)[0] > 2 ? 0.4 : 1.4); // terra batida no vão, com a sombra da pedra
         if (inDirt < 2.2) k = 0.4; // sombra da grama na beirada
         else if (inDirt < 6) k -= 0.6;
         col = D[clamp(Math.round(k), 0, 4)];
       } else {
         let k = 2.1 + (big - 0.5) * 2 + (noise(x, y, 12, seed + 8) - 0.5) * 1.5 + grain;
         if (inDirt > -2.2) k = 3.6 - dim; // a grama dobra por cima da terra
+        if (laid) k = near(x - 1, y - 2)[0] > 2 ? 0.4 : k - 0.8;
         col = G[clamp(Math.round(k), 0, 4)];
       }
       buf[j * box.w + i] = ink(col);
