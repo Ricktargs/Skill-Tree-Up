@@ -1,5 +1,5 @@
 /* Teclas e controle do Santuário (Configurações › Santuário) */
-.ct-panel { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent); }
+.ct-panel { display: flex; flex-direction: column; gap: 8px; padding-top: 0; border-top: none; }
 .ct-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ct-top div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ct-top strong { font-size: 0.86rem; }

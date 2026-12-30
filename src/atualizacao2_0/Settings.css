@@ -701,3 +701,9 @@ html[data-ui-dark='false'] .pw-secret { background: rgba(0, 0, 0, 0.06); }
 .st-track > span { display: grid; place-items: center; }
 .st-btn.st-more-sounds { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 8px 0; }
 .st-btn.st-more-sounds.st-off { opacity: 0.45; pointer-events: none; }
+
+/* ícones de linha (RtIcon) na cor do texto, alinhados com as palavras */
+.st-window h3 .rt-ic, .st-link .rt-ic, .st-download-page .rt-ic, .pw-eye .rt-ic { vertical-align: -0.18em; }
+.st-window .rt-ic { flex: none; }
+.st-btn.wide > span { display: inline-flex; align-items: center; gap: 8px; }
+.st-data-more .cl-snaps { max-height: 180px; overflow-y: auto; }

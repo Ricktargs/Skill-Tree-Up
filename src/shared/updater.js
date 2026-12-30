@@ -22,11 +22,11 @@ const REPO = 'Ricktargs/Skill-Tree-Up';
 const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const DL = `https://github.com/${REPO}/releases/latest/download`;
 export const DOWNLOADS = {
-  windows: { label: 'Windows', icon: '🪟', file: 'ORBE-G-Instalador.exe', url: `${DL}/ORBE-G-Instalador.exe` },
+  windows: { label: 'Windows', icon: 'windows', file: 'ORBE-G-Instalador.exe', url: `${DL}/ORBE-G-Instalador.exe` },
   // Mac saiu (o build do Mac no GitHub dava problema demais): só Windows, Android e iPhone/site
-  android: { label: 'Android', icon: '🤖', file: 'ORBE-G-Android.apk', url: `${DL}/ORBE-G-Android.apk` },
+  android: { label: 'Android', icon: 'android', file: 'ORBE-G-Android.apk', url: `${DL}/ORBE-G-Android.apk` },
   // iPhone: a Apple só deixa instalar fora da App Store pela Tela de Início (Safari)
-  iphone: { label: 'iPhone', icon: '📱', file: 'Tela de Início (Safari)', url: null }
+  iphone: { label: 'iPhone', icon: 'phone', file: 'Tela de Início (Safari)', url: null }
 };
 export const SITE_URL = 'https://orbeskill.vercel.app';
 const UA = (typeof navigator !== 'undefined' && navigator.userAgent) || '';

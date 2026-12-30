@@ -11,6 +11,7 @@ import { getMode, setMode } from '../modes/modeState.js';
 import { setNotesPanelOpen } from './notesPanel.js';
 import { isNewUser, markWelcomeDone } from './firstRun.js';
 import { startTutorial, stopTutorial, useTutorialOpen } from './tutorial.js';
+import RtIcon from '../rotinas/RtIcon.jsx';
 import { DOWNLOADS, IS_IOS_HOME, PLATFORM, downloadFor, visitorSystem } from './updater.js';
 import { tx, useLanguage } from '../i18n/index.jsx';
 import { sfx } from '../modes/arvore/lib/sound.js';
@@ -344,7 +345,7 @@ function Welcome({ onTutorial, onSkip }) {
                     downloadFor(id);
                   }}
                 >
-                  {d.icon} {tx(d.label)}
+                  <RtIcon name={d.icon} size={15} /> {tx(d.label)}
                 </button>
               ))}
             </div>

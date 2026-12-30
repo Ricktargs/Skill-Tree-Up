@@ -7,16 +7,17 @@
 // =========================================================
 import React, { useEffect, useRef, useState } from 'react';
 import { tx } from '../i18n/index.jsx';
+import RtIcon from '../rotinas/RtIcon.jsx';
 import { ask, askPassword } from './Dialog.jsx';
 import { useNeuronios } from '../modes/neuronios/store.js';
 import { askChangeLock, askRemoveLock, isUnlocked, relockAll, relockId, useLocks } from './locks.js';
 import { createVault, hasVault, openVault, resetVault, revealVault, vaultHas, vaultSupported } from './vault.js';
 
 const KINDS = {
-  board: { icon: '🗂️', label: 'Quadro do Kanban', of: 'do quadro' },
-  boardFolder: { icon: '📂', label: 'Pasta de quadros', of: 'da pasta' },
-  note: { icon: '📝', label: 'Nota', of: 'da nota' },
-  folder: { icon: '📁', label: 'Pasta de notas', of: 'da pasta' }
+  board: { icon: 'board', label: 'Quadro do Kanban', of: 'do quadro' },
+  boardFolder: { icon: 'folder', label: 'Pasta de quadros', of: 'da pasta' },
+  note: { icon: 'note', label: 'Nota', of: 'da nota' },
+  folder: { icon: 'folder', label: 'Pasta de notas', of: 'da pasta' }
 };
 const SHOW_MS = 6000;
 
@@ -107,7 +108,7 @@ export default function PasswordsManager({ click = () => {} }) {
     return (
       <div className="pw-mgr pw-vault-closed">
         <div className="pw-vault-lock" aria-hidden="true">
-          <span>🔐</span>
+          <RtIcon name="lock" size={32} />
         </div>
         <b>{exists ? tx('Cofre trancado') : tx('Crie o seu cofre de senhas')}</b>
         <p>
@@ -179,7 +180,7 @@ export default function PasswordsManager({ click = () => {} }) {
   return (
     <div className="pw-mgr">
       <div className="pw-mgr-safe open">
-        <span aria-hidden="true">🔓</span>
+        <RtIcon name="unlock" size={20} />
         <p>{tx('Cofre aberto. Ele tranca sozinho ao fechar esta janela. As senhas aparecem só por alguns segundos.')}</p>
         <button type="button" className="pw-vault-mini" onClick={lockVault}>
           {tx('Trancar cofre')}
@@ -201,7 +202,7 @@ export default function PasswordsManager({ click = () => {} }) {
             return (
               <div key={`${x.kind}_${x.item.id}`} className="pw-mgr-row">
                 <span className="pw-mgr-ico" aria-hidden="true">
-                  {x.item.emoji || k.icon}
+                  {x.item.emoji || <RtIcon name={k.icon} size={17} />}
                 </span>
                 <div className="pw-mgr-txt">
                   <b>{x.name || tx('Sem título')}</b>
@@ -214,7 +215,7 @@ export default function PasswordsManager({ click = () => {} }) {
                 </div>
                 <div className="pw-mgr-btns">
                   <button type="button" className={`pw-eye ${visible ? 'on' : ''}`} onClick={() => reveal(x)} title={saved ? tx('Exibir senha por alguns segundos') : tx('Desbloqueie o item uma vez para guardar a senha no cofre')}>
-                    {visible ? tx('Esconder') : `👁 ${tx('Exibir senha')}`}
+                    <RtIcon name="eye" size={14} /> {visible ? tx('Esconder') : tx('Exibir senha')}
                   </button>
                   {opened && (
                     <button type="button" onClick={() => (click(), relockId(x.item.id))} title={tx('Trancar agora')}>

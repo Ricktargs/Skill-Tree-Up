@@ -3,9 +3,8 @@ import { hasVault } from '../shared/vault.js';
 import React, { useEffect, useState } from 'react';
 import './Settings.css';
 import { useLanguage, LANGUAGES, tx } from '../i18n/index.jsx';
-import { useMode, MODES, setMode } from '../modes/modeState.js';
+import { useMode, MODES } from '../modes/modeState.js';
 import { useUiTheme, setDark, setStyle, setPadraoAccent, PADRAO_ACCENTS } from '../shared/uiTheme.js';
-import { useModeActions } from '../shared/modeBridge.js';
 import RtIcon from '../rotinas/RtIcon.jsx';
 import { useSoundSettings, setSoundSettings, sfx, keySound, KEY_STYLES, KEY_EXTRAS, keyStyleOf } from '../modes/arvore/lib/sound.js';
 import { TRACKS } from '../modes/arvore/lib/music.js';
@@ -14,7 +13,7 @@ import { setReleaseNotesOpen } from '../shared/ReleaseNotes.jsx';
 import { APP_VERSION, DOWNLOADS, IS_IOS_HOME, PLATFORM, PLATFORM_LABEL, RELEASES_PAGE, checkForUpdate, downloadFor, hasUpdate, installUpdate, openDownload, useUpdate, visitorSystem } from '../shared/updater.js';
 import { startTutorial } from '../shared/tutorial.js';
 import ControlsPanel from '../shared/ControlsPanel.jsx';
-import { CloudCard } from '../shared/cloud/CloudPanel.jsx';
+import { CloudCard, CloudMore } from '../shared/cloud/CloudPanel.jsx';
 import { autoBackupError, autoSnapshot, daysSince, hasDesktopFolder, lastAutoAt, lastBackupAt, listSnapshots, openDesktopFolder, readSnapshot } from '../shared/autoBackup.js';
 import { useNeuronios } from '../modes/neuronios/store.js';
 
@@ -51,15 +50,15 @@ const writeLocal = (key, value) => {
 
 // Categorias da janela principal (cada uma abre a janelinha dela)
 const SECTIONS = [
-  ['aparencia', '🎨', 'Aparência'],
-  ['idioma', '🌐', 'Idioma'],
-  ['som', '🔊', 'Som'],
-  ['habilidades', '🧩', 'Habilidades'],
-  ['santuario', '🏕️', 'Santuário'],
-  ['neuronios', '🧠', 'Neurônios'],
-  ['notas', '✏️', 'Notas e Kanban'],
-  ['senhas', '🔐', 'Senhas'],
-  ['app', '💻', 'App e downloads']
+  ['aparencia', 'palette', 'Aparência'],
+  ['idioma', 'globe', 'Idioma'],
+  ['som', 'sound', 'Som'],
+  ['habilidades', 'puzzle', 'Habilidades'],
+  ['santuario', 'tree', 'Santuário'],
+  ['neuronios', 'brain', 'Neurônios'],
+  ['notas', 'pencil', 'Notas e Kanban'],
+  ['senhas', 'lock', 'Senhas'],
+  ['app', 'laptop', 'App e downloads']
 ];
 
 // =========================================================
@@ -88,7 +87,7 @@ function AutoBackupRow({ onRestore, click }) {
   return (
     <div className="st-autobk">
       <div className="st-autobk-head">
-        <span aria-hidden="true">🛟</span>
+        <span className="st-backup-ico" aria-hidden="true"><RtIcon name="history" size={18} /></span>
         <div>
           <strong>{tx('Cópias automáticas')}</strong>
           <small>
@@ -112,7 +111,7 @@ function AutoBackupRow({ onRestore, click }) {
             }
           }}
         >
-          {busy ? '⏳' : `➕ ${tx('Fazer cópia agora')}`}
+          <RtIcon name={busy ? 'hourglass' : 'plus'} size={15} /> {tx('Fazer cópia agora')}
         </button>
         <button
           type="button"
@@ -133,7 +132,7 @@ function AutoBackupRow({ onRestore, click }) {
               openDesktopFolder();
             }}
           >
-            📂 {tx('Abrir pasta')}
+            <RtIcon name="folder" size={15} /> {tx('Abrir pasta')}
           </button>
         )}
       </div>
@@ -154,7 +153,7 @@ function AutoBackupRow({ onRestore, click }) {
                   if (bytes && onRestore) onRestore(bytes, c.date.toLocaleString());
                 }}
               >
-                ↩ {tx('Restaurar')}
+                <RtIcon name="undo" size={15} /> {tx('Restaurar')}
               </button>
             </div>
           ))}
@@ -186,8 +185,6 @@ export function SettingsModal({
   const { lang, setLanguage } = useLanguage();
   const mode = useMode();
   const ui = useUiTheme();
-  const arvore = useModeActions('arvore');
-  const growth = useModeActions('arvoreGrowth');
   // Neurônios: as opções do mapa vêm direto das notas (funcionam em qualquer modo)
   const nr = useNeuronios();
   const nrView = nr.view || {};
@@ -243,7 +240,7 @@ export function SettingsModal({
     idioma: (LANGUAGES.find((l) => l.code === lang) || {}).native || lang,
     som: `${sound.ambient ? `${tx((TRACKS.find((t) => t.id === sound.music) || TRACKS[0]).name)}` : tx('Sem música')} · ${Math.round((sound.volume || 0) * 100)}%`,
     habilidades: linkSkillsByCategory ? tx('Interligadas por categoria') : tx('Ordem manual'),
-    santuario: tx('Teclas, controle e crescimento'),
+    santuario: tx('Teclas e controle'),
     neuronios: [nrView.tagNodes ? tx('Tags no mapa') : null, nrView.hideOrphans ? tx('Só ligados') : null].filter(Boolean).join(' · ') || tx('Mapa completo'),
     notas: tx('Janelas e barra de formatação'),
     senhas: hasVault() ? tx('Cofre trancado') : tx('Crie o seu cofre'),
@@ -383,7 +380,7 @@ export function SettingsModal({
             </div>
           </div>
           <button type="button" className="st-btn wide" onClick={open(onOpenTheme)}>
-            <span>🎨 {tx('Abrir a janela de temas')}</span> <kbd>C</kbd>
+            <span><RtIcon name="palette" size={15} /> {tx('Abrir a janela de temas')}</span> <kbd>C</kbd>
           </button>
         </>
       );
@@ -472,7 +469,7 @@ export function SettingsModal({
           />
           {slider(tx('Volume dos efeitos'), 'sfxVolume', !sound.enabled)}
           <Toggle
-            title={tx('⌨️ Som de teclado')}
+            title={tx('Som de teclado')}
             desc={tx('Ao digitar em qualquer lugar do programa (notas, tarefas, buscas…)')}
             checked={sound.typing !== false}
             onChange={(v) => {
@@ -500,14 +497,14 @@ export function SettingsModal({
               </div>
               <div className="st-sound-btns">
                 {[
-                  ['ui', '🖱️'],
-                  ['success', '⭐'],
-                  ['save', '🔔'],
-                  ['remove', '🗑️'],
-                  ['error', '⚠️']
+                  ['ui', 'pointer'],
+                  ['success', 'skill'],
+                  ['save', 'bell'],
+                  ['remove', 'trash'],
+                  ['error', 'alert']
                 ].map(([n, ic]) => (
                   <button key={n} type="button" className="st-btn" onClick={() => sfx.play(n)} title={n}>
-                    {ic}
+                    <RtIcon name={ic} size={16} />
                   </button>
                 ))}
               </div>
@@ -539,87 +536,12 @@ export function SettingsModal({
               <span>{tx('Organizar habilidades (ordem, ocultas e pastas)')}</span> <kbd>L</kbd>
             </button>
             <button type="button" className="st-btn wide" onClick={open(onOpenFolders)}>
-              <span>🗂️ {tx('Pastas')}</span> <kbd>G</kbd>
+              <span><RtIcon name="folder" size={15} /> {tx('Pastas')}</span> <kbd>G</kbd>
             </button>
           </div>
         </>
       );
-    if (id === 'santuario') {
-      if (mode !== 'arvore' || !arvore)
-        return (
-          <>
-            <p className="st-note">{tx('Estas opções ficam no próprio Santuário. Abra-o e elas aparecem aqui.')}</p>
-            <button
-              type="button"
-              className="st-btn primary wide"
-              onClick={() => {
-                click('train');
-                setMode('arvore');
-              }}
-            >
-              <span>🏕️ {tx('Ir para o Santuário')}</span>
-            </button>
-            <ControlsPanel />
-          </>
-        );
-      return (
-        <>
-          {growth && (
-            <>
-              <Toggle
-                title={tx('Dividir o tronco ao crescer')}
-                desc={tx('Com muitos galhos, o tronco vira dois (um saindo do outro)')}
-                checked={growth.fork === true}
-                onChange={(v) => {
-                  click();
-                  growth.setFork(v);
-                }}
-              />
-              <Toggle
-                title={tx('Árvores novas ao lado')}
-                desc={growth.allowTrees ? tx('Quando ficar grande demais, os galhos novos crescem numa árvore ligada pelas raízes') : tx('Recusado: todos os galhos ficam numa árvore só')}
-                checked={growth.allowTrees}
-                onChange={(v) => {
-                  click();
-                  growth.setAllowTrees(v);
-                }}
-              />
-              {growth.extraTrees && (
-                <div className="st-actions list">
-                  <button
-                    type="button"
-                    className="st-btn wide"
-                    onClick={() => {
-                      click();
-                      growth.mergeTrees();
-                    }}
-                  >
-                    <span>🌳 {tx('Recusar árvores extras e juntar numa só')}</span>
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-          <div className="st-actions list">
-            <button type="button" className="st-btn wide" onClick={open(arvore.shuffle)}>
-              <span>🔀 {tx('Aleatorizar galhos')}</span> <kbd>Ctrl+M</kbd>
-            </button>
-            <button
-              type="button"
-              className="st-btn wide"
-              onClick={() => {
-                click();
-                onClose();
-                arvore.openRevisions();
-              }}
-            >
-              <span>🕰️ {tx('Pontos de restauração (diários)')}</span>
-            </button>
-          </div>
-          <ControlsPanel />
-        </>
-      );
-    }
+    if (id === 'santuario') return <ControlsPanel />;
     if (id === 'neuronios')
       return (
         <>
@@ -649,7 +571,7 @@ export function SettingsModal({
         <>
           <div className="st-row st-row-col">
             <div className="st-row-text">
-              <strong>✏️ {tx('Tamanho da janela de notas')}</strong>
+              <strong>{tx('Tamanho da janela de notas')}</strong>
               <span>{tx('Vale na próxima vez que abrir')}</span>
             </div>
             {sizeSeg(notesView, (v) => {
@@ -674,7 +596,7 @@ export function SettingsModal({
           />
           <div className="st-row st-row-col">
             <div className="st-row-text">
-              <strong>▦ {tx('Tamanho da janela do Kanban')}</strong>
+              <strong>{tx('Tamanho da janela do Kanban')}</strong>
               <span>{tx('Vale na próxima vez que abrir')}</span>
             </div>
             {sizeSeg(kbView, (v) => {
@@ -710,7 +632,7 @@ export function SettingsModal({
             </>
           )}
           <div className="st-downloads">
-            <strong>⬇ {tx('Baixar o ORBE-G')}</strong>
+            <strong>{tx('Baixar o ORBE-G')}</strong>
             <div className="st-download-btns">
               {Object.entries(DOWNLOADS).map(([dl, d]) => (
                 <button
@@ -723,7 +645,7 @@ export function SettingsModal({
                     downloadFor(dl);
                   }}
                 >
-                  <span className="st-download-ico">{d.icon}</span>
+                  <span className="st-download-ico"><RtIcon name={d.icon} size={24} /></span>
                   <span>{tx(d.label)}</span>
                   {visitorSystem === dl && <small>{PLATFORM === dl || (dl === 'iphone' && IS_IOS_HOME) ? tx('este app') : tx('seu sistema')}</small>}
                 </button>
@@ -737,7 +659,7 @@ export function SettingsModal({
                 openDownload(RELEASES_PAGE);
               }}
             >
-              🔗 {tx('Página de downloads e novidades')}
+              <RtIcon name="link" size={15} /> {tx('Página de downloads e novidades')}
             </button>
           </div>
           <div className="st-row">
@@ -754,7 +676,7 @@ export function SettingsModal({
                 startTutorial();
               }}
             >
-              ▶ {tx('Ver tutorial')}
+              <RtIcon name="play" size={13} /> {tx('Ver tutorial')}
             </button>
           </div>
         </>
@@ -769,7 +691,7 @@ export function SettingsModal({
       <div className="modal-window st-window st-window-grid" onClick={(e) => e.stopPropagation()}>
         <div className="st-header">
           <div>
-            <h3>⚙️ {tx('Configurações')}</h3>
+            <h3><RtIcon name="gear" size={20} /> {tx('Configurações')}</h3>
             <p>{tx('Vale para todos os modos')} · v{APP_VERSION}</p>
           </div>
           <button type="button" className="st-close" onClick={close} title={tx('Fechar (Esc)')}>
@@ -780,7 +702,7 @@ export function SettingsModal({
         {/* Atualização: sempre à vista, em cima de tudo */}
         <div className={`st-backup st-upd-card ${hasUpdate(upd) ? 'has-update' : ''}`}>
           <span className="st-backup-ico" aria-hidden="true">
-            ⟳
+            <RtIcon name="refresh" size={20} />
           </span>
           <div className="st-backup-text">
             <strong>
@@ -806,7 +728,7 @@ export function SettingsModal({
               }}
               title={tx('O que mudou em cada versão')}
             >
-              📜 {tx('Notas de atualização')}
+              <RtIcon name="note" size={15} /> {tx('Notas de atualização')}
             </button>
             {hasUpdate(upd) ? (
               <button
@@ -818,7 +740,7 @@ export function SettingsModal({
                 }}
                 title={PLATFORM === 'windows' ? tx('Baixa, fecha e reinstala sozinho') : PLATFORM === 'web' ? tx('Recarrega com a versão nova') : tx('Baixa o instalador da versão nova')}
               >
-                ⟳ {tx('Atualizar')}
+                <RtIcon name="refresh" size={15} /> {tx('Atualizar')}
               </button>
             ) : (
               <button
@@ -830,25 +752,26 @@ export function SettingsModal({
                   checkForUpdate();
                 }}
               >
-                {upd.status === 'downloading' ? `⬇ ${upd.progress || 0}%` : `🔄 ${tx('Procurar')}`}
+                <RtIcon name={upd.status === 'downloading' ? 'download' : 'refresh'} size={15} /> {upd.status === 'downloading' ? `${upd.progress || 0}%` : tx('Procurar')}
               </button>
             )}
           </div>
         </div>
 
-        {/* 💾 Seus dados: a NUVEM é o principal; backup em arquivo e cópias automáticas ficam no "Mais" */}
+        {/* Seus dados: a NUVEM é o principal; cópias na nuvem, desconectar, backup em arquivo e cópias automáticas ficam no "Mais" */}
         <div className={`st-data ${dataOpen ? 'open' : ''}`}>
           <div className="st-data-cloud">
             <CloudCard click={click} />
-            <button type="button" className={`st-btn st-data-more-btn ${dataOpen ? 'on' : ''}`} onClick={() => (click(), setDataOpen((v) => !v))} title={tx('Backup em arquivo e cópias automáticas')}>
+            <button type="button" className={`st-btn st-data-more-btn ${dataOpen ? 'on' : ''}`} onClick={() => (click(), setDataOpen((v) => !v))} title={tx('Cópias, backup em arquivo e desconectar')}>
               {dataOpen ? tx('Menos ▴') : tx('Mais ▾')}
             </button>
           </div>
           {dataOpen && (
             <div className="st-data-more">
+              <CloudMore click={click} />
               <div className="st-backup st-data-file">
                 <span className="st-backup-ico" aria-hidden="true">
-                  🗂️
+                  <RtIcon name="folder" size={18} />
                 </span>
                 <div className="st-backup-text">
                   <strong>{tx('Backup em arquivo')}</strong>
@@ -856,10 +779,10 @@ export function SettingsModal({
                 </div>
                 <div className="st-backup-btns">
                   <button type="button" className="st-btn" onClick={onExport} disabled={backupBusy}>
-                    {backupBusy ? `⏳ ${tx('Gerando…')}` : `⬇️ ${tx('Fazer backup')}`}
+                    <RtIcon name={backupBusy ? 'hourglass' : 'download'} size={15} /> {backupBusy ? tx('Gerando…') : tx('Fazer backup')}
                   </button>
                   <button type="button" className="st-btn" onClick={open(onImport)}>
-                    ⬆️ {tx('Importar')}
+                    <RtIcon name="upload" size={15} /> {tx('Importar')}
                   </button>
                 </div>
               </div>
@@ -880,7 +803,7 @@ export function SettingsModal({
               }}
             >
               <span className="st-tile-ico" aria-hidden="true">
-                {icon}
+                <RtIcon name={icon} size={19} />
               </span>
               <span className="st-tile-text">
                 <strong>{tx(name)}</strong>
@@ -895,7 +818,7 @@ export function SettingsModal({
 
         <div className="st-footer st-footer-row">
           <button type="button" className="st-link" onClick={open(onOpenCommands)}>
-            ⌨️ {tx('Ver os atalhos de {mode}', { mode: tx(modeName) })}
+            <RtIcon name="keyboard" size={16} /> {tx('Ver os atalhos de {mode}', { mode: tx(modeName) })}
           </button>
           <span>{tx('Feito por Ricardo Bezerra :D')}</span>
         </div>
@@ -916,7 +839,7 @@ export function SettingsModal({
                 ‹
               </button>
               <h3>
-                {tx(current[1])} {tx(current[2])}
+                <RtIcon name={current[1]} size={18} /> {tx(current[2])}
               </h3>
               <button type="button" className="st-close" onClick={close} title={tx('Fechar tudo')}>
                 ✕
@@ -1151,7 +1074,7 @@ export function CommandsModal({ isOpen, onClose, playSound }) {
       <div className="modal-window st-window cm-window high-z-window" onClick={(e) => e.stopPropagation()}>
         <div className="st-header">
           <div>
-            <h3>⌨️ {tx('Comandos do sistema')}</h3>
+            <h3><RtIcon name="keyboard" size={20} /> {tx('Comandos do sistema')}</h3>
             <p>{tx('Atalhos de teclado, mouse e toque')}</p>
           </div>
           <button type="button" className="st-close" onClick={close} title={tx('Fechar (Esc)')}>

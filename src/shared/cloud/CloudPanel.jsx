@@ -8,12 +8,30 @@ import { applyCloudAndReload, cloudWipeRemote, cloudConnect, cloudDisconnect, cl
 import { autoSnapshot } from '../autoBackup.js';
 import { flushImageStore } from '../imageStore.js';
 import './cloud.css';
+import RtIcon from '../../rotinas/RtIcon.jsx';
 import { tx, getLocale } from '../../i18n/index.jsx';
 
 export function useCloudStatus() {
   const [s, setS] = useState(cloudStatus());
   useEffect(() => onCloud(setS), []);
   return s;
+}
+
+/** Roda uma ação da nuvem: mostra qual está rodando e avisa se der errado. */
+function useCloudRun(click) {
+  const [busy, setBusy] = useState('');
+  const run = async (what, fn) => {
+    click();
+    setBusy(what);
+    try {
+      await fn();
+    } catch (e) {
+      inform({ icon: '☁️', title: tx('Não deu certo'), message: (e && e.message) || String(e) });
+    } finally {
+      setBusy('');
+    }
+  };
+  return [busy, run];
 }
 
 const ago = (t) => {
@@ -26,31 +44,17 @@ const ago = (t) => {
 };
 const fmtSize = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
-/** Cartão "☁️ Nuvem no Google Drive" (Configurações) */
+/** Cartão "Nuvem no Google Drive" (Configurações): só o estado e o Sincronizar; o resto fica no CloudMore */
 export function CloudCard({ click = () => {} }) {
   const st = useCloudStatus();
   const [, force] = useState(0);
-  const [busy, setBusy] = useState('');
-  const [snaps, setSnaps] = useState(null);
+  const [busy, run] = useCloudRun(click);
   const acc = cloudAccount();
   useEffect(() => {
     preloadCloudAuth();
     const t = setInterval(() => force((n) => n + 1), 30000);
     return () => clearInterval(t);
   }, []);
-  const run = async (what, fn) => {
-    click();
-    setBusy(what);
-    try {
-      await fn();
-    } catch (e) {
-      inform({ icon: '☁️', title: tx('Não deu certo'), message: (e && e.message) || String(e) });
-    } finally {
-      setBusy('');
-      force((n) => n + 1);
-    }
-  };
-
   const connect = () =>
     run('connect', async () => {
       const info = await cloudConnect();
@@ -86,7 +90,7 @@ export function CloudCard({ click = () => {} }) {
   if (!cloudSupported())
     return (
       <div className="st-backup cl-card">
-        <span className="st-backup-ico" aria-hidden="true">☁️</span>
+        <span className="st-backup-ico" aria-hidden="true"><RtIcon name="cloud" size={20} /></span>
         <div className="st-backup-text">
           <strong>{tx('Nuvem no Google Drive')}</strong>
           <small>{tx('Atualize o app do celular para usar a nuvem (ou use pelo site orbeskill.vercel.app).')}</small>
@@ -97,40 +101,71 @@ export function CloudCard({ click = () => {} }) {
   if (!acc)
     return (
       <div className="st-backup cl-card">
-        <span className="st-backup-ico" aria-hidden="true">☁️</span>
+        <span className="st-backup-ico" aria-hidden="true"><RtIcon name="cloud" size={20} /></span>
         <div className="st-backup-text">
           <strong>{tx('Nuvem no Google Drive · grátis')}</strong>
           <small>{tx('Seus dados ficam numa pasta escondida do seu próprio Drive e circulam sozinhos entre o PC, o celular e o site. Sobe só o que mudou; fotos e áudios vão uma vez só. Sem precisar fazer backup.')}</small>
         </div>
         <div className="st-backup-btns">
           <button type="button" className="st-btn primary" onClick={connect} disabled={Boolean(busy)}>
-            {busy === 'connect' ? tx('⏳ Conectando…') : tx('☁️ Conectar ao Google')}
+            <RtIcon name={busy === 'connect' ? 'hourglass' : 'cloud'} size={15} /> {busy === 'connect' ? tx('Conectando…') : tx('Conectar ao Google')}
           </button>
         </div>
       </div>
     );
 
-  const state =
+  // [ícone, texto]
+  const [ic, state] =
     st.state === 'syncing' || busy === 'sync'
-      ? tx('⏳ Sincronizando…')
+      ? ['hourglass', tx('Sincronizando…')]
       : st.state === 'error'
-        ? `⚠️ ${st.error}`
+        ? ['alert', st.error]
         : st.state === 'needs-click'
-          ? tx('🔑 Toque em “Sincronizar agora” para continuar')
+          ? ['key', tx('Toque em “Sincronizar agora” para continuar')]
           : st.pending
-            ? tx('📥 {v1} mudança(s) de outro aparelho esperando', { v1: st.pending })
+            ? ['download', tx('{v1} mudança(s) de outro aparelho esperando', { v1: st.pending })]
             : st.retry
-              ? tx('Sincronizado {v1} · {v2} arquivo(s) não baixaram, vou tentar de novo', { v1: ago(st.lastSync), v2: st.retry })
-              : tx('✅ Sincronizado {v1}', { v1: ago(st.lastSync) });
+              ? ['alert', tx('Sincronizado {v1} · {v2} arquivo(s) não baixaram, vou tentar de novo', { v1: ago(st.lastSync), v2: st.retry })]
+              : ['check', tx('Sincronizado {v1}', { v1: ago(st.lastSync) })];
   return (
     <div className="st-backup cl-card on">
-      <span className="st-backup-ico" aria-hidden="true">☁️</span>
+      <span className="st-backup-ico" aria-hidden="true"><RtIcon name="cloud" size={20} /></span>
       <div className="st-backup-text">
         <strong>{tx('Nuvem conectada')}</strong>
         <small>
           {acc.email || tx('Google Drive')} · {cloudPlatform() === 'desktop' ? tx('este PC') : cloudPlatform() === 'android' ? tx('este celular') : tx('este navegador')}
         </small>
-        <small className={`cl-state ${st.state}`}>{state}</small>
+        <small className={`cl-state ${st.state}`}>
+          <RtIcon name={ic} size={13} /> {state}
+        </small>
+      </div>
+      <div className="st-backup-btns">
+        {st.pending > 0 ? (
+          <button type="button" className="st-btn primary" onClick={() => run('sync', applyCloudAndReload)} disabled={Boolean(busy)}>
+            <RtIcon name="download" size={15} /> {tx('Atualizar agora')}
+          </button>
+        ) : (
+          <button type="button" className="st-btn primary" onClick={() => run('sync', () => syncNow({ interactive: true }))} disabled={Boolean(busy) || st.state === 'syncing'}>
+            <RtIcon name="refresh" size={15} /> {tx('Sincronizar agora')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** O resto da nuvem, dentro do "Mais": cópias diárias e desconectar */
+export function CloudMore({ click = () => {} }) {
+  useCloudStatus(); // some da lista ao desconectar
+  const [busy, run] = useCloudRun(click);
+  const [snaps, setSnaps] = useState(null);
+  if (!cloudSupported() || !cloudAccount()) return null;
+  return (
+    <div className="st-backup cl-more">
+      <span className="st-backup-ico" aria-hidden="true"><RtIcon name="copies" size={18} /></span>
+      <div className="st-backup-text">
+        <strong>{tx('Cópias na nuvem')}</strong>
+        <small>{tx('Uma por dia, guardadas no seu Google Drive.')}</small>
         {snaps && (
           <div className="cl-snaps">
             <b>{tx('Cópias diárias na nuvem')}</b>
@@ -165,23 +200,14 @@ export function CloudCard({ click = () => {} }) {
                 })
               }
             >
-              {tx('🗑️ apagar tudo da nuvem')}
+              <RtIcon name="trash" size={13} /> {tx('apagar tudo da nuvem')}
             </button>
           </div>
         )}
       </div>
       <div className="st-backup-btns">
-        {st.pending > 0 ? (
-          <button type="button" className="st-btn primary" onClick={() => run('sync', applyCloudAndReload)} disabled={Boolean(busy)}>
-            {tx('📥 Atualizar agora')}
-          </button>
-        ) : (
-          <button type="button" className="st-btn primary" onClick={() => run('sync', () => syncNow({ interactive: true }))} disabled={Boolean(busy) || st.state === 'syncing'}>
-            {tx('🔄 Sincronizar agora')}
-          </button>
-        )}
         <button type="button" className="st-btn" onClick={() => (snaps ? setSnaps(null) : run('snaps', async () => setSnaps(await listCloudSnapshots())))} disabled={Boolean(busy)}>
-          {busy === 'snaps' ? '⏳' : snaps ? tx('Esconder cópias') : tx('🛟 Cópias na nuvem')}
+          <RtIcon name={busy === 'snaps' ? 'hourglass' : 'copies'} size={15} /> {snaps ? tx('Esconder cópias') : tx('Ver cópias')}
         </button>
         <button
           type="button"
@@ -194,7 +220,7 @@ export function CloudCard({ click = () => {} }) {
           }
           disabled={Boolean(busy)}
         >
-          {tx('Desconectar')}
+          <RtIcon name="cutLink" size={15} /> {tx('Desconectar')}
         </button>
       </div>
     </div>

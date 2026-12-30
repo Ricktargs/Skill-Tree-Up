@@ -109,7 +109,7 @@ function NotesWindow() {
       <div className="rn-window" role="dialog" aria-label={tx('Notas de atualização')}>
         <header className="rn-top">
           <div>
-            <h3>{tx('📜 Notas de atualização')}</h3>
+            <h3>{tx('Notas de atualização')}</h3>
             <p>
               {tx('Você está na')} <b>v{APP_VERSION}</b> · {versions.length} {tx('versões')}
             </p>

@@ -1,7 +1,8 @@
 /* ☁️ Nuvem (Configurações + aviso flutuante) */
 .cl-card { border-color: color-mix(in srgb, #4dabf7 55%, var(--st-border, #334155)); background: color-mix(in srgb, #4dabf7 9%, transparent); }
 .cl-card .st-backup-ico { background: color-mix(in srgb, #4dabf7 20%, transparent); }
-.cl-state { font-weight: 700; color: #cbd5e1 !important; }
+.cl-state { display: flex; align-items: center; gap: 5px; font-weight: 700; color: #cbd5e1 !important; }
+.cl-state svg { flex: none; }
 .cl-state.error { color: #ffa8a8 !important; }
 .cl-state.syncing { color: #74c0fc !important; }
 .cl-snaps { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.18); }
