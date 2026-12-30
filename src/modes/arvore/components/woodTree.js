@@ -35,10 +35,9 @@ function fallen(g, bx, by, rx, type, P) {
   if (cols) for (let i = 0; i < 15; i++) rect(g, Math.round(bx + (hash(i, 3, 91) - 0.5) * rx * 2.1), by - 1 + (i % 3), 2, 1, cols[i % cols.length]);
 }
 
-/** A árvore-casa é uma mangueira com ipê-amarelo: folhas, casca e onde fica cada cor. */
+/** A copa da árvore-casa é de mangueira com ipê-amarelo: folhas e onde fica cada cor. */
 const withSnow = (L, P) => (P.snow ? [...L.slice(0, 4), "#eef5f9"] : L);
 export const mangoPal = (P) => ({ ...P, leaf: withSnow(leavesFor("mangueira", P), P).slice(1), bloom: seasonOf(P) === "primavera" && "#f2dca0" });
-export const mangoBark = () => ["#231911", ...barkOf("mangueira")];
 /** Mistura da copa: manchas douradas de ipê, com um tom do meio na passagem para o verde da mangueira. */
 export function homeMix(P) {
   const green = withSnow(leavesFor("mangueira", P), P);

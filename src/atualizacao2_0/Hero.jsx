@@ -28,7 +28,7 @@ import {
   isOther,
   lookKey,
   pxKey,
-  moldOf,
+  moldOf, raceMold,
   patchChar,
   raceName,
   raceOf,
@@ -40,12 +40,7 @@ import { CellsSvg } from './Hero2DView.jsx';
 import PixelEditor from './PixelEditor.jsx';
 import { ask } from '../shared/Dialog.jsx';
 import { hasSkin, heroSkinPath, itemSkinPath, loadSkinPixels, skinUrl, useSkinPixels } from '../shared/skins.js';
-import CharSheet, { ClassTraits, GemCount, RaceTraits } from './CharSheet.jsx';
-import { settleGems } from './heroGems.js';
-import { perksOf } from './heroSkills.js';
-import { profileKey, readProfileValue } from './ProfileStorage.js';
-import { useUndoRestore } from './GlobalUndo.js';
-import { getActiveProfileId } from '../shared/activeProfile.js';
+import CharSheet from './CharSheet.jsx';
 import { iconUrl } from '../modes/arvore/components/pixelIcons.jsx';
 
 // =========================================================
@@ -55,7 +50,7 @@ import { iconUrl } from '../modes/arvore/components/pixelIcons.jsx';
 
 // Desenho do personagem: o molde da raça e da habilidade, montado por camadas, ou feito à mão no criador
 // Ordem: desenho à mão > skin da pasta (public/skins) > código
-// `skinPath`: imagem própria (moradores da vila); sem ela, não usa a skin do personagem principal
+// `skinPath`: imagem própria (o vendedor da loja); sem ela, não usa a skin do personagem principal
 function Hero2DSvg({ hero, cls, skinPath, noItem = false, held = null, heldL = null, raised = false, back = false }) {
   const override = hero.pixelOverrides ? hero.pixelOverrides[cls] : null;
   const skin = useSkinPixels(override ? null : skinPath !== undefined ? skinPath : heroSkinPath(cls, isOther(cls, hero.g)), GRID.c0, GRID.r0);
@@ -81,7 +76,7 @@ export function HeroModel({ hero, cls, rotation = 0, hop = 0, size = 1, still = 
   const id = cls || h.cls;
   const deg = (((rotation % 360) + 360) % 360);
   const back = pose === 'climb';
-  // morador da vila: tamanho normal, menos as fadas e os mineiros
+  // vendedor da loja: tamanho normal, menos as fadas e os mineiros
   const own = skinPath === undefined || ['fairy', 'miner'].includes(raceOf(id)) ? id : '';
   const left = flip !== undefined ? flip : deg > 90 && deg < 270;
   return (
@@ -280,83 +275,41 @@ const weaponPic = (weapon) => {
   return hasSkin(own) ? skinUrl(own) : iconUrl(`weapon:${weapon}`);
 };
 
-// Vitrine: só mostra as raças e as habilidades que existem
-function KindsShowcase() {
+// A classe (na criação e na edição): mago, arqueiro ou guerreiro, cada um com a arma da raça
+function ClassPick({ cls, g, onPick }) {
+  const now = getHeroClass(cls);
   return (
-    <div className="hm-colors">
-      <section>
-        <h4>{tx('Raças')}</h4>
-        <div className="hm-info-grid">
-          {RACES.map((r) => {
-            const cls = moldOf(r.id, 'archer').id;
-            return (
-              <article key={r.id} className="hm-info">
-                <span className="hm-info-models">
-                  {GENDERS.map((q) => (
-                    <span key={q.id}>
-                      <HeroModel hero={{ cls, g: q.id }} size={0.56} still noItem />
-                    </span>
-                  ))}
-                </span>
-                <b>{[...new Set([tx(r.names.m), tx(r.names.f)])].join(' · ')}</b>
-                <small>{tx(r.desc)}</small>
-                <RaceTraits race={r.id} />
-              </article>
-            );
-          })}
-        </div>
-      </section>
-      <section>
-        <h4>{tx('Habilidades')}</h4>
-        <div className="hm-skills">
-          {SKILLS.map((sk) => (
-            <article key={sk.id} className="hm-info">
-              <span className="hm-info-arms">
-                {[...new Set(RACES.map((r) => moldOf(r.id, sk.id).weapon))].map((w) => (
-                  <img key={w} src={weaponPic(w)} alt={tx(WEAPON_NAMES[w])} title={tx(WEAPON_NAMES[w])} draggable={false} />
-                ))}
+    <section>
+      <h4>{tx('Classe')}</h4>
+      <div className="hm-skills">
+        {SKILLS.map((sk) => {
+          const c = moldOf(now.race, sk.id);
+          const on = now.id === c.id;
+          return (
+            <button key={sk.id} type="button" className={`hm-skill ${on ? 'active' : ''}`} aria-pressed={on} onClick={() => !on && onPick(c)}>
+              <img src={weaponPic(c.weapon)} alt="" draggable={false} />
+              <span>
+                <b>{tx(sk.names[g])}</b>
+                <small>{tx(WEAPON_NAMES[c.weapon])}</small>
+                <small>{tx(sk.desc)}</small>
               </span>
-              <b>{`${tx(sk.names.m)} · ${tx(sk.names.f)}`}</b>
-              <small>{tx(sk.desc)}</small>
-              <ClassTraits skill={sk.id} />
-            </article>
-          ))}
-        </div>
-      </section>
-      <p className="hm-hint hm-base">{tx('A raça e a habilidade são escolhidas ao criar um personagem.')}</p>
-    </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
 const NEW_CHAR = { name: '', cls: 'wizard', g: 'm' };
 
 // ---------- Menu do personagem ----------
-export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: rawHero, setHero, playSound }) {
+export function HeroMenu({ isOpen, start = 'chars', onClose, hero: rawHero, setHero, playSound }) {
   useLanguage();
-  const [tab, setTab] = useState('chars'); // chars (a ficha) · info · new (criando) · edit (aparência do que está em uso)
+  const [tab, setTab] = useState('chars'); // chars (escolher) · new (criando) · edit (aparência do que está em uso)
   const [draft, setDraft] = useState(NEW_CHAR);
   const [drawing, setDrawing] = useState(null); // { name, pixels } aberto no criador
   const { rotation, handlers } = useHeroGestures();
-
-  // Ctrl+Z e Ctrl+Y numa skill (ou num personagem excluído): a conta de ametistas acompanha
-  useUndoRestore(
-    (k) => k === profileKey('rpg_hero_v1', getActiveProfileId()),
-    () => settleGems(normalizeHero(readProfileValue('rpg_hero_v1', getActiveProfileId(), null)))
-  );
-
-  // skill melhorada pela janela do Santuário (PixelSanctuary.jsx)
-  const heroNow = useRef(rawHero);
-  heroNow.current = rawHero;
-  useEffect(() => {
-    const onUp = (e) => {
-      const next = patchChar(normalizeHero(heroNow.current), { up: e.detail });
-      heroNow.current = next;
-      setHero(next);
-      settleGems(next);
-    };
-    window.addEventListener('orbe-hero-up', onUp);
-    return () => window.removeEventListener('orbe-hero-up', onUp);
-  }, [setHero]);
 
   // Ao abrir, começa na lista de personagens (ou na aparência, pelo guarda-roupa do Santuário)
   useEffect(() => {
@@ -374,10 +327,9 @@ export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: ra
   const look = getLook(hero, me.cls);
   const g = genderOf(me);
   const drawn = me.px[pxKey(me)]; // desenho à mão deste molde
-  const nameOf = (c) => charName(c, nick);
+  const nameOf = (c) => charName(c, tx);
   const kind = (c) => `${tx(raceName(c))} · ${tx(skillName(c))}`;
 
-  const power = perksOf(shown);
   const click = (type = 'click') => playSound && playSound(type);
   const close = () => {
     click();
@@ -396,14 +348,16 @@ export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: ra
       const k = lookKey(c);
       return patchChar(h, { looks: { ...c.looks, [k]: { ...(c.looks[k] || {}), ...fields } } });
     });
+  // o pronto vira um personagem seu na hora em que é escolhido
+  const pick = (c) => save((h) => (c.ready ? addChar(h, { cls: c.cls, g: c.g }) : heroAs(h, c.id)));
   const startNew = () => {
     click();
     setDraft(NEW_CHAR);
     setTab('new');
   };
-  const choose = (race, skill) => {
+  const choose = (mold) => {
     click('train');
-    setDraft((d) => ({ ...d, cls: moldOf(race, skill).id }));
+    setDraft((d) => ({ ...d, cls: mold.id }));
   };
   const create = () => {
     click('train');
@@ -411,10 +365,9 @@ export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: ra
     setTab('edit');
   };
   const remove = async () => {
-    if (!(await ask({ title: tx('Excluir personagem?'), message: `${nameOf(me)} (${kind(me)}). ${tx('As ametistas usadas nas skills voltam para você.')}`, yes: tx('Excluir'), danger: true }))) return;
+    if (!(await ask({ title: tx('Excluir personagem?'), message: `${nameOf(me)} (${kind(me)})`, yes: tx('Excluir'), danger: true }))) return;
     click('delete');
     save((h) => removeChar(h, me.id));
-    settleGems(removeChar(hero, me.id));
     setTab('chars');
   };
 
@@ -433,20 +386,9 @@ export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: ra
           }}
         />
       )}
-      <div className="modal-window hm-window hm2-window" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal-window hm-window hm2-window ${tab === 'chars' ? 'hm-pick' : ''}`} onClick={(e) => e.stopPropagation()}>
         <div className="hm-header">
           <h3>{tx('Personagens')}</h3>
-          <div className="hm-tabs">
-            {[
-              ['chars', 'Meus personagens'],
-              ['info', tx('Raças e habilidades')]
-            ].map(([id, label]) => (
-              <button key={id} type="button" className={(tab === 'info') === (id === 'info') ? 'active' : ''} onClick={() => go(id)}>
-                {tx(label)}
-              </button>
-            ))}
-          </div>
-          {tab === 'chars' && <GemCount hero={hero} />}
           <button type="button" className="st-close" onClick={close} title={tx('Fechar (Esc)')}>
             ✕
           </button>
@@ -457,24 +399,18 @@ export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: ra
             hero={hero}
             me={me}
             nameOf={nameOf}
-            kind={kind(me)}
-            model={<HeroModel hero={hero} rotation={rotation} size={1} />}
-            portrait={(c) => <HeroModel hero={heroAs(hero, c.id)} size={0.4} still />}
-            gestures={handlers}
-            click={click}
-            onPick={(id) => save((h) => heroAs(h, id))}
+            weaponPic={(cls) => weaponPic(getHeroClass(cls).weapon)}
+            portrait={(c, still) => <HeroModel hero={c.ready ? { cls: c.cls, g: c.g } : heroAs(hero, c.id)} size={0.86} still={still} />}
+            onPick={(c) => {
+              click('train');
+              pick(c);
+            }}
             onNew={startNew}
-            onEdit={() => go('edit')}
-            onRaise={(up) => {
-              patch({ up });
-              settleGems(patchChar(hero, { up }));
+            onEdit={(c) => {
+              if (c.id !== me.id) pick(c);
+              go('edit');
             }}
           />
-        )}
-        {tab === 'info' && (
-          <div className="hm-body hm2 hm-wide">
-            <KindsShowcase />
-          </div>
         )}
         {(making || tab === 'edit') && (
         <div className="hm-body hm2">
@@ -488,9 +424,6 @@ export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: ra
               <div className="hm-preview-info">
                 <strong>{nameOf(shown)}</strong>
                 <span>{kind(shown)}</span>
-                <span className="sk-power" title={tx('Para as batalhas')}>
-                  {tx('Vida')} <b>{power.life}</b> · {tx('Ataque')} <b>{power.attack}</b>
-                </span>
               </div>
             </div>
           </div>
@@ -507,44 +440,25 @@ export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: ra
                     {tx('Criar personagem')}
                   </button>
                 </div>
-                <NameAndGender name={draft.name} nick={nick} g={draft.g} onName={(name) => setDraft((d) => ({ ...d, name }))} onGender={(v) => { click(); setDraft((d) => ({ ...d, g: v })); }} />
+                <NameAndGender name={draft.name} nick={tx(raceName(draft))} g={draft.g} onName={(name) => setDraft((d) => ({ ...d, name }))} onGender={(v) => { click(); setDraft((d) => ({ ...d, g: v })); }} />
                 <section>
                   <h4>{tx('Raça')}</h4>
                   <div className="hm-races">
                     {RACES.map((r) => {
                       const cls = moldOf(r.id, plan.skill).id;
                       return (
-                        <button key={r.id} type="button" className={`hm-race ${plan.race === r.id ? 'active' : ''}`} aria-pressed={plan.race === r.id} onClick={() => plan.race !== r.id && choose(r.id, plan.skill)}>
+                        <button key={r.id} type="button" className={`hm-race ${plan.race === r.id ? 'active' : ''}`} aria-pressed={plan.race === r.id} onClick={() => plan.race !== r.id && choose(raceMold(r.id))}>
                           <span className="hm-race-model">
                             <HeroModel hero={{ cls, g: draft.g }} size={0.56} still />
                           </span>
                           <b>{tx(r.names[draft.g])}</b>
                           <small>{tx(r.desc)}</small>
-                          <RaceTraits race={r.id} />
                         </button>
                       );
                     })}
                   </div>
                 </section>
-                <section>
-                  <h4>{tx('Habilidade')}</h4>
-                  <div className="hm-skills">
-                    {SKILLS.map((sk) => {
-                      const c = moldOf(plan.race, sk.id);
-                      return (
-                        <button key={sk.id} type="button" className={`hm-skill ${plan.skill === sk.id ? 'active' : ''}`} aria-pressed={plan.skill === sk.id} onClick={() => plan.skill !== sk.id && choose(plan.race, sk.id)}>
-                          <img src={weaponPic(c.weapon)} alt="" draggable={false} />
-                          <span>
-                            <b>{tx(sk.names[draft.g])}</b>
-                            <small>{tx(WEAPON_NAMES[c.weapon])}</small>
-                            <small>{tx(sk.desc)}</small>
-                            <ClassTraits skill={sk.id} />
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
+                <ClassPick cls={draft.cls} g={draft.g} onPick={choose} />
               </div>
             )}
 
@@ -561,7 +475,8 @@ export function HeroMenu({ nick = '', isOpen, start = 'chars', onClose, hero: ra
                     </button>
                   )}
                 </div>
-                <NameAndGender name={me.name} nick={nick} g={g} onName={(name) => patch({ name })} onGender={(v) => { click('train'); patch({ g: v }); }} />
+                <NameAndGender name={me.name} nick={tx(raceName(me))} g={g} onName={(name) => patch({ name })} onGender={(v) => { click('train'); patch({ g: v }); }} />
+                <ClassPick cls={me.cls} g={g} onPick={(c) => { click('train'); patch({ cls: c.id }); }} />
                 {!drawn && (
                   <>
                 <section>

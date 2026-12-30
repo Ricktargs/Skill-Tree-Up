@@ -84,7 +84,7 @@ export function exitDoor(g, x = 50) {
   disc(g, x + 8, F - 24, 2, "#facc15");
   rect(g, x - 20, F, 41, 2, CUT[1][3]);
 }
-// janela redonda com a vila lá fora
+// janela redonda com o campo lá fora
 export function porthole(g, x, y, R, P, lights) {
   disc(g, x, y, R + 5, WOOD[0]);
   disc(g, x, y, R + 4, WOOD[4]);

@@ -1,6 +1,6 @@
 // =========================================================
 // RECOMPENSAS DA ROTINA → 🎟️ TICKETS
-// Ser produtivo dá 🎟️ tickets (o Alberto, no Santuário, troca por moedas).
+// Ser produtivo dá 🎟️ tickets (o Seu Bartolomeu, no Santuário, troca por moedas).
 //   Pomodoro concluído ... 1 🎟️ a cada 5 min de foco (até 12)
 //   Tarefa concluída ..... 2 🎟️
 //   Lista inteira ........ 5 🎟️
@@ -67,7 +67,7 @@ function toast(main, reason) {
   const b = document.createElement('b');
   b.textContent = main;
   const s = document.createElement('small');
-  s.textContent = reason ? tx('{v1} · troque com o Alberto 🐸', { v1: reason }) : tx('troque com o Alberto 🐸');
+  s.textContent = reason ? tx('{v1} · troque com o Seu Bartolomeu', { v1: reason }) : tx('troque com o Seu Bartolomeu');
   el.append(b, s);
   box.appendChild(el);
   setTimeout(() => el.classList.add('out'), 3200);

@@ -1134,24 +1134,29 @@
   width: calc(150px * var(--h2d-size, 1));
   transform: translate(-48%, -60%);
 }
+/* Balanço e inclinação animados por estas variáveis, e não direto no transform: assim o personagem é
+   redesenhado a cada quadro, com o pixel nítido (animar o transform deixaria a placa de vídeo borrar). */
+@property --h2d-y { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --h2d-tilt { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --swim-lean { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
 /* --h2d-k: tamanho do personagem (mineiro e fada são menores); encolhe a partir dos pés */
 .h2d-flip { transition: transform 0.12s steps(2); scale: var(--h2d-k, 1); transform-origin: 49% 98%; }
 .h2d-model.pose-zip .h2d-flip { transform-origin: 49% -8.8%; }
 /* fada: flutua acima do chão, com as asas batendo e as pernas soltas */
 .h2d-model.is-fairy .h2d-flip { translate: 0 -9%; }
-.h2d-model.is-fairy:not(.still) .h2d-flip { animation: h2dFloat 2.2s ease-in-out infinite; }
+.h2d-model.is-fairy:not(.still) .h2d-flip { animation: h2dFloat 2.2s ease-in-out infinite; translate: 0 calc(var(--h2d-y) * 1%); }
 .h2d-model.is-fairy.pose-climb .h2d-flip, .h2d-model.is-fairy.pose-zip .h2d-flip { animation: none; translate: none; }
 .h2d-model.is-fairy .h2d-wings { transform-origin: 17.5px 27px; }
 .h2d-model.is-fairy:not(.still) .h2d-wings { animation: h2dWings 0.34s steps(4) infinite alternate; }
 .h2d-model.is-fairy:not(.still) .h2d-legL, .h2d-model.is-fairy:not(.still) .h2d-legR { animation: h2dDangle 2.2s ease-in-out infinite !important; }
 .h2d-model.is-fairy:not(.still) .h2d-legR { animation-delay: -0.5s !important; }
 .h2d-model.is-fairy.pose-walk .h2d-hop, .h2d-model.is-fairy.pose-jump .h2d-hop { rotate: var(--h2d-lean, 5deg); transform-origin: 49% 90%; }
-@keyframes h2dFloat { 0%, 100% { translate: 0 -7.5%; } 50% { translate: 0 -11%; } }
+@keyframes h2dFloat { 0%, 100% { --h2d-y: -7.5; } 50% { --h2d-y: -11; } }
 @keyframes h2dWings { from { transform: scaleX(1); } to { transform: scaleX(0.84) translateY(1.4px); } }
 @keyframes h2dDangle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
 .h2d-flip.left { transform: scaleX(-1); }
 @media (prefers-reduced-motion: reduce) { .h2d-model.is-fairy .h2d-flip, .h2d-model.is-fairy .h2d-wings { animation: none !important; } }
-.h2d-svg { display: block; width: 100%; height: auto; overflow: visible; image-rendering: pixelated; }
+.h2d-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .h2d-svg g { transition: transform 0.08s steps(1); }
 .h2d-shadow {
   position: absolute;
@@ -1619,24 +1624,6 @@ html[data-ui-dark='false'] .hero-dot-label { color: #0f172a; }
   .hm-body.hm2 { grid-template-columns: minmax(0, 1fr); grid-template-rows: 190px minmax(0, 1fr); }
 }
 
-/* vitrine das raças e habilidades (só mostra) */
-.hm-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.hm-info { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px 9px; border-radius: 12px; background: rgba(0, 0, 0, 0.25); text-align: center; color: #e2e8f0; }
-.hm-info b { font-size: 0.86rem; }
-.hm-info small { font-size: 0.72rem; line-height: 1.35; color: #a3b1c4; }
-.hm-info-models { display: flex; width: 100%; height: 92px; }
-@media (min-width: 721px) {
-  .hm-info-grid .hm-info { display: grid; grid-template-columns: 116px minmax(0, 1fr); grid-template-rows: auto auto auto auto; align-content: center; column-gap: 6px; padding: 4px 8px 4px 2px; text-align: left; }
-  .hm-info-grid .hm-info-models { grid-row: 1 / -1; height: 92px; align-self: center; }
-  .hm-info-grid .hm-info-models > span { scale: 0.8; }
-  .hm-info-grid .hm-info b { grid-row: 2; }
-  .hm-info-grid .hm-info small { grid-row: 3; }
-  .hm-info-grid .hm-info .sk-traits { grid-row: 4; }
-}
-.hm-info-models > span { position: relative; flex: 1; }
-.hm-info-arms { display: flex; gap: 6px; padding: 4px 0; }
-.hm-info-arms img { width: 36px; height: 36px; image-rendering: pixelated; }
-
 /* topo de criar e editar */
 .hm-bar { display: flex; align-items: center; gap: 0.7rem; }
 .hm-bar strong { flex: 1; min-width: 0; font-size: 0.9rem; color: #f1f5f9; }
@@ -1676,74 +1663,45 @@ html[data-ui-dark='false'] .hero-dot-label { color: #0f172a; }
 }
 
 /* ---------- ficha do personagem ---------- */
-.hm2 .hm-preview-info .sk-power { margin-top: 3px; font-size: 0.76rem; color: #a3b1c4; }
 .hm2 .hm-preview-model { inset: 0 0 82px; }
 .hm2 .hm-pedestal { bottom: 82px; }
-.sk-power b { color: #f8fafc; }
-.hm-body.hm-wide { display: flex; flex-direction: column; }
 .hm2-window .hm-header { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 0.6rem 1rem; }
 .hm2-window .hm-header .hm-tabs { flex: none; align-self: center; }
 .hm2-window .hm-header .hm-tabs button { padding: 0.45rem 0.9rem; font-size: 0.8rem; white-space: nowrap; }
 .hm2-window .hm-header .st-close { margin-left: auto; }
-.sk-gems { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 0.84rem; color: #cbd5e1; }
-.sk-gems + .st-close { margin-left: 0 !important; }
-.sk-gems b { font-size: 1rem; color: #f8fafc; }
-.sk-gems img, .sk-up img { width: 20px; height: 20px; object-fit: contain; image-rendering: pixelated; }
 
-.cs { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.7rem; }
-.cs-main { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; display: grid; grid-template-columns: 292px minmax(0, 1fr) 292px; gap: 0.9rem; align-items: start; }
-.cs-col { display: flex; flex-direction: column; gap: 7px; }
-.cs-col h4 { margin: 0; font-size: 0.8rem; font-weight: 700; color: #a3b1c4; }
-.cs-col .sk-card + h4 { margin-top: 7px; }
-.sk-card { display: flex; flex-direction: column; gap: 5px; padding: 0.5rem 0.65rem 0.6rem; border-radius: 12px; background: rgba(0, 0, 0, 0.3); color: #a3b1c4; font-size: 0.73rem; }
-.sk-head { display: flex; align-items: center; gap: 7px; }
-.sk-head svg { width: 21px; height: 21px; flex: none; }
-.sk-head b { font-size: 0.9rem; color: #f8fafc; }
-.sk-line { display: flex; justify-content: space-between; gap: 6px; }
-.sk-line b { color: #f1f5f9; white-space: nowrap; }
-.sk-tag { font-size: 0.68rem; font-weight: 700; }
-.up { color: #6ee7a0; }
-.down { color: #fca5a5; }
-.sk-pips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
-.sk-pips i { height: 8px; border-radius: 2px; background: rgba(255, 255, 255, 0.13); }
-.sk-pips i.on { background: var(--sk); }
-.sk-max { margin-left: auto; font-weight: 700; }
-.hm-window .sk-up { display: inline-flex; align-items: center; justify-content: center; gap: 5px; margin-left: auto; min-width: 58px; padding: 0.25rem 0.5rem; border-radius: 9px; border: 1px solid var(--hm-border); background: rgba(255, 255, 255, 0.07); color: #f1f5f9; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
-.hm-window .sk-up:hover:not(:disabled), .hm-window .sk-up:focus-visible { border-color: var(--hm-accent); background: rgba(255, 255, 255, 0.13); }
-.hm-window .sk-up:disabled { opacity: 0.45; cursor: default; }
-.cs-stats { display: grid; gap: 1px; margin: 0; border-radius: 12px; overflow: hidden; }
-.cs-stats div { display: flex; justify-content: space-between; gap: 8px; padding: 0.32rem 0.65rem; background: rgba(0, 0, 0, 0.3); font-size: 0.78rem; color: #a3b1c4; }
-.cs-stats dt, .cs-stats dd { margin: 0; }
-.cs-stats dd { font-weight: 700; color: #f8fafc; }
-.cs-mid { display: flex; flex-direction: column; align-items: center; min-width: 0; }
-.cs-radar { position: relative; width: 100%; max-width: 480px; cursor: grab; touch-action: pan-y; }
-.cs-radar svg.cs-chart { display: block; width: 100%; height: auto; }
-.cs-chart text { font-size: 12.5px; font-weight: 600; fill: #e2e8f0; }
-.cs-shape { fill: var(--hm-accent); fill-opacity: 0.28; stroke: var(--hm-accent); stroke-width: 2; }
-.cs-next { fill: none; stroke: #fff; stroke-width: 1.5; stroke-dasharray: 5 4; }
-.cs-model { position: absolute; inset: 0; pointer-events: none; }
-.cs-id { display: flex; flex-direction: column; align-items: center; gap: 1px; margin-top: 2px; font-size: 0.8rem; color: #a3b1c4; text-align: center; }
-.cs-id strong { font-size: 1.2rem; color: #f8fafc; overflow-wrap: anywhere; }
-.cs-id .hm-reset { margin-top: 7px; align-self: center; }
-.cs-team { flex: none; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
-.hm-window .cs-face { position: relative; flex: none; width: 86px; height: 92px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 5px 6px; border-radius: 12px; border: 2px solid transparent; background: rgba(0, 0, 0, 0.3); color: #cbd5e1; font: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer; }
-.hm-window .cs-face:hover { border-color: var(--hm-border); }
-.hm-window .cs-face.active { border-color: var(--hm-accent); background: color-mix(in srgb, var(--hm-accent) 16%, rgba(0, 0, 0, 0.3)); color: #f8fafc; }
-.cs-face > span:first-child { position: absolute; inset: 0 0 20px; }
-.cs-face-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hm-window .cs-face.new { justify-content: center; border: 2px dashed rgba(255, 255, 255, 0.22); }
-.cs-face.new svg { width: 22px; height: 22px; color: var(--hm-accent); }
-.sk-traits { display: flex; flex-direction: column; gap: 1px; margin-top: 3px; font-size: 0.68rem; line-height: 1.3; }
-@media (max-width: 1000px) {
-  .cs { overflow-y: auto; }
-  .cs-main { flex: none; overflow: visible; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cs-mid { grid-column: 1 / -1; order: -1; }
-  .cs-team { order: -1; }
-}
+/* escolher o personagem: a janela fica do tamanho dos cartões */
+.hm-window.hm2-window.hm-pick { height: auto; max-height: calc(100dvh - 3rem); }
+.hpick { min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; padding: 6px 2px 8px; }
+.hpick-card { --race: #7cc06c; flex: none; width: 200px; min-height: 326px; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 16px; border: 2px solid var(--hm-border); background: color-mix(in srgb, var(--race) 9%, rgba(0, 0, 0, 0.34)); overflow: hidden; transition: border-color 0.15s ease, translate 0.15s ease, box-shadow 0.15s ease; }
+.hpick-card.race-human { --race: #6fb4ea; }
+.hpick-card.race-elf { --race: #6cc46a; }
+.hpick-card.race-miner { --race: #e0a63c; }
+.hpick-card.race-fairy { --race: #ff8fb4; }
+.hpick-card:hover { border-color: var(--race); translate: 0 -3px; }
+.hpick-card.active { border-color: var(--hm-accent); box-shadow: 0 0 0 2px var(--hm-accent); }
+.hm-window .hpick-pick { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 0 0 10px; border: 0; background: none; color: #f8fafc; font: inherit; text-align: center; cursor: pointer; }
+.hpick-scene { position: relative; align-self: stretch; height: 168px; background: center bottom / 200px 168px no-repeat; image-rendering: pixelated; border-bottom: 2px solid var(--race); }
+.hpick-model { position: absolute; inset: 0 0 12px; pointer-events: none; }
+.hpick-on { position: absolute; top: 8px; left: 8px; padding: 3px 9px; border-radius: 6px; background: var(--hm-accent); color: var(--theme-on-accent, #fff); font-size: 0.68rem; font-weight: 800; }
+.hpick-pick strong { max-width: 100%; box-sizing: border-box; padding: 9px 10px 0; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hpick-tags { display: flex; justify-content: center; gap: 6px; margin: 6px 0 7px; }
+.hpick-tags > span { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, 0.09); color: #e2e8f0; font-size: 0.72rem; font-weight: 700; }
+.hpick-tags > .hpick-race { background: color-mix(in srgb, var(--race) 26%, transparent); color: color-mix(in srgb, var(--race) 55%, #fff); }
+.hpick-tags img { width: 16px; height: 16px; image-rendering: pixelated; }
+.hpick-card small { padding: 0 10px; font-size: 0.74rem; line-height: 1.35; color: #a3b1c4; }
+.hm-window .hpick-edit { display: flex; align-items: center; justify-content: center; gap: 7px; height: 38px; border: 0; border-top: 1px solid var(--hm-border); background: rgba(0, 0, 0, 0.22); color: #cbd5e1; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+.hm-window .hpick-edit:hover { background: color-mix(in srgb, var(--race) 24%, transparent); color: #fff; }
+.hpick-edit svg { width: 15px; height: 15px; }
+.hm-window .hpick-new { --race: var(--hm-accent); align-items: center; justify-content: center; gap: 8px; border-style: dashed; color: #f8fafc; font: inherit; cursor: pointer; }
+.hpick-plus { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 6px; border-radius: 18px; background: color-mix(in srgb, var(--hm-accent) 20%, transparent); color: var(--hm-accent); }
+.hpick-plus svg { width: 34px; height: 34px; }
+.hpick-new:hover .hpick-plus { background: var(--hm-accent); color: var(--theme-on-accent, #fff); }
+.hpick-pick:focus-visible, .hpick-edit:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: -3px; border-radius: 13px; }
+@media (prefers-reduced-motion: reduce) { .hpick-card { transition: none; } .hpick-card:hover { translate: none; } }
 @media (max-width: 720px) {
-  .hm-body.hm2:not(.hm-wide) { grid-template-rows: 212px minmax(0, 1fr); }
-  .cs { padding-bottom: 64px; }
-  .cs-model { scale: 0.7; }
-  .cs-main { grid-template-columns: minmax(0, 1fr); }
+  .hm-body.hm2 { grid-template-rows: 212px minmax(0, 1fr); }
+  .hpick { gap: 10px; }
+  .hpick-card { width: calc(50% - 5px); min-height: 300px; }
   .hm2-window .hm-header .hm-tabs { order: 3; width: 100%; }
 }

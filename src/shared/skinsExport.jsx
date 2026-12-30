@@ -6,40 +6,36 @@
 // =========================================================
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GRID, pixelsFromHero } from '../atualizacao2_0/Hero2D.js';
-import { DEFAULT_HERO, getLook, isOther, normalizeHero } from '../atualizacao2_0/HeroModels.js';
+import { DEFAULT_HERO, RACES, getLook, isOther, normalizeHero } from '../atualizacao2_0/HeroModels.js';
 import { fishSprite } from '../modes/arvore/components/lake.js';
 import { FISH_KINDS } from '../modes/arvore/components/fishKinds.js';
 import { frogSprite } from '../modes/arvore/components/waterSprites.js';
 import { BICHO_IDS, groupOf } from '../modes/arvore/lib/bichos.js';
-import { BRIDGE_SIZE, drawBridgeArt } from '../modes/arvore/components/lakeBridge.js';
-import { LAKES, drawStarShot, groveSprite, FLOOR1, drawCloud, drawMoon, drawPendulum, drawRoomWindow, drawTallWindow, drawSun, buildFar, buildMid, buildWorld, drawLily, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
+import { groveSprite, FLOOR1, drawMoon, drawPendulum, drawRoomWindow, drawTallWindow, drawSun, buildFar, buildMid, buildWorld, drawLily, SCENE_IDS } from '../modes/arvore/components/pixelWorld.js';
 import { buildPreview, previewFile } from '../modes/arvore/components/scenePreview.js';
-import { buildVillage } from '../modes/arvore/components/giantVillage.js';
-import { buildAlchemy, buildAlchemyFront } from '../modes/arvore/components/alchemyHouse.js';
-import { ALCHEMIST, MINER, NPCS, RUBI, LEATHER, VENDOR, buildTannery, buildTanneryFront, buildMage, buildShop, buildShopFront } from '../modes/arvore/components/villageWorld.js';
+import { VENDOR, buildShop, buildShopFront } from '../modes/arvore/components/villageWorld.js';
 import { PLANET_R, buildCanopy, craterPlanet, ringPlanet } from '../modes/arvore/components/canopyWorld.js';
 import { canopyTile } from '../modes/arvore/components/clearing.js';
 import { bigCropSprite, buildFarm, drawCrop, drawSignBoard, drawWet } from '../modes/arvore/components/farmWorld.js';
 import { POT_SIZE, drawPotArt } from '../modes/arvore/components/pots.js';
 import { WORM_H, WORM_W, drawWorm } from '../modes/arvore/components/worms.js';
-import { POLE_LEN, drawBloom, drawBasketIcon, drawStickIcon } from '../modes/arvore/components/appleTree.js';
-import { buildMine, buildWoods } from '../modes/arvore/components/zonesWorld.js';
-import { CROPS, WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, ORB_IDS, ORE_IDS, ORE_ITEMS, ESSENCE_IDS, RAW_IDS, PACKS, PREP_IDS, DYE_IDS, CRAFT_IDS } from '../modes/arvore/lib/garden.js';
+import { POLE_LEN, drawBerry, drawBloom, drawBasketIcon, drawStickIcon } from '../modes/arvore/components/appleTree.js';
+import { CROPS, WOODS, FRUIT_IDS, FRUIT_OF, CROP_IDS, WEED_IDS, FISH_IDS, CRAFT_IDS } from '../modes/arvore/lib/garden.js';
 import { BOMB_ID, POTION_IDS, POTION_ITEMS, potionPlain } from '../modes/arvore/lib/potions.js';
-import { PICKED, ALL_TREES, treeFile, drawFlame, ORE_VARIANTS, oreSprite, treeSpriteFor } from '../modes/arvore/components/zonesWorld.js';
+import { SCENE_H, SCENE_W, drawRaceScene, raceSceneFile } from '../atualizacao2_0/heroScenes.js';
+import { POST_FOOT, lampPost } from '../modes/arvore/components/lamps.js';
+import { CLOUD_KINDS, cloudArt, cloudFile, cloudSize } from '../modes/arvore/components/clouds.js';
+import { JABU_FAR } from '../modes/arvore/components/jabuFly.js';
+import { PICKED, ALL_TREES, PALMS, palmFile, palmSprite, treeFile, treeSpriteFor } from '../modes/arvore/components/trees.js';
 import { SEED_PX, drawSeedPacket } from '../modes/arvore/components/seedIcons.js';
 import { drawHandTool, handToolSize } from '../modes/arvore/components/heldItems.jsx';
 import { buildInterior } from '../modes/arvore/components/houseInterior.js';
-import { buildCellar, buildCellarDark } from '../modes/arvore/components/cellar.js';
 import { drawItem, iconGrid } from '../modes/arvore/components/pixelIcons.jsx';
 import { WINDOW_PIECES, drawWindowPiece, windowSkin } from '../modes/arvore/components/windowArt.js';
 import { sanctuarySkins } from './skinsList.js';
-import { MOB_KINDS, TOTEM_SKIN, mobSheet, mobSkin, totemArt } from '../modes/arvore/components/huntMobs.js';
-import { jabuSheet } from '../modes/arvore/components/jabuArt.js';
-import { JABU, jabuSkin } from '../modes/arvore/components/jabuFrames.js';
 import { APP_ICON_NAMES, appIconBody } from './AppIcon.jsx';
 import { sceneTile } from '../modes/arvore/components/clearingScenes.js';
-import { landScene, ANIMAL_SKINS, CLASS_ITEM_FILE, CLASS_SKIN, OTHER_SKIN, EXTRA_SCENES, HAND_SKIN, ICON_SKIN, LAYER_SKIN, MONEY_SKIN, PICK_FILE, SEASON_IDS, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, seasonPath, itemSkinPath, oreSkinPath, levelScene, npcSkinPath, setSkinBypass } from './skins.js';
+import { landScene, ANIMAL_SKINS, CLASS_ITEM_FILE, CLASS_SKIN, OTHER_SKIN, EXTRA_SCENES, HAND_SKIN, ICON_SKIN, LAYER_SKIN, MONEY_SKIN, SEASON_IDS, SPRITES, STAGE_FILE, bigSkinPath, cropSkinPath, seasonPath, itemSkinPath, levelScene, npcSkinPath, setSkinBypass } from './skins.js';
 
 // o Windows às vezes segura o arquivo por um instante: tenta de novo
 const write = async (path, payload, tries = 4) => {
@@ -125,25 +121,8 @@ export async function exportOriginalSkins() {
     const hero = normalizeHero(DEFAULT_HERO);
     for (const [cls, name] of Object.entries(CLASS_SKIN)) await put(`personagens/${name}.png`, { data: heroPng(hero, cls) });
     for (const [cls, name] of Object.entries(OTHER_SKIN)) await put(`personagens/${name}.png`, { data: heroPng({ cls, g: isOther(cls, 'f') ? 'f' : 'm' }, cls) });
-    // ----- moradores da vila e vendedor -----
-    for (const n of [...NPCS, VENDOR, LEATHER, MINER, RUBI, ALCHEMIST]) await put(npcSkinPath(n.id), { data: heroPng(n.hero, n.hero.cls) });
-
-    // ----- caçada na mata -----
-    for (const kind of MOB_KINDS) await put(mobSkin(kind), { data: png(mobSheet(kind)) });
-    await put(TOTEM_SKIN, { data: png(totemArt().c) });
-    // o Jabu: a jabuticabeira e a jardineira da sela são as do jogo
-    {
-      const { c: planter, g } = canvas(...POT_SIZE.jardineira);
-      drawPotArt(g, 'jardineira');
-      const art = { planter, tree: treeSpriteFor('jabuticabeira', 3, 'verao') };
-      for (const id of Object.keys(JABU)) {
-        const { c, info } = await jabuSheet(id, art);
-        const { seat, ...size } = JABU[id];
-        // mudou o desenho? o jabuFrames.js precisa das medidas novas
-        if (Object.entries(size).some(([k, v]) => info[k] !== v) || String(seat) !== String(info.seat)) throw new Error(`jabuFrames.js: ${id} mudou para ${JSON.stringify(info)}`);
-        await put(jabuSkin(id), { data: png(c) });
-      }
-    }
+    // ----- vendedor -----
+    await put(npcSkinPath(VENDOR.id), { data: heroPng(VENDOR.hero, VENDOR.hero.cls) });
 
     // ----- miniaturas da janela Cenário (vão direto para o jogo) -----
     for (const kind of SCENE_IDS) for (const s of SEASON_IDS) await write(previewFile(kind, s), { data: png(buildPreview(kind, s)) });
@@ -154,26 +133,12 @@ export async function exportOriginalSkins() {
       for (const [layer, build] of Object.entries(layers)) if (build('verao')) await putSeasons(`cenario/${kind}-${LAYER_SKIN[layer]}.png`, build);
     }
     await putSeasons('cenario/casa.png', (s) => buildInterior(s).c);
-    await put(EXTRA_SCENES.porao, { data: png(buildCellar().c) });
-    await put(EXTRA_SCENES.poraoEscuro, { data: png(buildCellarDark()) });
-    await putSeasons(EXTRA_SCENES.vila, (s) => buildVillage(s).c);
-    await putSeasons(EXTRA_SCENES.vilaIlha, (s) => buildVillage(s, true).c);
     await putSeasons(EXTRA_SCENES.loja, (s) => buildShop(s).c);
     await put(EXTRA_SCENES.balcao, { data: png(buildShopFront()) });
-    await putSeasons(EXTRA_SCENES.torre, (s) => buildMage(s).c);
-    await putSeasons(EXTRA_SCENES.alquimista, (s) => buildAlchemy(s).c);
-    await put(EXTRA_SCENES.alquimistaBalcao, { data: png(buildAlchemyFront()) });
-    await putSeasons(EXTRA_SCENES.couraria, (s) => buildTannery(s).c);
-    await put(EXTRA_SCENES.courariaBalcao, { data: png(buildTanneryFront()) });
     await putSeasons(EXTRA_SCENES.copa, (s) => buildCanopy(s).c);
     for (const lv of [1, 2, 3]) {
       await putSeasons(levelScene(EXTRA_SCENES.horta, lv), (s) => buildFarm(s, lv));
-      await put(levelScene(EXTRA_SCENES.mina, lv), { data: png(buildMine(lv).c) });
-      await putSeasons(levelScene(EXTRA_SCENES.madeireira, lv), (s) => buildWoods(s, lv).c);
-      for (const k of ['praia', 'ilha']) {
-        await putSeasons(levelScene(landScene('horta', k), lv), (s) => buildFarm(s, lv, k));
-        await putSeasons(levelScene(landScene('madeireira', k), lv), (s) => buildWoods(s, lv, k).c);
-      }
+      for (const k of ['praia', 'ilha']) await putSeasons(levelScene(landScene('horta', k), lv), (s) => buildFarm(s, lv, k));
     }
     await putSeasons('cenario/mata.png', canopyTile);
     for (const k of ['praia', 'ilha']) await put(`cenario/mata-${k}.png`, { data: png(sceneTile(k)) });
@@ -191,30 +156,19 @@ export async function exportOriginalSkins() {
       for (let i = 0; i < d.data.length; i += 4) if (d.data[i] < 128) d.data[i + 3] = 0;
       g.putImageData(d, 0, 0);
     });
-    await draw(SPRITES.cloud, 53, 31, (g) => drawCloud(g, 12, 15, 1, false));
-    await draw(SPRITES.cloudNight, 53, 31, (g) => drawCloud(g, 12, 15, 1, true));
+    for (const r of RACES) await draw(raceSceneFile(r.id), SCENE_W, SCENE_H, (g) => drawRaceScene(g, r.id));
+    await draw(SPRITES.lampPost, 32, 58, (g) => lampPost(g, ...POST_FOOT, []));
+    for (let k = 0; k < CLOUD_KINDS; k++) for (const night of [false, true]) await draw(cloudFile(k, night), ...cloudSize(k), (g) => g.drawImage(cloudArt(k, night), 0, 0));
+
     await draw(SPRITES.ringPlanet, 97, 53, (g) => ringPlanet(g, 48, 26, PLANET_R, false));
     await draw(SPRITES.craterPlanet, 49, 49, (g) => craterPlanet(g, 24, 24, PLANET_R, false));
-    await draw(SPRITES.flame, 5, 9, (g) => drawFlame(g, 2, 10));
-    await draw(SPRITES.arrow, 10, 3, (g) => {
-      for (let k = 0; k < 10; k++) {
-        g.fillStyle = k >= 8 ? '#e2e8f0' : k <= 1 ? '#ef4444' : '#8b5a2b';
-        g.fillRect(k, 1, 1, 1);
-      }
-    });
-    await draw(SPRITES.spell, 5, 5, (g) => [['rgba(168, 85, 247, 0.55)', 0, 5], ['#e9d5ff', 1, 3], ['#ffffff', 2, 1]].forEach(([col, p, s]) => ((g.fillStyle = col), g.fillRect(p, p, s, s))));
-    await draw(SPRITES.starShot, 7, 7, (g) => drawStarShot(g, 3, 3));
-    await draw(SPRITES.leafShot, 2, 1, (g) => ['#4ade80', '#16a34a'].forEach((col, x) => ((g.fillStyle = col), g.fillRect(x, 0, 1, 1))));
     await draw(SPRITES.bobber, 3, 3, (g) => [['#ef4444', 0, 2], ['#ffffff', 2, 1]].forEach(([col, y, h]) => ((g.fillStyle = col), g.fillRect(0, y, 3, h))));
     await draw(SPRITES.poleStick, 2, POLE_LEN, drawStickIcon);
     await draw(SPRITES.wetSoil, 32, 32, (g) => drawWet(g, 0, 0));
-    for (const [k, L] of [['', LAKES.campo], ['Small', LAKES.ilha]]) {
-      await draw(SPRITES[`bridge${k}`], ...BRIDGE_SIZE(L), (g) => drawBridgeArt(g, L, 'back'));
-      await draw(SPRITES[`bridgeFront${k}`], ...BRIDGE_SIZE(L), (g) => drawBridgeArt(g, L, 'front'));
-    }
     await draw(SPRITES.pot, ...POT_SIZE.pote, (g) => drawPotArt(g, 'pote'));
     await draw(SPRITES.planter, ...POT_SIZE.jardineira, (g) => drawPotArt(g, 'jardineira'));
     await draw(SPRITES.treeBloom, 7, 7, (g) => drawBloom(g, 3, 3));
+    await draw(SPRITES.trunkBerry, 6, 6, (g) => drawBerry(g, 0, 0));
     await draw(SPRITES.worm, WORM_W, WORM_H, (g) => drawWorm(g, 0));
     await draw(SPRITES.wormCurl, WORM_W, WORM_H, (g) => drawWorm(g, 1));
     await draw(SPRITES.pendulum, 7, 30, (g) => {
@@ -264,23 +218,19 @@ export async function exportOriginalSkins() {
     for (const cls of Object.keys(CLASS_ITEM_FILE)) await put(itemSkinPath('weapon', cls), { data: itemPng(`weapon:${cls}`) });
     for (const id of FISH_IDS) await put(itemSkinPath(`fish:${id}`), { data: itemPng(`fish:${id}`) });
     for (const id of BICHO_IDS) await put(itemSkinPath(`bicho:${id}`), { data: itemPng(`bicho:${id}`) });
-    for (const id of ['soil:humus', 'soil:esterco', 'soil:cesto', 'soil:cesto-cheio', 'jabu:apito-de-nuvem', 'star', 'decor:pote', 'decor:jardineira']) await put(itemSkinPath(id), { data: itemPng(id) });
+    for (const id of ['soil:humus', 'soil:esterco', 'soil:cesto', 'soil:cesto-cheio', 'star', 'decor:pote', 'decor:jardineira']) await put(itemSkinPath(id), { data: itemPng(id) });
     await put(itemSkinPath('rod'), { data: itemPng('rod') });
     await put(itemSkinPath('ring'), { data: itemPng('ring') });
-    for (const id of ['pick', ...Object.keys(PICK_FILE)]) await put(itemSkinPath(id), { data: itemPng(id) });
-    await put(itemSkinPath('axe'), { data: itemPng('axe') });
     await put(itemSkinPath('scythe'), { data: itemPng('scythe') });
-    for (const id of RAW_IDS) await put(itemSkinPath(`melt:${id}`), { data: itemPng(`melt:${id}`) });
-    for (const id of ESSENCE_IDS) await put(itemSkinPath(`essence:${id}`), { data: itemPng(`essence:${id}`) });
-    for (const id of [...POTION_ITEMS, ...POTION_IDS.map(potionPlain), 'cauldron', 'forge', 'hammer', 'bookPotions', BOMB_ID, ...PREP_IDS.map((id) => `prep:${id}`), ...DYE_IDS.map((id) => `dye:${id}`), ...CRAFT_IDS.map((id) => `craft:${id}`), ...PACKS.map((_, i) => `pack:${i}`)]) await put(itemSkinPath(id), { data: itemPng(id) });
-    for (const id of ORE_ITEMS) await put(itemSkinPath(id), { data: itemPng(id) });
-    for (const id of ORE_IDS) {
-      for (let v = 0; v < ORE_VARIANTS; v++) await put(oreSkinPath(id, v), { data: png(oreSprite(id, v)) });
-    }
+    for (const id of [...POTION_ITEMS, ...POTION_IDS.map(potionPlain), BOMB_ID, ...CRAFT_IDS.map((id) => `craft:${id}`)]) await put(itemSkinPath(id), { data: itemPng(id) });
     for (const id of [...Object.keys(WOODS).map((w) => `wood:${w}`), ...FRUIT_IDS]) await put(itemSkinPath(id), { data: itemPng(id) });
     for (const type of ALL_TREES) {
       for (const st of [-1, 0, 1, 2, 3, ...(FRUIT_OF[type] ? [PICKED] : [])]) await putSeasons(treeFile(type, st), (s) => treeSpriteFor(type, st, s));
       if (FRUIT_OF[type]) await put(`plantas/frutas-${type}.png`, { data: png(groveSprite({ type })) });
+    }
+    for (let k = 0; k < PALMS; k++) {
+      await putSeasons(palmFile(k, 'bare'), (s) => palmSprite(k, 'bare', s));
+      await put(palmFile(k, 'fruit'), { data: png(palmSprite(k, 'fruit')) });
     }
     await put('plantas/frutas-ipe-roxo-grande.png', { data: png(groveSprite({ type: 'ipe-roxo', big: true })) });
     {
@@ -291,8 +241,7 @@ export async function exportOriginalSkins() {
     }
     for (const id of Object.keys(HAND_SKIN)) await draw(HAND_SKIN[id], ...handToolSize(id), (g) => drawHandTool(g, id));
     for (const id of ['coin', 'ticket', 'diamond', 'coinBag']) await put(MONEY_SKIN[id], { data: itemPng(id) });
-    for (const id of ORB_IDS) await put(itemSkinPath(`orb:${id}`), { data: itemPng(`orb:${id}`) });
-    for (const id of ['can', 'can:1', 'can:2', 'can:3']) await put(itemSkinPath(id), { data: itemPng(id) });
+    for (const id of ['can']) await put(itemSkinPath(id), { data: itemPng(id) });
 
     // ----- ícones dos botões (SVG) -----
     for (const name of APP_ICON_NAMES) {
@@ -308,7 +257,8 @@ export async function exportOriginalSkins() {
   } finally {
     setSkinBypass(false);
   }
-  const missing = sanctuarySkins().filter((p) => !done.includes(p));
+  // o Jabu de longe já vem pronto na pasta (não é desenhado pelo código)
+  const missing = sanctuarySkins().filter((p) => !done.includes(p) && p !== JABU_FAR);
   if (missing.length) throw new Error(`Faltou exportar: ${missing.join(', ')}`);
   return done;
 }

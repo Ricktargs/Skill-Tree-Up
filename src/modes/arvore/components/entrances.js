@@ -85,14 +85,6 @@ export function beam(g, x, y, w, h) {
     rect(g, ex, y + Math.floor(h / 2), 1, 1, WOOD[1]);
   });
 }
-function logEnd(g, x, y, R) {
-  disc(g, x, y, R, WOOD[0]);
-  disc(g, x, y, R - 1, "#c99257");
-  if (R > 3) disc(g, x, y, R - 2, "#e2bb80");
-  if (R > 4) disc(g, x, y, R - 4, "#c99257");
-  px(g, x, y, WOOD[1]);
-  px(g, x - R + 2, y - 1, "#f0d3a2");
-}
 export function lamp(g, x, y, lights) {
   rect(g, x, y - 3, 1, 3, "#1f2329");
   rect(g, x - 2, y, 5, 1, "#1f2329");
@@ -124,117 +116,7 @@ export function barrel(g, x, ground) {
   rect(g, x, ground - 4, 9, 1, "#6b7280");
 }
 
-/* ---------- madeireira ---------- */
-export function drawMillEntrance(g, x, ground, P, lights) {
-  const r = rng(63);
-  // mata fechada atrás, em duas filas
-  for (let i = 0; i < 11; i++) putTree(g, x - 104 + i * 20 + (r() - 0.5) * 8, ground - 4, "pinheiro-bravo", r() < 0.5 ? 2 : 1, P.season);
-  ["mangueira", "ipe", "jabuticabeira", "ipe-roxo", "pau-ferro", "mangueira", "ipe", "jabuticabeira"].forEach((kind, i) => putTree(g, x - 98 + i * 28 + (r() - 0.5) * 6, ground, kind, r() < 0.4 ? 2 : 1, P.season));
-  // túnel de folhas: a trilha some no escuro da mata
-  for (let y = 0; y < 48; y++) {
-    const w = y < 16 ? Math.round(17 * Math.sqrt(1 - ((16 - y) / 16) ** 2)) : 17;
-    rect(g, x - w, ground - 48 + y, w * 2 + 1, 1, y < 12 ? "#0d2015" : y < 24 ? "#122a1b" : "#183522");
-  }
-  for (let i = 0; i < 4; i++) {
-    const tx = x - 13 + i * 8;
-    rect(g, tx, ground - 42, 2, 30 - (i % 2) * 5, i % 2 ? "#0a1810" : "#26422a");
-  }
-  disc(g, x + 1, ground - 26, 5, "#2f5a35");
-  disc(g, x + 1, ground - 26, 3, "#5f8f4a");
-  for (let y = 0; y < 18; y++) {
-    const w = 3 + Math.round((y / 18) ** 1.4 * 14);
-    rect(g, x - w, ground - 18 + y, w * 2 + 1, 1, y < 6 ? "#3b2f1c" : y < 12 ? "#6b4f2e" : "#94703f");
-    if (y % 4 === 1) px(g, x - w + 3 + ((y * 7) % (w * 2)), ground - 18 + y, "#c9a26b");
-  }
-
-  // mureta de pedra com cerca de troncos por cima
-  const base = (X) => 9 + Math.round(Math.sin(X * 0.21) * 1.5);
-  [[x - 92, x - 24], [x + 24, x + 92]].forEach(([a, b]) => {
-    for (let fx = a + 3; fx < b - 2; fx += 13) post(g, fx, ground, 5, 25 + ((fx * 7) % 3));
-    beam(g, a - 1, ground - 21, b - a + 2, 4);
-    beam(g, a - 1, ground - 14, b - a + 2, 4);
-    wall(g, a, b, ground, base, r);
-    moss(g, a, b, ground, base, P, r);
-  });
-
-  // galpão da serra, à esquerda
-  const s = x - 62;
-  rect(g, s - 21, ground - 31, 43, 31, WOOD[0]);
-  for (let y = 0; y < 5; y++) beam(g, s - 21, ground - 31 + y * 5, 43, 5);
-  wall(g, s - 22, s + 22, ground, () => 8, r);
-  rect(g, s - 13, ground - 23, 26, 16, "#1c120b");
-  rect(g, s - 14, ground - 24, 28, 2, WOOD[4]);
-  disc(g, s, ground - 9, 8, "#6b7280"); // serra circular
-  disc(g, s, ground - 9, 7, "#cbd5e1");
-  disc(g, s - 1, ground - 10, 4, "#e5e7eb");
-  disc(g, s, ground - 9, 1, "#4b5563");
-  for (let k = 0; k < 12; k++) px(g, s + Math.cos((k / 12) * Math.PI) * 9, ground - 9 - Math.sin((k / 12) * Math.PI) * 9, "#94a3b8");
-  rect(g, s - 17, ground - 9, 35, 9, WOOD[1]);
-  rect(g, s - 18, ground - 9, 37, 2, WOOD[4]);
-  for (let k = 0; k < 6; k++) rect(g, s - 16 + k * 6, ground - 7, 1, 7, WOOD[0]);
-  beam(g, s + 4, ground - 14, 13, 5);
-  // chaminé de pedra e telhado
-  wall(g, s + 9, s + 16, ground - 38, () => 17, r);
-  roof(g, s, ground - 29, 28, 17, P, r);
-  const roofTop = (X) => 29 + 17 - Math.floor((Math.abs(X - s) / 28) * 17);
-  moss(g, s - 22, s - 4, ground, roofTop, P, r);
-  if (P.snow) moss(g, s - 4, s + 24, ground, roofTop, P, r);
-  lamp(g, s - 18, ground - 27, lights);
-
-  // portal: pilares de pedra, troncos grossos e telhadinho
-  [x - 23, x + 16].forEach((px0) => {
-    post(g, px0, ground, 8, 58);
-    wall(g, px0 - 3, px0 + 10, ground, () => 17, r);
-    moss(g, px0 - 3, px0 + 10, ground, () => 17, P, r);
-  });
-  beam(g, x - 31, ground - 58, 63, 7);
-  beam(g, x - 27, ground - 49, 55, 4);
-  for (let k = 0; k < 7; k++) {
-    // mãos francesas
-    rect(g, x - 15 + k, ground - 44 - k + 6, 2, 2, WOOD[2]);
-    rect(g, x + 14 - k, ground - 44 - k + 6, 2, 2, WOOD[1]);
-  }
-  roof(g, x, ground - 58, 38, 15, P, r);
-  const gateTop = (X) => 58 + 15 - Math.floor((Math.abs(X - x) / 38) * 15);
-  moss(g, x + 6, x + 34, ground, gateTop, P, r);
-  moss(g, x - 34, P.snow ? x + 6 : x - 22, ground, gateTop, P, r);
-  // placa com os machados cruzados
-  rect(g, x - 14, ground - 57, 29, 15, WOOD[0]);
-  rect(g, x - 13, ground - 56, 27, 13, WOOD[2]);
-  rect(g, x - 13, ground - 56, 27, 1, WOOD[4]);
-  rect(g, x - 13, ground - 50, 27, 1, WOOD[1]);
-  for (let k = 0; k < 9; k++) {
-    rect(g, x - 5 + k, ground - 45 - k, 2, 1, "#ecc98f");
-    rect(g, x + 4 - k, ground - 45 - k, 2, 1, WOOD[0]);
-  }
-  [[3, 1], [-7, -1]].forEach(([dx, d]) => {
-    rect(g, x + dx, ground - 55, 5, 4, "#cbd5e1");
-    rect(g, x + (d > 0 ? dx + 5 : dx - 1), ground - 56, 1, 6, "#f1f5f9");
-    rect(g, x + dx, ground - 51, 5, 1, "#6b7280");
-  });
-  lamp(g, x - 27, ground - 47, lights);
-  lamp(g, x + 28, ground - 47, lights);
-  vine(g, x + 21, ground - 50, 26, P, 1);
-  vine(g, x + 24, ground - 50, 14, P, 3);
-  vine(g, x - 22, ground - 50, 18, P, 5);
-
-  // pilha de toras, toco com machado, barril e pedras
-  const lx = x + 58;
-  [[0, 0], [11, 0], [22, 0], [33, 0], [5, -9], [16, -9], [27, -9], [11, -18], [22, -18], [16, -27]].forEach(([dx, dy], i) => logEnd(g, lx + dx, ground - 6 + dy, i % 4 === 1 ? 5 : 6));
-  post(g, lx - 9, ground, 3, 17);
-  post(g, lx + 40, ground, 3, 17);
-  const tx = x + 38;
-  rect(g, tx - 6, ground - 9, 13, 9, WOOD[1]);
-  rect(g, tx - 6, ground - 9, 3, 9, WOOD[2]);
-  rect(g, tx - 8, ground - 2, 17, 2, WOOD[0]);
-  rect(g, tx - 6, ground - 11, 13, 3, "#e2bb80");
-  rect(g, tx - 3, ground - 10, 7, 1, "#c99257");
-  for (let k = 0; k < 11; k++) rect(g, tx + 1 + Math.floor(k * 0.6), ground - 12 - k, 2, 1, k % 4 ? "#d6a85c" : "#ecc98f");
-  rect(g, tx - 2, ground - 14, 6, 4, "#94a3b8");
-  rect(g, tx - 3, ground - 14, 2, 5, "#e5e7eb");
-  barrel(g, x - 36, ground);
-  [[-94, 11, 8, 1], [-101, 7, 5, 0], [103, 10, 7, 3], [96, 7, 5, 0]].forEach(([dx, w, h, pal]) => boulder(g, x + dx, ground, w, h, pal));
-}
+/* ---------- entrada da mata ---------- */
 
 /* ---------- horta ---------- */
 export function drawGardenEntrance(g, x, half, ground, P, lights) {
@@ -242,15 +124,15 @@ export function drawGardenEntrance(g, x, half, ground, P, lights) {
   const x0 = x - half;
   const x1 = x + half;
   const G = greens(P);
-  // pomar atrás do muro
-  [["mangueira", -46, 0.8], ["ipe-roxo", 47, 0.78], ["ipe", -66, 0.6], ["jabuticabeira", 68, 0.62], ["pau-ferro", -26, 0.66], ["pau-ferro", 27, 0.62]].forEach(([kind, dx]) => putTree(g, x + dx, ground - 2, kind, 1, P.season));
+  // pomar atrás do muro, carregado: as árvores do fundo primeiro
+  [["ipe", -66, 14], ["coqueiro", -24, 12], ["mangueira", 26, 15], ["ipe", 70, 13], ["macieira", -90, 2], ["mangueira", -46, 4], ["ipe-roxo", 48, 3], ["jabuticabeira", 92, 2]].forEach(([kind, dx, up]) => putTree(g, x + dx, ground - up, kind, 3, P.season));
   // muro de pedra baixo, irregular, com roseira
   const top = (X) => 21 + Math.round(Math.sin(X * 0.13) * 1.6 + Math.sin(X * 0.31));
   [[x0 - 2, x - 9], [x + 9, x1 + 2]].forEach(([a, b]) => {
     wall(g, a, b, ground, top, r);
     moss(g, a, b, ground, top, P, r);
   });
-  [[-58, 13, "#f472b6"], [-44, 8, null], [-27, 12, "#f472b6"], [22, 9, null], [38, 13, "#fca5a5"], [55, 9, "#fca5a5"]].forEach(([dx, len, bloom], i) => vine(g, x + dx, ground - top(x + dx) + 2, len, P, i, bloom));
+  [[-97, 12, "#f472b6"], [-84, 9, null], [-62, 13, "#fca5a5"], [-41, 8, null], [-27, 12, "#f472b6"], [22, 9, null], [38, 13, "#fca5a5"], [57, 9, null], [76, 12, "#f472b6"], [95, 10, "#fca5a5"]].forEach(([dx, len, bloom], i) => vine(g, x + dx, ground - top(x + dx) + 2, len, P, i, bloom));
   // pilares nas pontas, com lampião em cima
   [x0 - 5, x1 - 4].forEach((a) => {
     wall(g, a, a + 9, ground, () => 29, r);
@@ -305,8 +187,16 @@ export function drawGardenEntrance(g, x, half, ground, P, lights) {
     rect(g, x - 3 + k, ground - 36 - Math.floor(h / 2), 1, h, k % 3 === 1 ? "#c2410c" : "#f97316");
   }
   [[-4, -36], [-5, -37], [-6, -38], [-5, -35], [-6, -34], [-6, -36], [-7, -36]].forEach(([dx, dy]) => px(g, x + dx, ground + dy, "#15803d"));
-  // dois canteiros de madeira com pedrinhas na frente
-  [[x - 58, x - 10], [x + 10, x + 58]].forEach(([a, b]) => {
+  // de cada lado, um canteiro no chão e outro mais alto atrás dele
+  [[x0 + 6, x - 13, 9], [x + 14, x1 - 5, 9], [x0 + 6, x - 10, 0], [x + 10, x1 - 5, 0]].forEach(([a, b, up]) => {
+    if (up) {
+      rect(g, a, ground - 6 - up, b - a, 3, "#4a2c17");
+      for (let X = a + 1; X < b - 1; X++) if (r() < 0.3) px(g, X, ground - 6 - up + Math.floor(r() * 2), r() < 0.5 ? "#7a4f2a" : "#2f1a0c");
+      rect(g, a - 1, ground - 3 - up, b - a + 2, 4, WOOD[0]);
+      rect(g, a, ground - 3 - up, b - a, 1, WOOD[3]);
+      rect(g, a, ground - 2 - up, b - a, 2, WOOD[2]);
+      return;
+    }
     rect(g, a - 1, ground - 7, b - a + 2, 7, WOOD[0]);
     rect(g, a, ground - 6, b - a, 3, "#4a2c17");
     for (let X = a + 1; X < b - 1; X++) if (r() < 0.3) px(g, X, ground - 6 + Math.floor(r() * 2), r() < 0.5 ? "#7a4f2a" : "#2f1a0c");

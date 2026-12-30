@@ -13,6 +13,35 @@ const OUT = "#24160d";
 // folhas: [ângulo de saída, comprimento, quanto cai]; as de trás primeiro
 const FRONDS = [[-2.75, 40, 34, 0], [-0.4, 42, 34, 0], [-2.05, 36, 26, 0], [-1.1, 38, 26, 0], [-1.75, 33, 20, 0], [-1.42, 33, 20, 0],
   [3.05, 42, 44, 1], [0.1, 41, 46, 1], [-2.5, 42, 36, 1], [-0.62, 43, 36, 1], [-1.95, 32, 40, 1], [-1.2, 34, 42, 1]];
+/* Os outros jeitos de coqueiro. h: altura do tronco; lean: quanto a copa vai para o lado; curve: 1 = reto,
+   mais que 1 = começa em pé e vai deitando, menos que 1 = nasce deitado e se endireita; n: folhas [atrás, na frente];
+   len e drop: comprimento e queda [menor, maior]; skew: a copa pende para um lado; dry: folhas secas penduradas. */
+export const PALM_KINDS = [
+  null, // o de sempre
+  { h: 78, lean: -20, curve: 0.75, n: [5, 6], len: [32, 46], drop: [18, 34], skew: -0.12, dry: 1 },
+  { h: 94, lean: 7, curve: 1.6, n: [6, 5], len: [30, 40], drop: [8, 24], skew: 0, dry: 0 },
+  { h: 70, lean: 24, curve: 1.35, n: [6, 7], len: [34, 48], drop: [28, 52], skew: 0.15, dry: 1 },
+  { h: 88, lean: -10, curve: 1.9, n: [4, 5], len: [36, 50], drop: [24, 46], skew: 0.1, dry: 2 },
+  { h: 62, lean: 5, curve: 1, n: [7, 6], len: [30, 42], drop: [4, 20], skew: 0.05, dry: 0 },
+  { h: 84, lean: 18, curve: 0.65, n: [5, 6], len: [28, 44], drop: [34, 56], skew: -0.18, dry: 1 },
+  { h: 74, lean: -26, curve: 1.2, n: [6, 6], len: [36, 46], drop: [14, 40], skew: 0.2, dry: 0 }
+];
+export const PALM_W = 164; // mais larga: as folhas compridas cabem inteiras
+function frondsOf(kind) {
+  const K = PALM_KINDS[kind];
+  if (!K) return FRONDS;
+  const pick = ([a, b], i, n) => a + (b - a) * hash(i, kind * 7 + n, 31);
+  const fan = (n, front) =>
+    Array.from({ length: n }, (_, i) => {
+      const spread = (i + 0.5) / n + (hash(i, kind, front ? 41 : 43) - 0.5) * (0.7 / n);
+      const ang = -Math.PI / 2 + K.skew + (spread - 0.5) * (front ? 3.7 : 2.7);
+      const side = Math.abs(Math.cos(ang));
+      return [ang, pick(K.len, i, front ? 1 : 2) * (0.78 + side * 0.22), pick(K.drop, i, front ? 3 : 4) * (front ? 1 : 0.8), front];
+    }).sort((a, b) => Math.abs(Math.cos(b[0])) - Math.abs(Math.cos(a[0])));
+  const dry = Array.from({ length: K.dry }, (_, i) => [i % 2 === kind % 2 ? 2.5 : 0.62, 21 + hash(i, kind, 47) * 6, 30, 0, true]);
+  return [...dry, ...fan(K.n[0], 0), ...fan(K.n[1], 1)];
+}
+const DRY = ["#5a3a1c", "#7a5228", "#9a6e38", "#b98c4c", "#d0a865"];
 const COCOS = [[-6, 5], [1, 7], [7, 4], [-2, 11], [5, 11]];
 
 function coco(g, x, y, ripe) {
@@ -24,20 +53,23 @@ function coco(g, x, y, ripe) {
   px(g, x - 1, y - 1, d);
 }
 /** part: "all" (com cocos), "bare" (já colhido) ou "fruit" (só os cocos). Base em (W / 2, H - 4). */
-export function coconutTree(W, H, season, s, part, loaded) {
+export function coconutTree(W, H, season, s, part, loaded, kind = 0) {
+  const K = PALM_KINDS[kind];
+  const leaves = frondsOf(kind);
   const { c, g } = softCanvas(W, H);
   const B = BARKS.coqueiro;
   const L = LEAVES.coqueiro[season].leaf;
   const bx = W / 2;
   const by = H - 4;
-  const h = Math.round(86 * s);
+  const h = Math.round((K ? K.h : 86) * s);
   // o tronco sai inclinado e se endireita
-  const at = (k) => bx - 9 * s + 15 * s * Math.sin(k * 1.9) + (1 - k) * 9 * s;
+  const at = (k) => (K ? bx + K.lean * s * k ** K.curve : bx - 9 * s + 15 * s * Math.sin(k * 1.9) + (1 - k) * 9 * s);
   g.fillStyle = "rgba(20, 24, 10, 0.3)";
   for (let y = -2; y <= 2; y++) g.fillRect(bx - Math.round(24 * s * Math.sqrt(1 - (y / 3) ** 2)), by + y, Math.round(48 * s * Math.sqrt(1 - (y / 3) ** 2)), 1);
   const tx = Math.round(at(1));
   const ty = by - h;
-  const frond = ([ang, len, drop, front], i) => {
+  const frond = ([ang, len, drop, front, dry], i) => {
+    const L = dry ? DRY : LEAVES.coqueiro[season].leaf;
     const n = len * s;
     for (let q = 0; q <= n; q += 0.5) {
       const f = q / n;
@@ -66,7 +98,7 @@ export function coconutTree(W, H, season, s, part, loaded) {
     }
     return i;
   };
-  FRONDS.filter((f) => !f[3]).forEach(frond);
+  leaves.filter((f) => !f[3]).forEach(frond);
   for (let y = 0; y <= h; y++) {
     const k = y / h;
     const w = Math.max(1, Math.round((4.2 - k * 1.7 + (k < 0.09 ? (0.09 - k) * 34 : 0)) * s));
@@ -79,12 +111,12 @@ export function coconutTree(W, H, season, s, part, loaded) {
     }
     if (ring && w > 1) rect(g, x - w + 1, by - y - 1, Math.max(1, w), 1, B[4]);
   }
-  FRONDS.filter((f) => f[3]).forEach(frond);
+  leaves.filter((f) => f[3]).forEach(frond);
   // miolo de onde as folhas saem
   rect(g, tx - 2, ty - 2, 5, 4, L[1]);
   rect(g, tx - 1, ty - 2, 2, 2, L[3]);
   if (part === "bare" || !loaded) return c;
   const out = part === "fruit" ? softCanvas(W, H) : { c, g };
-  COCOS.forEach(([x, y], i) => (s >= 0.9 || i % 2 === 0) && coco(out.g, Math.round(tx + x * Math.max(0.7, s)), Math.round(ty + y * Math.max(0.7, s)), i % 2 === 1));
+  COCOS.slice(0, K ? 3 + (kind % 3) : 5).forEach(([x, y], i) => (s >= 0.9 || i % 2 === 0) && coco(out.g, Math.round(tx + x * Math.max(0.7, s)), Math.round(ty + y * Math.max(0.7, s)), i % 2 === 1));
   return out.c;
 }

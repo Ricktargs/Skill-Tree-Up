@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { tx } from '../i18n/index.jsx';
-import { MAX_PLACE_LEVEL, loadGarden, placeLevel, saveGarden, setCoins, setPlaceLevel } from '../modes/arvore/lib/garden.js';
+import { MAX_PLACE_LEVEL, clearItems, newGarden, loadGarden, placeLevel, saveGarden, setCoins, setPlaceLevel } from '../modes/arvore/lib/garden.js';
 
 // =========================================================
 // MENU HACK REDISENHADO — Painel avançado de desenvolvedor
 // =========================================================
-const PLACES = [['farm', 'Horta'], ['mine', 'Mina'], ['woods', 'Madeireira']];
+const PLACES = [['farm', 'Horta']];
 
 export function HackMenu({
   isOpen,
@@ -38,6 +38,57 @@ export function HackMenu({
   const [coinInput, setCoinInput] = useState('');
   const levelsNow = () => Object.fromEntries(PLACES.map(([id]) => [id, placeLevel(loadGarden(), id)]));
   const [levels, setLevels] = useState(levelsNow);
+  // zerar e resetar podem ser desfeitos (botão ou Ctrl+Z) enquanto a janela está aberta
+  const [past, setPast] = useState([]);
+  const [future, setFuture] = useState([]);
+  const putGarden = (g) => {
+    saveGarden(g);
+    setCoinsState(g.coins);
+    setLevels(levelsNow());
+    window.dispatchEvent(new Event('orbe-garden-changed'));
+  };
+  const wipe = (g) => {
+    const was = loadGarden(); // lido antes: o React só roda a função de dentro do set depois da troca
+    setPast((p) => [...p, was]);
+    setFuture([]);
+    putGarden(g);
+  };
+  const back = () => {
+    if (!past.length) return false;
+    const was = loadGarden();
+    setFuture((f) => [...f, was]);
+    putGarden(past[past.length - 1]);
+    setPast((p) => p.slice(0, -1));
+    return true;
+  };
+  const again = () => {
+    if (!future.length) return false;
+    const was = loadGarden();
+    setPast((p) => [...p, was]);
+    putGarden(future[future.length - 1]);
+    setFuture((f) => f.slice(0, -1));
+    return true;
+  };
+  const keys = useRef(null);
+  useEffect(() => {
+    keys.current = { back, again };
+  });
+  useEffect(() => {
+    if (!isOpen) {
+      setPast([]);
+      setFuture([]);
+      return undefined;
+    }
+    const onKey = (e) => {
+      const k = e.key.toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || (k !== 'z' && k !== 'y') || e.target.closest?.('input, textarea')) return;
+      if (k === 'y' || e.shiftKey ? !keys.current.again() : !keys.current.back()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [isOpen]);
 
   // Sincroniza moedas do Santuário (só com a janela aberta)
   useEffect(() => {
@@ -83,6 +134,7 @@ export function HackMenu({
     <div className="modal-backdrop high-z-backdrop" onClick={onClose}>
       <div
         className="modal-window hack-menu-window high-z-window"
+        data-own-undo={past.length || future.length ? '' : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header com abas */}
@@ -379,6 +431,41 @@ export function HackMenu({
                 <p className="hack-desc">
                   {tx('Ao diminuir a horta, o que está plantado fora fica guardado e volta quando ela crescer.')}
                 </p>
+              </div>
+              <div className="hack-stat-card danger-card">
+                <div className="hack-stat-header">
+                  <span className="hack-stat-label">{tx('Recomeçar')}</span>
+                </div>
+                <div className="hack-btn-group">
+                  <button
+                    type="button"
+                    className="hack-btn hack-btn-danger"
+                    onClick={async () => {
+                      if (!(await ask({ title: tx('Zerar todos os itens?'), message: tx('Esvazia a mochila e o baú. Ficam as ferramentas, as moedas, o que está plantado e o nível da horta.'), yes: tx('Zerar itens'), danger: true }))) return;
+                      click('delete');
+                      wipe(clearItems(loadGarden()));
+                    }}
+                  >
+                    {tx('Zerar itens')}
+                  </button>
+                  <button
+                    type="button"
+                    className="hack-btn hack-btn-danger"
+                    onClick={async () => {
+                      if (!(await ask({ title: tx('Resetar o Santuário?'), message: tx('Tudo volta ao começo: itens, baú, moedas, plantas, vasos, tickets e nível da horta. Personagens, XP e diamantes não mudam.'), yes: tx('Resetar'), danger: true }))) return;
+                      click('delete');
+                      wipe(newGarden());
+                    }}
+                  >
+                    {tx('Resetar o Santuário')}
+                  </button>
+                  {past.length > 0 && (
+                    <button type="button" className="hack-btn hack-btn-secondary" onClick={() => { click(); back(); }}>
+                      {tx('Desfazer')}
+                    </button>
+                  )}
+                </div>
+                <p className="hack-desc">{tx('Dá para desfazer (Ctrl+Z) enquanto esta janela estiver aberta.')}</p>
               </div>
             </section>
           )}

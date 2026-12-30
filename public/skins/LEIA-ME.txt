@@ -35,12 +35,7 @@ personagens/            (PNG 50 x 57, fundo transparente)
   maga  arqueira  guerreira  elfo  elfo-arqueiro  elfo-guerreiro
   mineira  mineira-maga  mineira-arqueira
   fada-homem  fada-homem-arqueiro  fada-homem-guerreiro
-  moradores/  velara  thalion  nilson  elina  bruno  fuba  joice
-              bartolomeu (o vendedor porco da lojinha)
-              jose (o coureiro mineiro da couraria)
-              florina  melissa  zefiro (as fadas da vila)
-              traceiro (o alquimista de roupa preta)
-              tiao (o mineiro da mina)  rubi (a mineira da loja)
+  moradores/  bartolomeu (o vendedor porco da lojinha)
   - 1 pixel da imagem = 1 pixel do personagem.
   - Mantenha a posição do molde (cabeça, corpo, braços e
     pernas no mesmo lugar do original): é assim que o programa
@@ -48,44 +43,34 @@ personagens/            (PNG 50 x 57, fundo transparente)
   - Com a skin, as cores de "Personalizar" deixam de valer
     para aquele personagem. "Editar em pixel art" dentro do
     app continua por cima da skin.
-  - Os moradores têm imagem própria: trocar o mago.png não
-    muda o Mestre Nilson (e vice-versa).
 
 cenario/                (PNG do mesmo tamanho do original)
   campo-mundo  campo-fundo-perto  campo-fundo-longe
   ilha-mundo   ilha-fundo-perto   ilha-fundo-longe
   praia-mundo  praia-fundo-longe
-  casa          dentro da árvore: sala e cozinha embaixo, biblioteca
-                e quarto em cima (676 x 392)
-  vila          a vila na árvore gigante, com casas e plataformas (1520 × 1552)
-  vila-ilha     a mesma vila, em cima da ilha voadora
-  torre-do-mago dentro da torre do Mestre Nilson
-  casa-porao          o porão embaixo da casa (com o caldeirão e a forja)
-  casa-porao-escuro   o porão antes de comprar o caldeirão
-  casa-do-alquimista  dentro da casa do Traceiro
-  casa-do-alquimista-balcao  a bancadinha (fica na frente dele)
+  casa          dentro da árvore: sala embaixo, biblioteca e quarto
+                em cima
   loja          dentro da lojinha
   loja-balcao   o balcão (fica na frente do vendedor)
-  couraria      dentro da couraria do José
-  couraria-balcao  a bancada (fica na frente do José)
   copa          o topo da árvore (claraboia, banco, luneta)
-  (a mina, a madeireira e a cidade lá no fundo fazem parte
-   do campo-mundo / praia-mundo e do campo-fundo-longe)
+  (a casa do Seu Bartolomeu e a entrada da horta fazem parte do
+   campo-mundo / praia-mundo / ilha-mundo)
   horta         a horta vista de cima (canteiros, poço, cerca)
-  mina          dentro da mina (vista de cima)
-  madeireira    dentro da madeireira (vista de cima)
-  - Esses três crescem com o nível: a imagem com o nome simples é
-    o nível 1; os outros são  horta-nivel-2  horta-nivel-3
-    (o mesmo para mina e madeireira), também com a estação no fim.
-  mata          a floresta em volta da horta e da madeireira
-  horta-praia  horta-ilha  madeireira-praia  madeireira-ilha
-                as mesmas, com o fundo da praia e da ilha voadora
+  - A horta cresce com o nível: a imagem com o nome simples é o
+    nível 1; as outras são  horta-nivel-2  horta-nivel-3
+    (também com a estação no fim).
+  mata          a floresta em volta da horta
+  horta-praia  horta-ilha
+                a mesma, com o fundo da praia e da ilha voadora
                 (também com -nivel-2 e -nivel-3; têm 64 pixels a mais em cima,
                 para as copas da fileira de trás)
-  mata-praia  mata-ilha   o mar e o céu em volta delas (384 x 256)
+  mata-praia  mata-ilha   o mar e o céu em volta da horta (384 x 256)
                 (repete para os lados: as bordas têm de emendar)
-  ponte-do-lago  ponte-do-lago-frente   a ponte (852 x 292, com os pilares até o fundo do lago) e o corrimão da frente; -ilha na Ilha voadora
   pote (22 x 17)  jardineira (48 x 20)   os vasos postos no mapa
+  poste-lampiao  o poste de lampião da horta (32 x 58, luz do lado direito)
+  escolha-humano, escolha-elfo, escolha-mineiro, escolha-fada (100 x 84)
+                o cenário atrás do personagem na tela de personagens
+                (ele pisa na linha 66)
   placa-nivel   a placa do nível (32 x 32; os três quadradinhos
                 do nível são desenhados por cima)
   - "mundo" = chão, árvore-casa, lago, canteiro, cerca...
@@ -100,8 +85,7 @@ cenario/                (PNG do mesmo tamanho do original)
     -primavera  -verao  -outono  -inverno
     ex.: cenario/campo-mundo-inverno.png
     (em "_originais", a imagem sem estação é a do verão)
-  - Onde o personagem pisa NÃO vem da imagem: isso se edita
-    no app, em Cenário (L) > Modo desenvolvedor > Blocos.
+  - Onde o personagem pisa NÃO vem da imagem: é sempre o mesmo.
 
 plantas/                (PNG 32 x 32 = um quadradinho da horta)
   cenoura  batata  trigo  batatinha  tomate  melao  jerimum  melancia
@@ -117,12 +101,14 @@ plantas/                (PNG 32 x 32 = um quadradinho da horta)
   ex.: plantas/gigante-tomate-3-pronta.png
   terra-molhada    o escurinho por cima da terra regada
   (as minhocas do húmus ficam em animais/)
-  árvores da madeireira (116 x 140), 8 tipos:
+  árvores das jardineiras (116 x 140), 8 tipos:
     mangueira  pinheiro-bravo  pau-ferro  jabuticabeira
-    macieira  ipe (o amarelo)  ipe-roxo  coqueiro (o da praia)
+    macieira  ipe (o amarelo)  ipe-roxo  coqueiro (praia e horta)
+    os coqueiros grandes do cenário têm 8 jeitos: arvore-coqueiro-3-colhida-1 a -8 e frutas-coqueiro-1 a -8
   ex.: plantas/arvore-ipe-3.png  (toco, 0 muda, 1 broto, 2 jovem,
        3 adulta, 3-colhida = adulta sem as frutas ou flores);
        também aceitam a estação no fim
+  jabuticaba-do-tronco   a frutinha do tronco da casa
   flor-da-copa     a florzinha de ipê da copa da casa (7 x 7)
   frutas-<árvore>  só as frutas (ou flores) das árvores do caminho,
        desenhadas por cima do cenário quando estão carregadas
@@ -140,34 +126,13 @@ animais/
      cada um tem 3 imagens: NOME, NOME-pulando e NOME-coaxando
      (olhando para a DIREITA; viram sozinhos)
   vitoria-regia  vitoria-regia-flor
-  minerio-pedra  minerio-carvao  minerio-cobre  minerio-ferro
-  minerio-ouro   minerio-ametista   (32 x 32, as pedras da mina)
-  cada uma tem 4 formatos: sem número, -2, -3 e -4 (minerio-ouro-2.png)
-  mob-cernudo  mob-boi-raiz  mob-dama-corca  mob-galhada
-                os mobs da caçada: poses lado a lado, todas do mesmo
-                tamanho, com os pés no fundo da imagem
-                  mob-cernudo (2 de 164 x 184): parado, braço erguido
-                  mob-boi-raiz (5 de 316 x 228): parado, passo, passo,
-                    machado no alto, machado no chão
-                  mob-dama-corca (2 de 160 x 194): parada, orbes no alto
-                  mob-galhada (5 de 230 x 180, olhando para a
-                    ESQUERDA): parada, passo, passo, chifres baixos,
-                    dormindo
-  jabu-deitado  jabu-levantando  jabu-abanando  jabu-andando
-  jabu-decolando  jabu-voando
-                o Jabu, o Lobo-da-nuvem, amigo gigante da mata: muitos
-                quadros do mesmo tamanho, 8 por linha, olhando para a
-                DIREITA (48, 14, 36, 30, 12 e 36 quadros). Não mude o
-                tamanho da imagem. O personagem aparece no vão da sela
+  jabu-voando-longe   o Jabu, o Lobo-da-nuvem, que bem raramente
+                passa no céu do Santuário (36 quadros de 159 x 129,
+                8 por linha, olhando para a DIREITA)
 
 ceu/
-  sol  lua  nuvem  nuvem-noite
+  sol  lua  nuvem  nuvem-noite   (e nuvem-2 a 5, nuvem-noite-2 a 5: outros formatos)
   planeta-anel  planeta-crateras   (ao olhar as estrelas)
-
-efeitos/
-  flecha (apontando para a DIREITA)  feitico  folha  chama
-  estrela-da-fada (o tiro da varinha)
-  (os tiros das armas e o fogo das tochas da mina)
 
 itens/                  (inventário, lojinha e barra da horta)
   cenoura  batata  trigo  batatinha  tomate     (a colheita)
@@ -178,38 +143,19 @@ itens/                  (inventário, lojinha e barra da horta)
   pote  jardineira   os vasos, na bolsa e na lojinha
   esterco         o adubo de esterco
   cesto  cesto-cheio   o cesto de adubo, vazio e com esterco
-  apito-de-nuvem  o apito que chama o Jabu na mata
   humus           o pote de húmus de minhoca
   estrela         a estrelinha da colheita que cresceu com húmus
                   (aparece pequena, no canto do item)
+  (as armas só aparecem na tela inicial, se ficarem ativadas)
   arma-mago  arma-arqueiro  arma-guerreiro  arma-elfa
   arma-mineiro (a picareta de safira)  arma-fada (a varinha)
-  regador  vara-de-pesca  anel  picareta  machado  foice
-  regador-cobre  regador-ferro  regador-ametista   (os do José)
-  picareta-cobre  picareta-ferro  picareta-ouro
-  picareta-ouro-ametista  picareta-ametista   (as melhores)
+  regador  vara-de-pesca  foice  (anel saiu do jogo)
   (as sementes já vêm com skin nesta pasta: edite à vontade)
-  pedra  carvao
-  cobre  ferro  ouro  ametista   (o minério já refinado)
-  cobre-bruto  ferro-bruto  ouro-bruto  ametista-bruto   (na pedra,
-    como sai da mina)
   pocao-velocidade  pocao-salto  pocao-sorte  pocao-flutuacao
   pocao-forca  pocao-regeneracao      (3 estrelas)
   pocao-NOME-1-estrela  pocao-NOME-2-estrelas
-  pocao-NOME-sem-estrela   (nas receitas: livro, caldeirão e aba das estantes)
-  caldeirao  forja  marreta
-  picado-NOME     (toda planta, mato e fruta tem a sua: picado-cenoura,
-    picado-capim, picado-maca...)
-  corante-NOME    (vermelho laranja amarelo verde ciano azul roxo rosa
-    marrom preto cinza branco)
+  pocao-NOME-sem-estrela   (o frasco simples)
   capa-de-livro  papel  tinteiro  polvora  saquinho-de-bombas
-  mochila-nivel-0 a mochila-nivel-6   (0 = a de pano, do começo)
-  totem-da-caca   o totem ao lado da saída da madeireira (40 x 58)
-  livro-pocoes    o livro de receitas, no atril do porão
-  balde-ferro  balde-cobre  balde-ouro  balde-ametista
-                  (o metal derretido que sai da forja)
-  essencia-NOME   (cenoura batata trigo batatinha tomate melao jerimum
-    melancia cana maca manga jabuticaba coco pinho-bravo)
   madeira-<árvore>  muda-<árvore>   a tora e a muda de cada uma:
     ex.: madeira-mangueira.png  muda-ipe-roxo.png
   peixe-lambari  peixe-tilapia  peixe-carpa  peixe-truta  peixe-lua
@@ -219,11 +165,14 @@ itens/                  (inventário, lojinha e barra da horta)
   caranguejo  siri  marisco-COR   (creme listrada coral manchada lilas
                   tigrada azulada turquesa)
   sapo-NOME  ra-NOME   os mesmos nomes da pasta animais/
-  orbe-casa (Casateleportador)  orbe-vento  orbe-brasa (ainda bloqueados)
+  orbe-casa  orbe-vento  orbe-brasa   (saíram do jogo; os desenhos ficam guardados)
   maca  manga  jabuticaba  coco  pinho-bravo (as frutas das árvores;
                   a manga vale também para as da copa da casa)
   flor-ipe-amarelo  flor-ipe-roxo            (as florzinhas dos ipês)
-  mao-picareta  mao-machado  mao-foice  mao-vara-de-pesca
+  mao-foice  mao-vara-de-pesca
+  Guardados na pasta, mas fora do jogo: os minérios (pedra carvao
+    cobre ferro ouro ametista e os -bruto), picado-NOME, corante-NOME,
+    essencia-NOME, mochila-nivel-N e regador-cobre/ferro/ametista
                   a ferramenta grande que aparece na mão
   boia            a boia da pesca (3 x 3)
   moeda  ticket  diamante  saco-de-moedas   (as lojinhas)
@@ -237,14 +186,6 @@ itens/                  (inventário, lojinha e barra da horta)
 janelas/                (inventário, baú, lojinhas e placas)
   moldura  tabuas  fundo  papel  espaco
   botao-madeira  botao-verde  botao-ouro
-  as oficinas do porão têm as delas:
-    forja-moldura  forja-parede  forja-espaco  forja-papel
-    forja-botao  forja-botao-fogo
-    bigorna-moldura  bigorna-parede  bigorna-espaco
-    bigorna-papel  bigorna-botao  bigorna-botao-aco
-    caldeirao-moldura  caldeirao-parede  caldeirao-espaco
-    caldeirao-papel  caldeirao-botao  caldeirao-botao-pocao
-    livro-moldura  livro-pagina  livro-botao   (o livro do atril)
   - São peças pequenas, esticadas pelas bordas: mantenha o
     tamanho e a grossura da borda do original.
   - Com "-noite" no nome: a versão da noite (sem ela, vale a do dia).
@@ -267,10 +208,10 @@ Trocar o nome do ARQUIVO de uma imagem não muda nada no jogo
 (o programa procura o arquivo pelo nome certo). Para mudar o
 NOME que aparece no jogo, edite o "nomes.json" desta pasta:
 
-  "nilson": "Mestre Nilson"   ->   "nilson": "Arquimago Nilson"
+  "bartolomeu": "Seu Bartolomeu"   ->   "bartolomeu": "Dom Bartolomeu"
 
-Mude só o texto da direita. Vale para moradores, vendedor,
-mobs da caçada, plantas, peixes, maçã, regador, vara de pesca, anel e orbes.
+Mude só o texto da direita. Vale para o vendedor,
+plantas, peixes, maçã, regador, vara de pesca e foice.
 
 Quer personagens, bichos ou itens NOVOS? Coloque as imagens
 numa pasta (ex.: personagens/novos/) e peça para o Claude

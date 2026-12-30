@@ -446,7 +446,7 @@ export default function App() {
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, []);
-  // 🐸 o Sapo da vila troca moedas por diamantes (mesma regra da janela dos diamantes)
+  // o Seu Bartolomeu (Santuário) troca moedas por diamantes (mesma regra da janela dos diamantes)
   const exchangeRef = useRef(null);
   exchangeRef.current = grantExchangeDiamonds;
   useEffect(() => {
@@ -1094,7 +1094,7 @@ const handleSaveMiniEdit = (idx, oldText) => {
   useEffect(() => {
     const handleKeyDown = (e) => {
       // Criador de pixel art aberto: as teclas são dele (desfazer, ferramentas, Esc)
-      if (document.querySelector('.px-window, .pwd-editor')) return;
+      if (document.querySelector('.px-window')) return;
       // As ferramentas (Perfil, Configurações, janelas) valem em todos os modos;
       // o resto dos atalhos é só do modo Habilidades
       const inSkills = isSkillsMode();
@@ -1157,7 +1157,7 @@ const handleSaveMiniEdit = (idx, oldText) => {
       const inNotesEditor = Boolean(activeElem && activeElem.closest && activeElem.closest('.nr-text'));
       // Editor de imagem (e outros com desfazer próprio) aberto: o Ctrl+Z é DELE.
       // Antes o desfazer geral também rodava e tirava a imagem da nota.
-      const ownUndo = document.querySelector('.is-backdrop, .px-head');
+      const ownUndo = document.querySelector('.is-backdrop, .px-head, [data-own-undo]');
       if (isCtrlOrCmd && ownUndo && !e.altKey && (keyLower === 'z' || keyLower === 'y')) return;
       // Planilha na frente: o desfazer é o dela
       if (isCtrlOrCmd && !e.altKey && (keyLower === 'z' || keyLower === 'y') && !isEditingText) {
@@ -3354,7 +3354,6 @@ if (folderSortOrder === 'a-z') {
         isOpen={isHeroMenuOpen}
         start={heroTab}
         onClose={() => setIsHeroMenuOpen(false)}
-        nick={nickname}
         hero={hero}
         setHero={setHero}
         playSound={playSound}

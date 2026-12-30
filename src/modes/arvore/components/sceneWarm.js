@@ -111,11 +111,11 @@ export async function warmOutside(kind, season) {
   ]);
 }
 
-/** As árvores soltas (frutas do caminho, madeireira): eram desenhadas na hora em que apareciam na tela. */
+/** As árvores soltas (frutas do caminho): eram desenhadas na hora em que apareciam na tela. */
 export async function warmTrees(kind, season) {
   const trees = missingTrees(season);
   const groves = missingGroves(kind, season);
-  const forest = !hasCanopyTile(season); // a mata em volta da horta e da madeireira
+  const forest = !hasCanopyTile(season); // a mata em volta da horta
   if (!trees.length && !groves.length && !forest) return;
   const r = await ask({ trees, groves, forest, season });
   if (!r) return;
@@ -125,31 +125,17 @@ export async function warmTrees(kind, season) {
 }
 
 /** Os outros lugares, um por vez, enquanto você está do lado de fora. `alive()` = ainda vale a pena? `only` = só um lugar. */
-export async function warmPlaces({ kind, season, farm, mine, woods, cauldron, forge }, alive, only = null) {
-  const isle = kind === "ilha";
-  const place = isle ? "ilha" : "campo";
+export async function warmPlaces({ kind, season, farm }, alive, only = null) {
   const list = [
     ["farm", `${season}|${farm}|${kind}`, "buildFarm", season, farm, kind],
-    ["village", `${season}|${isle}`, "buildVillage", season, isle],
-    ["villageFar", `${season}|${isle}`, "buildFar", place, season, false],
-    [`mid:${place}`, `${place}|${season}`, "buildMid", place, season],
-    ["mine", `${mine}`, "buildMine", mine],
-    ["woods", `${season}|${woods}|${kind}`, "buildWoods", season, woods, kind],
     ["shop", season, "buildShop", season],
     ["shopFront", "", "buildShopFront"],
-    ["forge", season, "buildTannery", season],
-    ["forgeFront", "", "buildTanneryFront"],
-    ["alchemy", season, "buildAlchemy", season],
-    ["alchemyFront", "", "buildAlchemyFront"],
-    ["mage", season, "buildMage", season],
-    ["cellarRaw", `${cauldron}|${forge}`, "buildCellar", { cauldron, forge }],
-    ["cellarDark", "", "buildCellarDark"],
     ["canopy", season, "buildCanopy", season]
   ];
   await warmTrees(kind, season);
   for (const job of list) {
     if (!alive()) return;
-    if (only && !job[0].startsWith(only) && !(only === "village" && job[0].startsWith("mid:"))) continue;
+    if (only && !job[0].startsWith(only)) continue;
     await warm(...job);
     await new Promise((r) => setTimeout(r, 60));
   }

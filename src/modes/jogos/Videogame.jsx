@@ -1,7 +1,7 @@
 // =========================================================
 // 🎮 JOGOS
 // Jogos de palavras e estudo, para treinar a mente. Todos grátis; cada um
-// dá 🎟️ tickets — o Alberto, o Anfíbio (na vila do Santuário), troca
+// dá 🎟️ tickets — o Seu Bartolomeu (na loja do Santuário) troca
 // 10 tickets por 1 moeda.
 //   ⌨️ Digitação · 🟩 Palavreando · 🔎 Caça-palavras do dia · ✋ Adedonha
 // (O Fliperama do Reino e a ⚡ energia saíram do projeto.)
@@ -138,7 +138,7 @@ export default function Videogame() {
             {tx('Jogos')}
             {current && <small>· {tx(current.name)}</small>}
           </span>
-          <span className="vg-purse vg-tickets" title={tx('Seus tickets — troque com o Alberto, o Anfíbio, na vila do Santuário')}>
+          <span className="vg-purse vg-tickets" title={tx('Seus tickets: troque com o Seu Bartolomeu, na loja do Santuário')}>
             🎟️ {tickets}
           </span>
           <button type="button" className="vg-close nr-window-close" title={tx('Fechar (Esc)')} aria-label={tx('Fechar')} onClick={() => setVideogameOpen(false)}>
@@ -159,7 +159,7 @@ export default function Videogame() {
               <div className="jg-hero-txt">
                 <b>{tx('Bora treinar a mente?')}</b>
                 <span>{tx('Palavras, digitação e raciocínio rápido. Todos os jogos são grátis e rendem 🎟️ tickets.')}</span>
-                <small>{tx('No Santuário, o Alberto 🐸 troca 10 🎟️ por 1 🪙.')}</small>
+                <small>{tx('No Santuário, o Seu Bartolomeu troca 10 🎟️ por 1 🪙.')}</small>
               </div>
             </section>
 

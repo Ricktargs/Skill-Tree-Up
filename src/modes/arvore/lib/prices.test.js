@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BASKET_FILL, CROPS, CROP_IDS, DUNG, HUMUS_DOUBLE, PREP_IDS, priceOf, prepYield, starId, buyerOf, offerOf, sellItem, addItem, loadGarden, catOf, ALL_ITEMS } from './garden.js';
+import { BASKET_FILL, CROPS, FRUIT_IDS, WEED_IDS, CROP_IDS, DUNG, HUMUS_DOUBLE, priceOf, sellItem, addItem, loadGarden, catOf, ALL_ITEMS } from './garden.js';
 
 describe('preços que não criam dinheiro do nada', () => {
   it('crescer na hora com o cesto de adubo não dá lucro, nem com húmus', () => {
@@ -18,14 +18,10 @@ describe('preços que não criam dinheiro do nada', () => {
       expect(((drop[0] + drop[1]) / 2) * sell, id).toBeGreaterThan(seed);
     });
   });
-  it('picar para vender nunca vale mais que a planta inteira', () => {
-    PREP_IDS.forEach((id) => {
-      ['crop', 'big', 'food'].forEach((kind) => {
-        const item = `${kind}:${id}`;
-        if (kind === 'food' ? CROPS[id] : !CROPS[id]) return;
-        [item, starId(item)].forEach((x) => expect(prepYield(x) * priceOf(`prep:${id}`), x).toBeLessThanOrEqual(priceOf(x)));
-      });
-    });
+  it('planta da horta vale mais que fruta, e fruta mais que mato', () => {
+    const [plant, fruit, weed] = [CROP_IDS.map((id) => `crop:${id}`), FRUIT_IDS.filter((id) => id.startsWith('food:')), WEED_IDS.map((id) => `crop:${id}`)].map((ids) => ids.map(priceOf));
+    expect(Math.min(...plant)).toBeGreaterThan(Math.max(...fruit));
+    expect(Math.min(...fruit)).toBeGreaterThan(Math.max(...weed));
   });
   it('nenhuma planta rende muito mais que as outras por minuto', () => {
     const rate = CROP_IDS.map((id) => {
@@ -34,15 +30,13 @@ describe('preços que não criam dinheiro do nada', () => {
     });
     expect(Math.max(...rate) / Math.min(...rate)).toBeLessThan(2);
   });
-  it('cada vendedor paga mais no que é da área dele', () => {
-    const who = { 'crop:tomate': 'bartolomeu', 'fish:carpa': 'bartolomeu', 'food:manga': 'bartolomeu', 'raw:ouro': 'rubi', 'ore:ametista': 'rubi', 'crop:capim': 'traceiro', 'essence:tomate': 'traceiro', 'potion:salto': 'traceiro', 'prep:cenoura': 'traceiro', 'wood:madeira-ipe': 'jose', 'wood:muda-ipe': 'jose' };
-    Object.entries(who).forEach(([id, w]) => {
-      expect(buyerOf(id), id).toBe(w);
-      expect(offerOf(id, w), id).toBe(priceOf(id));
-      if (w !== 'bartolomeu') expect(offerOf(id, 'bartolomeu'), id).toBeLessThan(priceOf(id));
+  it('o Seu Bartolomeu compra tudo que não é ferramenta, pelo preço cheio', () => {
+    const free = ALL_ITEMS.filter((id) => !(priceOf(id) > 0));
+    expect(free.filter((id) => !/^(tool|jabu|soil|decor):/.test(id))).toEqual([]);
+    ['crop:tomate', 'fish:carpa', 'food:manga', 'wood:muda-ipe', 'potion:salto'].forEach((id) => {
+      const g = addItem({ ...loadGarden(), coins: 0 }, id, 2).g;
+      expect(sellItem(g, id, 2).g.coins, id).toBe(priceOf(id) * 2);
     });
-    const g = addItem({ ...loadGarden(), coins: 0 }, 'ore:ouro', 1).g;
-    expect([sellItem(g, 'ore:ouro', 1, 'rubi').g.coins, sellItem(g, 'ore:ouro', 1, 'bartolomeu').g.coins]).toEqual([72, 57]);
   });
   it('categorias do baú: ferramentas são só ferramentas', () => {
     expect(ALL_ITEMS.filter((id) => catOf(id) === 'ferramentas').every((id) => id.startsWith('tool:'))).toBe(true);

@@ -6,22 +6,18 @@
 ========================================================= */
 import "./sceneEnv.js";
 import { giveSkin } from "../../../shared/skins.js";
-import { buildAlchemy, buildAlchemyFront } from "./alchemyHouse.js";
 import { canopyTile } from "./clearing.js";
 import { buildCanopy } from "./canopyWorld.js";
-import { buildCellar, buildCellarDark } from "./cellar.js";
 import { buildFarm } from "./farmWorld.js";
-import { buildVillage } from "./giantVillage.js";
 import { buildInterior } from "./houseInterior.js";
 import { BLOOMS, FRINGE } from "./houseTree.js";
 import { drawIcon } from "./iconArt.js";
 import { TREE_BLOBS, buildFar, buildMid, buildWorld, groveSprite } from "./pixelWorld.js";
 import { treeSpriteFor } from "./trees.js";
-import { buildMage, buildShop, buildShopFront, buildTannery, buildTanneryFront } from "./villageWorld.js";
+import { buildShop, buildShopFront } from "./villageWorld.js";
 import { drawWindowPiece } from "./windowArt.js";
-import { buildMine, buildWoods } from "./zonesWorld.js";
 
-const BUILD = { buildAlchemy, buildAlchemyFront, buildCanopy, buildCellar, buildCellarDark, buildFar, buildFarm, buildInterior, buildMage, buildMid, buildMine, buildShop, buildShopFront, buildTannery, buildTanneryFront, buildVillage, buildWoods, buildWorld };
+const BUILD = { buildCanopy, buildFar, buildFarm, buildInterior, buildMid, buildShop, buildShopFront, buildWorld };
 
 const pngUrl = async (c) => new FileReaderSync().readAsDataURL(await c.convertToBlob({ type: "image/png" }));
 
@@ -55,7 +51,7 @@ self.onmessage = async ({ data }) => {
       self.postMessage({ id, none: true });
       return;
     }
-    // alguns desenhos são só a tela; outros vêm com luzes, tochas…: { c, lights }
+    // alguns desenhos são só a tela; outros vêm com luzes: { c, lights }
     const { c, ...more } = raw instanceof OffscreenCanvas ? { c: raw } : raw;
     const rest = raw === c ? null : more;
     const image = c.transferToImageBitmap();

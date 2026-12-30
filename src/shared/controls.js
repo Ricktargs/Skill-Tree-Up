@@ -21,15 +21,13 @@ export const ACTIONS = [
   { id: 'jump', name: 'Pular e nadar', key: 'Space', pad: 0 },
   { id: 'interact', name: 'Interagir e colher', key: 'Numpad1', pad: 3 },
   { id: 'interact2', name: 'Interagir e colher (outro botão)', as: 'interact', pad: 6 },
-  { id: 'attack', name: 'Bater e atirar', key: 'Numpad2', pad: 2 },
   { id: 'use', name: 'Usar o item da mão', key: 'Numpad3', pad: 7 },
   { id: 'run', name: 'Correr', pad: -1 }, // sem botão: dois toques no analógico
   { id: 'prev', name: 'Item anterior da barra', pad: 4 },
   { id: 'next', name: 'Próximo item da barra', pad: 5 },
-  { id: 'inventory', name: 'Inventário', key: 'Numpad8', pad: 9 },
-  { id: 'skills', name: 'Skills', key: 'Numpad7', pad: 8 },
-  { id: 'orb', name: 'Orbe do anel', key: 'Numpad6', pad: 10 },
-  { id: 'smash', name: 'Tirar o vaso', key: 'Numpad5', pad: 11, hold: true },
+  { id: 'inventory', name: 'Inventário', key: 'Numpad5', pad: 9 },
+  { id: 'hidebar', name: 'Esconder a barra de itens', key: 'Numpad4', pad: 10 },
+  { id: 'smash', name: 'Tirar o vaso', key: 'Numpad6', pad: 11, hold: true },
   { id: 'cursor', name: 'Mostrar o cursor', pad: 11 },
   { id: 'leave', name: 'Sair e voltar', pad: 1 }
 ];
@@ -38,7 +36,7 @@ export const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'M
 export const HOLD_MS = 500;
 
 const STORE = 'orbe-controles';
-// 1 a 0 escolhem o item da barra; as outras são do sistema ou do zoom
+// 1 a 9 escolhem o item da barra; as outras são do sistema ou do zoom
 const FIXED = /^(Digit\d|Numpad0|Backquote|Escape|Enter|NumpadEnter|Tab|CapsLock|Equal|Minus|NumpadAdd|NumpadSubtract|(Meta|Alt|Control|OS).*|F\d+)$/;
 export const keyAllowed = (code) => Boolean(code) && !FIXED.test(code);
 

@@ -1,8 +1,8 @@
-// Onde dá para pescar: em pé, em qualquer lugar perto da água (margem, trapiche, ponte ou uma parte mais alta).
+// Onde dá para pescar: em pé, em qualquer lugar perto da água (margem, trapiche ou uma parte mais alta).
 import { GROUND } from "./pixelWorld.js";
 
 export const REACH = 110; // distância da margem que ainda vale
-const HIGH = 100; // altura acima do chão que ainda vale (ponte e varanda)
+const HIGH = 100; // altura acima do chão que ainda vale (varanda)
 const EDGE = 130; // em cima da água, mas perto da margem: joga para o meio
 
 export const canFishAt = (p, L) =>

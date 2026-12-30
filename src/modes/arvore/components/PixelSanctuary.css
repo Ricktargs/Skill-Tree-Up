@@ -121,6 +121,7 @@
 }
 .pw-hero .h2d-model .h2d-hop { left: 0; top: 0; width: 100%; transform: none; }
 .pw-hero .h2d-model .h2d-shadow { display: none; }
+.pw-hero .h2d-flip { transition: none; } /* vira de uma vez, sem passar por um quadro espremido */
 .pw-hero.night .h2d-svg { filter: brightness(0.62) saturate(0.75) hue-rotate(8deg); }
 .pw-hero.night.inside .h2d-svg { filter: brightness(0.82) saturate(0.9); }
 
@@ -133,7 +134,7 @@
 .pw-hero .h2d-model.pose-zip .h2d-held { transform: none; }
 .pw-hero .h2d-model.pose-zip .h2d-legL { animation: pwZipLeg 0.9s ease-in-out infinite; }
 .pw-hero .h2d-model.pose-zip .h2d-legR { animation: pwZipLeg 0.9s ease-in-out -0.45s infinite; }
-.pw-hero .h2d-model.pose-zip .h2d-hop { transform-origin: 49% -8.8%; animation: pwZipSwing 1.1s ease-in-out infinite; }
+.pw-hero .h2d-model.pose-zip .h2d-hop { transform-origin: 49% -8.8%; transform: rotate(var(--h2d-tilt)); animation: pwZipSwing 1.1s ease-in-out infinite; }
 
 /* de costas no cipó e na escada de corda: uma mão sobe enquanto a outra puxa, e as pernas alternam */
 .pw-hero .h2d-model.pose-climb .h2d-svg g { transition: none; }
@@ -147,7 +148,7 @@
 @keyframes pwClimbArmL { 0%, 100% { transform: translate(-4px, 42px) scaleY(-1); } 50% { transform: translate(-4px, 50px) scaleY(-1); } }
 @keyframes pwClimbArmR { 0%, 100% { transform: translate(4px, 50px) scaleY(-1); } 50% { transform: translate(4px, 42px) scaleY(-1); } }
 @keyframes pwClimbLeg { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes pwZipSwing { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
+@keyframes pwZipSwing { 0%, 100% { --h2d-tilt: -3.5deg; } 50% { --h2d-tilt: 3.5deg; } }
 @keyframes pwZipLeg { 0%, 100% { transform: translate(-0.8px, 0); } 50% { transform: translate(0.8px, -1.2px); } }
 
 /* balãozinho "E · Entrar em casa" */
@@ -286,11 +287,11 @@
 /* janela de cenário (L) */
 .pw-panel {
   position: absolute;
-  top: calc(var(--pw-top, 0px) + 14px);
+  top: calc(var(--panel-top, var(--pw-top, 0px)) + 14px); /* abaixo dos botões do canto */
   right: 14px;
-  z-index: 70; /* janela: acima dos botões dos cantos */
+  z-index: 70;
   width: min(380px, calc(100% - 28px));
-  max-height: calc(100% - var(--pw-top, 0px) - 28px); /* não passa do fim da tela */
+  max-height: calc(100% - var(--panel-top, var(--pw-top, 0px)) - 28px); /* não passa do fim da tela */
   overflow: auto;
   padding: 12px;
   border-radius: 10px;
@@ -385,23 +386,6 @@
   font: 800 13px/1 ui-monospace, Consolas, monospace;
   pointer-events: none;
 }
-.pw-wrap .pw-dev-btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin-top: 14px;
-  padding: 9px 10px;
-  border-radius: 8px;
-  border: 2px dashed #1f130a;
-  background: #fef3c7;
-  text-align: left;
-  cursor: pointer;
-}
-.pw-dev-btn > span:first-child { font-size: 22px; }
-.pw-dev-btn b { display: block; font-size: 13px; }
-.pw-dev-btn small { display: block; font-size: 11px; font-weight: 500; opacity: 0.75; }
-.pw-wrap .pw-dev-btn:hover { background: #fde68a; }
 
 /* joystick (celular/tablet) */
 .pw-wrap .pw-joy-toggle {
@@ -596,6 +580,9 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 
 /* moradores da vila e vendedor */
 .pw-npc { z-index: 2; }
+/* o vendedor mastigando, cochilando e pousando: cabeça e corpo abaixam sem deformar o desenho */
+.pw-npc .h2d-head { translate: 0 var(--dip-head, 0px); }
+.pw-npc .h2d-body, .pw-npc .h2d-armL, .pw-npc .h2d-armR { translate: 0 var(--dip-body, 0px); }
 .pw-npc-name {
   position: absolute;
   left: 0;
@@ -635,10 +622,11 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
   border-top-color: #1f130a;
   border-bottom: 0;
 }
+/* recado embaixo de quem fala: a pontinha vai para cima */
+.pw-bubble.under::after { bottom: auto; top: -9px; border: 7px solid transparent; border-bottom-color: #1f130a; border-top: 0; }
 .pw-weather { margin: 0; font-size: 12.5px; font-weight: 700; }
 .pw-slot-count { position: absolute; top: 2px; right: 5px; font: 900 11px/1 ui-monospace, Consolas, monospace; color: #5a3820; }
 .pw-wrap .pw-bag-btn { top: calc(var(--pw-top, 0px) + 108px); color: #1f130a; }
-.pw-wrap .pw-skill-btn { top: calc(var(--pw-top, 0px) + 156px); }
 
 /* inventário e lojinha (madeira aconchegante) */
 
@@ -671,11 +659,11 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 
 /* luz do cenário nos personagens (à noite): perto da luz fica claro e quentinho */
 .pw-hero.night .h2d-svg {
-  filter: brightness(calc(0.62 + var(--pw-lit, 0) * 0.55)) saturate(calc(0.75 + var(--pw-lit, 0) * 0.35)) sepia(calc(var(--pw-lit, 0) * 0.32))
+  filter: brightness(calc(0.8 + var(--pw-lit, 0) * 0.3)) saturate(calc(0.88 + var(--pw-lit, 0) * 0.2)) sepia(calc(var(--pw-lit, 0) * 0.32))
     drop-shadow(0 0 calc(var(--pw-lit, 0) * 5px) rgba(255, 180, 80, calc(var(--pw-lit, 0) * 0.6)));
 }
 .pw-hero.night.inside .h2d-svg {
-  filter: brightness(calc(0.78 + var(--pw-lit, 0) * 0.4)) saturate(calc(0.85 + var(--pw-lit, 0) * 0.25)) sepia(calc(var(--pw-lit, 0) * 0.28))
+  filter: brightness(calc(0.95 + var(--pw-lit, 0) * 0.15)) saturate(calc(0.98 + var(--pw-lit, 0) * 0.25)) sepia(calc(var(--pw-lit, 0) * 0.28))
     drop-shadow(0 0 calc(var(--pw-lit, 0) * 4px) rgba(255, 180, 80, calc(var(--pw-lit, 0) * 0.5)));
 }
 
@@ -789,8 +777,6 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .pw-fg-box, .pw-fishgame.bad .pw-fg-pond, .pw-fg-prize { animation: none; } }
 
 /* brilho do orbe ao teletransportar */
-.pw-orbflash { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(circle at 50% 60%, rgba(196, 181, 253, 0.95), rgba(124, 58, 237, 0.55) 40%, transparent 75%); animation: pw-orbflash 0.9s ease-out forwards; }
-@keyframes pw-orbflash { 0% { opacity: 0; transform: scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4); } }
 
 /* ---------- barra de itens (todo o Santuário) ---------- */
 .pw-hotbar { gap: 4px; padding: 5px; bottom: 70px; }
@@ -847,13 +833,9 @@ html.pw-joy-on .subtle-mission-badge { display: none !important; }
 /* números da barra (1 a 9 e 0 de cima) */
 .pw-hotbar .pw-slot .pw-slot-num { position: absolute; top: 1px; left: 3px; font: 900 9px/1 ui-monospace, Consolas, monospace; color: #8a5a2e; background: none; border: 0; padding: 0; }
 /* mãos nas pontas da barra */
-.pw-wrap .pw-hotbar .pw-slot.hand:nth-of-type(1) { margin-right: 6px; }
-.pw-wrap .pw-hotbar .pw-slot.hand:last-of-type { margin-left: 6px; }
-.pw-wrap .pw-hotbar .pw-slot.hand .pw-slot-word { opacity: 0.75; }
 /* baú */
 
 /* José (coureiro): um pouco menor que os outros */
-.pw-hero.pw-small .h2d-model { scale: 0.82; transform-origin: 50% 100%; }
 
 /* =========================================================
    CONTROLES NO CELULAR / TABLET
@@ -939,7 +921,6 @@ html.pw-sanct-touch .pw-wrap .pw-joy-toggle {
   bottom: calc(22px + 200px * var(--ps) + env(safe-area-inset-bottom, 0px));
 }
 html.pw-sanct-touch .pw-wrap .pw-bag-btn { right: calc(12px + 48px * var(--ps) + env(safe-area-inset-right, 0px)); }
-html.pw-sanct-touch .pw-wrap .pw-skill-btn { right: calc(12px + 96px * var(--ps) + env(safe-area-inset-right, 0px)); }
 /* joystick escondido: os botões descem para cima da troca de modos */
 html.pw-sanct-touch:not(.pw-joy-on) .pw-wrap .pw-joy-toggle { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
 html.pw-sanct-touch .pw-wrap .pw-hot-name { top: auto; bottom: calc(100% + 4px); }
@@ -963,7 +944,6 @@ html.pw-sanct-touch .pw-wrap * {
   .pw-panel .pw-sub { margin: 9px 0 5px; }
   .pw-panel .pw-chips { gap: 5px; }
   .pw-wrap .pw-panel .pw-chips button { padding: 5px 7px; font-size: 11.5px !important; }
-  .pw-wrap .pw-panel .pw-dev-btn { margin-top: 10px; padding: 6px 10px; }
 }
 
 /* ---------- inventário: barra e mochila são uma bolsa só ---------- */
@@ -984,8 +964,6 @@ html.pw-sanct-touch .pw-wrap * {
 /* janela de cenário no modo noturno (segue o tema do app) */
 html:not([data-ui-dark='false']) .pw-wrap .pw-panel { background: #1f1a14; border-color: #000; box-shadow: 0 5px 0 #000; color: #f3e6cc !important; }
 html:not([data-ui-dark='false']) .pw-wrap .pw-panel button { color: #f3e6cc !important; }
-html:not([data-ui-dark='false']) .pw-wrap .pw-dev-btn { background: #2b241b; border-color: #8a7350; }
-html:not([data-ui-dark='false']) .pw-wrap .pw-dev-btn:hover { background: #3a2f20; }
 html:not([data-ui-dark='false']) .pw-wrap .pw-scenes > button,
 html:not([data-ui-dark='false']) .pw-wrap .pw-chips button { background: #2b241b; border-color: #4a3d2c; }
 html:not([data-ui-dark='false']) .pw-wrap .pw-scenes > button.on,
@@ -1000,8 +978,9 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
    remando devagar. `--swim-lean` (inclinação) vem do jogo. */
 .pw-hero.swimming .h2d-model .h2d-svg g { transition: none; }
 .pw-hero.swimming .h2d-model .h2d-shadow { display: none; }
-.pw-hero.swimming .h2d-flip { scale: var(--h2d-k, 1); rotate: var(--swim-lean, 0deg); transform-origin: 48% 62%; transition: rotate 0.35s ease-out; }
-.pw-hero.swimming .h2d-hop { animation: pwSwimFloat 1.8s ease-in-out infinite; }
+.pw-hero.swimming .h2d-flip { scale: var(--h2d-k, 1); rotate: var(--swim-lean, 0deg); transform-origin: 48% 62%; }
+.pw-hero.swimming { transition: --swim-lean 0.35s ease-out; }
+.pw-hero.swimming .h2d-hop { transform: translateY(calc(var(--h2d-y) * 1%)); animation: pwSwimFloat 1.8s ease-in-out infinite; }
 .pw-hero.swimming .h2d-model .h2d-body { animation: none !important; }
 .pw-hero.swimming .h2d-model .h2d-head { transform-origin: 20px 24px; animation: pwSwimLook 1.8s ease-in-out infinite !important; }
 .pw-hero.swimming .h2d-model .h2d-armL { transform-origin: 11px 25px; animation: pwTreadArm 1.2s ease-in-out infinite !important; }
@@ -1022,8 +1001,8 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
 .pw-hero.swimming.swim-fast .h2d-model .h2d-legL,
 .pw-hero.swimming.swim-fast .h2d-model .h2d-legR { animation-duration: 0.31s !important; }
 .pw-hero.swimming .h2d-model .h2d-head .h2d-blink { animation: h2dBlink 7.5s infinite !important; }
-@keyframes pwSwimFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3.5%); } }
-@keyframes pwSwimGlide { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-3%); } 70% { transform: translateY(-1%); } }
+@keyframes pwSwimFloat { 0%, 100% { --h2d-y: 0; } 50% { --h2d-y: -3.5; } }
+@keyframes pwSwimGlide { 0%, 100% { --h2d-y: 0; } 30% { --h2d-y: -3; } 70% { --h2d-y: -1; } }
 @keyframes pwSwimLook { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
 @keyframes pwTreadArm { 0%, 100% { transform: rotate(38deg); } 50% { transform: rotate(82deg); } }
 @keyframes pwTreadArmR { 0%, 100% { transform: rotate(-38deg); } 50% { transform: rotate(-82deg); } }
@@ -1074,6 +1053,7 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
 .pw-npc:not(.pw-alive) .h2d-blink { animation: none !important; opacity: 0; }
 /* os vendedores (1 por lugar) piscam e respiram */
 .pw-alive .h2d-blink { animation-duration: 4.2s; }
+.pw-doze .h2d-blink { animation: none !important; opacity: 1 !important; }
 .pw-npc:not(.pw-alive) .h2d-model:not(.pose-walk):not(.pose-climb):not(.pose-zip) .h2d-svg g { animation: none !important; }
 
 /* planta gigante: enche o espaço e tem fundo dourado */
@@ -1084,7 +1064,6 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
 @media (max-width: 480px) {
   html.pw-sanct-touch .pw-wrap .pw-hotbar { gap: 1px; padding: 0; }
   html.pw-sanct-touch .pw-wrap .pw-hotbar .pw-slot { width: calc((100vw - 52px) / 11); height: calc((100vw - 52px) / 11); }
-  html.pw-sanct-touch .pw-wrap .pw-hotbar .pw-slot.hand { margin: 0; }
 }
 
 /* colheita que cresceu com húmus: estrelinha no canto de baixo */
@@ -1097,7 +1076,6 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
    ========================================================= */
 .pw-hero.fishing .h2d-model.is-fairy .h2d-flip { animation: none; translate: 0 -9%; }
 .pw-hero.flying .h2d-model.is-fairy .h2d-wings { animation-duration: 0.12s; }
-.pw-npc.flying .h2d-model.is-fairy .h2d-svg g.h2d-wings { animation: h2dWings 0.14s steps(4) infinite alternate !important; }
 .pw-fly {
   position: absolute;
   left: 0;
@@ -1123,10 +1101,6 @@ html:not([data-ui-dark='false']) .pw-wrap .pw-preview { border-color: #000; }
 /* cheia: 10 divisões, uma por batida de asas */
 .pw-fly.ready .pw-fly-bar i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #24160d calc(10% - 1px) 10%); }
 
-/* Rubi: atrás do balcão da loja na parede da mina (só aparece da cintura para cima) */
-.pw-hero.pw-rubi .h2d-model { clip-path: inset(-20% -20% calc(9px * var(--pw-s, 3)) -20%); }
-/* as fadas da vila batem as asas também paradas */
-.pw-npc:not(.flying) .h2d-model.is-fairy:not(.pose-walk):not(.pose-climb):not(.pose-zip) .h2d-svg g.h2d-wings { animation: h2dWings 0.34s steps(4) infinite alternate !important; }
 
 /* poções fazendo efeito: na borda esquerda, no meio da tela */
 .pw-fx { position: absolute; left: 14px; top: 36%; z-index: 6; display: grid; gap: 6px; }

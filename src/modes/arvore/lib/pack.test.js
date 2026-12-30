@@ -1,36 +1,33 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ALL_ITEMS, HAND_L, INV_SIZE, PACKS, addItem, loadGarden, moveSlot, packLevel, packSize, packSlots, saveGarden, takePot, upgradePack } from './garden.js';
-
-const rich = () => ({ ...loadGarden(), coins: 1e6 });
+import { afterEach, expect, it, vi } from 'vitest';
+import { ALL_ITEMS, INV_SIZE, addItem, loadGarden, packSlots, saveGarden, takePot } from './garden.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('mochila do José', () => {
-  it('6 níveis, cada um mais caro e com mais 10 espaços', () => {
-    expect(PACKS.length).toBe(7);
-    let g = rich();
-    expect(packSlots(g).length).toBe(30);
-    for (let lv = 1; lv <= 6; lv++) {
-      if (lv > 1) expect(PACKS[lv].coins).toBeGreaterThan(PACKS[lv - 1].coins * 2);
-      const r = upgradePack(g);
-      expect([r.ok, packLevel(r.g), packSlots(r.g).length, g.coins - r.g.coins]).toEqual([true, lv, packSize(lv), PACKS[lv].coins]);
-      g = r.g;
-    }
-    expect([upgradePack(g).ok, packSize(6), new Set(packSlots(g)).size, packSlots(g).includes(HAND_L)]).toEqual([false, 90, 90, false]);
-    expect(upgradePack({ ...loadGarden(), coins: 299 }).ok).toBe(false);
-  });
-  it('os espaços novos guardam itens, antes das mãos, e continuam depois de salvar', () => {
-    const mem = {};
-    vi.stubGlobal('localStorage', { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } });
-    let g = upgradePack(rich()).g;
-    g = { ...g, inv: g.inv.map((_, i) => (i < HAND_L && i !== 9 ? { id: 'ore:pedra', n: 1 } : null)) };
-    g = addItem(g, 'ore:ferro', 3).g;
-    expect([g.inv[INV_SIZE], g.inv[9], g.inv[HAND_L]]).toEqual([{ id: 'ore:ferro', n: 3 }, null, null]);
-    g = moveSlot(g, INV_SIZE, INV_SIZE + 9);
-    saveGarden(g);
-    const back = loadGarden();
-    expect([back.inv.length, back.inv[INV_SIZE + 9], back.pack]).toEqual([INV_SIZE + 10, { id: 'ore:ferro', n: 3 }, 1]);
-  });
+it('mochila e regador melhorados: o que foi pago volta em moedas e o que não cabe mais vai para o baú, uma vez só', () => {
+  const mem = {};
+  vi.stubGlobal('localStorage', { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } });
+  const g = addItem({ ...loadGarden(), coins: 10 }, 'crop:trigo', 2).g;
+  const more = Array(20).fill(null);
+  more[3] = { id: 'crop:tomate', n: 4 };
+  more[12] = { id: 'tool:rod', n: 1 };
+  saveGarden({ ...g, inv: [...g.inv.map((s) => (s?.id === 'tool:rod' ? null : s)), ...more], pack: 2, canLv: 1, can: 60 });
+  const back = loadGarden();
+  expect([back.inv.length, back.coins, back.can, back.pack, back.canLv]).toEqual([INV_SIZE, 10 + 1200 + 500, 40, undefined, undefined]);
+  expect(back.chest).toMatchObject({ 'crop:tomate': 4, 'tool:rod': 1 });
+  expect([packSlots.length, new Set(packSlots).size, packSlots.includes(9) || packSlots.includes(40)]).toEqual([30, 30, false]);
+  saveGarden(back);
+  expect([loadGarden().coins, loadGarden().chest]).toEqual([back.coins, back.chest]);
+});
+
+it('o que estava nas mãos vai para a bolsa; com ela cheia, para o baú', () => {
+  const mem = {};
+  vi.stubGlobal('localStorage', { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } });
+  const g = loadGarden();
+  const inv = g.inv.map((s, i) => s || (i === 20 ? null : { id: `seed:tomate`, n: 1 }));
+  [inv[9], inv[40]] = [{ id: 'crop:trigo', n: 2 }, { id: 'crop:batata', n: 5 }];
+  saveGarden({ ...g, inv, orbs: { casa: true }, ring: 'casa' });
+  const back = loadGarden();
+  expect([back.inv[9], back.inv[40], back.inv[20], back.chest['crop:batata'], back.orbs, back.ring]).toEqual([null, null, { id: 'crop:trigo', n: 2 }, 5, undefined, undefined]);
 });
 
 it('o vaso da biblioteca vem uma vez só e pode ser guardado', () => {

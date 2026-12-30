@@ -7,6 +7,7 @@ import { disc, px, rect, rng } from "./pixelWorld.js";
 import { canopyTile, leafCrown } from "./clearing.js";
 import { ownLand, sceneTile } from "./clearingScenes.js";
 import { barkOf, drawSapling, drawStump } from "./stumps.js";
+import { PALM_KINDS, PALM_W, coconutTree } from "./coconutTree.js";
 import { WOOD_H, WOOD_W, leavesFor, woodTree } from "./woodTree.js";
 import { seasonImg, skinImg } from "../../../shared/skins.js";
 
@@ -14,6 +15,8 @@ export const FT = 32; // quadradinho dos mapas vistos de cima
 export const TREE_TYPES = ["mangueira", "pinheiro-bravo", "pau-ferro", "jabuticabeira", "macieira", "ipe", "ipe-roxo"];
 /** Todas, contando a que só nasce na praia (na madeireira, só plantando a muda). */
 export const ALL_TREES = [...TREE_TYPES, "coqueiro"];
+/** O pomar da horta, da esquerda para a direita (abre mais árvores a cada nível). */
+export const ORCHARD_TYPES = ["macieira", "ipe", "mangueira", "ipe-roxo", "jabuticabeira", "coqueiro", "macieira", "ipe", "pinheiro-bravo", "ipe-roxo", "mangueira"];
 export const PICKED = 4; // fase da árvore adulta sem as frutas (ou flores), logo depois da colheita
 /** Imagem de cada fase (-1 toco … 3 adulta, 4 colhida). */
 export const treeFile = (type, st) => `plantas/arvore-${type}-${st < 0 ? "toco" : st === PICKED ? "3-colhida" : st}.png`;
@@ -121,6 +124,19 @@ export const missingTrees = (season) => ALL_TREES.flatMap((type) => [-1, 0, 1, 2
 export const giveTree = (type, stage, season, img) => treeCache.has(`${type}|${stage}|${season}`) || treeCache.set(`${type}|${stage}|${season}`, img);
 /** Desenho pronto de uma árvore (para a pasta _originais). */
 export const treeSpriteFor = (type, stage, season = "verao") => treeSprite(type, stage, season);
+
+/** Coqueiro adulto num dos jeitos (cada número cai num). part: "bare" (sem cocos) ou "fruit" (só os cocos). */
+export const PALMS = PALM_KINDS.length;
+export const palmFile = (kind, part) => `plantas/${part === "fruit" ? "frutas-coqueiro" : "arvore-coqueiro-3-colhida"}-${kind + 1}.png`;
+export function palmSprite(seed, part, season = "verao") {
+  const kind = ((Math.round(seed) % PALMS) + PALMS) % PALMS;
+  const own = seasonImg(palmFile(kind, part), season);
+  if (own) return own;
+  const key = `palm${kind}|${part}|${season}`;
+  if (!treeCache.has(key)) treeCache.set(key, coconutTree(PALM_W, WOOD_H, LEAF_SEASONS.includes(season) ? season : "verao", 1, part, true, kind));
+  return treeCache.get(key);
+}
+const LEAF_SEASONS = ["primavera", "verao", "outono", "inverno"];
 
 /** Árvore nova plantada em pé no cenário, com a base em (x, base). */
 export function putTree(g, x, base, type, stage, season) {

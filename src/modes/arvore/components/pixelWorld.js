@@ -12,22 +12,15 @@ export const GROUND = 196; // onde o chão começa (fora)
 export const OUT_W = 4500; // mapa de fora (com o lago grande)
 export const TX = 2200; // centro da árvore
 export const IN_W = 440;
-export const HOUSE_W = 676; // a casa inteira: embaixo a sala e a cozinha, em cima o quarto e a biblioteca
-export const KITCHEN_R = 652;
-export const BOARD_X = 566; // bancada com a tábua e a faca
-export const MORTAR_X = 618;
+export const HOUSE_W = 524; // a casa inteira: embaixo a sala e o cantinho de leitura, em cima o quarto e a estante
+export const HOUSE_R = 500; // parede da direita
 export const FLOOR1 = 212;
 export const FLOOR2 = 120;
-export const LADDER_X = 394; // escada entre a sala e a cozinha
+export const LADDER_X = 394; // escada entre os dois andares
 export const DOOR_X = 337; // porta no meio da casa
-export const SKYLIGHT_X = 337; // claraboia do teto
+export const SKYLIGHT_X = 346; // claraboia do teto
 export const CHEST_X = 291; // baú: embaixo do quadro, à esquerda da porta
 export const CLOCK_X = 76;
-export const CELLAR = 340; // chão do porão (embaixo da casa)
-export const CELLAR_TOP = FLOOR1 + 32;
-export const CELLAR_X = 170; // alçapão e escada do porão
-export const CELLAR_W = HOUSE_W;
-export const CELLAR_R = KITCHEN_R;
 export const FAR = 0.3;
 export const MID = 0.55;
 export const PAD = 172; // espaço acima da tela (copa e céu em telas altas)
@@ -38,9 +31,9 @@ export const OUT_VB = VH + BOT + DEEPER; // fim da terra do lado de fora
 const VB = OUT_VB;
 
 export const SCENES = {
-  campo: { name: 'Campo', desc: 'Grama e colinas até o horizonte', bounds: [120, 4380] },
-  ilha: { name: 'Ilha voadora', desc: 'Três ilhas entre as nuvens, ligadas por pontes de corda', bounds: [60, 4380], islands: [[30, 1160], [1250, 3580], [3680, 4430]], focus: 3700 },
-  praia: { name: 'Praia', desc: 'Tudo na areia, com o mar, o trapiche e os coqueiros', bounds: [138, 4380], focus: 760 }
+  campo: { name: 'Campo', desc: 'Grama e colinas até o horizonte', bounds: OUT_BOUNDS.campo },
+  ilha: { name: 'Ilha voadora', desc: 'Uma ilha entre as nuvens, com balão, cristais e uma cachoeira', bounds: OUT_BOUNDS.ilha, islands: [[1250, 4060]], focus: 3700 },
+  praia: { name: 'Praia', desc: 'Tudo na areia, com o mar, o trapiche e os coqueiros', bounds: OUT_BOUNDS.praia, focus: 760 }
 };
 export const SCENE_IDS = Object.keys(SCENES);
 
@@ -53,7 +46,7 @@ export const GARDEN_X = TX - 330;
 export const GARDEN_BED_W = 14;
 export const GARDEN_GAP = 3;
 export const GARDEN_X0 = GARDEN_X - Math.round((4 * GARDEN_BED_W + 3 * GARDEN_GAP) / 2);
-export const GARDEN_HALF = 64; // cercado da horta (largura/2)
+export const GARDEN_HALF = 104; // cercado da horta (largura/2)
 // lago fundo à direita da árvore
 export const LAKE_SURF = GROUND + 4;
 export const LAKES = {
@@ -70,18 +63,13 @@ export function lakeBottom(L, x) {
   if (Math.abs(t) >= 1) return GROUND;
   return Math.round(LAKE_SURF + 4 + L.depth * Math.pow(Math.sqrt(1 - t * t), 0.7));
 }
-// vitórias-régias (posição relativa no lago e tamanho)
+// vitórias-régias (posição relativa no lago, tamanho e flor), espalhadas sem distância certa
 export const LILIES = [
-  [0.05, 10, true],
-  [0.13, 8, false],
-  [0.22, 12, false],
-  [0.31, 9, true],
-  [0.42, 13, false],
-  [0.53, 9, false],
-  [0.63, 11, true],
-  [0.74, 8, false],
-  [0.84, 12, false],
-  [0.94, 9, true]
+  [0.07, 10, true],
+  [0.2, 12, false],
+  [0.27, 8, false],
+  [0.56, 11, true],
+  [0.87, 13, false]
 ];
 // área do lago (com folga): sem moitas, pedras ou flores
 const inLakeZone = (x) => x > TX + 196 && x < TX + 1010;
@@ -94,58 +82,22 @@ export const SPOTS = [
   { id: 'deckdoor', where: 'out', x: BALCONY_DOOR, y: DECK_Y, w: 24, label: 'Entrar pela varanda', act: 'deckIn' },
   { id: 'exit', where: 'in', x: DOOR_X, y: FLOOR1, w: 32, label: 'Sair de casa', act: 'exit' },
   { id: 'up', where: 'in', x: LADDER_X, y: FLOOR1, w: 26, label: 'Subir a escada', act: 'up' },
-  // porão: só aparece o que já foi comprado (`need`)
-  { id: 'cellarDown', where: 'in', x: CELLAR_X, y: FLOOR1, w: 24, label: 'Descer ao porão', act: 'down', to: 'cellarUp', need: 'cellar' },
-  // a bigorna com um balde em cima vira "bater" (antes da escada, que fica colada)
-  { id: 'anvilHit', where: 'in', x: 146, y: CELLAR, w: 36, label: 'Bater com a marreta', act: 'anvilHit', need: 'anvil' },
-  { id: 'cellarUp', where: 'in', x: CELLAR_X, y: CELLAR, w: 24, label: 'Subir para a casa', act: 'up', to: 'cellarDown', need: 'cellar' },
-  { id: 'shelfWeeds', where: 'in', x: 407, y: CELLAR, w: 56, up: 100, label: 'Estante de plantas', act: 'cellar', tab: 'matos', need: 'cauldron' },
-  { id: 'shelfEssences', where: 'in', x: 319, y: CELLAR, w: 56, up: 100, label: 'Estante de essências', act: 'cellar', tab: 'essencias', need: 'cauldron' },
-  { id: 'forge', where: 'in', x: 72, y: CELLAR, w: 84, label: 'Usar a forja', act: 'smelt', need: 'forge' },
-  { id: 'anvil', where: 'in', x: 138, y: CELLAR, w: 28, label: 'Usar a bigorna', act: 'anvil', need: 'forge' },
-  { id: 'lectern', where: 'in', x: 570, y: CELLAR, w: 28, label: 'Ler os livros', act: 'books', need: 'cauldron' },
-  { id: 'brew', where: 'in', x: 618, y: CELLAR, w: 44, label: 'Fazer poções', act: 'cellar', tab: 'fazer', need: 'cauldron' },
-  { id: 'shelfPotions', where: 'in', x: 500, y: CELLAR, w: 64, up: 100, label: 'Estante de poções', act: 'cellar', tab: 'pocoes', need: 'cauldron' },
-  { id: 'shelfMaterials', where: 'in', x: 235, y: CELLAR, w: 56, up: 100, label: 'Estante de materiais', act: 'cellar', tab: 'materiais', need: 'cauldron' },
   { id: 'chest', where: 'in', x: CHEST_X, y: FLOOR1, w: 40, label: 'Baú (guardar itens)', act: 'chest' },
-  { id: 'board', where: 'in', x: BOARD_X, y: FLOOR1, w: 44, label: 'Picar plantas', act: 'cook', tab: 'faca' },
-  { id: 'mortar', where: 'in', x: MORTAR_X, y: FLOOR1, w: 30, label: 'Usar o pilão', act: 'cook', tab: 'pilao' },
   { id: 'clock', where: 'in', x: CLOCK_X + 10, y: FLOOR1, w: 24, label: 'Relógio (Pomodoro)', act: 'pomodoro' },
-  { id: 'shelf', where: 'in', x: 218, y: FLOOR2, w: 104, label: 'Estante (Notas)', act: 'notes' },
-  { id: 'armchair', where: 'in', x: 304, y: FLOOR2, w: 24, label: 'Sentar na poltrona', act: 'sit' },
+  { id: 'shelf', where: 'in', x: 276, y: FLOOR2, w: 72, label: 'Estante (Notas)', act: 'notes' },
+  { id: 'armchair', where: 'in', x: 210, y: FLOOR2, w: 24, label: 'Sentar na poltrona', act: 'sit' },
   { id: 'down', where: 'in', x: LADDER_X, y: FLOOR2, w: 26, label: 'Descer a escada', act: 'down' },
-  { id: 'wardrobe', where: 'in', x: 451, y: FLOOR2, w: 40, label: 'Guarda-roupa (editar personagem)', act: 'wardrobe' },
-  { id: 'bed', where: 'in', x: 536, y: FLOOR2, w: 72, label: 'Dormir', act: 'sleep' },
-  { id: 'deck', where: 'in', x: 636, y: FLOOR2, w: 24, label: 'Ir para a varanda', act: 'deckOut' },
+  { id: 'wardrobe', where: 'in', x: 164, y: FLOOR2, w: 40, label: 'Guarda-roupa (editar personagem)', act: 'wardrobe' },
+  { id: 'bed', where: 'in', x: 96, y: FLOOR2, w: 72, label: 'Dormir', act: 'sleep' },
+  { id: 'deck', where: 'in', x: 468, y: FLOOR2, w: 24, label: 'Ir para a varanda', act: 'deckOut' },
   { id: 'skylight', where: 'in', x: SKYLIGHT_X, y: FLOOR2, w: 22, label: 'Subir pela claraboia (copa)', act: 'toCanopy' }
 ];
 
 /* ---------------- blocos (colisão em quadradinhos de 4 pixels) ---------------- */
 export const TILE = 4;
 export const GRID_OUT = { cols: OUT_W / TILE, rows: (PAD + VH + BOT + DEEPER) / TILE, oy: PAD };
-export const GRID_IN = { cols: IN_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
-// o porão tem os blocos dele: assim a casa editada no modo desenvolvedor continua igual
-export const GRID_CELLAR = { cols: CELLAR_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
-export const CELLAR_BOUNDS = [34, CELLAR_R - 12];
-export const inCellar = (p) => p.where === 'in' && p.y > CELLAR_TOP;
-// o lado novo também (cozinha embaixo, biblioteca em cima): vale da escada em diante
-export const GRID_KITCHEN = { cols: HOUSE_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
-export const inKitchen = (p) => p.where === 'in' && !inCellar(p) && (p.x > 406 || (p.x > 390 && p.y > FLOOR2 + 4));
-export const HOUSE_BOUNDS = [34, KITCHEN_R - 12];
-export function kitchenSolid() {
-  const { cols, rows } = GRID_KITCHEN;
-  return Uint8Array.from({ length: cols * rows }, (_, i) => {
-    const [x, y] = [(i % cols) * TILE, Math.floor(i / cols) * TILE];
-    return y >= FLOOR1 || x >= KITCHEN_R || (y >= FLOOR2 && y < FLOOR2 + 8) ? 1 : 0;
-  });
-}
-export function cellarSolid() {
-  const { cols, rows } = GRID_CELLAR;
-  return Uint8Array.from({ length: cols * rows }, (_, i) => {
-    const [x, y] = [(i % cols) * TILE, Math.floor(i / cols) * TILE];
-    return x >= 24 && x < CELLAR_R && y >= CELLAR_TOP && y < CELLAR ? 0 : 1;
-  });
-}
+export const GRID_IN = { cols: HOUSE_W / TILE, rows: (VH + BOT) / TILE, oy: 0 };
+export const HOUSE_BOUNDS = [34, HOUSE_R - 12];
 export function defaultSolid(where, kind) {
   const G = where === 'out' ? GRID_OUT : GRID_IN;
   const grid = new Uint8Array(G.cols * G.rows);
@@ -158,7 +110,6 @@ export function defaultSolid(where, kind) {
     const isles = SCENES[kind] && SCENES[kind].islands;
     if (isles) {
       isles.forEach(([a, b]) => fill(a, b, GROUND, VB));
-      for (let i = 1; i < isles.length; i++) fill(isles[i - 1][1], isles[i][0], GROUND, GROUND + 4); // pontes de corda
     } else fill(0, OUT_W, GROUND, VB);
     const L = LAKES[kind];
     if (L) {
@@ -171,17 +122,20 @@ export function defaultSolid(where, kind) {
     fill(DECK[0], DECK[1], DECK_Y, DECK_Y + 4);
     fill(DECK[1] - 4, DECK[1], DECK_Y - 16, DECK_Y); // grade no fim da varanda (dá para pular)
   } else {
-    fill(0, IN_W, FLOOR1, VH + BOT);
-    fill(24, 416, FLOOR2, FLOOR2 + 8);
+    fill(0, HOUSE_W, FLOOR1, VH + BOT);
+    fill(0, HOUSE_W, FLOOR2, FLOOR2 + 8);
     fill(0, 24, -40, VH + BOT);
-    fill(416, IN_W, -40, VH + BOT);
+    fill(HOUSE_R, HOUSE_W, -40, VH + BOT);
   }
   return grid;
 }
 
 import { softCanvas, stamp } from "./artCache.js";
+import { NIGHT, NIGHT_IN, addLight, buffer, hangLamp, lampPost, lampPosts, shine } from "./lamps.js";
+import { CLOUD_KINDS, cloudArt, cloudFile } from "./clouds.js";
 import { ANIMAL_SKINS, SPRITES, drawSprite, seasonImg, skinImg } from '../../../shared/skins.js';
-import { beam, drawGardenEntrance, drawMillEntrance, lamp, post } from './entrances.js';
+import { beam, drawGardenEntrance, lamp, post } from './entrances.js';
+import { OUT_BOUNDS } from '../lib/garden.js';
 import { cobbles, drawGround } from './ground.js';
 import { purpleTree, woodTree } from './woodTree.js';
 import { snowMountains, treeRow } from './backForest.js';
@@ -190,13 +144,12 @@ import { FISH_KINDS } from './fishKinds.js';
 import { NEW_FISH, frogSprite } from './waterSprites.js';
 import { paintFish } from './waterLife.js';
 import { drawHouseTree } from './houseTree.js';
-import { drawLakeSign, drawVillageSign } from './signs.js';
+import { drawLakeSign } from './signs.js';
 import { boardwalk, drawBeach, drawSand, soilPatch } from './beach.js';
 import { drawIsle, drawIsleDecor, skyFar, skyMid } from './skyIsle.js';
-import { drawMineEntrance } from './mineEntrance.js';
-import { drawMineMountain } from './mineMountain.js';
-import { drawVillageTree } from './villageTree.js';
-import { PICKED, TREE_TYPES, treeSpriteFor } from './trees.js';
+import { drawBartHouse } from './bartHouse.js';
+import { drawPalm } from './palmPose.js';
+import { ORCHARD_TYPES, PICKED, TREE_TYPES, palmSprite, treeSpriteFor } from './trees.js';
 
 /* ---------------- utilidades ---------------- */
 export function rng(seed) {
@@ -301,7 +254,7 @@ const WOOD = ['#5a3820', '#8a5a2e', '#a8743e', '#c48a52'];
 
 /* ---------------- céu (desenhado a cada quadro, fixo na tela) ---------------- */
 const DAY_SKY = ['#5bb8f5', '#6cc2f7', '#7dcaf8', '#8fd3fa', '#a2dcfb', '#b6e5fc', '#caeefd', '#dcf4fe'];
-const NIGHT_SKY = ['#0a0f2c', '#0e1535', '#121b3f', '#17224a', '#1c2a55', '#223260', '#293b6b', '#304476'];
+const NIGHT_SKY = ['#1a2760', '#20306d', '#27397b', '#2f4489', '#394f96', '#445ca4', '#516ab1', '#5f79be'];
 let STARS = null;
 export function drawSun(g, x, y) {
   disc(g, x, y, 17, '#fff7c2');
@@ -349,31 +302,20 @@ export function drawSky(g, cw, night, t, h = VH) {
 
 // nuvens (fixas no céu, andando devagar)
 let CLOUDS = null;
-export function drawCloud(g, x, y, s, night) {
-  const col = night ? ['#3b4a7a', '#4a5a8c'] : ['#e8f4fb', '#ffffff'];
-  disc(g, x, y + 4 * s, 10 * s, col[0]);
-  disc(g, x + 14 * s, y, 13 * s, col[0]);
-  disc(g, x + 30 * s, y + 4 * s, 9 * s, col[0]);
-  rect(g, x - 8 * s, y + 6 * s, 46 * s, 8 * s, col[0]);
-  disc(g, x + 12 * s, y - 2 * s, 10 * s, col[1]);
-  disc(g, x, y + 2 * s, 7 * s, col[1]);
-}
 // `top` = quanto de céu aparece acima do desenho (telas altas, ou subindo a árvore): lá em cima também tem nuvem
 export function drawClouds(g, cw, camX, night, t, top = 0) {
   if (!CLOUDS) {
     const r = rng(21);
-    CLOUDS = Array.from({ length: 9 }, () => ({ x: r() * 1400, y: 14 + r() * 80, s: 0.6 + r() * 0.8, v: 2 + r() * 4 }));
-    for (let i = 0; i < 30; i++) CLOUDS.push({ x: r() * 1400, y: 4 - i * 24 - r() * 22, s: 0.7 + r() * 0.95, v: 2 + r() * 4 });
+    // as de perto do chão bem espalhadas; as de cima aparecem em telas altas e subindo a árvore
+    CLOUDS = Array.from({ length: 9 }, (_, i) => ({ x: i * 155 + r() * 90, y: 14 + r() * 80, kind: (i * 2) % CLOUD_KINDS, v: 2 + r() * 4 }));
+    for (let i = 0; i < 30; i++) CLOUDS.push({ x: r() * 1400, y: 4 - i * 24 - r() * 22, kind: (i * 3 + 1) % CLOUD_KINDS, v: 2 + r() * 4 });
   }
-  CLOUDS.forEach((c, i) => {
+  CLOUDS.forEach((c) => {
     if (c.y < -top - 34) return;
-    const span = cw + 140;
-    const x = (((c.x + t * c.v - camX * 0.08) % span) + span) % span - 70;
-    // a imagem tem 52 × 30, com o miolo em (25, 14)
-    if (!drawSprite(g, night ? SPRITES.cloudNight : SPRITES.cloud, x + 14 * c.s, c.y, { k: c.s })) {
-      const m = stamp(`cloud${i}${night}`, 64 * c.s + 4, 44 * c.s + 4, (q) => drawCloud(q, 14 * c.s, 16 * c.s, c.s, night));
-      g.drawImage(m, Math.round(x - 14 * c.s), Math.round(c.y - 16 * c.s));
-    }
+    const span = cw + 220;
+    const x = (((c.x + t * c.v - camX * 0.08) % span) + span) % span - 100;
+    const img = skinImg(cloudFile(c.kind, night)) || cloudArt(c.kind, night);
+    g.drawImage(img, Math.round(x - 14), Math.round(c.y - 16));
   });
 }
 
@@ -422,7 +364,7 @@ const hillB = (x) => 166 + Math.sin(x * 0.017 + 2) * 9 + Math.sin(x * 0.043) * 4
 // [neve, neve na sombra, rocha, rocha na sombra, risco]
 const FAR_ROCK = ['#fbfdff', '#cddbec', '#a9bbd2', '#8a9eb9', '#bccbde'];
 const NEAR_ROCK = ['#f3f8fd', '#b9cbdf', '#889db6', '#6b819b', '#9cb0c6'];
-export function buildFar(kind, season, tree = true) {
+export function buildFar(kind, season) {
   const P = PAL[season];
   const W = Math.ceil(OUT_W * FAR) + 2000;
   const { c, g } = softCanvas(W, VB + FAR_PAD);
@@ -432,12 +374,10 @@ export function buildFar(kind, season, tree = true) {
     // duas cordilheiras nevadas e, na frente, a floresta com as árvores do jogo (mais clara = mais longe)
     snowMountains(g, W, 168, { high: 176, low: 118, step: 128, T: FAR_ROCK, snow: P.snow ? 0.75 : 0.5, seed: 21 });
     snowMountains(g, W, 174, { high: 118, low: 74, step: 92, T: NEAR_ROCK, snow: P.snow ? 0.7 : 0.4, seed: 34 });
-    // a árvore gigante da vila aparece atrás da placa "← vila"
-    if (tree) drawVillageTree(g, Math.round(1050 + FAR * villageSignX(kind)), P);
     treeRow(g, W, 156, { P, season, stage: 1, gap: 27, air: ['#a9d0e4', 0.42], seed: 3, floor: [VB, shade(P.leaf[1], 0.3)] });
     treeRow(g, W, 180, { P, season, stage: 1, gap: 28, air: ['#a9d0e4', 0.26], seed: 12, floor: [VB, shade(P.leaf[1], 0.14)] });
   } else if (kind === 'ilha') {
-    skyFar(g, W, P, season, tree && Math.round(1050 + FAR * villageSignX(kind)));
+    skyFar(g, W, P, season);
   } else {
     // mar até o horizonte
     rect(g, 0, 150, W, VB - 150, '#2f7fc1');
@@ -447,11 +387,6 @@ export function buildFar(kind, season, tree = true) {
     // do outro lado do mar: montanhas nevadas e uma floresta enorme e densa
     snowMountains(g, W, 150, { high: 158, low: 104, step: 122, T: FAR_ROCK, snow: P.snow ? 0.75 : 0.5, seed: 27 });
     rect(g, 0, 150, W, 40, '#2f7fc1');
-    // a árvore da vila nasce na outra margem, atrás da floresta (e não dentro do mar)
-    g.save();
-    g.translate(0, -46);
-    drawVillageTree(g, Math.round(1050 + FAR * villageSignX(kind)), P);
-    g.restore();
     treeRow(g, W, 147, { P, season, stage: 1, gap: 27, air: ['#a9d0e4', 0.34], seed: 5, floor: [151, shade(P.leaf[1], 0.2)] });
     // ilhota lá longe
     for (let i = 0; i < 4; i++) {
@@ -489,7 +424,7 @@ function flowers(g, x0, x1, P, r, n) {
   if (!P.flower.length) return;
   for (let i = 0; i < n; i++) {
     const x = Math.round(x0 + r() * (x1 - x0));
-    if (Math.abs(x - TX) < 70 || Math.abs(x - GARDEN_X) < 70 || inLakeZone(x)) continue;
+    if (Math.abs(x - TX) < 70 || Math.abs(x - GARDEN_X) < 112 || inLakeZone(x)) continue;
     const col = P.flower[Math.floor(r() * P.flower.length)];
     px(g, x, GROUND - 1, P.grass[1]);
     px(g, x, GROUND - 2, P.grass[1]);
@@ -548,24 +483,13 @@ function mailbox(g, x) {
   rect(g, x + 7, GROUND - 34, 4, 3, '#ef4444');
 }
 
-// do lado esquerdo da horta: placa da vila, madeireira e mina
-// a mina fica no meio da montanha, no fim do mapa: na praia, os dois ficam do lado direito (o mar é do esquerdo)
-const WORKS = { campo: [480, 1403], praia: [4010, 3420], ilha: [600, 1403] };
-export const mineX = (kind) => WORKS[kind][0];
-export const millX = (kind) => WORKS[kind][1];
-export const villageSignX = () => GARDEN_X - GARDEN_HALF - 150; // com folga da horta e da madeireira
-
+// casa do Seu Bartolomeu, antes da horta (na praia fica do lado direito, depois do lago)
+const SHOP_X = { campo: 1403, praia: 3420, ilha: 1403 };
+export const shopX = (kind) => SHOP_X[kind];
+const PATH_END = GARDEN_X - GARDEN_HALF - 90; // onde o caminho de pedras termina, perto da horta
 
 // placa de madeira (no lugar da caixa de correio)
 
-function lampPost(g, x, lights) {
-  rect(g, x, GROUND - 40, 2, 40, '#374151');
-  rect(g, x - 2, GROUND - 2, 6, 2, '#1f2937');
-  rect(g, x - 3, GROUND - 48, 8, 8, '#1f2937');
-  rect(g, x - 2, GROUND - 47, 6, 6, '#fde68a');
-  rect(g, x - 4, GROUND - 49, 10, 2, '#111827');
-  lights.push({ x: x + 1, y: GROUND - 44, r: 3, glow: 26 });
-}
 
 /* ---------------- canteiro (mini horta) ---------------- */
 
@@ -828,15 +752,19 @@ export function buildWorld(kind, season, newTree = NEW_HOUSE_TREE) {
   const r = rng(5);
   const lights = [];
   const sc = SCENES[kind];
+  const bushes = []; // [x, tamanho]
+  const plantBush = (x, k) => {
+    bushes.push([x, k]);
+    bush(g, x, P, k);
+  };
 
   if (kind === 'ilha') {
     sc.islands.forEach((isle, i) => drawIsle(g, isle, P, 3 + i * 11));
     drawIsleDecor(g, sc.islands, lights, P);
-    const [, main, last] = sc.islands;
-    flowers(g, main[0] + 60, main[1] - 20, P, r, 130);
-    flowers(g, last[0] + 14, last[1] - 60, P, r, 50);
-    [[1284, 0.8], [3190, 0.9], [3560, 0.8], [3704, 0.8], [4378, 0.7]].forEach(([x, k]) => bush(g, x, P, k));
-    [[3300, 1], [3440, 0.8], [3930, 0.8], [4250, 1.1]].forEach(([x, k]) => rock(g, x, k));
+    const [main] = sc.islands;
+    flowers(g, main[0] + 60, main[1] - 60, P, r, 180);
+    [[1284, 0.8], [3190, 0.9], [3560, 0.8], [3704, 0.8]].forEach(([x, k]) => plantBush(x, k));
+    [[3300, 1], [3440, 0.8], [3930, 0.8]].forEach(([x, k]) => rock(g, x, k));
     mushroom(g, TX - 230);
     mushroom(g, TX - 222);
     jabutis(g, season);
@@ -846,7 +774,7 @@ export function buildWorld(kind, season, newTree = NEW_HOUSE_TREE) {
     // tudo é areia; só embaixo das árvores que não são coqueiro tem um pouco de terra
     drawSand(g, 0, OUT_W, P);
     drawBeach(g, P, lights);
-    [[TX, 132], [GARDEN_X, 76], [JABUTI_X[0] + 25, 58], [millX(kind), 122], [mineX(kind), 560], [purpleX(kind), 40]].forEach(([x, w]) => soilPatch(g, x, w, P));
+    [[TX, 132], [GARDEN_X, 116], [JABUTI_X[0] + 25, 58], [shopX(kind), 130], [purpleX(kind), 40]].forEach(([x, w]) => soilPatch(g, x, w, P));
     groveTrees(kind).forEach((q) => q.type !== 'coqueiro' && !q.big && soilPatch(g, q.x, 28, P));
     [[1180, 0.8], [3300, 0.7], [1990, 0.8]].forEach(([x, k]) => rock(g, x, k));
     jabutis(g, season);
@@ -855,16 +783,16 @@ export function buildWorld(kind, season, newTree = NEW_HOUSE_TREE) {
   } else {
     groundStrip(g, 0, OUT_W, P, r);
     const rightEnd = OUT_W - 40;
-    const works = (x) => x < mineX(kind) + 550 || (x > millX(kind) - 120 && x < villageSignX(kind) + 60); // montanha da mina e madeireira
+    const works = (x) => Math.abs(x - shopX(kind)) < 120 || Math.abs(x - 480) < 120; // casa do Bartolomeu (o 480 fica fora do mapa: só mantém o sorteio das moitas)
     flowers(g, 40, rightEnd, P, r, 270);
     for (let i = 0; i < 26; i++) {
       const x = 60 + r() * (rightEnd - 120);
-      if (Math.abs(x - TX) < 260 || Math.abs(x - GARDEN_X) < 90 || inLakeZone(x) || works(x)) continue;
-      bush(g, x, P, 0.8 + r() * 0.5);
+      if (Math.abs(x - TX) < 260 || Math.abs(x - GARDEN_X) < 130 || inLakeZone(x) || works(x)) continue;
+      plantBush(x, 0.8 + r() * 0.5);
     }
     for (let i = 0; i < 16; i++) {
       const x = 80 + r() * (rightEnd - 160);
-      if (Math.abs(x - TX) < 240 || Math.abs(x - GARDEN_X) < 80 || inLakeZone(x) || works(x)) continue;
+      if (Math.abs(x - TX) < 240 || Math.abs(x - GARDEN_X) < 122 || inLakeZone(x) || works(x)) continue;
       rock(g, x, 0.7 + r() * 0.6);
     }
     mushroom(g, TX - 240);
@@ -873,44 +801,48 @@ export function buildWorld(kind, season, newTree = NEW_HOUSE_TREE) {
     drawGardenEntrance(g, GARDEN_X, GARDEN_HALF, GROUND, P, lights);
     groves(g, kind, season);
   }
-  // caminho de terra saindo da placa "← vila" (a árvore gigante fica lá no fundo)
-  drawMineMountain(g, mineX(kind), GROUND, P, season, sc.islands ? sc.islands[0][0] + 14 : null);
-  villagePath(g, kind);
+  stonePath(g, kind);
   benches(g, kind, P, lights);
   drawLakeSign(g, TX + 152, GROUND, P);
-  drawMillEntrance(g, millX(kind), GROUND, P, lights);
-  drawMineEntrance(g, mineX(kind), GROUND, P, lights);
-  // ipê-roxo grande perto da placa da vila
+  drawBartHouse(g, shopX(kind), GROUND, P, lights);
+  // ipê-roxo grande, no caminho da horta
   const purple = purpleTree(P, 'bare');
   g.drawImage(purple, Math.round(purpleX(kind) - purple.width / 2), GROUND + 4 - purple.height);
   const LK = LAKES[kind];
   if (LK) drawLakeBack(g, LK, P);
   // o pé da casa-árvore entra na terra: a grama (ou areia) volta por cima das raízes, menos na soleira da porta
+  // lampiões no caminho: na frente das árvores e atrás dos arbustos (na praia não tem arbusto)
+  lampPosts(kind).forEach((x, i) => lampPost(g, x, GROUND, lights, i % 2 ? -1 : 1));
+  if (kind !== 'praia') {
+    const posts = lampPosts(kind);
+    bushes.filter(([x]) => posts.some((p) => Math.abs(p - x) < 34)).forEach(([x, k]) => bush(g, x, P, k));
+    posts.forEach((p, i) => bushes.some(([x]) => Math.abs(p - x) < 12) || bush(g, p + (i % 2 ? 5 : -4), P, 0.8 + (i % 3) * 0.1));
+  }
   const turf = softCanvas(700, 10).c;
   turf.getContext('2d').drawImage(c, TX - 350, PAD + GROUND - 2, 700, 10, 0, 0, 700, 10);
+  // lampiões pendurados nos galhos: a copa é desenhada por cima da corrente
+  [[-285, 92], [-168, 84], [176, 86], [292, 94]].forEach(([dx, up]) => hangLamp(g, TX + dx, GROUND - up, 90, lights));
   drawTree(g, P, lights, newTree);
   [[0, 314], [386, 314]].forEach(([x, w]) => g.drawImage(turf, x, 0, w, 10, TX - 350 + x, GROUND - 2, w, 10));
-  // na frente da copa, para aparecer inteira
-  drawVillageSign(g, villageSignX(kind), GROUND, P, lights);
   return { c, lights };
 }
 
 /* ---------------- arvoredos e bancos nas partes novas do mapa ---------------- */
 const GROVES = {
-  campo: [1105, 1230, 3340, 3605, 3890, 4140, 4350],
+  campo: [1105, 1230, 3340, 3605, 3890],
   // [x, árvore]: na praia elas ficam sozinhas; os coqueiros vêm com mais dois atrás
   praia: [[702, 'coqueiro'], [1000, 'coqueiro'], [1072, 'coqueiro'], [1130, 'macieira'], [1206, 'ipe'], [1284, 'mangueira'], [1366, 'pinheiro-bravo'], [1448, 'jabuticabeira'], [3276, 'coqueiro']],
-  ilha: [[3225, 'macieira'], [3490, 'ipe'], [3752, 'mangueira'], [4176, 'pinheiro-bravo'], [4318, 'jabuticabeira']]
+  ilha: [[3225, 'macieira'], [3490, 'ipe'], [3752, 'mangueira']]
 };
 const grovesOf = (kind) => GROVES[kind].map((q, i) => (Array.isArray(q) ? q : [q, TREE_TYPES[(i * 3 + 1) % 7]]));
-export const BENCHES = { campo: [860, 1168, 3475, 4018], praia: [176, 1036, 1246, 3630], ilha: [930, 3360, 3985, 4246] };
-// as duas jabuticabeiras entre a placa da vila e a horta
-const JABUTI_X = [1729, 1780];
+export const BENCHES = { campo: [1168, 3475], praia: [376, 1036, 1246, 3630], ilha: [3360, 3985] };
+// as duas jabuticabeiras antes da horta
+const JABUTI_X = [1652, 1702];
 const purpleX = (kind) => (kind === 'praia' ? 1540 : 1548);
 /** Árvores do caminho que dão fruta ou flor: a da frente de cada arvoredo e o ipê-roxo grande. */
 export const groveTrees = (kind) => [
   ...grovesOf(kind).map(([x, type]) => ({ id: `${kind}:${x}`, x, type })),
-  ...JABUTI_X.map((x) => ({ id: `${kind}:jabuti${x}`, x, type: 'jabuticabeira' })),
+  ...JABUTI_X.map((x) => ({ id: `${kind}:jabuti${x + 78}`, x, type: 'jabuticabeira' })),
   { id: `${kind}:roxo`, x: purpleX(kind), type: 'ipe-roxo', big: true }
 ];
 const groveCache = new Map();
@@ -920,19 +852,21 @@ export function groveSprite({ type, big }, season = 'verao') {
   return groveCache.get(key);
 }
 /** O mesmo, vindo pronto do segundo plano (sceneWarm.js). */
-export const missingGroves = (kind, season) => groveTrees(kind).filter(({ type, big }, i, all) => all.findIndex((q) => q.type === type && q.big === big) === i && !groveCache.has(`${big ? 'big' : type}|${season}`));
+export const missingGroves = (kind, season) => [...groveTrees(kind), ...ORCHARD_TYPES.map((type) => ({ type }))].filter(({ type, big }, i, all) => all.findIndex((q) => q.type === type && q.big === big) === i && !groveCache.has(`${big ? 'big' : type}|${season}`));
 export const giveGrove = ({ type, big }, season, img) => {
   const key = `${big ? 'big' : type}|${season}`;
   if (!groveCache.has(key)) groveCache.set(key, img);
 };
 /** Só as frutas (ou flores) dessa árvore, para desenhar por cima do mundo quando ela está carregada. */
 export function groveFruit(g, tree, season, ox) {
+  if (tree.type === 'coqueiro') return drawPalm(g, palmSprite(tree.x, 'fruit', season), Math.round(tree.x) + ox, GROUND);
   const img = seasonImg(`plantas/frutas-${tree.type}${tree.big ? '-grande' : ''}.png`, season) || groveSprite(tree, season);
   g.drawImage(img, Math.round(tree.x - img.width / 2) + ox, GROUND + 4 - img.height);
 }
 function groves(g, kind, season) {
   // 3 árvores por arvoredo: todas as de trás primeiro (sem frutas: só a da frente dá para colher)
   const put = (type, x, stage) => {
+    if (type === 'coqueiro' && stage === PICKED) return drawPalm(g, palmSprite(x, 'bare', season), x, GROUND);
     const img = treeSpriteFor(type, stage, season);
     g.drawImage(img, Math.round(x - img.width / 2), GROUND + 4 - img.height);
   };
@@ -962,32 +896,27 @@ function benches(g, kind, P, lights) {
   });
 }
 
-/* ---------------- caminho até a vila ---------------- */
-function villagePath(g, kind) {
-  const vx = villageSignX(kind);
-  if (kind === 'praia') boardwalk(g, 3246, mineX(kind) + 70); // do lago até a mina (do mar até a vila: beach.js)
+/* ---------------- caminho de pedras: da casa do Bartolomeu até perto da horta ---------------- */
+function stonePath(g, kind) {
+  const from = shopX(kind) - 90;
+  if (kind === 'praia') boardwalk(g, 3246, shopX(kind) + 90); // o do mar até a horta fica em beach.js
   else if (kind === 'ilha') {
-    cobbles(g, mineX(kind) - 70, 1150, GROUND, 4, 40);
-    cobbles(g, 1262, vx + 60, GROUND, 5, 40);
-  } else cobbles(g, mineX(kind) - 70, vx + 60, GROUND, 4, 60);
+    cobbles(g, from, PATH_END, GROUND, 5, 40);
+  } else cobbles(g, from, PATH_END, GROUND, 4, 60);
 }
-
-/* ---------------- a árvore gigante da vila, lá no fundo (atrás das florestas) ---------------- */
-// Fica na paisagem de longe, atrás da placa "← vila": enorme, azulada pela distância,
-// com galhos cheios de casinhas acesas, escadas e lanternas.
 
 /* ---------------- peças medievais ---------------- */
 /* ---------------- dentro do tronco ---------------- */
 // largura da sala em cada altura (o teto é arredondado como o tronco)
 export const roomEdge = (y) => {
   const L = 22;
-  if (y > 70) return [L, KITCHEN_R];
+  if (y > 70) return [L, HOUSE_R];
   const d = Math.round(((70 - y) / 50) ** 2 * 120);
-  return [L + d, KITCHEN_R - d];
+  return [L + d, HOUSE_R - d];
 };
 
-// vidro das janelas da biblioteca (13 × 29, em volta de x, y)
-export const LIB_WINDOWS = [62, 138];
+// vidro da janela alta do cantinho de leitura (13 × 29, em volta de x, y)
+export const NOOK_WINDOW = 480;
 export function drawTallWindow(g, x, y, night, t) {
   for (let k = 0; k < 29; k++) {
     const w = k < 4 ? 3 + k : 6;
@@ -999,11 +928,11 @@ export function drawTallWindow(g, x, y, night, t) {
   rect(g, x, y - 14, 1, 29, '#3b2a1a');
   [-5, 5].forEach((d) => rect(g, x - 6, y + d, 13, 1, '#3b2a1a'));
 }
-const drawLibraryWindows = (g, ox, night, t) => LIB_WINDOWS.forEach((x) => drawSprite(g, night ? SPRITES.tallWindowNight : SPRITES.tallWindowDay, x + ox, FLOOR2 - 50) || drawTallWindow(g, x + ox, FLOOR2 - 50, night, t));
+const drawNookWindow = (g, ox, night, t) => drawSprite(g, night ? SPRITES.tallWindowNight : SPRITES.tallWindowDay, NOOK_WINDOW + ox, FLOOR1 - 50) || drawTallWindow(g, NOOK_WINDOW + ox, FLOOR1 - 50, night, t);
 
 // janela do 2º andar (desenhada a cada quadro)
 export function drawRoomWindow(g, win, ox, night, t) {
-  drawLibraryWindows(g, ox, night, t);
+  drawNookWindow(g, ox, night, t);
   const { x, y, r } = win;
   if (drawSprite(g, night ? SPRITES.windowNight : SPRITES.windowDay, x + ox, y)) return;
   disc(g, x + ox, y, r, night ? '#16204a' : '#7cc8ff');
@@ -1050,21 +979,20 @@ export function drawPendulum(g, ox, t) {
 
 // luzes de noite: o mundo escurece e as janelas/lanternas acendem
 export function drawNight(g, cw, lights, ox, inside, top = 0) {
+  const { width: w, height: h } = g.canvas;
+  const near = lights.map((l) => ({ x: l.x + ox + (l.w || 0) / 2, y: l.y + top + (l.h || 0) / 2, glow: l.glow })).filter((l) => l.x > -140 && l.x < cw + 140 && l.y > -140 && l.y < h + 140);
+  const map = buffer('noite', w, h);
+  const m = map.getContext('2d');
+  m.globalCompositeOperation = 'source-over';
+  m.globalAlpha = 1;
+  m.fillStyle = inside ? NIGHT_IN : NIGHT;
+  m.fillRect(0, 0, w, h);
+  addLight(m, near);
   g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'multiply';
-  g.fillStyle = inside ? '#8a80b8' : '#5866a8';
-  g.fillRect(0, -top, cw, VB + top);
-  g.globalCompositeOperation = 'lighter';
-  lights.forEach((l) => {
-    const x = l.x + ox;
-    if (x < -80 || x > cw + 80 || l.y + top < -80 || l.y + top > g.canvas.height + 80) return;
-    for (let k = 3; k >= 1; k--) {
-      g.fillStyle = `rgba(255, 196, 90, ${0.07})`;
-      g.beginPath();
-      g.arc(l.round || l.w ? x + (l.w || 0) / 2 : x, l.y + (l.h || 0) / 2, (l.glow * k) / 3, 0, Math.PI * 2);
-      g.fill();
-    }
-  });
+  g.drawImage(map, 0, 0);
+  shine(g, near);
   g.restore();
   lights.forEach((l) => {
     const x = l.x + ox;
@@ -1085,20 +1013,6 @@ export function drawNight(g, cw, lights, ox, inside, top = 0) {
   });
 }
 
-/* ---------------- modo desenvolvedor: camadas editadas ---------------- */
-// rec = { overlay: canvas (pixels pintados), erase: canvas (pixels apagados) }
-export function composeLayer(base, rec) {
-  if (!base || !rec) return base;
-  const { c, g } = mk(base.width, base.height);
-  g.drawImage(base, 0, 0);
-  if (rec.erase) {
-    g.globalCompositeOperation = 'destination-out';
-    g.drawImage(rec.erase, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-  }
-  if (rec.overlay) g.drawImage(rec.overlay, 0, 0);
-  return c;
-}
 export const makeCanvas = (w, h) => mk(w, h);
 
 /* ---------------- peixes do lago ---------------- */
@@ -1189,6 +1103,3 @@ export function drawFish(g, ox, list) {
 }
 
 /** Estrelinha que sai da varinha da Fada, com o centro em (x, y). */
-export function drawStarShot(g, x, y) {
-  ["...o...", "...y...", ".oyyyo.", "oyywyyo", ".oyyyo.", "...y...", "...o..."].forEach((row, j) => [...row].forEach((ch, i) => ch !== "." && px(g, x + i - 3, y + j - 3, { o: "#f59e0b", y: "#fde047", w: "#ffffff" }[ch])));
-}

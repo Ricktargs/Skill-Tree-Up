@@ -352,12 +352,6 @@ const SOUNDS = {
     [0, 1, 2, 3, 4, 5].forEach((n, i) => tone(c, { freq: PENTA[n] * 1.5, type: "sine", start: i * 0.05, decay: 0.5, gain: 0.05, pan: (i % 2 ? 0.4 : -0.4) }));
     noise(c, { type: "highpass", freq: 5000, decay: 0.6, gain: 0.03 });
   },
-  // apito de nuvem: duas notas sopradas, com ar em volta
-  whistle(c) {
-    tone(c, { freq: 880, to: 1175, type: "sine", decay: 0.28, gain: 0.09 });
-    tone(c, { freq: 1175, to: 1568, type: "sine", start: 0.24, decay: 0.6, gain: 0.09 });
-    noise(c, { type: "bandpass", freq: 2400, q: 2, decay: 0.7, gain: 0.03 });
-  },
   pick(c) {
     noise(c, { type: "bandpass", freq: 3000, q: 1, decay: 0.08, gain: 0.08 });
     tone(c, { freq: 660, to: 990, type: "triangle", start: 0.04, decay: 0.12, gain: 0.08 });

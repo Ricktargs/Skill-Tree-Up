@@ -10,7 +10,7 @@ import { hash } from "./villageTree.js";
 
 const VB = 632; // OUT_VB (fixo aqui: pixelWorld.js também importa este arquivo)
 export const SEA_X = 620; // onde a areia encontra o mar (o mar fica do lado esquerdo)
-export const PIER = [130, 672]; // trapiche: dá para andar até o fim
+export const PIER = [330, 672]; // trapiche: dá para andar até o fim
 const SEA = ["#7fdbe0", "#56c3d6", "#3aa7cb", "#2a8abb", "#2070a5", "#1a588a", "#15446f", "#103358", "#0c2543"];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 // [sombra, escuro, médio, claro, brilho] de cada camada, de cima para baixo

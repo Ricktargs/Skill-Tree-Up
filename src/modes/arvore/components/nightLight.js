@@ -6,18 +6,9 @@
 ========================================================= */
 import { isBig } from "../lib/garden.js";
 import { FT, farmLayout, tileOfIndex } from "./farmWorld.js";
+import { NIGHT, addLight, buffer, shine } from "./lamps.js";
 
-const NIGHT = "#5866a8"; // cor que multiplica o cenário no escuro
-const buffers = {};
-function buffer(name, w, h) {
-  let c = buffers[name];
-  if (!c) c = buffers[name] = document.createElement("canvas");
-  if (c.width !== w || c.height !== h) {
-    c.width = w;
-    c.height = h;
-  }
-  return c;
-}
+
 // clarão de um vagalume: luz que sai do meio e vai sumindo, pronta para somar na noite
 const REACH = 46;
 let halo = null;
@@ -32,8 +23,25 @@ function haloSprite() {
   g.fillRect(0, 0, REACH * 2, REACH * 2);
   return halo;
 }
-/** Escurece o fundo (g) e a frente (gf) com o mesmo mapa de luz; `flies` = [{ x, y, glow }] clareiam em volta. */
-export function nightFall(g, gf, w, h, flies = []) {
+// a luz da horta: clara por igual, some aos poucos até chegar nas árvores
+const FADE = 56;
+let yardLight = null;
+function yardSprite(w, h) {
+  if (yardLight && yardLight.w === w && yardLight.h === h) return yardLight.c;
+  const c = document.createElement("canvas");
+  c.width = w + FADE * 2;
+  c.height = h + FADE * 2;
+  const g = c.getContext("2d");
+  // só a sombra do retângulo: é ela que tem a borda macia
+  g.shadowColor = "rgb(98, 84, 26)";
+  g.shadowBlur = FADE;
+  g.shadowOffsetX = c.width * 2;
+  g.fillRect(FADE - c.width * 2, FADE, w, h);
+  yardLight = { w, h, c };
+  return c;
+}
+/** Escurece o fundo (g) e a frente (gf) com o mesmo mapa de luz; `flies` (vagalumes) e `lamps` (lampiões) = [{ x, y, glow }] clareiam em volta; `yard` = { x, y, w, h } fica todo claro. */
+export function nightFall(g, gf, w, h, flies = [], lamps = [], yard = null) {
   const map = buffer("map", w, h);
   const m = map.getContext("2d");
   m.globalCompositeOperation = "source-over";
@@ -45,6 +53,11 @@ export function nightFall(g, gf, w, h, flies = []) {
     m.globalAlpha = f.glow;
     m.drawImage(haloSprite(), f.x - REACH, f.y - REACH);
   });
+  if (yard) {
+    m.globalAlpha = 1;
+    m.drawImage(yardSprite(yard.w, yard.h), yard.x - FADE, yard.y - FADE);
+  }
+  addLight(m, lamps);
   const copy = buffer("copy", w, h);
   const c = copy.getContext("2d");
   c.globalCompositeOperation = "copy";
@@ -62,6 +75,7 @@ export function nightFall(g, gf, w, h, flies = []) {
     }
     layer.restore();
   });
+  shine(g, lamps);
 }
 
 // número "sorteado" sempre igual para o mesmo par (0 a 1)

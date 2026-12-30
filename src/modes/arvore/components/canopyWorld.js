@@ -9,7 +9,7 @@
 ========================================================= */
 import { bloomOpen, BLOOM_MAX } from "../lib/garden.js";
 import { drawBloom } from "./appleTree.js";
-import { hash as hash2 } from "./villageTree.js";
+import { hash as hash2, treeTools } from "./villageTree.js";
 import { homeMix, mangoPal } from "./woodTree.js";
 import { softCanvas } from "./artCache.js";
 import { BOT, GROUND, PAD, PAL, TILE, VH, disc, px, rect, rng, shade } from "./pixelWorld.js";
@@ -32,6 +32,7 @@ PATCH_X.forEach((x, k) => CANOPY_SPOTS.push({ id: `flores${k}`, where: "canopy",
 export function drawTopBlooms(g, ox, garden, now) {
   CANOPY_SPOTS.forEach((s) => s.list?.forEach((i, n) => bloomOpen(garden, i, now) && drawBloom(g, Math.round(s.x - 36 + (n * 72) / (PATCH - 1)) + ox, GROUND + 2 + Math.round(hash2(i, 4, 6) * 20) - (n % 3 ? 0 : 5))));
 }
+const clampX = (x) => Math.max(0, Math.min(CANOPY_W, x));
 const WOOD = ["#5a3820", "#8a5a2e", "#a8743e", "#c48a52"];
 
 const mk = (w, h) => {
@@ -57,16 +58,23 @@ export function buildCanopy(season) {
     if (x > 830) return GROUND + Math.round(((x - 830) / 70) ** 2 * 80);
     return GROUND;
   };
-  for (let i = 0; i < 90; i++) {
-    const x = r() * CANOPY_W;
-    const y = edge(x) + 14 + r() * 90;
-    disc(g, x, y, 18 + r() * 20, leaf(x, y, 0));
+  const T = treeTools(P, CANOPY_W, PAD + VB, 0, PAD, 0, undefined, mix);
+  for (let row = 0, y = 13; y < VB - GROUND + 40; y += 12 + row * 1.2, row++) {
+    for (let x = -20 + (row % 2) * 13; x < CANOPY_W + 30; x += 25) {
+      const R = Math.round(15 + Math.min(10, row * 1.6) + hash2(x, row, 7) * 5);
+      const X = x + (hash2(x, row, 8) - 0.5) * 12;
+      // de cima para baixo: os tufos de baixo ficam na frente e mais na sombra
+      T.clump(X, edge(clampX(X)) + Math.max(y + (hash2(x, row, 9) - 0.5) * 8, R - 1), R, 0.35 - Math.min(0.9, row * 0.11), row * 40 + x, 0);
+    }
   }
-  for (let i = 0; i < 70; i++) {
-    const x = r() * CANOPY_W;
-    const y = edge(x) + 6 + r() * 40;
-    disc(g, x, y, 12 + r() * 14, leaf(x, y, 1));
-  }
+  const TWIGS = [[120, 30], [380, 50], [700, 26]];
+  TWIGS.forEach(([x, h], i) => [[2, 0, 8], [-6, 5, 5], [8, 6, 5]].forEach(([dx, dy, R], k) => T.clump(x + dx, GROUND - h - 3 + dy, R, 0.2, i * 5 + k, 0)));
+  const leaves = T.finish();
+  // galhinhos aparecendo
+  TWIGS.forEach(([x, h]) => {
+    for (let k = 0; k < h; k++) px(g, x + Math.round(Math.sin(k * 0.2) * 3), GROUND - k, WOOD[0]);
+  });
+  g.drawImage(leaves, 0, -PAD);
   for (let x = 0; x < CANOPY_W; x++) {
     const top = edge(x);
     rect(g, x, top, 1, 6, leaf(x, top, 1));
@@ -80,11 +88,6 @@ export function buildCanopy(season) {
     px(g, x, y, leaf(x, y, r() < 0.5 ? 3 : 2));
     if (P.bloom && r() < 0.15) px(g, x + 1, y, P.bloom);
   }
-  // galhinhos aparecendo
-  [[120, 30], [380, 50], [700, 26]].forEach(([x, h]) => {
-    for (let k = 0; k < h; k++) px(g, x + Math.round(Math.sin(k * 0.2) * 3), GROUND - k, WOOD[0]);
-    disc(g, x + 2, GROUND - h - 3, 6, P.leaf[2]);
-  });
   // ninho com ovinhos
   rect(g, 150, GROUND - 6, 18, 6, "#8a5a2e");
   rect(g, 149, GROUND - 7, 20, 2, "#a8743e");

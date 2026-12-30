@@ -66,16 +66,15 @@ describe('matos assentados', () => {
     expect(bed.tiles[4].rich).toBe(true);
     expect(setWeed(bed, 'crop:capim', { tile: 5 }, now).g.tiles[5].rich).toBe(true); // terra que já tem minhocas
   });
-  it('salva e abre de novo, também na jardineira e nos vasos da vila', () => {
+  it('salva e abre de novo, também na jardineira', () => {
     const mem = {};
     vi.stubGlobal('localStorage', { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } });
     let g = { ...loadGarden(), inv: start().inv };
-    const town = g.pots.find((q) => q.town && q.kind === 'jardineira');
-    g = { ...g, pots: [...start().pots, ...g.pots.map((q) => (q === town ? { ...q, plant: null } : q))] };
-    [{ pot: 'j' }, { pot: town.id }, { tile: 2 }, soil(50)].forEach((at) => (g = setWeed(g, 'crop:capim', at).g));
+    g = { ...g, pots: [...start().pots, ...g.pots] };
+    [{ pot: 'j' }, { tile: 2 }, soil(1500)].forEach((at) => (g = setWeed(g, 'crop:capim', at).g));
     saveGarden(g);
     const back = loadGarden();
-    const plants = [back.pots.find((q) => q.id === 'j').plant, back.pots.find((q) => q.id === town.id).plant, back.tiles[2], back.pots.find((q) => q.kind === 'terra').plant];
-    expect(plants.map((b) => b && b.crop && b.set)).toEqual([true, true, true, true]);
+    const plants = [back.pots.find((q) => q.id === 'j').plant, back.tiles[2], back.pots.find((q) => q.kind === 'terra').plant];
+    expect(plants.map((b) => b && b.crop && b.set)).toEqual([true, true, true]);
   });
 });

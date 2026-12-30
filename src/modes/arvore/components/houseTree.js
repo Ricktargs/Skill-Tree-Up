@@ -1,15 +1,16 @@
 /* =========================================================
-   ÁRVORE-CASA (de fora): uma mangueira gigante misturada com ipê-amarelo,
-   no estilo da árvore da vila
+   ÁRVORE-CASA (de fora): 3 em 1, no estilo da árvore da vila: a copa é
+   de mangueira com ipê-amarelo e o tronco, de jabuticabeira
    Mesmos lugares de antes: porta no meio, varanda à direita,
    janelas e galhos; as mangas continuam usando TREE_BLOBS.
 ========================================================= */
 import { beam, greens, lamp, moss, post, roof, vine, wall } from "./entrances.js";
 import { BLOOM_MAX } from "../lib/garden.js";
+import { jabuWood } from "./jabuBark.js";
 import { CUT, WOOD } from "./mineEntrance.js";
 import { disc, px, rect, rng } from "./pixelWorld.js";
 import { hash, treeTools } from "./villageTree.js";
-import { homeMix, mangoBark, mangoPal } from "./woodTree.js";
+import { homeMix, mangoPal } from "./woodTree.js";
 
 // até onde vão as folhas em cada coluna (0 = sem folhas ali): as mangas nascem no meio delas
 export const FRINGE = [];
@@ -54,7 +55,8 @@ export function drawHouseTree(g, P, lights, { x: TX, ground, half, blobs, deck, 
   const TOP = 172;
   const H = TOP + ground + 24;
   const mix = homeMix(P);
-  const T = treeTools(mangoPal(P), W, H, W / 2 - TX, TOP, 0, mangoBark(), mix);
+  const T = treeTools(mangoPal(P), W, H, W / 2 - TX, TOP, 0, undefined, mix);
+  Object.assign(T, jabuWood(T.dot, ground));
   const S = 1.35;
   // folhas do fundo, na sombra
   [[-300, -18, 170, 46], [300, -14, 170, 46], [0, -40, 260, 60], [-140, 18, 120, 34], [150, 14, 120, 34]].forEach(([dx, y, a, b], i) => T.lobe(TX + dx, y, a, b, 61 + i, 0.08, -1.5, S));

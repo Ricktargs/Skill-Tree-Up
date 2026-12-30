@@ -118,10 +118,10 @@ export function decideUnit({ L, B, R, mode = 'merge', now = Date.now(), baseVal 
 // Quando os dois aparelhos mexeram, vale o Santuário INTEIRO de um deles.
 const SEP = '\u0001';
 const BLOCK = 'eu-sou-arvore-canteiro';
-// ganhos das tarefas e das skills: não dependem da horta, cada um segue a sua regra
-const FREE = new Set(['tickets', 'rewarded', 'skillGems']);
+// ganhos das tarefas: não dependem da horta, cada um segue a sua regra
+const FREE = new Set(['tickets', 'rewarded']);
 // mudam sozinhos com o tempo (só deixar o Santuário aberto não é jogar)
-const PASSIVE = new Set(['tiles', 'humus', 'can', 'apples', 'appleAt', 'applesSeeded', 'townAt', 'picked', 'pots', 'blooms', 'melt', 'fx', 'mine', 'woods', 'inv2']);
+const PASSIVE = new Set(['tiles', 'humus', 'can', 'apples', 'appleAt', 'applesSeeded', 'townAt', 'picked', 'pots', 'blooms', 'jabus', 'melt', 'fx', 'mine', 'woods', 'inv2']);
 const blockOf = (id) => {
   const m = /^l[of]:([^\u0001]+)(?:\u0001(.*))?$/.exec(id);
   if (!m || !m[1].startsWith(BLOCK) || FREE.has(m[2])) return null;

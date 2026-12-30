@@ -16,7 +16,7 @@ export const GENDERS = [
 export const RACES = [
   { id: 'human', g: 'm', names: { m: 'Humano', f: 'Humana' }, desc: 'Tamanho normal. Pula, nada e escala.' },
   { id: 'elf', g: 'f', names: { m: 'Elfo', f: 'Elfa' }, desc: 'Orelhas pontudas. Na magia, usa o cajado de folhas.' },
-  { id: 'miner', g: 'm', names: { m: 'Mineiro', f: 'Mineira' }, size: 0.86, desc: 'Muita força. Quebra qualquer minério com 1 ou 2 golpes.' },
+  { id: 'miner', g: 'm', names: { m: 'Mineiro', f: 'Mineira' }, size: 0.86, desc: 'Baixinho e forte. Pula, nada e escala.' },
   { id: 'fairy', g: 'f', names: { m: 'Fada', f: 'Fada' }, size: 0.7, desc: 'Tem asas. Voa e não entra na água.' }
 ];
 export const SKILLS = [
@@ -82,6 +82,8 @@ const known = (id) => HERO_CLASSES.some((c) => c.id === id);
 export const getHeroClass = (id) => HERO_CLASSES.find((c) => c.id === id) || HERO_CLASSES[1];
 /** O molde de uma raça com uma habilidade. */
 export const moldOf = (race, skill) => HERO_CLASSES.find((c) => c.race === race && c.skill === skill) || HERO_CLASSES[0];
+/** O personagem padrão da raça: humano mago, elfa maga, mineiro guerreiro (com a picareta) e fada maga. */
+export const raceMold = (race) => HERO_CLASSES.find((c) => c.race === race) || HERO_CLASSES[0];
 export const raceOf = (cls) => getHeroClass(cls).race;
 /** Desenho e ataque da arma: 'wizard', 'archer', 'warrior', 'elf', 'miner' ou 'fairy'. */
 export const weaponOf = (cls) => getHeroClass(cls).weapon;
@@ -97,7 +99,7 @@ export const skillName = (c) => SKILLS.find((x) => x.id === getHeroClass(c.cls).
 
 // ---------- Personagens criados ----------
 // { id, name, cls (molde), g (gênero), looks: { raça e gênero: aparência própria }, px: { molde e gênero: desenho feito à mão } }
-// A raça e a habilidade são escolhidas ao criar. Trocar o gênero mostra o outro molde; ao voltar, o que foi feito nele continua lá.
+// A raça é escolhida ao criar; a classe pode mudar depois, em Editar. Trocar o gênero mostra o outro molde; ao voltar, o que foi feito nele continua lá.
 export const lookKey = (c) => `${raceOf(c.cls)}${isOther(c.cls, c.g) ? `-${c.g}` : ''}`;
 export const pxKey = (c) => `${c.cls}${isOther(c.cls, c.g) ? `-${c.g}` : ''}`;
 export const newCharId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
@@ -117,9 +119,12 @@ function oldChars(h) {
 }
 
 /** Confere os dados e completa com o personagem em uso: `cls`, `g`, `looks2d` e `pixelOverrides` são sempre os dele. */
+// até 30/12/2026 o mineiro novo começava como mago, sem querer: os que ficaram assim, sem nome, voltam a guerreiro
+const MINER_FIX = 1798630000000;
+const minerFix = (c) => (c.cls === 'miner-mage' && !c.name && parseInt(String(c.id).slice(1, 9), 36) < MINER_FIX && String(c.id)[0] === 'c' ? { ...c, cls: 'miner' } : c);
 export const normalizeHero = (raw) => {
   const h = obj(raw);
-  const made = Array.isArray(h.chars) ? h.chars.filter((c) => c && c.id && known(c.cls)).map((c) => ({ ...c, name: String(c.name || ''), looks: obj(c.looks), px: obj(c.px) })) : [];
+  const made = Array.isArray(h.chars) ? h.chars.filter((c) => c && c.id && known(c.cls)).map(minerFix).map((c) => ({ ...c, name: String(c.name || ''), looks: obj(c.looks), px: obj(c.px) })) : [];
   const { chars, cur } = made.length ? { chars: made, cur: h.cur } : oldChars(h);
   const me = chars.find((c) => c.id === cur) || chars[0];
   const drawn = me.px[pxKey(me)];
@@ -128,11 +133,14 @@ export const normalizeHero = (raw) => {
 /** Os mesmos dados, com outro personagem em uso. */
 export const heroAs = (hero, id) => normalizeHero({ ...hero, cur: id });
 export const currentChar = (hero) => hero.chars.find((c) => c.id === hero.cur);
-/** O nome dado ao personagem; sem um, o nickname da conta. */
-export const charName = (c, nick) => c.name || nick || getHeroClass(c.cls).name;
+/** O nome dado ao personagem; sem um, o da raça. */
+export const charName = (c, tx = (s) => s) => c.name || tx(raceName(c));
+/** Um personagem pronto de cada raça que ainda não foi criada (só entra na lista quando for escolhido). */
+export const readyChars = (hero) =>
+  RACES.filter((r) => !hero.chars.some((c) => raceOf(c.cls) === r.id)).map((r) => ({ id: `pronto-${r.id}`, ready: true, name: '', cls: raceMold(r.id).id, g: r.g, looks: {}, px: {} }));
 /** Muda o personagem em uso. */
 export const patchChar = (hero, fields) => normalizeHero({ ...hero, chars: hero.chars.map((c) => (c.id === hero.cur ? { ...c, ...fields } : c)) });
-/** Cria com a raça e a habilidade escolhidas (depois disso elas não mudam) e já põe em uso. */
+/** Cria com a raça e a habilidade escolhidas e já põe em uso. */
 export const addChar = (hero, { cls, g, name = '', id = newCharId() }) => normalizeHero({ ...hero, chars: [...hero.chars, { id, name, cls, g, looks: {}, px: {} }], cur: id });
 /** Apaga (sempre sobra pelo menos um); o vizinho entra em uso. */
 export const removeChar = (hero, id) => {

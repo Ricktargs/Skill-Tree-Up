@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_HERO, HERO_CLASSES, RACES, SKILLS, addChar, charName, currentChar, getLook, heroAs, moldOf, normalizeHero, patchChar, removeChar, weaponOf, raceName, skillName } from './HeroModels.js';
+import { DEFAULT_HERO, HERO_CLASSES, RACES, SKILLS, addChar, charName, currentChar, getLook, heroAs, moldOf, normalizeHero, patchChar, readyChars, removeChar, weaponOf, raceName, skillName } from './HeroModels.js';
 
 describe('personagens criados', () => {
   it('toda raça tem todas as habilidades, cada uma com o seu molde', () => {
@@ -14,8 +14,8 @@ describe('personagens criados', () => {
     const px = { '1,1': '#ffffff' };
     const h = normalizeHero({ cls: 'custom:x1', looks2d: { elf: { hair: '#111111' }, archer: {} }, pixelOverrides: { warrior: px }, customs: [{ id: 'x1', name: 'Zé', pixels: px }], stats: { elf: { atk: 2 } } });
     expect(h.chars.map((c) => [c.id, c.cls])).toEqual([['m-warrior', 'warrior'], ['m-elf', 'elf'], ['x1', 'warrior']]);
-    expect(charName(currentChar(h), 'Nick')).toBe('Zé');
-    expect(charName(h.chars[0], 'Nick')).toBe('Nick');
+    expect(charName(currentChar(h))).toBe('Zé');
+    expect(charName(h.chars[0])).toBe(raceName(h.chars[0]));
     expect(h.pixelOverrides.warrior).toBe(px);
     expect(getLook(heroAs(h, 'm-elf')).hair).toBe('#111111');
     expect(h.stats.elf.atk).toBe(2);
@@ -23,6 +23,18 @@ describe('personagens criados', () => {
     expect(normalizeHero(JSON.parse(JSON.stringify(h)))).toEqual(h);
     expect(normalizeHero(DEFAULT_HERO).chars.map((c) => c.cls)).toEqual(['wizard']);
     expect(normalizeHero(null).cls).toBe('wizard');
+  });
+
+  it('cada raça que falta aparece pronta, com a arma de sempre', () => {
+    const list = readyChars(normalizeHero({ cls: 'archer' }));
+    expect(list.map((c) => [raceName(c), skillName(c), weaponOf(c.cls)])).toEqual([['Elfa', 'Maga', 'elf'], ['Mineiro', 'Guerreiro', 'miner'], ['Fada', 'Maga', 'fairy']]);
+    expect(readyChars(addChar(normalizeHero({ cls: 'archer' }), { cls: 'fairy', g: 'f' }))).toHaveLength(2);
+  });
+
+  it('o mineiro criado como mago sem querer volta a guerreiro; com nome, fica', () => {
+    const id = `c${(1798620000000).toString(36)}abc`;
+    const of = (c) => normalizeHero({ chars: [{ id, cls: 'miner-mage', ...c }], cur: id }).cls;
+    expect([of({}), of({ name: 'Zé' }), of({ id: `c${(1798640000000).toString(36)}abc` })]).toEqual(['miner', 'miner-mage', 'miner-mage']);
   });
 
   it('a aparência vale para as 3 habilidades da raça e cada raça lembra a sua', () => {

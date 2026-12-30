@@ -9,7 +9,8 @@ import { drawCrown, noise, pebble, shrub, tuft } from "./clearing.js";
 import { post } from "./entrances.js";
 import { WOOD } from "./mineEntrance.js";
 import { PAL, px, rect } from "./pixelWorld.js";
-import { PICKED, treeSpriteFor } from "./trees.js";
+import { drawPalm } from "./palmPose.js";
+import { palmSprite, treeSpriteFor } from "./trees.js";
 import { hash } from "./villageTree.js";
 
 const MW = 384;
@@ -228,8 +229,8 @@ export function sceneRing(g, r, box, land, season, scene, gate, deckY) {
     x = Math.round(x);
     y = Math.round(y);
     if (beach) {
-      const img = treeSpriteFor("coqueiro", small ? 2 : i % 3 ? PICKED : 3, season);
-      tall((q) => q.drawImage(img, x - Math.round(img.width / 2), y - img.height + 4));
+      const img = small ? treeSpriteFor("coqueiro", 2, season) : palmSprite(i * 5 + 1, "bare", season);
+      tall((q) => (small ? q.drawImage(img, x - Math.round(img.width / 2), y - img.height + 4) : drawPalm(q, img, x, y)));
     } else if (small) crystal(g, x, y, i);
     else {
       const n = Math.floor(r() * 32);

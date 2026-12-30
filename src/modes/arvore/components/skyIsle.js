@@ -1,16 +1,15 @@
 /* =========================================================
-   ILHA VOADORA: três ilhas ligadas por pontes de corda, com a
-   rocha pontuda por baixo, balão, cristais e uma cachoeira que
-   cai no céu. Também as ilhas do fundo e a base da vila.
+   ILHA VOADORA: uma ilha comprida, com a rocha
+   pontuda por baixo, balão, cristais e uma cachoeira que
+   cai no céu. Também as ilhas do fundo.
 ========================================================= */
 import { softCanvas } from "./artCache.js";
-import { boulder, post } from "./entrances.js";
+import { boulder } from "./entrances.js";
 import { drawGround } from "./ground.js";
 import { STONE, WOOD } from "./mineEntrance.js";
 import { GROUND, disc, px, rect, rng } from "./pixelWorld.js";
 import { hash } from "./villageTree.js";
 import { treeSpriteFor } from "./trees.js";
-import { drawVillageTree } from "./villageTree.js";
 
 const VB = 632; // OUT_VB (fixo aqui: pixelWorld.js também importa este arquivo)
 const smooth = (x, s) => {
@@ -51,19 +50,6 @@ export function drawIsle(g, isle, P, seed) {
   // grama escorrendo nas duas pontas
   [[a, 1], [b - 1, -1]].forEach(([x0, d]) => { for (let q = 0; q < 26; q++) for (let k = 0; k < 14 - q * 0.45 + hash(q, d, 8) * 6; k++) px(g, x0 + d * q, GROUND + 2 + k, (P.snow ? ["#cfdfe9", "#a9c1d1"] : [P.grass[0], P.grass[1]])[hash(q >> 1, k, 9) < 0.5 ? 0 : 1]); });
 }
-/** Ponte de corda entre duas ilhas (o piso fica na altura do chão). */
-export function ropeBridge(g, x0, x1) {
-  const w = x1 - x0;
-  const sag = (x, h) => Math.round(GROUND - h + Math.sin(((x - x0) / w) * Math.PI) * 7);
-  [x0 - 7, x1 + 1].forEach((x) => { post(g, x, GROUND + 3, 7, 34); rect(g, x - 1, GROUND - 32, 9, 3, WOOD[4]); });
-  for (let x = x0; x < x1; x++) {
-    [27, 14].forEach((h) => { px(g, x, sag(x, h), x % 4 < 2 ? "#e2c994" : "#b8965a"); px(g, x, sag(x, h) + 1, "#7d5f34"); });
-    if ((x - x0) % 13 === 6) for (let y = sag(x, 27) + 2; y < GROUND; y++) px(g, x, y, y % 3 ? "#b8965a" : "#7d5f34");
-    const seam = (x - x0) % 7 === 0;
-    ["#e2bb80", WOOD[3], WOOD[2], WOOD[0]].forEach((c, q) => (!seam || q === 3) && px(g, x, GROUND + q, c));
-    px(g, x, GROUND + 4, x % 4 < 2 ? "#b8965a" : "#7d5f34");
-  }
-}
 /* ---------- enfeites ---------- */
 function balloon(g, x) {
   const cy = GROUND - 104;
@@ -103,8 +89,8 @@ function crystals(g, x, lights) {
   [[-19, -52], [18, -62], [-13, -76], [14, -40]].forEach(([d, y], i) => shard(x + d, GROUND + y, 7, 2, i % 2 ? V : C));
   lights.push({ x, y: GROUND - 68, r: 2, glow: 50 }, { x, y: GROUND - 22, r: 2, glow: 36 });
 }
-// a gruta na parede da última ilha, de onde sai a cachoeira
-const CAVE = { back: 62, get y() { return GROUND + 58; }, rx: 25, ry: 18, fall: 11 };
+// a gruta na parede da ilha, de onde sai a cachoeira
+const CAVE = { back: 140, get y() { return GROUND + 58; }, rx: 25, ry: 18, fall: 11 };
 const caveX = (isles) => isles[isles.length - 1][1] - CAVE.back;
 function cave(g, isle, P) {
   const cx = isle[1] - CAVE.back;
@@ -144,9 +130,8 @@ function cave(g, isle, P) {
 }
 /** Enfeites da ilha (depois do chão). isles = SCENES.ilha.islands. */
 export function drawIsleDecor(g, isles, lights, P) {
-  for (let i = 1; i < isles.length; i++) ropeBridge(g, isles[i - 1][1] - 4, isles[i][0] + 4);
   balloon(g, 3880);
-  crystals(g, 4082, lights);
+  crystals(g, 3640, lights);
   cave(g, isles[isles.length - 1], P);
 }
 /** A cachoeira que sai da gruta, mexendo. */
@@ -170,20 +155,14 @@ export function drawFalls(g, ox, isles, t) {
 }
 
 /* ---------- ilhas do fundo ---------- */
-/** Ilha ao longe com as árvores do jogo. `air` = [cor, força] da distância; `tree` põe a árvore da vila em cima. */
-export function farIsle(g, x, y, w, { P, season, air, seed, stage = 1, village = false }) {
-  const up = village ? 480 : 130;
+/** Ilha ao longe com as árvores do jogo. `air` = [cor, força] da distância; */
+export function farIsle(g, x, y, w, { P, season, air, seed, stage = 1 }) {
+  const up = 130;
   const h = up + Math.round(w * 0.62) + 40;
   const { c, g: q } = softCanvas(w + 90, h);
   const cx = Math.round(w / 2) + 45;
   const half = w / 2;
   const R = ["#4a3a34", "#65503f", "#80664c", "#9d8060"];
-  if (village) {
-    q.save();
-    q.translate(0, up - 196);
-    drawVillageTree(q, cx, P);
-    q.restore();
-  }
   const trees = Math.max(2, Math.round(w / (stage === 1 ? 26 : 44)));
   const TYPES = ["mangueira", "pinheiro-bravo", "macieira", "jabuticabeira", "ipe", "pinheiro-bravo"];
   for (let i = 0; i < trees; i++) {
@@ -194,7 +173,7 @@ export function farIsle(g, x, y, w, { P, season, air, seed, stage = 1, village =
   for (let d = -half; d <= half; d++) {
     const k = Math.max(0, 1 - Math.abs(d / half));
     const spike = 1 - Math.abs(((d + seed * 13 + 900) % 26) / 13 - 1);
-    const deep = Math.round(w * (village ? 0.36 : 0.5) * k ** 0.62 * (0.68 + smooth((d + seed * 50) / 15, seed) * 0.2 + spike * 0.22)) + 4;
+    const deep = Math.round(w * 0.5 * k ** 0.62 * (0.68 + smooth((d + seed * 50) / 15, seed) * 0.2 + spike * 0.22)) + 4;
     for (let j = 0; j < deep; j++) {
       const f = hash((d + j * 0.4) >> 3, j >> 3, seed);
       const n = j < 5 ? -1 : Math.max(0, Math.min(3, Math.round(2.5 - d / half - (j / deep) * 1.6 + (f - 0.5) * 2)));
@@ -220,14 +199,11 @@ function cloudSea(g, W, y, rows, seed, size) {
     rect(g, 0, Math.round(base + size), W, Math.max(0, VB - Math.round(base + size)), body);
   });
 }
-export function skyFar(g, W, P, season, villageX) {
+export function skyFar(g, W, P, season) {
   const r = rng(11);
-  const near = (x, d) => villageX && Math.abs(x - villageX) < d;
-  for (let i = 0, x = 40; x < W; i++, x += 105 + r() * 85) if (!near(x, 240)) farIsle(g, Math.round(x), Math.round(48 + r() * 92), Math.round(54 + r() * 62), { P, season, air: ["#b4d6ee", 0.5], seed: i + 2, stage: 1 });
+  for (let i = 0, x = 40; x < W; i++, x += 105 + r() * 85) farIsle(g, Math.round(x), Math.round(48 + r() * 92), Math.round(54 + r() * 62), { P, season, air: ["#b4d6ee", 0.5], seed: i + 2, stage: 1 });
   // mais ilhas por baixo, que aparecem nos vãos das pontes
   for (let i = 0, x = 90; x < W; i++, x += 74 + r() * 70) farIsle(g, Math.round(x), Math.round(226 + ((i * 97) % 260) + r() * 20), Math.round(50 + r() * 50), { P, season, air: ["#b4d6ee", 0.58], seed: i + 40, stage: 1 });
-  // a vila: a árvore gigante numa ilha só dela
-  if (villageX) farIsle(g, villageX, 142, 340, { P, season, air: ["#b4d6ee", 0.14], seed: 5, stage: 1, village: true });
   cloudSea(g, W, 540, [["#c3dcf0", "#aecde6", "#9dc0dd"], ["#dcebf7", "#c8deef", "#b5d1e8"], ["#f2f8fd", "#dfecf7", "#cbe0f0"]], 14, 21);
 }
 export function skyMid(g, W, P, season) {

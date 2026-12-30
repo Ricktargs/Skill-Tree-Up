@@ -1,15 +1,15 @@
 /* =========================================================
-   MANGAS DA COPA E A VARA DE COLHER
+   MANGAS E FLORES DA COPA, JABUTICABAS DO TRONCO E A VARA DE COLHER
    - 40 lugares na copa da árvore-casa (26 à esquerda do tronco,
      14 à direita), em duas alturas. Nasce uma manga a cada
      30 minutos (garden.js, onde ainda se chamam "apples").
    - A vara fica em pé ao lado da árvore; pegue com o 1 e
      incline com ← e → : a cestinha (formato de garrafa) na
-     ponta pega as mangas que encostar.
+     ponta pega o que encostar.
 ========================================================= */
 import { SPRITES, skinImg } from "../../../shared/skins.js";
 import { stamp } from "./artCache.js";
-import { bloomOpen } from "../lib/garden.js";
+import { JABU_BUNCH, bloomOpen, jabuOpen } from "../lib/garden.js";
 import { BLOOMS, FRINGE } from "./houseTree.js";
 import { GROUND, TREE_BLOBS, TX, px, rect } from "./pixelWorld.js";
 
@@ -30,6 +30,11 @@ const canopyBottom = (x) => {
   return best;
 };
 
+/** Altura de uma manga na coluna x: no meio das folhas da ponta da copa, ao alcance da cestinha. */
+export const mangoY = (x, up) => {
+  const b = FRINGE.length ? FRINGE[Math.round(x) - TX + (FRINGE.length >> 1)] : canopyBottom(x) - 10;
+  return Math.round(Math.max(40, Math.min(102, b - up)));
+};
 let spots = null;
 /** Os 40 lugares das mangas (x, y no mundo de fora). */
 export function appleSpots() {
@@ -41,11 +46,7 @@ export function appleSpots() {
     for (let i = 0; i < 13; i++) xs.push(TX - 440 + d + i * 25);
     for (let i = 0; i < 7; i++) xs.push(TX + 136 + d + i * 24);
   });
-  spots = xs.map((x, i) => {
-    // no meio das folhas da ponta da copa, na altura que a cestinha alcança
-    const b = FRINGE.length ? FRINGE[x - TX + (FRINGE.length >> 1)] : canopyBottom(x) - 10;
-    return { x, y: Math.round(Math.max(40, Math.min(102, b - ((i * 7) % 3) * 4 - (i < 20 ? 0 : 13)))) };
-  });
+  spots = xs.map((x, i) => ({ x, y: mangoY(x, ((i * 7) % 3) * 4 + (i < 20 ? 0 : 13)) }));
   return spots;
 }
 
@@ -84,9 +85,24 @@ function drawMango(g, x, y) {
 /** As mangas penduradas na copa. */
 export function drawApples(g, ox, apples) {
   const list = appleSpots();
-  list.forEach((s, i) => {
-    if (!apples || !apples[i]) return;
-    drawMango(g, s.x + ox, s.y);
+  list.forEach((s, i) => s && apples && apples[i] && drawMango(g, s.x + ox, s.y));
+}
+
+/* ---------- jabuticabas grudadas no tronco ---------- */
+/** O meio de cada cacho, longe das portas e janelas. */
+export const JABU_SPOTS = [[-34, 42], [-4, 44], [30, 40], [58, 45], [-58, 54], [-24, 64], [34, 60], [-66, 76], [-42, 84], [-86, 90], [-16, 98], [28, 97], [51, 78], [82, 46]].map(([dx, y]) => ({ x: TX + dx, y }));
+const BERRY_PX = [".oooo.", "ommmmo", "omwmmo", "ommmmo", "ommmmo", ".oooo."];
+const BERRY_COL = { o: "#170c20", m: "#36204a", w: "#c9b0e0" };
+export function drawBerry(g, x, y) {
+  const img = skinImg(SPRITES.trunkBerry);
+  if (img) g.drawImage(img, x, y, 6, 6);
+  else g.drawImage(stamp("jabuticaba-do-tronco", 6, 6, (q) => BERRY_PX.forEach((row, j) => [...row].forEach((ch, i) => BERRY_COL[ch] && px(q, i, j, BERRY_COL[ch])))), x, y);
+}
+/** Os cachos que já nasceram: cada um mostra quantas jabuticabas dá. */
+export function drawJabus(g, ox, garden, now) {
+  JABU_SPOTS.forEach((s, i) => {
+    if (!jabuOpen(garden, i, now)) return;
+    [[-3, -5], [2, -3], [-2, 0], [-7, -2]].slice(0, JABU_BUNCH[i]).forEach(([a, b]) => drawBerry(g, Math.round(s.x + a + ox), Math.round(s.y + b)));
   });
 }
 
@@ -118,7 +134,7 @@ const BASKET = [
 ];
 const BASKET_COL = { d: "#8a5a2e", l: "#d6a85c", D: "#5a3820" };
 
-/** A vara: da base (mão ou chão) até a cestinha. `apple` = mostra dentro uma manga (ou "flower", uma flor). */
+/** A vara: da base (mão ou chão) até a cestinha. `apple` = mostra dentro uma manga (ou "flower", uma flor; "berry", jabuticabas). */
 export function drawPole(g, ox, bx, by, ang, apple = false) {
   const { tx, ty } = poleMouth(bx, by, ang);
   const img = skinImg(POLE_SKIN);
@@ -145,8 +161,8 @@ export function drawPole(g, ox, bx, by, ang, apple = false) {
     g.drawImage(img, x0 - 2, y0 - 1, 9, 12);
   } else BASKET.forEach((row, j) => [...row].forEach((ch, i) => BASKET_COL[ch] && px(g, x0 + i, y0 + j, BASKET_COL[ch])));
   if (apple) {
-    rect(g, x0 + 1, y0 - 1, 3, 2, apple === "flower" ? "#ffdc3c" : "#f0913a");
-    px(g, x0 + 2, y0 - 2, apple === "flower" ? "#fffbd0" : "#3f6212");
+    rect(g, x0 + 1, y0 - 1, 3, 2, { flower: "#ffdc3c", berry: "#36204a" }[apple] || "#f0913a");
+    px(g, x0 + 2, y0 - 2, { flower: "#fffbd0", berry: "#c9b0e0" }[apple] || "#3f6212");
   }
 }
 

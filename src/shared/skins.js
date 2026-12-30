@@ -146,16 +146,12 @@ export const ICON_SKIN = {
 export const SPRITES = {
   sun: 'ceu/sol.png',
   moon: 'ceu/lua.png',
-  cloud: 'ceu/nuvem.png',
-  cloudNight: 'ceu/nuvem-noite.png',
+
+
   ringPlanet: 'ceu/planeta-anel.png',
   craterPlanet: 'ceu/planeta-crateras.png',
-  arrow: 'efeitos/flecha.png',
-  spell: 'efeitos/feitico.png',
-  leafShot: 'efeitos/folha.png',
-  starShot: 'efeitos/estrela-da-fada.png',
-  flame: 'efeitos/chama.png',
   levelSign: 'cenario/placa-nivel.png',
+  lampPost: 'cenario/poste-lampiao.png',
   bobber: 'itens/boia.png',
   poleStick: 'itens/vara-de-macas-cabo.png',
   pendulum: 'cenario/relogio-pendulo.png',
@@ -164,20 +160,15 @@ export const SPRITES = {
   tallWindowDay: 'cenario/janela-biblioteca-dia.png',
   tallWindowNight: 'cenario/janela-biblioteca-noite.png',
   wetSoil: 'plantas/terra-molhada.png',
-  bridge: 'cenario/ponte-do-lago.png',
-  bridgeFront: 'cenario/ponte-do-lago-frente.png',
-  bridgeSmall: 'cenario/ponte-do-lago-ilha.png',
-  bridgeFrontSmall: 'cenario/ponte-do-lago-ilha-frente.png',
   pot: 'cenario/pote.png',
   planter: 'cenario/jardineira.png',
   treeBloom: 'plantas/flor-da-copa.png',
+  trunkBerry: 'plantas/jabuticaba-do-tronco.png',
   worm: 'animais/minhoca.png',
   wormCurl: 'animais/minhoca-encolhida.png'
 };
 // ferramenta grande que aparece na mão (sem ela, vale a imagem do item)
-/** Rocha com minério da mina; `v` 0 a 3 = formato (sem número, -2, -3, -4). */
-export const oreSkinPath = (type, v = 0) => `animais/minerio-${type}${v ? `-${v + 1}` : ''}.png`;
-export const HAND_SKIN = { pick: 'itens/mao-picareta.png', axe: 'itens/mao-machado.png', scythe: 'itens/mao-foice.png', rod: 'itens/mao-vara-de-pesca.png' };
+export const HAND_SKIN = { scythe: 'itens/mao-foice.png', rod: 'itens/mao-vara-de-pesca.png' };
 /** Desenha a imagem centralizada em (x, y), girada e/ou no tamanho `k`. false = não tem imagem. */
 export function drawSprite(g, path, x, y, { ang = 0, k = 1 } = {}) {
   const img = skinImg(path);
@@ -199,28 +190,20 @@ export const SEASON_IDS = ['primavera', 'verao', 'outono', 'inverno'];
 export const seasonPath = (path, season) => path.replace(/(\.\w+)$/, `-${season}$1`);
 export const seasonSkin = (path, season) => findSkin(seasonPath(path, season), path);
 export const seasonImg = (path, season) => skinImg(seasonPath(path, season)) || skinImg(path);
-// moradores da vila e vendedor (cada um com sua imagem; não usa a do personagem principal)
+// o vendedor (com a própria imagem; não usa a do personagem principal)
 export const npcSkinPath = (id) => `personagens/moradores/${id}.png`;
 // mais cenários
-export const EXTRA_SCENES = { vilaIlha: 'cenario/vila-ilha.png', couraria: 'cenario/couraria.png', courariaBalcao: 'cenario/couraria-balcao.png', mina: 'cenario/mina.png', madeireira: 'cenario/madeireira.png',
-  vila: 'cenario/vila.png',
-  torre: 'cenario/torre-do-mago.png',
-  alquimista: 'cenario/casa-do-alquimista.png',
-  alquimistaBalcao: 'cenario/casa-do-alquimista-balcao.png',
-  porao: 'cenario/casa-porao.png',
-  poraoEscuro: 'cenario/casa-porao-escuro.png',
+export const EXTRA_SCENES = {
   loja: 'cenario/loja.png',
   balcao: 'cenario/loja-balcao.png',
   copa: 'cenario/copa.png',
   horta: 'cenario/horta.png',
   hortaPraia: 'cenario/horta-praia.png',
-  hortaIlha: 'cenario/horta-ilha.png',
-  madeireiraPraia: 'cenario/madeireira-praia.png',
-  madeireiraIlha: 'cenario/madeireira-ilha.png'
+  hortaIlha: 'cenario/horta-ilha.png'
 };
-/** Horta e madeireira têm o fundo do cenário: campo (a mata), praia ou ilha. */
+/** A horta tem o fundo do cenário: campo (a mata), praia ou ilha. */
 export const landScene = (id, scene) => EXTRA_SCENES[id + ({ praia: 'Praia', ilha: 'Ilha' }[scene] || '')];
-// horta, mina e madeireira: o nível 1 usa o nome simples, os outros <nome>-nivel-2.png e -nivel-3.png
+// horta: o nível 1 usa o nome simples, os outros <nome>-nivel-2.png e -nivel-3.png
 export const levelScene = (path, level) => (level > 1 ? path.replace(/(\.\w+)$/, `-nivel-${level}$1`) : path);
 // plantas: <planta>-<fase>.png (quadradinho de 32 × 32)
 export const STAGE_FILE = ['0-semente', '1-broto', '2-crescendo', '3-pronta'];
@@ -237,22 +220,14 @@ export const ANIMAL_SKINS = {
 // itens (inventário, loja e barra da horta)
 export const CLASS_ITEM_FILE = { wizard: 'mago', archer: 'arqueiro', warrior: 'guerreiro', elf: 'elfa', miner: 'mineiro', fairy: 'fada' };
 export const MONEY_SKIN = { coin: 'itens/moeda.png', ticket: 'itens/ticket.png', diamond: 'itens/diamante.png', coinBag: 'itens/saco-de-moedas.png' };
-export const PICK_FILE = { 'pick:1': 'cobre', 'pick:2': 'ferro', 'pick:3': 'ouro', 'pick:4': 'ouro-ametista', 'pick:5': 'ametista' };
 export const CAN_FILE = { 'can:1': 'cobre', 'can:2': 'ferro', 'can:3': 'ametista' };
 export function itemSkinPath(id, cls) {
   if (id === 'weapon') return `itens/arma-${CLASS_ITEM_FILE[cls] || 'outra'}.png`;
   if (id === 'can') return 'itens/regador.png';
   if (CAN_FILE[id]) return `itens/regador-${CAN_FILE[id]}.png`;
   if (id === 'star') return 'itens/estrela.png';
-  if (id === 'cauldron') return 'itens/caldeirao.png';
-  if (id === 'bookPotions') return 'itens/livro-pocoes.png';
-  if (id === 'forge') return 'itens/forja.png';
-  if (id === 'hammer') return 'itens/marreta.png';
   if (id === 'rod') return 'itens/vara-de-pesca.png';
   if (id === 'ring') return 'itens/anel.png';
-  if (id === 'pick') return 'itens/picareta.png';
-  if (PICK_FILE[id]) return `itens/picareta-${PICK_FILE[id]}.png`;
-  if (id === 'axe') return 'itens/machado.png';
   if (id === 'scythe') return 'itens/foice.png';
   if (MONEY_SKIN[id]) return MONEY_SKIN[id];
   const [kind, crop] = String(id).split(':');
@@ -265,7 +240,6 @@ export function itemSkinPath(id, cls) {
   if (id === 'craft:capa') return 'itens/capa-de-livro.png';
   if (kind === 'pack') return `itens/mochila-nivel-${crop}.png`;
   if (kind === 'potion') { const n = String(id).split(':')[2]; return `itens/pocao-${crop}${n === '0' ? '-sem-estrela' : n ? `-${n}-estrela${n > 1 ? 's' : ''}` : ''}.png`; }
-  if (kind === 'melt') return `itens/balde-${crop}.png`;
   if (kind === 'raw') return `itens/${crop}-bruto.png`;
   if (kind === 'fish') return `itens/peixe-${crop}.png`;
   if (kind === 'bicho') return `itens/${crop}.png`;

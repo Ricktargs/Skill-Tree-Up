@@ -1,25 +1,7 @@
 {
   "_como_usar": "Troque o texto da direita para mudar o nome no jogo. Não mexa no da esquerda (é o código). Com o npm run dev aberto, o app recarrega ao salvar.",
   "moradores": {
-    "fuba": "Velho Fubá",
-    "velara": "Velara",
-    "nilson": "Mestre Nilson",
-    "elina": "Elina",
-    "thalion": "Thalion",
-    "bruno": "Guarda Bruno",
-    "joice": "Arqueira Joice",
-    "florina": "Florina",
-    "melissa": "Melissa",
-    "zefiro": "Zéfiro",
-    "tiao": "Tião",
-    "rubi": "Rubi",
     "bartolomeu": "Seu Bartolomeu"
-  },
-  "cacada": {
-    "boi": "Boi-Raiz",
-    "corca": "Dama-Corça",
-    "cernudo": "Cernudo",
-    "galhada": "Galhada, a Velha"
   },
   "plantas": {
     "cenoura": "Cenoura",
@@ -94,16 +76,11 @@
     "humus": "Húmus de minhoca",
     "esterco": "Adubo de esterco",
     "cesto": "Cesto de adubo",
-    "apito-de-nuvem": "Apito de nuvem",
     "pote": "Pote",
     "jardineira": "Jardineira redonda",
     "regador": "Regador",
     "foice": "Foice",
     "vara-de-pesca": "Vara de pesca",
-    "anel": "Anel",
     "vara-de-macas": "Vara de colher mangas"
-  },
-  "orbes": {
-    "casa": "Orbe Casateleportador"
   }
 }

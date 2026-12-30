@@ -8,27 +8,27 @@ const COLOR = { Comum: "#9ca3af", Incomum: "#22c55e", Rara: "#3b82f6", Épico: "
 const list = (group, icon, rows) => rows.map(([id, art, name, rarity, sell, weight]) => [id, { id, art, name, icon, group, rarity, color: COLOR[rarity], sell, weight }]);
 export const BICHOS = Object.fromEntries([
   ...list("casca", "🦀", [
-    ["caranguejo", "caranguejo", "Caranguejo", "Comum", 12, 60],
-    ["siri", "siri", "Siri-azul", "Incomum", 18, 40]
+    ["caranguejo", "caranguejo", "Caranguejo", "Comum", 3, 60],
+    ["siri", "siri", "Siri-azul", "Incomum", 5, 40]
   ]),
   ...list("marisco", "🐚", [
-    ["marisco-creme", "creme", "Marisco creme", "Comum", 8, 24],
-    ["marisco-listrada", "listrada", "Marisco listrado", "Comum", 8, 22],
-    ["marisco-coral", "coral", "Marisco coral", "Comum", 10, 18],
-    ["marisco-manchada", "manchada", "Marisco manchado", "Incomum", 12, 12],
-    ["marisco-lilas", "lilas", "Marisco lilás", "Incomum", 14, 10],
-    ["marisco-tigrada", "tigrada", "Marisco tigrado", "Incomum", 16, 8],
-    ["marisco-azulada", "azulada", "Marisco azulado", "Rara", 24, 4],
-    ["marisco-turquesa", "turquesa", "Marisco turquesa", "Rara", 30, 2]
+    ["marisco-creme", "creme", "Marisco creme", "Comum", 2, 24],
+    ["marisco-listrada", "listrada", "Marisco listrado", "Comum", 2, 22],
+    ["marisco-coral", "coral", "Marisco coral", "Comum", 3, 18],
+    ["marisco-manchada", "manchada", "Marisco manchado", "Incomum", 3, 12],
+    ["marisco-lilas", "lilas", "Marisco lilás", "Incomum", 4, 10],
+    ["marisco-tigrada", "tigrada", "Marisco tigrado", "Incomum", 4, 8],
+    ["marisco-azulada", "azulada", "Marisco azulado", "Rara", 6, 4],
+    ["marisco-turquesa", "turquesa", "Marisco turquesa", "Rara", 8, 2]
   ]),
   ...list("sapo", "🐸", [
-    ["sapo-cururu", "cururu", "Sapo-cururu", "Comum", 8, 30],
-    ["ra-manteiga", "manteiga", "Rã-manteiga", "Comum", 10, 26],
-    ["ra-pimenta", "pimenta", "Rã-pimenta", "Incomum", 14, 16],
-    ["sapo-barriga", "barriga", "Sapinho-de-barriga-vermelha", "Incomum", 20, 12],
-    ["sapo-intanha", "intanha", "Sapo-intanha", "Rara", 26, 8],
-    ["sapo-garimpeiro", "garimpeiro", "Sapo-garimpeiro", "Épico", 45, 4],
-    ["sapo-pingo", "pingo", "Sapinho-pingo-de-ouro", "Épico", 55, 3]
+    ["sapo-cururu", "cururu", "Sapo-cururu", "Comum", 2, 30],
+    ["ra-manteiga", "manteiga", "Rã-manteiga", "Comum", 3, 26],
+    ["ra-pimenta", "pimenta", "Rã-pimenta", "Incomum", 4, 16],
+    ["sapo-barriga", "barriga", "Sapinho-de-barriga-vermelha", "Incomum", 5, 12],
+    ["sapo-intanha", "intanha", "Sapo-intanha", "Rara", 7, 8],
+    ["sapo-garimpeiro", "garimpeiro", "Sapo-garimpeiro", "Épico", 12, 4],
+    ["sapo-pingo", "pingo", "Sapinho-pingo-de-ouro", "Épico", 14, 3]
   ])
 ]);
 export const BICHO_IDS = Object.keys(BICHOS);

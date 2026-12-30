@@ -1,15 +1,14 @@
 /* =========================================================
    CASA NA ÁRVORE POR DENTRO (2 andares)
-   Tábuas com veios, base de pedra e móveis no mesmo capricho da
-   lojinha e da couraria. As posições seguem os SPOTS de pixelWorld.
+   Escavada na madeira da jabuticabeira (houseShell.js), com móveis
+   no mesmo capricho da lojinha e da couraria. As posições seguem os SPOTS de pixelWorld.
 ========================================================= */
-import { barrel, beam, greens, lamp, post, vine, wall } from "./entrances.js";
+import { barrel, beam, lamp, post, vine } from "./entrances.js";
 import { WOOD } from "./mineEntrance.js";
-import { CHEST_X, LIB_WINDOWS, BOT, CLOCK_X, DOOR_X, SKYLIGHT_X, FLOOR1, FLOOR2, HOUSE_W, KITCHEN_R, LADDER_X, PAL, VH, disc, px, rect, rng, roomEdge } from "./pixelWorld.js";
-import { exitDoor, floor, glow, planks, shelf } from "./shops.js";
+import { CHEST_X, NOOK_WINDOW, BOT, CLOCK_X, DOOR_X, SKYLIGHT_X, FLOOR1, FLOOR2, HOUSE_W, HOUSE_R, LADDER_X, PAL, VH, disc, px, rect } from "./pixelWorld.js";
+import { exitDoor, planks, shelf } from "./shops.js";
 import { softCanvas } from "./artCache.js";
-import { paintBark } from "./bark.js";
-import { paintKitchen } from "./kitchen.js";
+import { inCaskWood, inHouseWood, paintBranches, paintGround, paintShell, paintSprouts } from "./houseShell.js";
 import { hash } from "./villageTree.js";
 
 const VB = VH + BOT;
@@ -44,7 +43,7 @@ function ladder(g, x0, x1, top, bottom) {
   });
 }
 
-/** Biblioteca do lado esquerdo do andar de cima: parede de livros, mesa de leitura, mapa e globo. */
+/** Estante cheia no andar de cima e, embaixo, o cantinho de leitura: mesa, mapa, janela alta e globo. */
 const SPINES = [["#7a1f2c", "#c23a4c"], ["#1f3f78", "#3b6fc0"], ["#1c5a34", "#35a24a"], ["#8a5a0c", "#e0a526"], ["#4a2a6b", "#8a5fb5"], ["#5a3820", "#a5713f"], ["#1c5a63", "#3a9aa8"]];
 function bookRow(g, x0, x1, y, seed) {
   for (let x = x0, i = 0; x < x1 - 2; i++) {
@@ -65,55 +64,52 @@ function bookRow(g, x0, x1, y, seed) {
     x += w;
   }
 }
-function library(g, lights) {
-  // chaminé do fogão, que sobe esquentando o quarto
-  for (let y = 22; y < F2; y++) for (let i = -8; i <= 8; i++) {
-    const n = Math.floor((y - 22) / 6);
-    px(g, 482 + i, y, Math.abs(i) === 8 ? "#3d2a22" : (y - 22) % 6 === 0 || (i + 40 + (n % 2) * 5) % 11 === 0 ? "#6d4a38" : i < -2 ? "#c08a66" : i > 4 ? "#85583f" : "#a57152");
-  }
+function bookcase(g) {
   g.save();
-  g.translate(-248, 0);
-  // três estantes cheias, uma do lado da outra
-  const [a, b] = [406, 526];
+  g.translate(-170, 0);
+  // duas estantes cheias, uma do lado da outra
+  const [a, b] = [406, 486];
   rect(g, a, F2 - 64, b - a, 64, "#2c190d");
   [F2 - 49, F2 - 33, F2 - 17, F2 - 2].forEach((y, r) => {
-    [0, 1, 2].forEach((n) => bookRow(g, a + 4 + n * 40, a + 38 + n * 40, y, r * 5 + n * 3 + 2));
+    [0, 1].forEach((n) => bookRow(g, a + 4 + n * 40, a + 38 + n * 40, y, r * 5 + n * 3 + 2));
     rect(g, a, y, b - a, 2, WOOD[3]);
     rect(g, a, y, b - a, 1, WOOD[4]);
     rect(g, a, y + 2, b - a, 1, "#150d08");
   });
-  [a - 2, a + 38, a + 78, b - 2].forEach((x) => post(g, x, F2, 4, 64));
+  [a - 2, a + 38, b - 2].forEach((x) => post(g, x, F2, 4, 64));
   beam(g, a - 5, F2 - 69, b - a + 10, 6);
   // escadinha encostada
-  for (let k = 0; k < 56; k++) { const x = 497 + Math.round(k * 0.22); [0, 11].forEach((d) => { rect(g, x + d, F2 - 1 - k, 3, 1, WOOD[3]); px(g, x + d, F2 - 1 - k, "#e2bb80"); px(g, x + d + 2, F2 - 1 - k, WOOD[0]); }); if (k % 8 === 5) { rect(g, x + 3, F2 - 1 - k, 8, 2, WOOD[4]); rect(g, x + 3, F2 + 1 - k, 8, 1, WOOD[0]); } }
+  for (let k = 0; k < 56; k++) { const x = 457 + Math.round(k * 0.22); [0, 11].forEach((d) => { rect(g, x + d, F2 - 1 - k, 3, 1, WOOD[3]); px(g, x + d, F2 - 1 - k, "#e2bb80"); px(g, x + d + 2, F2 - 1 - k, WOOD[0]); }); if (k % 8 === 5) { rect(g, x + 3, F2 - 1 - k, 8, 2, WOOD[4]); rect(g, x + 3, F2 + 1 - k, 8, 1, WOOD[0]); } }
   g.restore();
+}
+function readingNook(g, lights) {
   g.save();
-  g.translate(-468, 0);
-  // janelas altas dos dois lados do mapa (o vidro muda de dia e de noite: drawLibraryWindows)
-  LIB_WINDOWS.forEach((wx) => {
-    const x = wx + 468;
-    const y = F2 - 50;
+  g.translate(-132, 0);
+  // janela alta (o vidro muda de dia e de noite: drawNookWindow)
+  {
+    const x = NOOK_WINDOW + 132;
+    const y = F - 50;
     for (let k = 0; k < 34; k++) { const w = k < 5 ? 5 + k : 9; rect(g, x - w, y - 17 + k, w * 2 + 1, 1, k === 0 ? WOOD[0] : WOOD[3]); px(g, x - w, y - 17 + k, WOOD[0]); px(g, x + w, y - 17 + k, WOOD[0]); if (k) px(g, x - w + 1, y - 17 + k, "#e2bb80"); }
     rect(g, x - 11, y + 17, 23, 3, WOOD[3]);
     rect(g, x - 11, y + 17, 23, 1, "#e2bb80");
     rect(g, x - 10, y + 20, 21, 1, WOOD[0]);
-  });
+  }
   // mapa antigo na parede, com rolos de madeira
-  rect(g, 546, F2 - 64, 44, 28, "#c9a96a");
-  rect(g, 547, F2 - 63, 42, 26, "#ecd6a2");
-  [[556, 5], [562, 7], [570, 4], [581, 5]].forEach(([x, q], i) => { disc(g, x, F2 - 51 + (i % 2) * 4, q, "#b8925a"); disc(g, x, F2 - 51 + (i % 2) * 4, q - 1, "#a9b873"); });
-  for (let k = 0; k < 9; k++) rect(g, 553 + k * 3, F2 - 44 - (k % 3), 2, 1, "#a82c40");
-  [[-1, -1], [1, 1], [1, -1], [-1, 1], [0, 0]].forEach(([i, j]) => px(g, 582 + i, F2 - 42 + j, "#a82c40"));
-  [F2 - 66, F2 - 37].forEach((y) => { rect(g, 543, y, 50, 3, WOOD[2]); rect(g, 543, y, 50, 1, WOOD[4]); [542, 592].forEach((x) => rect(g, x, y, 2, 3, "#e6ad1c")); });
+  rect(g, 546, F - 64, 44, 28, "#c9a96a");
+  rect(g, 547, F - 63, 42, 26, "#ecd6a2");
+  [[556, 5], [562, 7], [570, 4], [581, 5]].forEach(([x, q], i) => { disc(g, x, F - 51 + (i % 2) * 4, q, "#b8925a"); disc(g, x, F - 51 + (i % 2) * 4, q - 1, "#a9b873"); });
+  for (let k = 0; k < 9; k++) rect(g, 553 + k * 3, F - 44 - (k % 3), 2, 1, "#a82c40");
+  [[-1, -1], [1, 1], [1, -1], [-1, 1], [0, 0]].forEach(([i, j]) => px(g, 582 + i, F - 42 + j, "#a82c40"));
+  [F - 66, F - 37].forEach((y) => { rect(g, 543, y, 50, 3, WOOD[2]); rect(g, 543, y, 50, 1, WOOD[4]); [542, 592].forEach((x) => rect(g, x, y, 2, 3, "#e6ad1c")); });
   // mesa de leitura: livro aberto, pilha, tinteiro com pena e vela
-  const T = F2 - 22;
+  const T = F - 22;
   rect(g, 544, T, 54, 4, WOOD[3]);
   rect(g, 544, T, 54, 1, "#e2bb80");
   rect(g, 544, T + 3, 54, 1, WOOD[0]);
   rect(g, 548, T + 4, 46, 5, WOOD[2]);
   rect(g, 548, T + 8, 46, 1, WOOD[0]);
   [566, 576].forEach((x) => rect(g, x, T + 6, 2, 1, "#fcd94a"));
-  [547, 591].forEach((x) => post(g, x, F2, 5, 18));
+  [547, 591].forEach((x) => post(g, x, F, 5, 18));
   [[561, 0], [571, 1]].forEach(([x, s]) => { for (let k = 0; k < 10; k++) { const h = 3 + (s ? k < 3 : k > 6 ? 1 : 0); rect(g, x + k, T - h, 1, h, "#fff7e3"); if (k % 3 !== 1) px(g, x + k, T - 2, "#b59a70"); } });
   rect(g, 560, T - 1, 22, 1, "#7a2433");
   px(g, 571, T - 3, "#b59a70");
@@ -122,86 +118,37 @@ function library(g, lights) {
   for (let k = 0; k < 9; k++) rect(g, 587 + (k >> 2), T - 5 - k, k > 3 ? 2 : 1, 1, "#ffffff");
   rect(g, 593, T - 6, 3, 6, "#f5ead0");
   rect(g, 594, T - 9, 1, 3, "#fde047");
-  lights.push({ x: 126, y: T - 8, r: 1, glow: 24 });
+  lights.push({ x: 462, y: T - 8, r: 1, glow: 24 });
   // banquinho com almofada
-  rect(g, 562, F2 - 11, 18, 3, "#c23a4c");
-  rect(g, 562, F2 - 11, 18, 1, "#f08a94");
-  rect(g, 562, F2 - 8, 18, 2, WOOD[2]);
-  [564, 575].forEach((x) => post(g, x, F2, 3, 6));
+  rect(g, 562, F - 11, 18, 3, "#c23a4c");
+  rect(g, 562, F - 11, 18, 1, "#f08a94");
+  rect(g, 562, F - 8, 18, 2, WOOD[2]);
+  [564, 575].forEach((x) => post(g, x, F, 3, 6));
   // globo no pé de madeira
-  disc(g, 609, F2 - 24, 8, "#ca8a04");
-  disc(g, 609, F2 - 24, 7, "#1f5f99");
-  disc(g, 608, F2 - 25, 5, "#4fa9d8");
-  [[605, 27, 4, 3], [609, 24, 4, 4], [611, 29, 2, 2]].forEach(([x, y, w, h]) => rect(g, x, F2 - y, w, h, "#6fcf5f"));
-  rect(g, 608, F2 - 16, 3, 13, WOOD[2]);
-  rect(g, 604, F2 - 3, 11, 3, WOOD[1]);
-  rect(g, 604, F2 - 3, 11, 1, WOOD[4]);
+  disc(g, 609, F - 24, 8, "#ca8a04");
+  disc(g, 609, F - 24, 7, "#1f5f99");
+  disc(g, 608, F - 25, 5, "#4fa9d8");
+  [[605, 27, 4, 3], [609, 24, 4, 4], [611, 29, 2, 2]].forEach(([x, y, w, h]) => rect(g, x, F - y, w, h, "#6fcf5f"));
+  rect(g, 608, F - 16, 3, 13, WOOD[2]);
+  rect(g, 604, F - 3, 11, 3, WOOD[1]);
+  rect(g, 604, F - 3, 11, 1, WOOD[4]);
   // tapete
-  rect(g, 534, F2 - 1, 72, 2, "#28508f");
-  for (let x = 538; x < 604; x += 9) rect(g, x, F2 - 1, 5, 1, "#fde68a");
+  rect(g, 541, F - 1, 65, 2, "#28508f");
+  for (let x = 545; x < 604; x += 9) rect(g, x, F - 1, 5, 1, "#fde68a");
   g.restore();
-  chandelier(g, 108, 22, 40, 14, lights);
-  chandelier(g, 218, 22, 42, 16, lights);
 }
 
-export function buildInterior(season) {
+export const buildInterior = (season) => inHouseWood(() => paintHouse(season));
+function paintHouse(season) {
   const P = PAL[season];
   const { c, g } = softCanvas(HOUSE_W, VB);
   const lights = [];
-  // casca grossa do tronco em volta da casa toda
-  paintBark(g, 0, HOUSE_W, 0, F, (x, y) => {
-    const [a, b] = roomEdge(y);
-    return y >= 20 && x >= a && x < b;
-  });
-  // paredes: tábuas claras em cima, mais quentes embaixo, base de pedra
-  g.save();
-  g.beginPath();
-  for (let y = 20; y < F; y++) {
-    const [a, b] = roomEdge(y);
-    if (b > a) g.rect(a, y, b - a, 1);
-  }
-  g.clip();
-  planks(g, 22, 20, KITCHEN_R, F2, ["#75471f", "#a26e3a", "#bd8a50", "#cf9f66", "#e3bb84"], 11, 61);
-  planks(g, 22, F2, KITCHEN_R, F, ["#683c1b", "#935f31", "#ad7743", "#c18c56", "#d8aa74"], 11, 67);
-  wall(g, 22, KITCHEN_R, F, () => 26, rng(610));
-  rect(g, 22, F - 30, KITCHEN_R - 22, 5, WOOD[2]);
-  rect(g, 22, F - 30, KITCHEN_R - 22, 1, "#e2bb80");
-  rect(g, 22, F - 26, KITCHEN_R - 22, 1, WOOD[0]);
-  // rodapé de cima
-  rect(g, 22, F2 - 6, KITCHEN_R - 22, 6, WOOD[1]);
-  rect(g, 22, F2 - 6, KITCHEN_R - 22, 1, WOOD[4]);
-  // sombra do piso de cima na parede de baixo
-  g.fillStyle = "rgba(30, 12, 4, 0.3)";
-  g.fillRect(22, F2, KITCHEN_R - 22, 18);
-  g.fillStyle = "rgba(30, 12, 4, 0.16)";
-  g.fillRect(22, F2 + 18, KITCHEN_R - 22, 6);
-  // luz quente dos lustres
-  [108, 218, 560].forEach((x) => glow(g, x, 46, 70, "255, 200, 110", 0.035));
-  glow(g, 250, F2 + 26, 62, "255, 190, 90", 0.045);
-  g.restore();
-  // arco de madeira no teto
-  for (let y = 20; y < 74; y++) {
-    const [a, b] = roomEdge(y);
-    const [a2] = roomEdge(y + 1);
-    const w = Math.max(4, Math.min(14, a - a2 + 4));
-    [[a, 1], [b - w, -1]].forEach(([x]) => {
-      rect(g, x, y, w, 1, WOOD[2]);
-      px(g, x, y, WOOD[0]);
-      px(g, x + 1, y, WOOD[4]);
-      px(g, x + w - 1, y, WOOD[1]);
-    });
-  }
-  {
-    const [a, b] = roomEdge(20);
-    beam(g, a - 2, 16, b - a + 4, 6);
-  }
-
-  paintKitchen(g, lights);
+  paintShell(g);
 
   /* ---- piso do 2º andar ---- */
   const holeA = LADDER_X - 16;
   const holeB = LADDER_X + 16;
-  [[22, holeA], [holeB, KITCHEN_R]].forEach(([a, b]) => {
+  [[22, holeA], [holeB, HOUSE_R]].forEach(([a, b]) => {
     planks(g, a, F2, b, F2 + 7, WOOD, 7, 83);
     rect(g, a, F2, b - a, 1, "#e8c48c");
     rect(g, a, F2 + 7, b - a, 3, WOOD[0]);
@@ -212,11 +159,7 @@ export function buildInterior(season) {
       rect(g, x, F2 + 11, 6, 1, WOOD[0]);
     }
   });
-  // colunas e mãos-francesas
-  [[148, -1], [264, 1], [holeA - 7, -1]].forEach(([x, s]) => {
-    post(g, x, F, 6, F - F2 - 10);
-    for (let k = 0; k < 13; k++) rect(g, (s > 0 ? x + 6 : x - 3) + s * k, F2 + 23 - k, 3, 3, k % 5 ? WOOD[2] : WOOD[1]);
-  });
+  paintBranches(g, [[150, -1], [267, 1], [holeA - 5, -1]]);
   ladder(g, LADDER_X - 8, LADDER_X + 9, F2 - 20, F);
   // corrimão em volta do buraco
   [holeA - 4, holeB + 1].forEach((x) => {
@@ -228,7 +171,7 @@ export function buildInterior(season) {
 
   /* ---- 1º andar ---- */
   exitDoor(g, DOOR_X);
-  floor(g, ["#4a2a14", "#70431f", "#8a5630", "#a06a3e", "#c58f58"], 29, HOUSE_W);
+  paintGround(g, season);
   g.save();
   g.translate(191, 0);
   // quadro com a árvore gigante da vila
@@ -266,7 +209,7 @@ export function buildInterior(season) {
   rect(g, 235, T - 10, 2, 3, "#fde047");
   rect(g, 232, T - 1, 8, 1, "#ca8a04");
   lights.push({ x: 235, y: T - 9, r: 1, glow: 24 });
-  barrel(g, 252, F);
+  inCaskWood(() => barrel(g, 252, F));
   // tapete redondo
   rect(g, 178, F - 1, 104, 3, "#7a2433");
   rect(g, 178, F - 1, 104, 1, "#e0606f");
@@ -330,7 +273,7 @@ export function buildInterior(season) {
 
   /* ---- 2º andar ---- */
   // cama: cabeceira entalhada, travesseiro e colcha
-  const bx = 500;
+  const bx = 60;
   [[bx - 1, 40], [bx + 68, 26]].forEach(([x, h]) => {
     post(g, x, F2, 6, h);
     disc(g, x + 2, F2 - h - 2, 3, WOOD[3]);
@@ -359,7 +302,7 @@ export function buildInterior(season) {
     for (let i = -w; i <= w; i++) px(g, bx + 36 + i, F2 - 63 + j, Math.abs(i) >= w - 1 || j < 2 ? (i < 0 ? "#fcd94a" : "#b57a0c") : Math.abs(i) < 2 || Math.abs(j - 9) < 2 ? "#f3e2b8" : i < 0 ? "#3b6fc0" : "#28508f");
   }
   g.save();
-  g.translate(257, 0);
+  g.translate(-30, 0);
   // guarda-roupa de duas portas, com caixas em cima
   rect(g, 172, F2 - 54, 44, 54, WOOD[0]);
   rect(g, 173, F2 - 53, 42, 51, WOOD[2]);
@@ -376,7 +319,7 @@ export function buildInterior(season) {
   rect(g, 187, F2 - 68, 2, 10, "#c23a4c");
   g.restore();
   g.save();
-  g.translate(356, 0);
+  g.translate(188, 0);
   // cômoda com espelho redondo
   rect(g, 226, F2 - 22, 28, 22, WOOD[0]);
   rect(g, 227, F2 - 21, 26, 19, WOOD[2]);
@@ -389,12 +332,14 @@ export function buildInterior(season) {
   rect(g, 238, F2 - 28, 5, 4, WOOD[1]);
   g.restore();
   // livros e vela em cima da cômoda
-  rect(g, 583, F2 - 27, 8, 3, "#2f5aa0");
-  rect(g, 583, F2 - 26, 8, 1, "#f5ead0");
-  rect(g, 605, F2 - 30, 3, 6, "#f5ead0");
-  rect(g, 606, F2 - 33, 1, 3, "#fde047");
-  lights.push({ x: 606, y: F2 - 32, r: 1, glow: 22 });
+  rect(g, 415, F2 - 27, 8, 3, "#2f5aa0");
+  rect(g, 415, F2 - 26, 8, 1, "#f5ead0");
+  rect(g, 437, F2 - 30, 3, 6, "#f5ead0");
+  rect(g, 438, F2 - 33, 1, 3, "#fde047");
+  lights.push({ x: 438, y: F2 - 32, r: 1, glow: 22 });
   // poltrona de leitura embaixo da janela
+  g.save();
+  g.translate(-94, 0);
   rect(g, 291, F2 - 28, 26, 22, "#5a1a26");
   rect(g, 292, F2 - 29, 24, 22, "#a82c40");
   rect(g, 292, F2 - 29, 24, 1, "#e0606f");
@@ -402,8 +347,9 @@ export function buildInterior(season) {
   rect(g, 293, F2 - 14, 22, 7, "#c23a4c");
   rect(g, 293, F2 - 14, 22, 1, "#f08a94");
   [287, 316].forEach((x) => { rect(g, x, F2 - 19, 5, 15, "#7a2433"); rect(g, x, F2 - 19, 5, 2, "#e0606f"); rect(g, x + 1, F2 - 4, 3, 4, WOOD[1]); });
+  g.restore();
   // porta da varanda
-  const dx = 636;
+  const dx = 468;
   for (let j = 0; j < 43; j++) {
     const at = (R) => (j < 14 ? Math.round(Math.sqrt(Math.max(0, R * R - ((14 - j) * (R / 14)) ** 2))) : R);
     const w = at(14);
@@ -426,13 +372,16 @@ export function buildInterior(season) {
   rect(g, 366, 29, 1, 19, WOOD[2]);
   g.restore();
   // moldura da janela redonda (o céu dela muda de dia/noite)
-  const win = { x: 304, y: F2 - 50, r: 14 };
+  const win = { x: 210, y: F2 - 50, r: 14 };
   disc(g, win.x, win.y, win.r + 5, WOOD[0]);
   disc(g, win.x, win.y, win.r + 4, WOOD[4]);
   disc(g, win.x, win.y, win.r + 2, WOOD[1]);
   rect(g, win.x - 17, win.y + 17, 35, 4, WOOD[3]);
   rect(g, win.x - 17, win.y + 17, 35, 1, "#e2bb80");
-  chandelier(g, 560, 22, 42, 16, lights);
-  library(g, lights);
+  chandelier(g, 100, 22, 40, 14, lights);
+  chandelier(g, 276, 22, 42, 16, lights);
+  bookcase(g);
+  readingNook(g, lights);
+  paintSprouts(g, season);
   return { c, lights, win };
 }

@@ -15,7 +15,7 @@ import { useEffect, useRef } from "react";
 import { ACTIONS, ACTION, HOLD_MS, isPadBusy, padOf, sendKey, setPadOn } from "../../../shared/controls.js";
 
 const DEAD = 0.2;
-const WINDOWS = ".modal-backdrop, .ui-dialog-backdrop, .pwd-editor, .px-window, .pw-win-back, .hunt-veil, .pw-panel";
+const WINDOWS = ".modal-backdrop, .ui-dialog-backdrop, .pwd-editor, .px-window, .pw-win-back, .pw-panel";
 const CLICKABLE = 'button, a[href], input, select, textarea, summary, label, [role="button"], [role="tab"], [data-drop], [data-chest]';
 const OPTIONS = '.pw-chest-cats, .pw-tabs, .pw-brew-list, [role="tablist"]'; // LB e RB passam por elas
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -133,8 +133,8 @@ function makeCursor() {
     const slot = D && D.el.isConnected && Math.hypot(C.x - D.x, C.y - D.y) < 6 && D.el.closest(".pw-inv-slot:not(.empty), .pw-item-slot:not(.empty)");
     if (!slot) return false;
     C.carry = true;
-    // no inventário o clique só mostra o que é o item; no baú, na forja e na cozinha ele já guardaria
-    if (!document.querySelector(".pw-chest-grid, .pw-furnace, .pw-cook")) fire("click", D.el, { detail: 1 });
+    // no inventário o clique só mostra o que é o item; no baú ele já guardaria
+    if (!document.querySelector(".pw-chest-grid")) fire("click", D.el, { detail: 1 });
     return true;
   };
   C.cancel = () => {
@@ -335,7 +335,7 @@ export function usePad(api) {
     const inWindow = (on, edge, up, L, R, dt, now) => {
       if (!cursor) {
         cursor = makeCursor();
-        const box = [...document.querySelectorAll(".modal-window, .ui-dialog, .pw-win, .hunt-sheet, .pw-panel")].pop();
+        const box = [...document.querySelectorAll(".modal-window, .ui-dialog, .pw-win, .pw-panel")].pop();
         cursor.show(box);
       }
       const v = Math.hypot(L.x, L.y);
@@ -356,24 +356,12 @@ export function usePad(api) {
       const turn = edge(5) ? 1 : edge(4) ? -1 : 0;
       if (turn && !cursor.option(turn) && document.querySelector(".pw-inv-info")) ref.current.step(turn);
       cursor.tell();
-      const back = edge(1) || [padOf("inventory"), padOf("skills")].some((b) => b > 5 && b < 12 && edge(b));
+      const back = edge(1) || [padOf("inventory")].some((b) => b > 5 && b < 12 && edge(b));
       if (back && cursor.carry) cursor.cancel();
       else if (back) {
         if (wantCursor && !covered) wantCursor = false;
         else escape();
       } else if (wantCursor && !covered && edge(padOf("cursor"))) wantCursor = false;
-    };
-
-    const inHunt = (on, edge, L) => {
-      const dir = (id) => on[padOf(id)];
-      hold("x", L.x > 0.38 || dir("right") ? "KeyD" : L.x < -0.38 || dir("left") ? "KeyA" : null);
-      hold("y", L.y > 0.38 || dir("down") ? "KeyS" : L.y < -0.38 || dir("up") ? "KeyW" : null);
-      if (edge(padOf("leave"))) tap("Escape");
-      else if (edge(padOf("inventory"))) tap("Numpad8");
-      // o Jabu: subir e descer, voar e pousar (a pé, pular), apitar ou dar jabuticaba
-      if (edge(padOf("interact")) || edge(padOf("interact2"))) tap("Numpad1");
-      hold("jump", on[padOf("jump")] ? "Space" : null);
-      if (edge(padOf("use"))) tap("Numpad3");
     };
 
     const inGame = (on, edge, up, L, R, dt, now) => {
@@ -435,8 +423,7 @@ export function usePad(api) {
       const L = stick(pad.axes[0], pad.axes[1]);
       const R = stick(pad.axes[2], pad.axes[3]);
       if (L.x || L.y || R.x || R.y || on.some((v, b) => v && !before[b])) setPadOn(true);
-      const hunt = document.querySelector(".pw-hunt") && !document.querySelector(".hunt-veil, .pw-win-back, .modal-backdrop, .ui-dialog-backdrop");
-      const next = hunt ? "hunt" : isCovered(now) || wantCursor ? "window" : "game";
+      const next = isCovered(now) || wantCursor ? "window" : "game";
       if (next !== mode) {
         // trocou de tela: solta tudo; o botão que ainda está apertado não vale na tela nova
         letGo();
@@ -444,7 +431,6 @@ export function usePad(api) {
         return;
       }
       if (mode === "window") inWindow(on, edge, up, L, R, dt, now);
-      else if (mode === "hunt") inHunt(on, edge, L);
       else inGame(on, edge, up, L, R, dt, now);
     };
     raf = requestAnimationFrame(frame);

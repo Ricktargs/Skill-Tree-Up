@@ -1,35 +1,52 @@
 /* =========================================================
    HORTA (vista de cima)
    Um mapa de quadradinhos de 32 px: cerca de madeira em volta,
-   canteiros de 4 × 6 (mais a cada nível), caminhos, poço (enche
-   o regador), a placa do nível e mata fechada do lado de fora.
+   um pomar no alto e dos lados, canteiros de 4 × 6 (mais a cada nível), caminhos,
+   poço (enche o regador), a placa do nível e mata fechada do lado de fora.
 ========================================================= */
 import { softCanvas } from "./artCache.js";
 import { BED_COLS, BED_ROWS, CROPS, bedsAt, isBig, outsideTiles, stageOf, isWet } from "../lib/garden.js";
 import { doubled } from "./bigPixels.js";
 import { beachBits, ownLand, sceneRing, withHead } from "./clearingScenes.js";
 import { canopyEdge, canopyFront, drawCrown, fenceColumn, fenceRow, noise, paintLand, pebble, scatter, shrub, tuft } from "./clearing.js";
-import { beam, moss, post, roof, wall } from "./entrances.js";
+import { beam, lamp, moss, post, roof, wall } from "./entrances.js";
 import { paintItem } from "./itemArt.js";
 import { STONE } from "./stoneTones.js";
-import { FT } from "./trees.js";
+import { FT, ORCHARD_TYPES } from "./trees.js";
 import { hash } from "./villageTree.js";
 import { GARDEN_X, GROUND, PAL, rng, rect, px, disc } from "./pixelWorld.js";
 import { SPRITES, bigSkinPath, cropSkinPath, drawSprite, skinImg } from "../../../shared/skins.js";
 
 // todos os canteiros, na ordem em que abrem (2 no nível 1, 6 no 2, 12 no 3)
+const SIDE = 4; // colunas de gramado de cada lado, com árvores
 const BEDS = [
-  [4, 5], [10, 5],
-  [16, 5], [4, 12], [10, 12], [16, 12],
-  [22, 5], [22, 12], [4, 19], [10, 19], [16, 19], [22, 19]
-].map(([c, r]) => ({ c, r }));
+  [4, 8], [10, 8],
+  [16, 8], [4, 15], [10, 15], [16, 15],
+  [22, 8], [22, 15], [4, 22], [10, 22], [16, 22], [22, 22]
+].map(([c, r]) => ({ c: c + SIDE, r }));
 export { FT } from "./trees.js";
+// pomar: [coluna, fileira, para o lado, para baixo], sem fila certa para parecer que nasceram ali
+const TOP = [[3, 5, 4, -3], [5, 3, -6, 2], [8, 4, 5, -5], [10, 3, 2, 4], [11, 5, 7, -19], [13, 3, -4, -4], [16, 4, 3, 3], [18, 3, 6, -2], [21, 5, -5, -17], [22, 3, 7, 3], [25, 4, -3, -5], [27, 3, 4, 2], [28, 5, 6, -20], [31, 3, -6, -3], [33, 4, 2, 3]];
+const LEFT = [[5, 8, 3, 2], [3, 10, 5, -4], [6, 12, -9, 3], [4, 14, -2, -3], [5, 17, 7, 2], [3, 19, 3, -5], [6, 20, -8, 1], [4, 23, 6, 3], [5, 25, -6, -2], [3, 26, 4, 4], [6, 27, -10, -4], [4, 29, -4, 2], [6, 31, -7, -2]];
+const RIGHT = [[3, 7, -4, 3], [1, 9, -5, -2], [4, 11, 10, 1], [2, 13, 3, -4], [1, 16, -3, 3], [3, 18, 6, -3], [2, 20, -6, 2], [4, 22, 9, -2], [1, 24, -4, 4], [3, 25, 3, 0], [2, 27, 7, -3], [4, 28, 8, 4], [1, 30, 4, -2]]; // coluna contada da cerca da direita
+// coqueiros a mais, espalhados entre as outras (coluna negativa = contada da cerca da direita)
+const PALMS = [[7, 3, 3, 2], [19, 5, -3, -18], [24, 3, 5, -2], [30, 5, -4, -16], [3, 8, -3, 4], [6, 10, -8, -3], [3, 16, 2, 3], [4, 21, 6, 4], [3, 23, -2, 2], [6, 24, -7, 3], [4, 27, -5, 0], [-1, 7, 2, 2], [-4, 9, 9, 3], [-1, 13, 5, -3], [-4, 14, 12, 4], [-4, 19, 8, 0], [-1, 19, 4, 3], [-2, 23, 5, 2], [-4, 26, 10, -4], [-1, 27, 3, 2]];
+const tree = (kind, i, c, r, dx, dy) => ({ id: `horta:${kind}${i}`, type: ORCHARD_TYPES[(i * (kind ? 4 : 1) + (kind === "d" ? 7 : 2)) % ORCHARD_TYPES.length], c, r, dx, dy });
+/** As árvores de um nível: as do alto que cabem até a cerca e as dos lados até a porteira. */
+const orchard = ({ c1, r1 }) => [
+  ...TOP.map(([c, r, dx, dy], i) => tree("", i, c, r, dx, dy)).filter((q) => q.c < c1),
+  ...LEFT.map(([c, r, dx, dy], i) => tree("e", i, c, r, dx, dy)).filter((q) => q.r < r1 - 1),
+  ...RIGHT.map(([c, r, dx, dy], i) => tree("d", i, c1 - c, r, dx, dy)).filter((q) => q.r < r1 - 1),
+  ...PALMS.map(([c, r, dx, dy], i) => ({ id: `horta:p${i}`, type: "coqueiro", c: c < 0 ? c1 + c : c, r, dx, dy })).filter((q) => q.c < c1 && q.r < r1 - 1)
+];
+const LAWN = 6 * FT - 10; // até onde vai o gramado do pomar
 // Níveis da horta: o mapa cresce para a direita e para baixo, então os
 // canteiros de antes (e o que está plantado neles) ficam no mesmo lugar.
+// Embaixo dos canteiros: a passagem, a fileira da placa e a cerca. O poço fica no gramado da direita, no canto de baixo.
 const LAYOUTS = [
-  { cols: 18, rows: 16, gate: [8, 9], well: 13 },
-  { cols: 24, rows: 22, gate: [8, 9], well: 19 },
-  { cols: 30, rows: 29, gate: [14, 15], well: 25 }
+  { cols: 26, rows: 19, gate: [12, 13] },
+  { cols: 32, rows: 26, gate: [12, 13] },
+  { cols: 38, rows: 33, gate: [18, 19] }
 ].map((L, i) => {
   const fence = { c0: 2, c1: L.cols - 3, r0: 2, r1: L.rows - 3 };
   return {
@@ -39,9 +56,10 @@ const LAYOUTS = [
     fence,
     beds: BEDS.slice(0, bedsAt(i + 1)),
     // caminhos entre os canteiros
-    paths: [8, 9, 14, 15, 20, 21].filter((c) => c < fence.c1 - 1),
-    well: { c: L.well, r: 3, w: 2, h: 2 },
-    crate: { c: 11, r: 3 },
+    paths: [12, 13, 18, 19, 24, 25].filter((c) => c < fence.c1 - 1 - SIDE),
+    trees: orchard(fence),
+    well: { c: fence.c1 - 3, r: fence.r1 - 2, w: 2, h: 2 },
+    crate: { c: 15, r: 6 },
     sign: { c: L.gate[1] + 1, r: fence.r1 - 1 }, // placa do nível
     start: { x: (L.gate[0] + 1) * FT, y: fence.r1 * FT - 2 },
     exitY: (fence.r1 + 1) * FT - 6
@@ -82,14 +100,37 @@ export const isCrate = (c, r, level) => {
   return c === crate.c && r === crate.r;
 };
 
+/** A árvore do pomar com o tronco neste quadradinho, ou null. */
+export const farmTree = (c, r, level) => farmLayout(level).trees.find((q) => q.c === c && q.r === r) || null;
+/** Onde o tronco pisa, no mapa. */
+export const treeFoot = (q) => [(q.c + 0.5) * FT + q.dx, (q.r + 1) * FT - 5 + q.dy];
+
+/** Postes de lampião lá dentro, na beira dos canteiros e no começo dos corredores: { c, r, side }. */
+export function farmPosts(level) {
+  const { beds, fence, paths } = farmLayout(level);
+  const rows = [...new Set(beds.map((B) => B.r))];
+  return [
+    ...rows.flatMap((r) => [{ c: fence.c0 + SIDE + 1, r: r + 3, side: 1 }, { c: fence.c1 - SIDE - 1, r: r + 3, side: -1 }]),
+    ...paths.filter((_, i) => i % 2 === 0).map((c) => ({ c, r: rows[0] - 1, side: 1 }))
+  ];
+}
+/** Onde o poste pisa, no mapa. */
+export const postFoot = (q) => [q.c * FT + FT / 2, (q.r + 1) * FT - 6];
+/** A parte dos canteiros, que de noite fica toda clara: { x, y, w, h }. */
+export function farmYard(level) {
+  const { fence } = farmLayout(level);
+  const x = (fence.c0 + 1 + SIDE) * FT;
+  return { x, y: LAWN, w: (fence.c1 - SIDE) * FT - x, h: fence.r1 * FT - LAWN };
+}
+
 /** Dá para andar neste quadradinho? */
 export function farmSolid(c, r, level) {
   const { fence: FENCE, gate: GATE, crate: CRATE } = farmLayout(level);
   if (c < FENCE.c0 || c > FENCE.c1 || r < FENCE.r0 || r > FENCE.r1 + 1) return true;
   if (isGate(c, r, level) || r === FENCE.r1 + 1) return !GATE.includes(c);
   if (c === FENCE.c0 || c === FENCE.c1 || r === FENCE.r0 || r === FENCE.r1) return true;
-  if (isWell(c, r, level) || isFarmSign(c, r, level)) return true;
-  if (c === CRATE.c && r === CRATE.r) return true;
+  if (isWell(c, r, level) && isWell(c, r - 1, level)) return true; // só a parte de pedra; por trás dela e pela placa dá para passar
+  if ((c === CRATE.c && r === CRATE.r) || farmTree(c, r, level) || farmPosts(level).some((q) => q.c === c && q.r === r)) return true;
   return false;
 }
 
@@ -101,6 +142,66 @@ function mk(w, h) {
   const g = c.getContext("2d");
   g.imageSmoothingEnabled = false;
   return { c, g };
+}
+/** O poço sozinho: vai no chão do mapa e, com alguém atrás dele, por cima da pessoa. */
+export const WELL_BOX = 40; // folga em volta do desenho
+const wells = {};
+export function wellArt(season) {
+  if (wells[season]) return wells[season];
+  const { c, g } = mk(WELL_BOX * 2, WELL_BOX + 66);
+  const P = PAL[season] || PAL.verao;
+  const r = rng(77);
+  const wx = WELL_BOX;
+  const wy = WELL_BOX;
+  g.fillStyle = "rgba(20, 24, 10, 0.35)";
+  g.fillRect(wx - 25, wy + 58, 52, 5);
+  const ring = (y) => Math.round(24 * Math.sqrt(1 - ((y - 47) / 15) ** 2));
+  for (let y = 34; y <= 60; y++) {
+    // parede redonda de pedras, com fiadas desencontradas
+    const w = y > 47 ? ring(y) : 24;
+    for (let x = -w; x <= w; x++) {
+      const row = Math.floor((y - Math.round(Math.sqrt(Math.max(0, 1 - (x / 25) ** 2)) * 7)) / 6);
+      const a = Math.asin(Math.max(-1, Math.min(1, x / 25))) * 16 + (row % 2) * 4 + 80;
+      const joint = ((y - Math.round(Math.sqrt(Math.max(0, 1 - (x / 25) ** 2)) * 7)) % 6 + 6) % 6 === 0 || Math.floor(a) % 9 === 0;
+      const C = STONE[[0, 2, 0, 1][Math.floor(hash(Math.floor(a / 9), row, 83) * 4)]];
+      px(g, wx + x, wy + y, Math.abs(x) === w || y === 60 ? "#22252d" : joint ? "#3f3a35" : C[x < -10 ? 3 : x < 9 ? 2 : 1]);
+    }
+  }
+  for (let y = -13; y <= 13; y++)
+    for (let x = -25; x <= 25; x++) {
+      const d = Math.hypot(x / 25, y / 13);
+      const q = Math.hypot(x / 18, y / 8.5);
+      if (d > 1) continue;
+      const block = Math.floor((Math.atan2(y * 1.9, x) + Math.PI) * 2.4);
+      const edge = Math.abs(((Math.atan2(y * 1.9, x) + Math.PI) * 2.4) % 1) < 0.09;
+      let col;
+      if (q > 1) col = d > 0.95 ? "#22252d" : edge ? "#3f3a35" : STONE[[0, 2, 0, 1][block % 4]][y < -2 ? 3 : 4];
+      else if (q > 0.88) col = "#22252d";
+      else if (y < -3) col = "#1a2c3f"; // sombra do beiral
+      else col = (x * 2 + y * 5 + 200) % 23 < 3 && q < 0.7 ? "#a9dcf0" : y < 1 ? "#23557a" : "#2f7ba6";
+      px(g, wx + x, wy + 34 + y, col);
+    }
+  [wx - 25, wx + 19].forEach((x) => post(g, x, wy + 38, 6, 26));
+  beam(g, wx - 22, wy + 16, 45, 4);
+  rect(g, wx, wy + 20, 1, 8, "#d9c08a");
+  rect(g, wx - 5, wy + 27, 11, 9, "#24160d");
+  rect(g, wx - 4, wy + 28, 9, 7, "#8a5a2e");
+  rect(g, wx - 4, wy + 28, 3, 7, "#c08a4c");
+  rect(g, wx - 5, wy + 31, 11, 1, "#8b95a5");
+  roof(g, wx, wy + 14, 34, 20, P, r, ["#a04a30", "#84371f", "#642614"]);
+  if (P.snow) moss(g, wx - 30, wx + 30, wy + 14, (x) => 20 - Math.floor((Math.abs(x - wx) / 34) * 20), P, r);
+  else moss(g, wx - 30, wx - 14, wy + 14, (x) => 20 - Math.floor((Math.abs(x - wx) / 34) * 20), P, r);
+  [-27, 25].forEach((d) => tuft(g, wx + d, wy + 61, P, true));
+  return (wells[season] = c);
+}
+/** Onde ficam os lampiões da horta: { x, y (a chama), glow }. */
+export function farmLamps(level) {
+  const { gate, fence } = farmLayout(level);
+  const low = fence.r1 * FT;
+  return [
+    ...[gate[0] * FT - 8, (gate[1] + 1) * FT + 8].map((x) => ({ x, y: low - 10, glow: 42 })),
+    ...[fence.c0, fence.c1].flatMap((c) => [0.3, 0.65, 1].map((k) => ({ x: c * FT + FT / 2, y: Math.round(fence.r0 * FT + (low - fence.r0 * FT) * k) - 10, glow: 38 })))
+  ];
 }
 export function buildFarm(season, level = 1, scene = "") {
   const own = ownLand(scene);
@@ -118,10 +219,10 @@ export function buildFarm(season, level = 1, scene = "") {
   const gx1 = (GATE[1] + 1) * FT - 5;
   const strips = paths.filter((_, i) => i % 2 === 0).map((col) => [col * FT + 7, (col + 2) * FT - 7]);
   const inside = (x, y, a, b, t, d) => Math.min(x - a, b - x, y - t, d - y);
-  const yard = (x, y) => Math.max(inside(x, y, X0 + 4, X1 - 4, Y0 + 2, Y1 - 6), inside(x, y, gx0 - 4, gx1 + 4, Y1 - 20, FH + 40));
+  const yard = (x, y) => Math.max(inside(x, y, X0 + SIDE * FT + 4, X1 - SIDE * FT - 4, LAWN, Y1 - 6), inside(x, y, gx0 - 4, gx1 + 4, Y1 - 20, FH + 40));
   const paved = (x, y) => {
     let best = inside(x, y, gx0, gx1, Y1 - 30, FH + 40);
-    strips.forEach(([a, b]) => (best = Math.max(best, inside(x, y, a, b, Y0 + 8, Y1 - (a === gx0 + 2 ? -40 : 14)))));
+    strips.forEach(([a, b]) => (best = Math.max(best, inside(x, y, a, b, LAWN + 6, Y1 - (a === gx0 + 2 ? -40 : 14)))));
     return best;
   };
   // na praia o quintal é de areia: a terra fica só em volta dos canteiros
@@ -188,48 +289,11 @@ export function buildFarm(season, level = 1, scene = "") {
     [-3, 13].forEach((d) => tuft(g, x + d, Y1 + 25, P));
   });
 
+  /* ---------- lampiões: na porteira e na cerca ---------- */
+  farmLamps(level).forEach(({ x, y }) => lamp(g, x, y - 4, null));
+
   /* ---------- poço ---------- */
-  const wx = WELL.c * FT + FT;
-  const wy = WELL.r * FT;
-  g.fillStyle = "rgba(20, 24, 10, 0.35)";
-  g.fillRect(wx - 25, wy + 58, 52, 5);
-  const ring = (y) => Math.round(24 * Math.sqrt(1 - ((y - 47) / 15) ** 2));
-  for (let y = 34; y <= 60; y++) {
-    // parede redonda de pedras, com fiadas desencontradas
-    const w = y > 47 ? ring(y) : 24;
-    for (let x = -w; x <= w; x++) {
-      const row = Math.floor((y - Math.round(Math.sqrt(Math.max(0, 1 - (x / 25) ** 2)) * 7)) / 6);
-      const a = Math.asin(Math.max(-1, Math.min(1, x / 25))) * 16 + (row % 2) * 4 + 80;
-      const joint = ((y - Math.round(Math.sqrt(Math.max(0, 1 - (x / 25) ** 2)) * 7)) % 6 + 6) % 6 === 0 || Math.floor(a) % 9 === 0;
-      const C = STONE[[0, 2, 0, 1][Math.floor(hash(Math.floor(a / 9), row, 83) * 4)]];
-      px(g, wx + x, wy + y, Math.abs(x) === w || y === 60 ? "#22252d" : joint ? "#3f3a35" : C[x < -10 ? 3 : x < 9 ? 2 : 1]);
-    }
-  }
-  for (let y = -13; y <= 13; y++)
-    for (let x = -25; x <= 25; x++) {
-      const d = Math.hypot(x / 25, y / 13);
-      const q = Math.hypot(x / 18, y / 8.5);
-      if (d > 1) continue;
-      const block = Math.floor((Math.atan2(y * 1.9, x) + Math.PI) * 2.4);
-      const edge = Math.abs(((Math.atan2(y * 1.9, x) + Math.PI) * 2.4) % 1) < 0.09;
-      let col;
-      if (q > 1) col = d > 0.95 ? "#22252d" : edge ? "#3f3a35" : STONE[[0, 2, 0, 1][block % 4]][y < -2 ? 3 : 4];
-      else if (q > 0.88) col = "#22252d";
-      else if (y < -3) col = "#1a2c3f"; // sombra do beiral
-      else col = (x * 2 + y * 5 + 200) % 23 < 3 && q < 0.7 ? "#a9dcf0" : y < 1 ? "#23557a" : "#2f7ba6";
-      px(g, wx + x, wy + 34 + y, col);
-    }
-  [wx - 25, wx + 19].forEach((x) => post(g, x, wy + 38, 6, 38));
-  beam(g, wx - 22, wy + 7, 45, 4);
-  rect(g, wx, wy + 11, 1, 13, "#d9c08a");
-  rect(g, wx - 5, wy + 23, 11, 9, "#24160d");
-  rect(g, wx - 4, wy + 24, 9, 7, "#8a5a2e");
-  rect(g, wx - 4, wy + 24, 3, 7, "#c08a4c");
-  rect(g, wx - 5, wy + 27, 11, 1, "#8b95a5");
-  roof(g, wx, wy + 5, 34, 20, P, r, ["#a04a30", "#84371f", "#642614"]);
-  if (P.snow) moss(g, wx - 30, wx + 30, wy + 5, (x) => 20 - Math.floor((Math.abs(x - wx) / 34) * 20), P, r);
-  else moss(g, wx - 30, wx - 14, wy + 5, (x) => 20 - Math.floor((Math.abs(x - wx) / 34) * 20), P, r);
-  [-27, 25].forEach((d) => tuft(g, wx + d, wy + 61, P, true));
+  g.drawImage(wellArt(season), WELL.c * FT + FT - WELL_BOX, WELL.r * FT - WELL_BOX);
 
   /* ---------- caixote com a colheita ---------- */
   const cx = CRATE.c * FT + 2;
@@ -257,7 +321,18 @@ export function buildFarm(season, level = 1, scene = "") {
   canopyFront(g, 10, FW - 10, FH + 8, season, (GATE[0] + 1) * FT);
   canopyEdge(g, { x: 0, y: 0, w: FW, h: FH }, season, 13);
   // arbustos encostados na cerca, do lado de dentro
-  for (let i = 0; i < FENCE.r1 - FENCE.r0 - 2; i += 2) shrub(g, X0 + 9 + r() * 4, (FENCE.r0 + 3 + i) * FT + r() * 10, Math.floor(r() * 32), season);
+  for (let i = 0; i < FENCE.r1 - FENCE.r0 - 2; i += 2) {
+    const [x, y] = [X0 + 9 + r() * 4, (FENCE.r0 + 3 + i) * FT + r() * 10];
+    shrub(g, x, y, Math.floor(r() * 32), season);
+    if (y < Y1 - 6) continue;
+    // a cerca de baixo passa na frente do matinho
+    g.save();
+    g.beginPath();
+    g.rect(x - 40, Y1 - 4, 80, 40);
+    g.clip();
+    fenceRow(g, FENCE.c0 * FT + 16, GATE[0] * FT - 8, Y1 - 2, P);
+    g.restore();
+  }
   return c;
 }
 
@@ -444,7 +519,7 @@ export const puffsInside = (tiles, level) =>
     return [[c * FT + (isBig(tile) ? FT : 17), r * FT + (isBig(tile) ? 10 : 4)]];
   });
 /** O mesmo do lado de fora: em cima do canteiro onde o dente-de-leão aparece. */
-export const puffsOutside = (tiles, level) => (puffsInside(tiles, level).length ? outsideTiles(tiles, level).flatMap((list, b) => (list.some((x) => x.crop === "dente-de-leao" && stageOf(x) === 3) ? [[GARDEN_X + (b ? 37 : -37), GROUND - 30]] : [])) : []);
+export const puffsOutside = (tiles, level) => (puffsInside(tiles, level).length ? outsideTiles(tiles, level).flatMap((list, b) => (list.some((x) => x.crop === "dente-de-leao" && stageOf(x) === 3) ? [[GARDEN_X + (b ? 55 : -55), GROUND - 34]] : [])) : []);
 /** Semente de dente-de-leão: o paraquedas de fiapos brancos com a sementinha na outra ponta, virado para qualquer lado. */
 const PUFF = [[-3, -3, 0], [-2, -5, 0], [0, -6, 0], [2, -5, 0], [3, -3, 0], [-1, -4, 1], [1, -4, 1], [0, -4, 1], [0, -3, 1], [0, -2, 1], [0, -1, 2], [0, 0, 2], [0, 1, 3], [0, 2, 3]];
 const PUFF_COL = ["#ffffff", "#e6ecf2", "#cfd6de", "#6e5636"];
@@ -938,33 +1013,37 @@ export function drawBigCrop(g, x, y, tile, t) {
 }
 /** As plantas nos dois canteiros da horta vista de fora, sem passar do portão nem dos pilares. */
 export function drawOutsidePlants(g, ox, tiles, level, now, t, raining) {
-  const ROOM = 42; // espaço livre de cada canteiro
-  const base = GROUND - 4;
+  const ROOM = 84; // espaço livre de cada canteiro
+  const COLS = 4; // plantas por fileira (a gigante ocupa 2)
+  const size = (tile) => (isBig(tile) ? 2 : 1);
+  const units = (row) => row.reduce((a, tile) => a + size(tile), 0);
   outsideTiles(tiles, level).forEach((list, b) => {
-    const x0 = GARDEN_X + (b ? 16 : -58) + ox;
-    const units = list.reduce((a, tile) => a + (isBig(tile) ? 2 : 1), 0);
-    let at = (3 - units) / 2;
-    const spots = list.map((tile) => {
-      const w = isBig(tile) ? 2 : 1;
-      const cx = x0 + ((at + w / 2) * ROOM) / 3;
-      at += w;
-      return [tile, w, cx];
-    });
-    // a gigante atrás e as pequenas na frente
-    spots.sort((p, q) => q[1] - p[1]).forEach(([tile, w, mid]) => {
-      const wet = isWet(tile, now, raining);
-      if (w === 2) {
-        const img = outsideBig(tile.crop, stageOf(tile), units > 2 ? 32 : ROOM, 42);
-        const half = img.width / 2;
-        const cx = Math.round(Math.max(x0 + half, Math.min(x0 + ROOM - half, mid)));
-        if (wet) rect(g, cx - 12, GROUND - 5, 24, 3, "#3a2412");
-        g.drawImage(img, Math.round(cx - half), base - img.height + 1);
-        if (stageOf(tile) === 3) sparkle(g, [[cx - 14, base - 30], [cx + 13, base - 24], [cx - 9, base - 12]], t);
-        return;
-      }
-      const cx = Math.round(Math.max(x0 + 11, Math.min(x0 + ROOM - 11, mid)));
-      if (wet) rect(g, cx - 6, GROUND - 5, 12, 3, "#3a2412");
-      drawCrop(g, cx - FT / 2, base - 30, tile, t);
+    const x0 = GARDEN_X + (b ? 14 : -98) + ox;
+    // poucas: todas na fileira da frente; muitas: as gigantes vão para o canteiro alto, atrás
+    const front = [];
+    const back = [];
+    const all = units(list) > COLS;
+    [...list.filter(isBig), ...list.filter((tile) => !isBig(tile))].forEach((tile) => (all && units(back) + size(tile) <= COLS ? back : front).push(tile));
+    [[back, 9], [front, 0]].forEach(([row, up]) => {
+      const base = GROUND - 4 - up;
+      let at = (COLS - units(row)) / 2;
+      row.forEach((tile, i) => {
+        const w = size(tile);
+        const mid = x0 + ((at + w / 2) * ROOM) / COLS + (w === 1 ? [-2, 2, -1, 1][i % 4] : 0);
+        at += w;
+        const wet = isWet(tile, now, raining);
+        if (w === 2) {
+          const img = outsideBig(tile.crop, stageOf(tile), 42, 42);
+          const cx = Math.round(mid);
+          if (wet) rect(g, cx - 12, base - 1, 24, 3, "#3a2412");
+          g.drawImage(img, Math.round(cx - img.width / 2), base - img.height + 1);
+          if (stageOf(tile) === 3) sparkle(g, [[cx - 14, base - 30], [cx + 13, base - 24], [cx - 9, base - 12]], t);
+          return;
+        }
+        const cx = Math.round(mid);
+        if (wet) rect(g, cx - 6, base - 1, 12, 3, "#3a2412");
+        drawCrop(g, cx - FT / 2, base - 30, tile, t);
+      });
     });
   });
 }

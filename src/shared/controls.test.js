@@ -18,8 +18,8 @@ describe('controles do Santuário', () => {
   it('botões também invertem, e o vaso pode dividir com o cursor', () => {
     const c = rebind(none, 'pad', 'jump', 3);
     expect([padOf('jump', c), padOf('interact', c)]).toEqual([3, 0]);
-    const d = rebind(none, 'pad', 'cursor', 10); // o RS continua com o vaso: o orbe fica sem botão
-    expect([padOf('cursor', d), padOf('smash', d), padOf('orb', d)]).toEqual([10, 11, -1]);
+    const d = rebind(none, 'pad', 'cursor', 10); // o RS continua com o vaso: esconder a barra fica sem botão
+    expect([padOf('cursor', d), padOf('smash', d), padOf('hidebar', d)]).toEqual([10, 11, -1]);
     expect(padOf('cursor', rebind(d, 'pad', 'cursor', 11))).toBe(11);
   });
   it('o LT faz o mesmo que o Y e pode ser trocado', () => {
